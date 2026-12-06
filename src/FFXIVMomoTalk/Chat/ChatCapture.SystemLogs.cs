@@ -149,17 +149,21 @@ internal sealed partial class ChatCapture
             if (TryReadPlayerEntity(message.SourceEntity, out var emoteSource)
                 && TryReadPlayerEntity(message.TargetEntity, out var emoteTarget))
             {
-                EnqueueObservedLog(new ObservedLogEntry(
-                    SystemLogCategory.StandardEmote,
-                    logKind,
-                    logId,
-                    emoteSource,
-                    emoteTarget,
-                    ChannelName: null,
-                    ExtraText: null,
-                    Outgoing: false,
-                    Spec: default,
-                    ObservedAt: now));
+                var localPlayer = directory?.Current.Session?.Player;
+                if (localPlayer is null || TryResolveLocalPeerPair(emoteSource, emoteTarget, localPlayer, out _, out _))
+                {
+                    EnqueueObservedLog(new ObservedLogEntry(
+                        SystemLogCategory.StandardEmote,
+                        logKind,
+                        logId,
+                        emoteSource,
+                        emoteTarget,
+                        ChannelName: null,
+                        ExtraText: null,
+                        Outgoing: false,
+                        Spec: default,
+                        ObservedAt: now));
+                }
             }
 
             return;
@@ -247,6 +251,9 @@ internal sealed partial class ChatCapture
 
                 if (completed is { } trade)
                 {
+                    var expectedBody = message.GameData.ValueNullable is { } gameData
+                        ? ChatTextExtractor.ExtractText(gameData.Text, evaluator).Trim()
+                        : null;
                     var spec = new SystemLogSpec(
                         SystemLogCategory.FriendTradeComplete,
                         ConversationKind.Tell,
@@ -258,7 +265,7 @@ internal sealed partial class ChatCapture
                         trade.Partner,
                         TargetPlayer: null,
                         ChannelName: null,
-                        ExtraText: null,
+                        ExtraText: string.IsNullOrEmpty(expectedBody) ? null : expectedBody,
                         Outgoing: trade.Outgoing,
                         Spec: spec,
                         ObservedAt: now));
@@ -276,7 +283,7 @@ internal sealed partial class ChatCapture
         if (!IsSystemLogChatType(message.LogKind))
             return false;
 
-        var body = message.OriginalMessage.ExtractText().Trim();
+        var body = ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator).Trim();
         if (string.IsNullOrWhiteSpace(body))
             return false;
 
@@ -334,7 +341,6 @@ internal sealed partial class ChatCapture
             spec.ConversationKind,
             Slot: 0,
             Peer: peer,
-            IsLocalPlayer: outgoing,
             TellOutgoing: outgoing,
             SentAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             Body: body,
@@ -410,16 +416,19 @@ internal sealed partial class ChatCapture
 
     private static bool MatchesRenderedSystemBody(ObservedLogEntry entry, string body)
     {
+        if (entry.Category == SystemLogCategory.FriendTradeComplete)
+            return string.IsNullOrWhiteSpace(entry.ExtraText) || StringComparer.Ordinal.Equals(body, entry.ExtraText);
+
         if (!string.IsNullOrWhiteSpace(entry.ExtraText))
             return body.Contains(entry.ExtraText, StringComparison.Ordinal);
 
         if (!string.IsNullOrWhiteSpace(entry.ChannelName))
             return body.Contains(entry.ChannelName, StringComparison.Ordinal);
 
-        if (entry.SourcePlayer is { } src && body.Contains(src.Name, StringComparison.OrdinalIgnoreCase))
+        if (entry.SourcePlayer is { } src && BodyContainsPlayerName(body, src.Name))
             return true;
 
-        if (entry.TargetPlayer is { } dst && body.Contains(dst.Name, StringComparison.OrdinalIgnoreCase))
+        if (entry.TargetPlayer is { } dst && BodyContainsPlayerName(body, dst.Name))
             return true;
 
         return entry.SourcePlayer is null && entry.TargetPlayer is null;
@@ -444,21 +453,21 @@ internal sealed partial class ChatCapture
         return false;
     }
 
-    private static string? ReadEntityText(ILogMessageEntity? entity)
+    private string? ReadEntityText(ILogMessageEntity? entity)
     {
         if (entity is null)
             return null;
 
-        var text = entity.Name.ExtractText().Trim();
+        var text = ChatTextExtractor.ExtractText(entity.Name, evaluator).Trim();
         return text.Length > 0 ? text : null;
     }
 
-    private static string? ReadStringParameter(ILogMessage message, int index)
+    private string? ReadStringParameter(ILogMessage message, int index)
     {
         if (!message.TryGetStringParameter(index, out var value))
             return null;
 
-        var text = value.ExtractText().Trim();
+        var text = ChatTextExtractor.ExtractText(value, evaluator).Trim();
         return text.Length > 0 ? text : null;
     }
 

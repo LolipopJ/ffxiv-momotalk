@@ -20,7 +20,8 @@ internal sealed class ChatSender(
     IChatGui chat,
     SocialDirectory directory,
     ChatCapture capture,
-    IPluginLog log) : IDisposable
+    IPluginLog log,
+    ISeStringEvaluator? evaluator = null) : IDisposable
 {
     internal const int MaxCommandBytes = 500;
     private const uint ErrorMessageLogKind = 60;
@@ -240,7 +241,7 @@ internal sealed class ChatSender(
         if (message.LogKind is XivChatType.ErrorMessage or XivChatType.SystemError)
         {
             var reason = current.Conversation.IsGroup
-                ? ExtractErrorReason(message.OriginalMessage.ExtractText(), current.Conversation.Kind)
+                ? ExtractErrorReason(ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator), current.Conversation.Kind)
                 : FallbackTellRejection;
             Reject(current, reason);
         }

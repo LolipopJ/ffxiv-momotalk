@@ -15,15 +15,11 @@ internal sealed unsafe partial class SocialDirectory
         XivChatType chatType,
         ConversationKind kind,
         TellPeer? peer,
-        bool isLocalPlayer,
         out bool outgoing)
     {
-        outgoing = isLocalPlayer;
+        outgoing = false;
         if (snapshot.Session is not { } session)
             return null;
-
-        if (isLocalPlayer)
-            return session.Player;
 
         if (peer is not { } parsed)
             return null;

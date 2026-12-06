@@ -34,11 +34,11 @@ try
     var conversation = TypeOf("ConversationDescriptor").GetMethod("FromFriend")!.Invoke(null, [peer])!;
     var key = Get(conversation, "Key");
     var target = New("SendTarget", key, "/tell Example Name@World A", peer);
-    var capture = New("ChatCapture", null, null, null, store, null, null, null);
+    var capture = New("ChatCapture", null, null, null, store, null, null, null, null);
     var social = New("SocialDirectory", null, null, null, null, null, null, null, null, null);
     var snapshot = TypeOf("SocialSnapshot").GetMethod("Empty")!.Invoke(null, [session]);
     SetField(social, "current", snapshot);
-    var sender = New("ChatSender", null, null, social, capture, null);
+    var sender = New("ChatSender", null, null, social, capture, null, null);
     var pending = (IList)sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
     var pendingType = sender.GetType().GetNestedType("PendingMessage", BindingFlags.NonPublic)!;
 

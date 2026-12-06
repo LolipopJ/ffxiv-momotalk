@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
@@ -14,7 +15,8 @@ internal sealed partial class ChatCapture(
     MessageStore messages,
     CacheStore cache,
     IPluginLog log,
-    Configuration? config = null) : IDisposable
+    Configuration? config = null,
+    ISeStringEvaluator? evaluator = null) : IDisposable
 {
     private const int PendingLimit = 128;
     private static readonly PlayerIdentity SystemSender = new(0, string.Empty, 0, string.Empty);
@@ -42,6 +44,7 @@ internal sealed partial class ChatCapture(
 
     public void Attach()
     {
+        chat.ChatMessage += OnChatMessageCaptureOriginals;
         chat.ChatMessageUnhandled += OnChatMessage;
         chat.LogMessage += OnLogMessage;
     }
@@ -49,6 +52,7 @@ internal sealed partial class ChatCapture(
     public void Dispose()
     {
         disposed = true;
+        chat.ChatMessage -= OnChatMessageCaptureOriginals;
         chat.ChatMessageUnhandled -= OnChatMessage;
         chat.LogMessage -= OnLogMessage;
         waitingTells.Clear();
@@ -107,7 +111,7 @@ internal sealed partial class ChatCapture(
 
         if (config.CompiledSenderFilterRegex is { } senderRegex)
         {
-            var visibleSender = StripPrivateUse(sender.TextValue.Replace(SeIconChar.CrossWorld.ToIconString(), "@")).Trim();
+            var visibleSender = FormatVisibleSender(sender);
             if (IsRegexMatch(senderRegex, visibleSender)
                 || (peer is { } resolvedPeer
                     && !StringComparer.Ordinal.Equals(resolvedPeer.Name, visibleSender)
@@ -168,8 +172,7 @@ internal sealed partial class ChatCapture(
 
     private static bool TryReadVisiblePeer(SeString sender, out string name, out string? world)
     {
-        var raw = sender.TextValue.Replace(SeIconChar.CrossWorld.ToIconString(), "@");
-        var text = StripPrivateUse(raw).Trim();
+        var text = FormatVisibleSender(sender);
         if (text.Length == 0)
         {
             name = string.Empty;
@@ -191,6 +194,42 @@ internal sealed partial class ChatCapture(
         }
 
         return name.Length > 0;
+    }
+
+    private static string FormatVisibleSender(SeString sender)
+    {
+        var builder = new StringBuilder();
+        foreach (var payload in sender.Payloads)
+        {
+            switch (payload)
+            {
+                case IconPayload { Icon: BitmapFontIcon.CrossWorld }:
+                    builder.Append('@');
+                    break;
+                case ITextProvider textProvider:
+                    builder.Append(textProvider.Text.Replace(SeIconChar.CrossWorld.ToIconString(), "@"));
+                    break;
+            }
+        }
+
+        return StripPrivateUse(builder.ToString()).Trim();
+    }
+
+    internal static bool BodyContainsPlayerName(string body, string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(body) || string.IsNullOrWhiteSpace(fullName))
+            return false;
+
+        var trimmed = fullName.Trim();
+        if (body.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (!SocialSnapshot.TrySplitTwoPartName(trimmed, out var first, out var last))
+            return false;
+
+        return body.Contains($"{first} {last[0]}.", StringComparison.OrdinalIgnoreCase)
+            || body.Contains($"{first[0]}. {last}", StringComparison.OrdinalIgnoreCase)
+            || body.Contains($"{first[0]}. {last[0]}.", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string StripPrivateUse(string value)
@@ -257,22 +296,35 @@ internal sealed partial class ChatCapture(
         }
     }
 
+    private static void OnChatMessageCaptureOriginals(IHandleableChatMessage message)
+    {
+        if (message.LogKind == XivChatType.StandardEmote
+            || IsSystemLogChatType(message.LogKind)
+            || TryMapChatType(message.LogKind, out _, out _))
+        {
+            _ = message.OriginalSender;
+            _ = message.OriginalMessage;
+        }
+    }
+
     private void OnChatMessage(IChatMessage message)
     {
-        if (TryClassifyTargetedEmote(message.LogKind, message.SourceKind, message.TargetKind, out var emoteOutgoing))
+        if (message.LogKind == XivChatType.StandardEmote)
         {
-            var emoteBody = message.OriginalMessage.ExtractText();
+            var emoteBody = ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator).Trim();
             if (string.IsNullOrWhiteSpace(emoteBody))
                 return;
 
-            var emotePeer = TryResolveEmotePeer(
+            if (!TryResolveObservedEmote(
                 message.OriginalSender,
                 message.OriginalMessage,
                 emoteBody,
-                emoteOutgoing,
-                directory.Current.Session?.Player);
-            if (emotePeer is null)
+                directory.Current.Session?.Player,
+                out var emotePeer,
+                out var emoteOutgoing))
+            {
                 return;
+            }
 
             var senderSe = message.OriginalSender.IsEmpty
                 ? SeString.Empty
@@ -285,7 +337,6 @@ internal sealed partial class ChatCapture(
                 ConversationKind.Tell,
                 0,
                 emotePeer,
-                IsLocalPlayer: emoteOutgoing,
                 TellOutgoing: emoteOutgoing,
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 emoteBody,
@@ -300,22 +351,14 @@ internal sealed partial class ChatCapture(
         if (!TryMapChatType(message.LogKind, out var kind, out var slot))
             return;
 
-        var body = message.OriginalMessage.ExtractText();
-        if (string.IsNullOrEmpty(body))
+        var body = ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator);
+        if (string.IsNullOrWhiteSpace(body))
             return;
 
         var senderSeString = SeString.Parse(message.OriginalSender.Data.Span);
         var peer = ReadPeer(senderSeString);
-        var isLocalPlayer = message.SourceKind == XivChatRelationKind.LocalPlayer;
-        if (kind == ConversationKind.Tell)
-        {
-            if (peer is null)
-                return;
-        }
-        else if (!isLocalPlayer && peer is null)
-        {
+        if (peer is null)
             return;
-        }
 
         if (ShouldFilterMessage(config, senderSeString, peer, body))
             return;
@@ -325,7 +368,6 @@ internal sealed partial class ChatCapture(
             kind,
             slot,
             peer,
-            isLocalPlayer,
             message.LogKind == XivChatType.TellOutgoing,
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             body));
@@ -386,7 +428,7 @@ internal sealed partial class ChatCapture(
             return;
         }
 
-        if (directory.ResolveGroupSender(snapshot, incoming.ChatType, incoming.Kind, incoming.Peer, incoming.IsLocalPlayer, out var outgoing)
+        if (directory.ResolveGroupSender(snapshot, incoming.ChatType, incoming.Kind, incoming.Peer, out var outgoing)
             is not { } sender)
         {
             return;
@@ -493,7 +535,6 @@ internal sealed partial class ChatCapture(
         ConversationKind Kind,
         int Slot,
         TellPeer? Peer,
-        bool IsLocalPlayer,
         bool TellOutgoing,
         long SentAt,
         string Body,

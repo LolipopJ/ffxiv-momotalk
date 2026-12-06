@@ -4,7 +4,9 @@
 
 using System.Collections;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.Loader;
+using System.Text;
 
 var pluginPath = Path.GetFullPath("src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll");
 var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
@@ -193,7 +195,155 @@ Check(cacheTryGet.Invoke(cache, [1UL, 1005L, "Body 1005\nMerged"]) is null,
 Check(cacheTryGet.Invoke(cache, [2UL, 1005L, "Body 1005"]) is null,
     "Cache entries must be isolated by character ContentId.");
 
-Console.WriteLine("Chat sender filtering, translation config, window selection, parser, and 1000-entry cache passed.");
+// 6. ChatTextExtractor fixed-macro / icon / newline & cross-world ReadPeer
+var lumina = Assembly.LoadFrom(Path.Combine(dalamudPath, "Lumina.dll"));
+var readOnlySeStringType = lumina.GetType("Lumina.Text.ReadOnly.ReadOnlySeString", throwOnError: true)!;
+var readOnlySeStringSpanType = lumina.GetType("Lumina.Text.ReadOnly.ReadOnlySeStringSpan", throwOnError: true)!;
+var extractorType = plugin.GetType("FFXIVMomoTalk.Chat.ChatTextExtractor", throwOnError: true)!;
+var fixedEvalDelegateType = plugin.GetType("FFXIVMomoTalk.Chat.FixedMacroEvaluator", throwOnError: true)!;
+var extractSpanMethod = extractorType.GetMethod(
+    "ExtractText",
+    BindingFlags.Static | BindingFlags.NonPublic,
+    null,
+    [readOnlySeStringSpanType, fixedEvalDelegateType],
+    null)!;
+
+var byteSpanCtor = typeof(ReadOnlySpan<byte>).GetConstructor([typeof(byte[])])!;
+var roSpanCtor = readOnlySeStringSpanType.GetConstructor([typeof(ReadOnlySpan<byte>)])!;
+var roSpanDataField = readOnlySeStringSpanType.GetField("Data", BindingFlags.Instance | BindingFlags.Public)!;
+var roSpanToArray = typeof(ReadOnlySpan<byte>).GetMethod("ToArray", BindingFlags.Instance | BindingFlags.Public)!;
+var roSeStringCtor = readOnlySeStringType.GetConstructor([typeof(byte[])])!;
+
+var adapterMethod = new DynamicMethod(
+    "FixedMacroEvalAdapter",
+    readOnlySeStringType,
+    [typeof(Func<byte[], byte[]>), readOnlySeStringSpanType],
+    typeof(object).Module,
+    skipVisibility: true);
+var ilAdapter = adapterMethod.GetILGenerator();
+ilAdapter.Emit(OpCodes.Ldarg_0);
+ilAdapter.Emit(OpCodes.Ldarga_S, (byte)1);
+ilAdapter.Emit(OpCodes.Ldfld, roSpanDataField);
+var spanLocal = ilAdapter.DeclareLocal(typeof(ReadOnlySpan<byte>));
+ilAdapter.Emit(OpCodes.Stloc, spanLocal);
+ilAdapter.Emit(OpCodes.Ldloca_S, spanLocal);
+ilAdapter.Emit(OpCodes.Call, roSpanToArray);
+ilAdapter.Emit(OpCodes.Callvirt, typeof(Func<byte[], byte[]>).GetMethod("Invoke")!);
+ilAdapter.Emit(OpCodes.Newobj, roSeStringCtor);
+ilAdapter.Emit(OpCodes.Ret);
+
+var callerMethod = new DynamicMethod(
+    "CallExtractText",
+    typeof(string),
+    [typeof(byte[]), typeof(object)],
+    typeof(object).Module,
+    skipVisibility: true);
+var ilCaller = callerMethod.GetILGenerator();
+ilCaller.Emit(OpCodes.Ldarg_0);
+ilCaller.Emit(OpCodes.Newobj, byteSpanCtor);
+ilCaller.Emit(OpCodes.Newobj, roSpanCtor);
+ilCaller.Emit(OpCodes.Ldarg_1);
+ilCaller.Emit(OpCodes.Castclass, fixedEvalDelegateType);
+ilCaller.Emit(OpCodes.Call, extractSpanMethod);
+ilCaller.Emit(OpCodes.Ret);
+
+var extractText = callerMethod.CreateDelegate<Func<byte[], object?, string>>();
+object? MakeEvaluator(Func<byte[], byte[]>? stub) =>
+    stub is null ? null : adapterMethod.CreateDelegate(fixedEvalDelegateType, stub);
+
+var iconPayloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payloads.IconPayload", throwOnError: true)!;
+var newLinePayloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payloads.NewLinePayload", throwOnError: true)!;
+var bitmapFontIconType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.BitmapFontIcon", throwOnError: true)!;
+var encodeMethod = seStringType.GetMethod("Encode", BindingFlags.Instance | BindingFlags.Public)!;
+var autoTranslateBegin = Enum.Parse(bitmapFontIconType, "AutoTranslateBegin");
+var autoTranslateEnd = Enum.Parse(bitmapFontIconType, "AutoTranslateEnd");
+var crossWorldIcon = Enum.Parse(bitmapFontIconType, "CrossWorld");
+
+byte[] EncodeSeString(params object[] payloads) => (byte[])encodeMethod.Invoke(MakeSeString(payloads), null)!;
+byte[] ConcatBytes(params byte[][] parts) => [.. parts.SelectMany(p => p)];
+
+byte[] autoTranslateHello = [0x02, 0x2E, 0x03, 0x03, 0x02, 0x03];
+byte[] autoTranslateThanks = [0x02, 0x2E, 0x03, 0x03, 0x03, 0x03];
+byte[] group100Macro = [0x02, 0x2E, 0x04, 0x65, 0x06, 0x01, 0x03];
+byte[] group200Macro = [0x02, 0x2E, 0x04, 0xC9, 0x06, 0x01, 0x03];
+
+var phraseEvaluator = MakeEvaluator(payload =>
+{
+    if (payload.SequenceEqual(autoTranslateHello))
+        return Encoding.UTF8.GetBytes("Hello!");
+    if (payload.SequenceEqual(autoTranslateThanks))
+        return Encoding.UTF8.GetBytes("Thank you!");
+    if (payload.SequenceEqual(group100Macro) || payload.SequenceEqual(group200Macro))
+        return Encoding.UTF8.GetBytes("<se.1>");
+    return [];
+});
+
+Check(extractText(autoTranslateHello, phraseEvaluator) == "\uE040Hello!\uE041",
+    "Pure auto-translate payload should be bracketed with \\uE040 and \\uE041.");
+
+var mixedAutoTranslate = ConcatBytes(
+    EncodeSeString(Activator.CreateInstance(textPayloadType, ["Hey "])!),
+    autoTranslateHello,
+    EncodeSeString(Activator.CreateInstance(textPayloadType, [" friend"])!));
+Check(extractText(mixedAutoTranslate, phraseEvaluator) == "Hey \uE040Hello!\uE041 friend",
+    "Mixed text and auto-translate payload should preserve surrounding text.");
+
+var spacedAutoTranslate = ConcatBytes(
+    autoTranslateHello,
+    EncodeSeString(Activator.CreateInstance(textPayloadType, [" "])!),
+    autoTranslateThanks);
+Check(extractText(spacedAutoTranslate, phraseEvaluator) == "\uE040Hello!\uE041 \uE040Thank you!\uE041",
+    "Two auto-translate phrases separated by a space should preserve both phrases and the space.");
+
+var bracketedEvalOutput = EncodeSeString(
+    Activator.CreateInstance(iconPayloadType, [autoTranslateBegin])!,
+    Activator.CreateInstance(textPayloadType, ["Hello!"])!,
+    Activator.CreateInstance(iconPayloadType, [autoTranslateEnd])!);
+var sheetEvaluator = MakeEvaluator(_ => bracketedEvalOutput);
+Check(extractText(autoTranslateHello, sheetEvaluator) == "\uE040Hello!\uE041",
+    "Evaluator output already containing Icon(54)/Icon(55) must not double-wrap auto-translate brackets.");
+
+Check(extractText(group100Macro, phraseEvaluator) == "<se.1>"
+    && extractText(group200Macro, phraseEvaluator) == "<se.1>",
+    "Group 100/200 fixed macros should emit directly without auto-translate brackets.");
+
+var crossWorldBytes = EncodeSeString(
+    Activator.CreateInstance(textPayloadType, ["Example Name"])!,
+    Activator.CreateInstance(iconPayloadType, [crossWorldIcon])!,
+    Activator.CreateInstance(textPayloadType, ["Tonberry"])!);
+Check(extractText(crossWorldBytes, null) == "Example Name\uE05DTonberry",
+    "MacroCode.Icon CrossWorld should emit \\uE05D between player name and world.");
+
+var newLineBytes = EncodeSeString(
+    Activator.CreateInstance(textPayloadType, ["Line 1"])!,
+    Activator.CreateInstance(newLinePayloadType)!,
+    Activator.CreateInstance(textPayloadType, ["Line 2"])!);
+Check(extractText(newLineBytes, null) == "Line 1\nLine 2",
+    "MacroCode.NewLine should emit \\n rather than \\r\\n.");
+
+var throwingEvaluator = MakeEvaluator(_ => throw new InvalidOperationException("Stub failure"));
+Check(extractText(mixedAutoTranslate, null) == "Hey  friend"
+    && extractText(mixedAutoTranslate, throwingEvaluator) == "Hey  friend",
+    "Null or throwing FixedMacroEvaluator should safely fall back without crashing.");
+
+var crossWorldSender = MakeSeString(
+    Activator.CreateInstance(textPayloadType, ["Bot Name"])!,
+    Activator.CreateInstance(iconPayloadType, [crossWorldIcon])!,
+    Activator.CreateInstance(textPayloadType, ["Tonberry"])!);
+var crossWorldPeer = readPeer.Invoke(null, [crossWorldSender]);
+Check(crossWorldPeer is not null
+    && (string)GetProp(crossWorldPeer, "Name")! == "Bot Name"
+    && (string?)GetProp(crossWorldPeer, "World") == "Tonberry"
+    && (uint)GetProp(crossWorldPeer, "WorldId")! == 0U
+    && !(bool)GetProp(crossWorldPeer, "HasPlayerPayload")!,
+    "ReadPeer should split Name and World across IconPayload(CrossWorld).");
+
+filterConfig.SenderFilterRegex = @"^Bot Name@Tonberry$";
+filterConfig.MessageFilterRegex = string.Empty;
+Check((bool)shouldFilter.Invoke(null, [filterConfig, crossWorldSender, crossWorldPeer, "Hi"])!,
+    "ShouldFilterMessage should match SenderFilterRegex against Name@World formatted from IconPayload(CrossWorld).");
+
+Console.WriteLine("Chat sender filtering, translation config, window selection, parser, 1000-entry cache, and text extraction passed.");
 
 static object? GetProp(object instance, string name) => instance.GetType().GetProperty(name)!.GetValue(instance);
 

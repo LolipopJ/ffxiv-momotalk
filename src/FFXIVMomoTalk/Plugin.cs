@@ -51,6 +51,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService]
     internal static IPluginLog Log { get; private set; } = null!;
 
+    [PluginService]
+    internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
+
     private readonly WindowSystem windows = new("FFXIVMomoTalk");
     private readonly CommandInfo commandInfo;
     private IFontHandle? uiFont;
@@ -83,8 +86,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
         cache = new CacheStore(charactersRoot);
         friendProfiles = new FriendProfileStore(charactersRoot);
         directory = new SocialDirectory(ClientState, PlayerState, Condition, Data, Interop, cache, statics, messages, Log);
-        capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config);
-        sender = new ChatSender(Framework, Chat, directory, capture, Log);
+        capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
+        sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
         mainWindow = new MomoTalkWindow(directory, messages, notes, statics, cache, friendProfiles, capture, sender, avatars, aiReply, config, SaveConfig, Textures, Log);

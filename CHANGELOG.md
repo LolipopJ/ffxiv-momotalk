@@ -4,6 +4,13 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Capture incoming and outgoing targeted friend standard emotes across full and abbreviated in-game name display formats without misattributing or consuming entries from unrelated player emotes.
+- Evaluate auto-translate and fixed-macro phrases in chat messages, system logs, and error messages so phrases render cleanly without missing text or duplicate brackets.
+- Preserve cross-world separator icons when extracting message text and match completed friend trade system logs even when the partner name is omitted from the localized message body.
+- Read original chat sender and message payloads before other plugins can modify them during `ChatMessage` handling.
+
 ## [v1.4.0.0] - 2026-11-27
 
 ### Added

@@ -251,44 +251,8 @@ void VerifyEmoteCaptureAndResolution()
     var lumina = Assembly.LoadFrom(Path.Combine(dalamudPath, "Lumina.dll"));
     var chatCapture = TypeOf("ChatCapture");
     var chatTypeEnum = dalamud.GetType("Dalamud.Game.Text.XivChatType", throwOnError: true)!;
-    var relKindEnum = dalamud.GetType("Dalamud.Game.Text.XivChatRelationKind", throwOnError: true)!;
-
     var standardEmote = Enum.Parse(chatTypeEnum, "StandardEmote");
-    var customEmote = Enum.Parse(chatTypeEnum, "CustomEmote");
-    var localRel = Enum.Parse(relKindEnum, "LocalPlayer");
-    var otherRel = Enum.Parse(relKindEnum, "OtherPlayer");
-    var partyRel = Enum.Parse(relKindEnum, "PartyMember");
-    var allianceRel = Enum.Parse(relKindEnum, "AllianceMember");
-    var npcRel = Enum.Parse(relKindEnum, "FriendlyNpc");
-    var petRel = Enum.Parse(relKindEnum, "PetOrCompanion");
-    var noneRel = Enum.Parse(relKindEnum, "None");
-
-    var tryClassify = chatCapture.GetMethod("TryClassifyTargetedEmote", BindingFlags.Static | BindingFlags.NonPublic)!;
-
-    bool Classify(object chatType, object src, object dst, out bool outgoing)
-    {
-        var args = new object?[] { chatType, src, dst, false };
-        var matched = (bool)tryClassify.Invoke(null, args)!;
-        outgoing = (bool)args[3]!;
-        return matched;
-    }
-
-    Check(Classify(standardEmote, otherRel, localRel, out var dir1) && !dir1, "OtherPlayer -> LocalPlayer StandardEmote must match incoming.");
-    Check(Classify(standardEmote, partyRel, localRel, out var dir2) && !dir2, "PartyMember -> LocalPlayer StandardEmote must match incoming.");
-    Check(Classify(standardEmote, allianceRel, localRel, out var dir3) && !dir3, "AllianceMember -> LocalPlayer StandardEmote must match incoming.");
-    Check(Classify(standardEmote, localRel, otherRel, out var dir4) && dir4, "LocalPlayer -> OtherPlayer StandardEmote must match outgoing.");
-    Check(Classify(standardEmote, localRel, partyRel, out var dir5) && dir5, "LocalPlayer -> PartyMember StandardEmote must match outgoing.");
-    Check(Classify(standardEmote, localRel, allianceRel, out var dir6) && dir6, "LocalPlayer -> AllianceMember StandardEmote must match outgoing.");
-    Check(!Classify(customEmote, otherRel, localRel, out _), "Incoming CustomEmote must be ignored.");
-    Check(!Classify(customEmote, localRel, otherRel, out _), "Outgoing CustomEmote must be ignored.");
-    Check(!Classify(standardEmote, localRel, localRel, out _), "Self-emote must be ignored.");
-    Check(!Classify(standardEmote, otherRel, otherRel, out _), "Emote between other players must be ignored.");
-    Check(!Classify(standardEmote, otherRel, noneRel, out _), "Untargeted other-player emote must be ignored.");
-    Check(!Classify(standardEmote, localRel, noneRel, out _), "Untargeted local-player emote must be ignored.");
-    Check(!Classify(standardEmote, npcRel, localRel, out _), "NPC -> LocalPlayer emote must be ignored.");
-    Check(!Classify(standardEmote, localRel, npcRel, out _), "LocalPlayer -> NPC emote must be ignored.");
-    Check(!Classify(standardEmote, petRel, localRel, out _), "Pet -> LocalPlayer emote must be ignored.");
-    Check(!Classify(standardEmote, noneRel, localRel, out _), "Synthetic None -> LocalPlayer emote must be ignored.");
+    var systemMessage = Enum.Parse(chatTypeEnum, "SystemMessage");
 
     var seStringType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.SeString", throwOnError: true)!;
     var payloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payload", throwOnError: true)!;
@@ -309,44 +273,15 @@ void VerifyEmoteCaptureAndResolution()
 
     var localPlayer = New("PlayerIdentity", 1UL, "Local Player", 72U, "Tonberry");
     var emptySe = MakeReadOnlySeString();
-    var readEmotePeer = chatCapture.GetMethod("ReadEmotePeer", BindingFlags.Static | BindingFlags.NonPublic)!;
 
-    var sameWorldEmote = MakeReadOnlySeString(
-        Activator.CreateInstance(playerPayloadType, ["Akatsuki Bridge", 72U])!,
-        Activator.CreateInstance(textPayloadType, [" pats you gently on the head."])!);
-    var peer1 = readEmotePeer.Invoke(null, [emptySe, sameWorldEmote, localPlayer]);
-    Check(peer1 is not null && (string)Get(peer1, "Name")! == "Akatsuki Bridge" && (uint)Get(peer1, "WorldId")! == 72U,
-        "Same-world standard emote PlayerPayload in message should resolve.");
-
-    var crossWorldWithLocalPayload = MakeReadOnlySeString(
-        Activator.CreateInstance(playerPayloadType, ["Local Player", 72U])!,
-        Activator.CreateInstance(textPayloadType, ["は"])!,
-        Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["になでられた。"])!);
-    var peer2 = readEmotePeer.Invoke(null, [emptySe, crossWorldWithLocalPayload, localPlayer]);
-    Check(peer2 is not null && (string)Get(peer2, "Name")! == "Friend Cross" && (uint)Get(peer2, "WorldId")! == 63U,
-        "LocalPlayer payload should be excluded when resolving cross-world or multi-payload emote messages.");
-
-    var outgoingToFriend = MakeReadOnlySeString(
-        Activator.CreateInstance(textPayloadType, ["You pat "])!,
-        Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["."])!);
-    var peer3 = readEmotePeer.Invoke(null, [emptySe, outgoingToFriend, localPlayer]);
-    Check(peer3 is not null && (string)Get(peer3, "Name")! == "Friend Cross" && (uint)Get(peer3, "WorldId")! == 63U,
-        "Outgoing local-player standard emote targeting a friend should resolve the target peer.");
-
-    var fakePayloadEmote = MakeReadOnlySeString(
-        Activator.CreateInstance(playerPayloadType, ["[CT] Bot", 72U])!,
-        Activator.CreateInstance(textPayloadType, [" waves at you."])!);
-    Check(readEmotePeer.Invoke(null, [emptySe, fakePayloadEmote, localPlayer]) is null,
-        "Invalid global player names in emote payloads should be ignored.");
-
-    var capture = New("ChatCapture", null, null, null, null, null, null, null);
+    var capture = New("ChatCapture", null, null, null, null, null, null, null, null);
     var observedType = chatCapture.GetNestedType("ObservedLogEntry", BindingFlags.NonPublic)!;
     var observedPlayerType = chatCapture.GetNestedType("ObservedPlayer", BindingFlags.NonPublic)!;
     var categoryEnum = chatCapture.GetNestedType("SystemLogCategory", BindingFlags.NonPublic)!;
     var specType = chatCapture.GetNestedType("SystemLogSpec", BindingFlags.NonPublic)!;
     var observedList = (IList)chatCapture.GetField("recentObservedLogs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(capture)!;
+    var tryResolve = chatCapture.GetMethod("TryResolveObservedEmote", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    var matchesSystemBody = chatCapture.GetMethod("MatchesRenderedSystemBody", BindingFlags.Static | BindingFlags.NonPublic)!;
 
     object MakeObservedEmote(string srcName, ushort srcWorld, string dstName, ushort dstWorld) =>
         Activator.CreateInstance(observedType, [
@@ -362,21 +297,159 @@ void VerifyEmoteCaptureAndResolution()
             System.Diagnostics.Stopwatch.GetTimestamp(),
         ])!;
 
-    observedList.Add(MakeObservedEmote("Friend Fallback", 72, "Local Player", 72));
-    var tryResolve = chatCapture.GetMethod("TryResolveEmotePeer", BindingFlags.Instance | BindingFlags.NonPublic)!;
-    var plainIncoming = MakeReadOnlySeString(Activator.CreateInstance(textPayloadType, ["Friend Fallback waves at you."])!);
-    var fallbackIn = tryResolve.Invoke(capture, [emptySe, plainIncoming, "Friend Fallback waves at you.", false, localPlayer]);
-    Check(fallbackIn is not null && (string)Get(fallbackIn, "Name")! == "Friend Fallback" && (uint)Get(fallbackIn, "WorldId")! == 72U,
-        "TryResolveEmotePeer should fall back to observed LogMessage source when no PlayerPayload is present on incoming emotes.");
+    bool ResolveEmote(object senderSe, object messageSe, string body, out object peer, out bool outgoing)
+    {
+        var args = new object?[] { senderSe, messageSe, body, localPlayer, null, false };
+        var ok = (bool)tryResolve.Invoke(capture, args)!;
+        peer = args[4]!;
+        outgoing = (bool)args[5]!;
+        return ok;
+    }
 
+    // Incoming StandardEmote resolved from ObservedLogEntry with PlayerPayload link.
+    observedList.Add(MakeObservedEmote("Akatsuki Bridge", 72, "Local Player", 72));
+    var sameWorldEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Akatsuki Bridge", 72U])!,
+        Activator.CreateInstance(textPayloadType, [" pats you gently on the head."])!);
+    Check(ResolveEmote(emptySe, sameWorldEmote, "Akatsuki Bridge pats you gently on the head.", out var peer1, out var out1)
+        && !out1
+        && (string)Get(peer1, "Name")! == "Akatsuki Bridge"
+        && (uint)Get(peer1, "WorldId")! == 72U
+        && observedList.Count == 0,
+        "Incoming StandardEmote with PlayerPayload link should resolve outgoing=false and friend peer.");
+
+    // Cross-world/multi-payload incoming emote excluding LocalPlayer link.
+    observedList.Add(MakeObservedEmote("Friend Cross", 63, "Local Player", 72));
+    var crossWorldWithLocalPayload = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Local Player", 72U])!,
+        Activator.CreateInstance(textPayloadType, ["は"])!,
+        Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
+        Activator.CreateInstance(textPayloadType, ["になでられた。"])!);
+    Check(ResolveEmote(emptySe, crossWorldWithLocalPayload, "Local PlayerはFriend Crossになでられた。", out var peer2, out var out2)
+        && !out2
+        && (string)Get(peer2, "Name")! == "Friend Cross"
+        && (uint)Get(peer2, "WorldId")! == 63U,
+        "LocalPlayer payload should be excluded when resolving multi-payload StandardEmote messages.");
+
+    // Outgoing StandardEmote resolved from ObservedLogEntry (LocalPlayer -> Friend) with PlayerPayload link.
+    observedList.Add(MakeObservedEmote("Local Player", 72, "Friend Cross", 63));
+    var outgoingToFriend = MakeReadOnlySeString(
+        Activator.CreateInstance(textPayloadType, ["You pat "])!,
+        Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
+        Activator.CreateInstance(textPayloadType, ["."])!);
+    Check(ResolveEmote(emptySe, outgoingToFriend, "You pat Friend Cross.", out var peer3, out var out3)
+        && out3
+        && (string)Get(peer3, "Name")! == "Friend Cross"
+        && (uint)Get(peer3, "WorldId")! == 63U,
+        "Outgoing StandardEmote with PlayerPayload link should resolve outgoing=true and target friend peer.");
+
+    // HomeWorldId == 0 in ObservedLogEntry matching PlayerPayload with non-zero WorldId.
+    observedList.Add(MakeObservedEmote("Friend ZeroWorld", 0, "Local Player", 72));
+    var zeroWorldEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Friend ZeroWorld", 63U])!,
+        Activator.CreateInstance(textPayloadType, [" waves at you."])!);
+    Check(ResolveEmote(emptySe, zeroWorldEmote, "Friend ZeroWorld waves at you.", out var peer4, out var out4)
+        && !out4
+        && (string)Get(peer4, "Name")! == "Friend ZeroWorld"
+        && (uint)Get(peer4, "WorldId")! == 63U,
+        "ObservedLogEntry with HomeWorldId==0 should preserve non-zero WorldId from PlayerPayload.");
+
+    // Abbreviated names without PlayerPayload matching ObservedLogEntry via BodyContainsPlayerName.
+    foreach (var body in new[]
+    {
+        "Friend F. waves at you.",
+        "F. Fallback waves at you.",
+        "F. F. waves at you.",
+    })
+    {
+        observedList.Add(MakeObservedEmote("Friend Fallback", 72, "Local Player", 72));
+        var plainAbbr = MakeReadOnlySeString(Activator.CreateInstance(textPayloadType, [body])!);
+        Check(ResolveEmote(emptySe, plainAbbr, body, out var abbrPeer, out var abbrOut)
+            && !abbrOut
+            && (string)Get(abbrPeer, "Name")! == "Friend Fallback"
+            && (uint)Get(abbrPeer, "WorldId")! == 72U,
+            $"Abbreviated emote body '{body}' without PlayerPayload should match ObservedLogEntry.");
+    }
+
+    // Self-emote (LocalPlayer -> LocalPlayer) must return false.
+    observedList.Clear();
+    observedList.Add(MakeObservedEmote("Local Player", 72, "Local Player", 72));
+    var selfEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Local Player", 72U])!,
+        Activator.CreateInstance(textPayloadType, [" cheers."])!);
+    Check(!ResolveEmote(emptySe, selfEmote, "Local Player cheers.", out _, out _),
+        "Self-emote (LocalPlayer -> LocalPlayer) must be ignored.");
+
+    // Stranger-to-stranger emote (Other -> Other) must return false.
+    observedList.Clear();
+    observedList.Add(MakeObservedEmote("Stranger One", 72, "Stranger Two", 63));
+    var strangerEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Stranger One", 72U])!,
+        Activator.CreateInstance(textPayloadType, [" pats "])!,
+        Activator.CreateInstance(playerPayloadType, ["Stranger Two", 63U])!,
+        Activator.CreateInstance(textPayloadType, ["."])!);
+    Check(!ResolveEmote(emptySe, strangerEmote, "Stranger One pats Stranger Two.", out _, out _),
+        "Stranger-to-stranger emote (Other -> Other) must be ignored.");
+
+    // Unrelated player-link emote (Stranger -> NPC) must return false AND not consume queued LocalPlayer -> Friend entry.
+    observedList.Clear();
     observedList.Add(MakeObservedEmote("Local Player", 72, "Friend Target", 63));
-    var plainOutgoing = MakeReadOnlySeString(Activator.CreateInstance(textPayloadType, ["You wave at Friend Target."])!);
-    var fallbackOut = tryResolve.Invoke(capture, [emptySe, plainOutgoing, "You wave at Friend Target.", true, localPlayer]);
-    Check(fallbackOut is not null && (string)Get(fallbackOut, "Name")! == "Friend Target" && (uint)Get(fallbackOut, "WorldId")! == 63U,
-        "TryResolveEmotePeer should fall back to observed LogMessage target when no PlayerPayload is present on outgoing emotes.");
+    var unrelatedNpcEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(playerPayloadType, ["Stranger One", 72U])!,
+        Activator.CreateInstance(textPayloadType, [" pokes an NPC."])!);
+    Check(!ResolveEmote(emptySe, unrelatedNpcEmote, "Stranger One pokes an NPC.", out _, out _)
+        && observedList.Count == 1,
+        "Unrelated player-link emote must return false without consuming queued LocalPlayer -> Friend entry.");
+
+    var queuedFriendEmote = MakeReadOnlySeString(
+        Activator.CreateInstance(textPayloadType, ["You wave at "])!,
+        Activator.CreateInstance(playerPayloadType, ["Friend Target", 63U])!,
+        Activator.CreateInstance(textPayloadType, ["."])!);
+    Check(ResolveEmote(emptySe, queuedFriendEmote, "You wave at Friend Target.", out var preservedPeer, out var preservedOut)
+        && preservedOut
+        && (string)Get(preservedPeer, "Name")! == "Friend Target"
+        && (uint)Get(preservedPeer, "WorldId")! == 63U
+        && observedList.Count == 0,
+        "Queued LocalPlayer -> Friend entry should still resolve after ignoring an unrelated emote.");
+
+    // MatchesRenderedSystemBody: FriendTradeComplete (LM 38) exact body match and rejection.
+    var tradeEntry = Activator.CreateInstance(observedType, [
+        Enum.Parse(categoryEnum, "FriendTradeComplete"),
+        systemMessage,
+        38U,
+        Activator.CreateInstance(observedPlayerType, ["Trade Partner", (ushort)72]),
+        null,
+        null,
+        "Trade complete.",
+        true,
+        Activator.CreateInstance(specType),
+        System.Diagnostics.Stopwatch.GetTimestamp(),
+    ])!;
+    Check((bool)matchesSystemBody.Invoke(null, [tradeEntry, "Trade complete."])!,
+        "FriendTradeComplete MatchesRenderedSystemBody should match exact localized body without partner name.");
+    Check(!(bool)matchesSystemBody.Invoke(null, [tradeEntry, "Something else."])!,
+        "FriendTradeComplete MatchesRenderedSystemBody should reject unrelated SystemMessage bodies.");
+
+    // MatchesRenderedSystemBody: abbreviated player names.
+    var duelEntry = Activator.CreateInstance(observedType, [
+        Enum.Parse(categoryEnum, "FriendDuelResult"),
+        systemMessage,
+        7409U,
+        Activator.CreateInstance(observedPlayerType, ["Friend Fighter", (ushort)72]),
+        Activator.CreateInstance(observedPlayerType, ["Local Player", (ushort)72]),
+        null,
+        null,
+        false,
+        Activator.CreateInstance(specType),
+        System.Diagnostics.Stopwatch.GetTimestamp(),
+    ])!;
+    Check((bool)matchesSystemBody.Invoke(null, [duelEntry, "Friend F. won the duel against Local Player!"])!,
+        "MatchesRenderedSystemBody should match abbreviated player names.");
+    Check(!(bool)matchesSystemBody.Invoke(null, [duelEntry, "Someone else won."])!,
+        "MatchesRenderedSystemBody should reject unrelated bodies.");
 
     var social = New("SocialDirectory", null, null, null, null, null, null, null, null, null);
-    var sender = New("ChatSender", null, null, social, capture, null);
+    var sender = New("ChatSender", null, null, social, capture, null, null);
     var ownerIdentity = New("PlayerIdentity", 1UL, "Local Player", 72U, "Tonberry");
     var friendIdentity = New("PlayerIdentity", 2UL, "Friend Target", 63U, "Kujata");
     var session = New("PlayerSession", 1UL, ownerIdentity);
