@@ -47,9 +47,9 @@ internal sealed partial class MomoTalkWindow
             var subtitle = row.Latest is { } latest
                 ? FormatPreview(conversationDesc.Key, latest)
                 : Loc.Text("NoMessagesPreview");
-            Vector4? nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
+            var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
                 ? GetFriendNameColor(tellCid)
-                : null;
+                : GetGroupNameColor(conversationDesc.Key);
             DrawHiddenChatRow(display, subtitle, tag, isSelected, conversationDesc.Key.StorageId,
                 out var clicked, out var restoreClicked, out var rightClicked, scale, nameColor);
 
@@ -142,7 +142,8 @@ internal sealed partial class MomoTalkWindow
         if (conversationDesc.ToTellPeer() is { } peer)
             ChatVisuals.Avatar(draw, avatars, peer, avatarPos, avatarSize);
         else
-            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize);
+            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize,
+                GetGroupAvatarColor(conversationDesc.Key, conversationDesc.DisplayName));
 
         var restoreBg = restoreActive
             ? ChatVisuals.ModalButtonActive

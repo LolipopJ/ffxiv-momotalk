@@ -238,12 +238,16 @@ internal sealed partial class MomoTalkWindow
         else if (doubleClicked)
         {
             CommitActiveNote();
+            CommitPendingColor();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
         else if (clicked)
         {
             if (inspectedFriend?.ContentId != friend.ContentId)
+            {
                 CommitActiveNote();
+                CommitPendingColor();
+            }
 
             inspectedFriend = friend;
             narrowShowingDetail = true;
@@ -277,6 +281,7 @@ internal sealed partial class MomoTalkWindow
             var subtitle = string.IsNullOrEmpty(note) ? item.Subtitle : note;
             DrawListRow(display, subtitle, item.Tag, isSelected,
                 $"##group-{item.Conversation.Key.StorageId}", out var clicked, out var doubleClicked, out var rightClicked, scale,
+                nameColor: GetGroupNameColor(item.Conversation.Key),
                 tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                 leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                 rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null);
@@ -289,12 +294,16 @@ internal sealed partial class MomoTalkWindow
             else if (doubleClicked)
             {
                 CommitActiveNote();
+                CommitPendingColor();
                 OpenConversation(item.Conversation);
             }
             else if (clicked)
             {
                 if (inspectedGroup?.Key != item.Conversation.Key)
+                {
                     CommitActiveNote();
+                    CommitPendingColor();
+                }
 
                 inspectedGroup = item.Conversation;
                 narrowShowingDetail = true;
@@ -420,9 +429,9 @@ internal sealed partial class MomoTalkWindow
             var subtitle = row.Latest is { } latest
                 ? FormatPreview(conversationDesc.Key, latest)
                 : Loc.Text("NoMessagesPreview");
-            Vector4? nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
+            var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
                 ? GetFriendNameColor(tellCid)
-                : null;
+                : GetGroupNameColor(conversationDesc.Key);
             DrawListRow(display, subtitle, tag, isSelected, $"##chat-{conversationDesc.Key.StorageId}",
                 out var clicked, out _, out var rightClicked, scale, nameColor);
             if (rightClicked)
@@ -541,7 +550,8 @@ internal sealed partial class MomoTalkWindow
         if (conversationDesc.ToTellPeer() is { } peer)
             ChatVisuals.Avatar(draw, avatars, peer, avatarPos, avatarSize);
         else
-            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize);
+            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize,
+                GetGroupAvatarColor(conversationDesc.Key, conversationDesc.DisplayName));
 
         var tagFontSize = ImGui.GetFontSize() * 0.84f;
         var maxTagWidth = MathF.Min(96f * scale, width * 0.30f);

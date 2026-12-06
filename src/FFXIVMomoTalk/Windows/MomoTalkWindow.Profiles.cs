@@ -80,7 +80,7 @@ internal sealed partial class MomoTalkWindow
         if (ChatVisuals.DrawProfileChatButton(scrollDraw, "##profile-start-chat", actionCenter, actionRadius, scale))
         {
             CommitActiveNote();
-            CommitPendingFriendColor();
+            CommitPendingColor();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
 
@@ -146,13 +146,12 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var avatarSize = staticInfo is not null
-            ? Math.Clamp(MathF.Min(contentSize.X * 0.30f, contentSize.Y * 0.24f), 60f * scale, 92f * scale)
-            : Math.Clamp(MathF.Min(contentSize.X * 0.42f, contentSize.Y * 0.36f), 64f * scale, 112f * scale);
+        var displayName = LocalizeChannelName(snapshot, group).DisplayName;
+        var avatarSize = Math.Clamp(MathF.Min(contentSize.X * 0.42f, contentSize.Y * 0.36f), 64f * scale, 112f * scale);
 
         var maxCardTextWidth = MathF.Max(60f * scale, contentSize.X - 36f * scale);
         var nameFontSize = ImGui.GetFontSize() * 1.24f;
-        var nameText = ChatVisuals.TruncateSingleLine(LocalizeChannelName(snapshot, group).DisplayName, nameFontSize, maxCardTextWidth);
+        var nameText = ChatVisuals.TruncateSingleLine(displayName, nameFontSize, maxCardTextWidth);
         var nameSize = ChatVisuals.CalcTextSize(nameText, nameFontSize);
 
         var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, scale);
@@ -168,9 +167,7 @@ internal sealed partial class MomoTalkWindow
             ConversationKind.Linkshell => snapshot.FindActiveSlot(group.Key) is { } lsSlot
                 ? Loc.Format("ChannelSlot", Loc.Text("Linkshell"), lsSlot)
                 : Loc.Text("Linkshell"),
-            ConversationKind.Static => staticInfo is not null
-                ? Loc.Format("StaticMembers", staticInfo.Members.Count)
-                : Loc.Text("Static"),
+            ConversationKind.Static => Loc.Text("Static"),
             _ => string.Empty,
         };
         badgeLabel = ChatVisuals.TruncateSingleLine(badgeLabel, badgeFontSize,
@@ -178,31 +175,18 @@ internal sealed partial class MomoTalkWindow
         var badgeTextSize = ChatVisuals.CalcTextSize(badgeLabel, badgeFontSize);
         var badgeSize = badgeTextSize + badgePad * 2f;
 
-        var nameGap = staticInfo is not null ? 14f * scale : 18f * scale;
-        var noteGap = staticInfo is not null ? 8f * scale : 10f * scale;
-        var badgeGap = staticInfo is not null ? 10f * scale : 14f * scale;
+        var nameGap = 18f * scale;
+        var noteGap = 10f * scale;
+        var badgeGap = 14f * scale;
         var totalHeight = avatarSize + nameGap + nameSize.Y + noteGap + noteLayout.Height + badgeGap + badgeSize.Y;
-        var startY = staticInfo is not null
-            ? contentPos.Y + 20f * scale
-            : contentPos.Y + MathF.Max(24f * scale, (contentSize.Y - totalHeight) * 0.44f);
+        var startY = contentPos.Y + MathF.Max(24f * scale, (contentSize.Y - totalHeight) * 0.44f);
         var centerX = contentPos.X + contentSize.X * 0.5f;
 
         var avatarPos = new Vector2(centerX - avatarSize * 0.5f, startY);
-        ChatVisuals.GroupAvatar(draw, group.Key.Kind, avatarPos, avatarSize, dropShadow: true);
-
-        var actionRadius = MathF.Max(15f * scale, avatarSize * 0.20f);
-        var actionCenter = avatarPos + new Vector2(avatarSize * 0.84f, avatarSize * 0.84f);
-        if (ChatVisuals.DrawProfileChatButton(draw, "##group-start-chat", actionCenter, actionRadius, scale))
-        {
-            CommitActiveNote();
-            OpenConversation(group);
-        }
-
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Loc.Text("OpenChat"));
+        DrawInteractiveGroupAvatar(draw, group, displayName, avatarPos, avatarSize, scale);
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + nameGap);
-        ChatVisuals.AddBoldText(draw, namePos, nameFontSize, ChatVisuals.Color(ChatVisuals.Ink), nameText, scale);
+        DrawInteractiveGroupName(draw, group.Key, nameText, nameFontSize, namePos, nameSize, maxCardTextWidth, scale);
 
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + noteGap);
         DrawProfileNote(draw, group.Key, notePos, noteLayout, scale);
@@ -212,40 +196,7 @@ internal sealed partial class MomoTalkWindow
             badgeSize.Y * 0.5f, ImDrawFlags.None, MathF.Max(1.5f, 1.6f * scale));
         ChatVisuals.AddText(draw, badgePos + badgePad, badgeFontSize, ChatVisuals.Color(ChatVisuals.BadgeText), badgeLabel);
 
-        if (staticInfo is null)
-            return;
-
-        var matched = snapshot.IsStaticMatched(staticInfo.StableKey);
-        var statusLabel = matched ? Loc.Text("StaticPartyMatched") : Loc.Text("StaticPartyNotMatched");
-        var statusFontSize = ImGui.GetFontSize() * 0.88f;
-        var statusPad = new Vector2(12f, 4f) * scale;
-        var statusText = ChatVisuals.TruncateSingleLine(statusLabel, statusFontSize,
-            MathF.Max(40f * scale, maxCardTextWidth - statusPad.X * 2f));
-        var statusTextSize = ChatVisuals.CalcTextSize(statusText, statusFontSize);
-        var statusSize = statusTextSize + statusPad * 2f;
-        var statusPos = new Vector2(centerX - statusSize.X * 0.5f, badgePos.Y + badgeSize.Y + 10f * scale);
-        draw.AddRectFilled(statusPos, statusPos + statusSize,
-            ChatVisuals.Color(matched ? ChatVisuals.MatchSuccessBg : ChatVisuals.SystemBg), statusSize.Y * 0.5f);
-        ChatVisuals.AddText(draw, statusPos + statusPad, statusFontSize,
-            ChatVisuals.Color(matched ? ChatVisuals.MatchSuccessText : ChatVisuals.SystemText), statusText);
-
-        var rosterTop = statusPos.Y + statusSize.Y + 16f * scale;
-        var rosterW = MathF.Min(380f * scale, maxCardTextWidth);
-        var rosterX = centerX - rosterW * 0.5f;
-        var rosterAvailH = contentPos.Y + contentSize.Y - rosterTop - 16f * scale;
-        if (rosterAvailH < 48f * scale)
-            return;
-
-        var rosterBoxPos = new Vector2(rosterX, rosterTop);
-        var rosterBoxSize = new Vector2(rosterW, rosterAvailH);
-        draw.AddRectFilled(rosterBoxPos, rosterBoxPos + rosterBoxSize, ChatVisuals.Color(ChatVisuals.ListBg), 10f * scale);
-
-        ImGui.SetCursorScreenPos(rosterBoxPos + new Vector2(12f * scale, 10f * scale));
-        using var rosterChild = ImRaii.Child("##group-detail-roster",
-            new Vector2(MathF.Max(20f * scale, rosterW - 24f * scale), MathF.Max(20f * scale, rosterAvailH - 20f * scale)),
-            false);
-        if (rosterChild)
-            DrawMemberGrid(staticInfo.Members, scale);
+        DrawGroupColorPopup(group.Key, displayName, scale);
     }
 
     private ProfileNoteLayout MeasureProfileNote(ConversationKey key, float maxCardTextWidth, float scale)

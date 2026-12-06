@@ -29,24 +29,26 @@ internal static partial class ChatVisuals
     }
 
     public static void GroupAvatar(ImDrawListPtr draw, ConversationKind kind, Vector2 position, float size,
-        bool dropShadow = false)
+        Vector4? backgroundColor = null, bool dropShadow = false)
     {
         var radius = size / 2f;
         var center = position + new Vector2(radius);
         if (dropShadow)
             draw.AddCircleFilled(center + new Vector2(0, 1.5f), radius + 1.5f, Color(Shadow), 36);
 
-        var bg = kind switch
+        var bg = backgroundColor ?? (kind switch
         {
             ConversationKind.FreeCompany => GroupFcBg,
             ConversationKind.CrossWorldLinkshell => GroupCwlsBg,
             ConversationKind.Linkshell => GroupLsBg,
             ConversationKind.Static => GroupStaticBg,
             _ => AvatarFallbackBg,
-        };
+        });
         draw.AddCircleFilled(center, radius, Color(bg), 36);
+        if (GroupProfileStore.RelativeLuminance(bg.X, bg.Y, bg.Z) > 0.85f)
+            draw.AddCircle(center, radius, Color(BadgeBorder), 36, 1f);
 
-        var fg = Color(White);
+        var fg = Color(AdaptiveGroupIconColor(bg));
         var iconSize = size * 0.54f;
         switch (kind)
         {

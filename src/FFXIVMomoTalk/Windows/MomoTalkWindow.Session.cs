@@ -25,10 +25,12 @@ internal sealed partial class MomoTalkWindow
         summaryQuery = null;
         notesQuery = null;
         friendProfilesQuery = null;
+        groupProfilesQuery = null;
         hiddenQuery = null;
         summaryRevision = -1;
         notesRevision = -1;
         friendProfilesRevision = -1;
+        groupProfilesRevision = -1;
         hiddenRevision = -1;
         hiddenLoaded = false;
         summariesLoaded = false;
@@ -40,6 +42,8 @@ internal sealed partial class MomoTalkWindow
         noteEdits.Clear();
         friendTags.Clear();
         friendColors.Clear();
+        groupNameColors.Clear();
+        groupAvatarColors.Clear();
         activeTagFilters.Clear();
         lastStatics = null;
         hidden.Clear();
@@ -59,15 +63,15 @@ internal sealed partial class MomoTalkWindow
         tagSaveFriendId = null;
         tagSaveTask = null;
         tagSaveFailed = false;
-        colorPickerFriendId = null;
+        colorPickerTarget = default;
         colorPickerOpen = false;
         colorPickerLivePreview = false;
         colorPickerDirty = false;
         colorPickerRgb = default;
         colorPickerHex = string.Empty;
         colorPickerHexInvalid = false;
-        colorSaveFriendId = null;
-        colorSaveTask = null;
+        friendColorSaveTask = null;
+        groupColorSaveTask = null;
         colorSaveFailed = false;
         contextFriend = null;
         contextConversation = null;
@@ -115,6 +119,13 @@ internal sealed partial class MomoTalkWindow
             {
                 if (editingNoteFor == ConversationKey.Tell(friend.ContentId))
                     editingNoteFor = null;
+                if (colorPickerTarget.Kind == ColorPickerKind.FriendName && colorPickerTarget.FriendContentId == friend.ContentId)
+                {
+                    colorPickerTarget = default;
+                    colorPickerOpen = false;
+                    colorPickerLivePreview = false;
+                    colorPickerDirty = false;
+                }
                 inspectedFriend = null;
                 if (activeTab == NavTab.Contacts)
                     narrowShowingDetail = false;
@@ -140,6 +151,14 @@ internal sealed partial class MomoTalkWindow
             {
                 if (editingNoteFor == group.Key)
                     editingNoteFor = null;
+                if (colorPickerTarget.Kind is ColorPickerKind.GroupName or ColorPickerKind.GroupAvatar
+                    && colorPickerTarget.GroupKey == group.Key)
+                {
+                    colorPickerTarget = default;
+                    colorPickerOpen = false;
+                    colorPickerLivePreview = false;
+                    colorPickerDirty = false;
+                }
                 inspectedGroup = null;
                 if (activeTab == NavTab.Groups)
                     narrowShowingDetail = false;
@@ -258,10 +277,11 @@ internal sealed partial class MomoTalkWindow
         var staticsFail = staticsStore.FailedOwner == owner;
         var cacheFail = cache.FailedOwner == owner;
         var profilesFail = friendProfileStore.FailedOwner == owner;
-        if (!msgFail && !notesFail && !staticsFail && !cacheFail && !profilesFail)
+        var groupProfilesFail = groupProfileStore.FailedOwner == owner;
+        if (!msgFail && !notesFail && !staticsFail && !cacheFail && !profilesFail && !groupProfilesFail)
             return null;
 
-        var failed = new List<string>(5);
+        var failed = new List<string>(6);
         if (msgFail)
             failed.Add(messages.FileName);
         if (notesFail)
@@ -272,6 +292,8 @@ internal sealed partial class MomoTalkWindow
             failed.Add(cache.FileName);
         if (profilesFail)
             failed.Add(friendProfileStore.FileName);
+        if (groupProfilesFail)
+            failed.Add(groupProfileStore.FileName);
 
         return string.Join(", ", failed);
     }

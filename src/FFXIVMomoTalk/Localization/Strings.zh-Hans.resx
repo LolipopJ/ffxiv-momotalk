@@ -43,6 +43,7 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM 响应使用了不支持的内容格式。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API 密钥</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AvatarColor" xml:space="preserve"><value>头像背景色</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="CannotGenerateReplies" xml:space="preserve"><value>当前无法生成回复</value></data>
   <data name="ChannelSlot" xml:space="preserve"><value>{0} · 槽位 {1}</value></data>
@@ -89,6 +90,7 @@
   <data name="DurationMonths" xml:space="preserve"><value>{0} 个月</value></data>
   <data name="DurationYearOne" xml:space="preserve"><value>{0} 年</value></data>
   <data name="DurationYears" xml:space="preserve"><value>{0} 年</value></data>
+  <data name="EditAvatarColor" xml:space="preserve"><value>修改头像背景色</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>修改铭牌颜色</value></data>
   <data name="EditNote" xml:space="preserve"><value>点击编辑备注</value></data>
   <data name="Endpoint" xml:space="preserve"><value>端点</value></data>

@@ -181,6 +181,7 @@ internal sealed partial class MomoTalkWindow
             if (ImGui.InvisibleButton("##narrow-back", new Vector2(btnSize)))
             {
                 CommitActiveNote();
+                CommitPendingColor();
                 narrowShowingDetail = false;
             }
 

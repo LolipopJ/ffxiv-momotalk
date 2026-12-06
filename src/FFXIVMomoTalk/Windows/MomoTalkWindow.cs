@@ -25,6 +25,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly StaticStore staticsStore;
     private readonly CacheStore cache;
     private readonly FriendProfileStore friendProfileStore;
+    private readonly GroupProfileStore groupProfileStore;
     private readonly ChatCapture capture;
     private readonly ChatSender sender;
     private readonly AvatarCache avatars;
@@ -40,6 +41,8 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly Dictionary<ConversationKey, NoteEdit> noteEdits = new();
     private readonly Dictionary<ulong, List<string>> friendTags = new();
     private readonly Dictionary<ulong, uint> friendColors = new();
+    private readonly Dictionary<ConversationKey, uint> groupNameColors = new();
+    private readonly Dictionary<ConversationKey, uint> groupAvatarColors = new();
     private readonly HashSet<string> activeTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ConversationKey> hidden = new();
     private readonly Dictionary<long, (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)> bubbleMeasurements = new();
@@ -58,10 +61,12 @@ internal sealed partial class MomoTalkWindow : Window
     private Task<IReadOnlyList<ConversationSummary>>? summaryQuery;
     private Task<IReadOnlyDictionary<ConversationKey, string>>? notesQuery;
     private Task<FriendCustomizations>? friendProfilesQuery;
+    private Task<GroupCustomizations>? groupProfilesQuery;
     private Task<HashSet<ConversationKey>>? hiddenQuery;
     private long summaryRevision = -1;
     private long notesRevision = -1;
     private long friendProfilesRevision = -1;
+    private long groupProfilesRevision = -1;
     private long hiddenRevision = -1;
     private bool hiddenLoaded;
     private bool summariesLoaded;
@@ -117,7 +122,7 @@ internal sealed partial class MomoTalkWindow : Window
     private ulong? tagSaveFriendId;
     private Task<IReadOnlyList<string>>? tagSaveTask;
     private bool tagSaveFailed;
-    private ulong? colorPickerFriendId;
+    private ColorPickerTarget colorPickerTarget;
     private bool colorPickerOpen;
     private bool colorPickerLivePreview;
     private bool colorPickerDirty;
@@ -125,8 +130,8 @@ internal sealed partial class MomoTalkWindow : Window
     private string colorPickerHex = string.Empty;
     private bool colorPickerHexInvalid;
     private Vector2 colorPopupAnchor;
-    private ulong? colorSaveFriendId;
-    private Task? colorSaveTask;
+    private Task? friendColorSaveTask;
+    private Task? groupColorSaveTask;
     private bool colorSaveFailed;
     private Vector2 filterPopupAnchor;
     private PlayerIdentity? contextFriend;
@@ -153,6 +158,7 @@ internal sealed partial class MomoTalkWindow : Window
         StaticStore staticsStore,
         CacheStore cache,
         FriendProfileStore friendProfileStore,
+        GroupProfileStore groupProfileStore,
         ChatCapture capture,
         ChatSender sender,
         AvatarCache avatars,
@@ -168,6 +174,7 @@ internal sealed partial class MomoTalkWindow : Window
         this.staticsStore = staticsStore;
         this.cache = cache;
         this.friendProfileStore = friendProfileStore;
+        this.groupProfileStore = groupProfileStore;
         this.capture = capture;
         this.sender = sender;
         this.avatars = avatars;
@@ -241,7 +248,7 @@ internal sealed partial class MomoTalkWindow : Window
         if (!staticSaveFailed)
             CloseStaticModal();
         CommitActiveNote();
-        CommitPendingFriendColor();
+        CommitPendingColor();
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
@@ -309,6 +316,7 @@ internal sealed partial class MomoTalkWindow : Window
             UpdateSummaries(snapshot);
             UpdateNotes();
             UpdateFriendProfiles();
+            UpdateGroupProfiles();
         }
 
         if (playingIntro && introWaitingCover)
@@ -433,6 +441,7 @@ internal sealed partial class MomoTalkWindow : Window
         if (ImGui.InvisibleButton("##window-settings", new Vector2(btnSize)))
         {
             CommitActiveNote();
+            CommitPendingColor();
             CloseStaticModal();
             if (settingsOpen)
             {

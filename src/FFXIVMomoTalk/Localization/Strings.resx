@@ -43,6 +43,7 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM response contained an unsupported content format.</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AvatarColor" xml:space="preserve"><value>Avatar Background</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="CannotGenerateReplies" xml:space="preserve"><value>Cannot generate replies right now</value></data>
   <data name="ChannelSlot" xml:space="preserve"><value>{0} · Slot {1}</value></data>
@@ -89,6 +90,7 @@
   <data name="DurationMonths" xml:space="preserve"><value>{0} months</value></data>
   <data name="DurationYearOne" xml:space="preserve"><value>{0} year</value></data>
   <data name="DurationYears" xml:space="preserve"><value>{0} years</value></data>
+  <data name="EditAvatarColor" xml:space="preserve"><value>Edit avatar background color</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>Edit nameplate color</value></data>
   <data name="EditNote" xml:space="preserve"><value>Click to edit note</value></data>
   <data name="Endpoint" xml:space="preserve"><value>Endpoint</value></data>

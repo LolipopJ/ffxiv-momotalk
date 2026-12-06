@@ -43,6 +43,7 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>Le format du contenu de la réponse du LLM n’est pas pris en charge.</value></data>
   <data name="ApiKey" xml:space="preserve"><value>Clé API</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AvatarColor" xml:space="preserve"><value>Fond de l’avatar</value></data>
   <data name="Cancel" xml:space="preserve"><value>Annuler</value></data>
   <data name="CannotGenerateReplies" xml:space="preserve"><value>Impossible de générer des réponses pour le moment</value></data>
   <data name="ChannelSlot" xml:space="preserve"><value>{0} · Emplacement {1}</value></data>
@@ -89,6 +90,7 @@
   <data name="DurationMonths" xml:space="preserve"><value>{0} mois</value></data>
   <data name="DurationYearOne" xml:space="preserve"><value>{0} an</value></data>
   <data name="DurationYears" xml:space="preserve"><value>{0} ans</value></data>
+  <data name="EditAvatarColor" xml:space="preserve"><value>Modifier la couleur de fond de l’avatar</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>Modifier la couleur du nom</value></data>
   <data name="EditNote" xml:space="preserve"><value>Cliquer pour modifier la note</value></data>
   <data name="Endpoint" xml:space="preserve"><value>Point de terminaison</value></data>

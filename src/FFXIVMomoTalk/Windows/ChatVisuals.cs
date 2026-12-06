@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
 
@@ -86,6 +87,9 @@ internal static partial class ChatVisuals
     public static Vector4 ScaleAlpha(Vector4 rgba, float factor) => new(rgba.X, rgba.Y, rgba.Z, rgba.W * factor);
 
     public static uint Color(Vector4 rgba) => ImGui.ColorConvertFloat4ToU32(rgba);
+
+    public static Vector4 AdaptiveGroupIconColor(Vector4 background) =>
+        GroupProfileStore.RelativeLuminance(background.X, background.Y, background.Z) > 0.30f ? Ink : White;
 
     public static Vector2 CalcTextSize(string text, float fontSize, float wrapWidth = 0f)
     {

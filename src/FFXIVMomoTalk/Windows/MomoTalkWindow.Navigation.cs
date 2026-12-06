@@ -108,6 +108,7 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.InvisibleButton(id, size))
         {
             CommitActiveNote();
+            CommitPendingColor();
             if (activeTab != tab)
             {
                 var enteringHidden = tab == NavTab.HiddenChats;

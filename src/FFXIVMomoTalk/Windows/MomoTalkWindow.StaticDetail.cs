@@ -30,24 +30,13 @@ internal sealed partial class MomoTalkWindow
 
         var avatarSize = Math.Clamp(MathF.Min(contentSize.X * 0.30f, contentSize.Y * 0.24f), 58f * scale, 88f * scale);
         var avatarPos = new Vector2(centerX - avatarSize * 0.5f, startY);
-        ChatVisuals.GroupAvatar(scrollDraw, ConversationKind.Static, avatarPos, avatarSize, dropShadow: true);
-
-        var actionRadius = MathF.Max(15f * scale, avatarSize * 0.20f);
-        var actionCenter = avatarPos + new Vector2(avatarSize * 0.84f, avatarSize * 0.84f);
-        if (ChatVisuals.DrawProfileChatButton(scrollDraw, "##group-start-chat", actionCenter, actionRadius, scale))
-        {
-            CommitActiveNote();
-            OpenConversation(group);
-        }
-
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Loc.Text("OpenChat"));
+        DrawInteractiveGroupAvatar(scrollDraw, group, staticInfo.Name, avatarPos, avatarSize, scale);
 
         var nameFontSize = ImGui.GetFontSize() * 1.24f;
         var nameText = ChatVisuals.TruncateSingleLine(staticInfo.Name, nameFontSize, maxCardTextWidth);
         var nameSize = ChatVisuals.CalcTextSize(nameText, nameFontSize);
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + 14f * scale);
-        ChatVisuals.AddBoldText(scrollDraw, namePos, nameFontSize, ChatVisuals.Color(ChatVisuals.Ink), nameText, scale);
+        DrawInteractiveGroupName(scrollDraw, group.Key, nameText, nameFontSize, namePos, nameSize, maxCardTextWidth, scale);
 
         var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, scale);
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + 8f * scale);
@@ -57,8 +46,6 @@ internal sealed partial class MomoTalkWindow
         cursorY = DrawStaticMetadataPills(scrollDraw, staticInfo, centerX, cursorY, maxCardTextWidth, scale);
         cursorY += 10f * scale;
         cursorY = DrawStaticPartyStatusPill(scrollDraw, snapshot, staticInfo, centerX, cursorY, maxCardTextWidth, scale);
-        cursorY += 12f * scale;
-        cursorY = DrawStaticDetailActions(scrollDraw, staticInfo, centerX, cursorY, maxCardTextWidth, scale);
         cursorY += 16f * scale;
 
         var rosterW = MathF.Min(380f * scale, maxCardTextWidth);
@@ -103,12 +90,14 @@ internal sealed partial class MomoTalkWindow
                 if (ChatVisuals.ContextMenuItem("##ctx-sm-chat", Loc.Text("OpenChat"), 156f * scale, scale))
                 {
                     CommitActiveNote();
+                    CommitPendingColor();
                     OpenConversation(ConversationDescriptor.FromFriend(menuFriend));
                 }
 
                 if (ChatVisuals.ContextMenuItem("##ctx-sm-profile", Loc.Text("ViewFriendProfile"), 156f * scale, scale))
                 {
                     CommitActiveNote();
+                    CommitPendingColor();
                     activeTab = NavTab.Contacts;
                     inspectedFriend = menuFriend;
                     narrowShowingDetail = true;
@@ -121,6 +110,8 @@ internal sealed partial class MomoTalkWindow
                     Util.OpenLink(avatars.GetLodestoneUrl(menuMember));
             }
         }
+
+        DrawGroupColorPopup(group.Key, staticInfo.Name, scale);
     }
 
     private static float DrawStaticMetadataPills(
@@ -262,57 +253,6 @@ internal sealed partial class MomoTalkWindow
         return topY + statusSize.Y;
     }
 
-    private float DrawStaticDetailActions(
-        ImDrawListPtr draw,
-        StaticGroup staticInfo,
-        float centerX,
-        float topY,
-        float maxCardTextWidth,
-        float scale)
-    {
-        var height = 28f * scale;
-        var gap = 8f * scale;
-        var maxRowW = MathF.Min(380f * scale, maxCardTextWidth);
-        var renameLabel = Loc.Text("RenameGroup");
-        var disbandLabel = Loc.Text("DisbandStatic");
-        var renameW = ChatVisuals.MeasureCompactModalButton(renameLabel, scale, maxRowW);
-        var disbandW = ChatVisuals.MeasureCompactModalButton(disbandLabel, scale, maxRowW);
-        if (renameW + gap + disbandW > maxRowW)
-        {
-            var halfW = MathF.Max(40f * scale, (maxRowW - gap) * 0.5f);
-            renameW = halfW;
-            disbandW = halfW;
-        }
-
-        var totalW = renameW + gap + disbandW;
-        var startX = centerX - totalW * 0.5f;
-        var btnFontSize = ImGui.GetFontSize() * 0.96f;
-        var visibleRename = ChatVisuals.TruncateSingleLine(renameLabel, btnFontSize, MathF.Max(12f * scale, renameW - 10f * scale));
-        var visibleDisband = ChatVisuals.TruncateSingleLine(disbandLabel, btnFontSize, MathF.Max(12f * scale, disbandW - 10f * scale));
-
-        if (ChatVisuals.DrawModalButton(draw, "##static-detail-rename", visibleRename,
-            new Vector2(startX, topY), new Vector2(renameW, height), primary: false, enabled: true, scale))
-        {
-            OpenRenameStaticModal(staticInfo.StableKey, staticInfo.Name);
-        }
-        else if (visibleRename != renameLabel && ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip(renameLabel);
-        }
-
-        if (ChatVisuals.DrawModalButton(draw, "##static-detail-disband", visibleDisband,
-            new Vector2(startX + renameW + gap, topY), new Vector2(disbandW, height), primary: false, enabled: true, scale, danger: true))
-        {
-            OpenDisbandStaticModal(staticInfo);
-        }
-        else if (visibleDisband != disbandLabel && ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip(disbandLabel);
-        }
-
-        return topY + height;
-    }
-
     private void DrawInteractiveStaticMemberCell(
         ImDrawListPtr draw,
         SocialSnapshot snapshot,
@@ -376,11 +316,13 @@ internal sealed partial class MomoTalkWindow
         else if (doubleClicked && friend is not null)
         {
             CommitActiveNote();
+            CommitPendingColor();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
         else if (clicked && friend is not null)
         {
             CommitActiveNote();
+            CommitPendingColor();
             activeTab = NavTab.Contacts;
             inspectedFriend = friend;
             narrowShowingDetail = true;

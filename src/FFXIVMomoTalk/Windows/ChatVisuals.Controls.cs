@@ -222,11 +222,17 @@ internal static partial class ChatVisuals
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
 
+        DrawProfileChatButtonVisuals(draw, center, radius, hovered, active, scale);
+        return clicked;
+    }
+
+    public static void DrawProfileChatButtonVisuals(ImDrawListPtr draw, Vector2 center, float radius, bool hovered,
+        bool active, float scale)
+    {
         draw.AddCircleFilled(center + new Vector2(0, 2f * scale), radius, Color(Shadow), 32);
         var fill = active ? RailBg : hovered ? RailActive : RailBg;
         draw.AddCircleFilled(center, radius, Color(fill), 32);
         DrawChatIcon(draw, center + new Vector2(0, 0.5f * scale), radius * 1.15f, Color(White), Color(fill));
-        return clicked;
     }
 
     public static bool SkewButton(ImDrawListPtr draw, string id, string label, Vector2 position, Vector2 size, float scale,

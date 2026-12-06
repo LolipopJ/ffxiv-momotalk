@@ -48,9 +48,9 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        if (colorSaveTask is { IsCompleted: true } colorDone)
+        if (friendColorSaveTask is { IsCompleted: true } colorDone)
         {
-            colorSaveTask = null;
+            friendColorSaveTask = null;
             if (colorDone.IsCompletedSuccessfully)
             {
                 colorSaveFailed = false;
@@ -62,7 +62,7 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        if (friendProfilesQuery is null && tagSaveTask is null && colorSaveTask is null
+        if (friendProfilesQuery is null && tagSaveTask is null && friendColorSaveTask is null
             && friendProfilesRevision != friendProfileStore.Revision)
         {
             friendProfilesRevision = friendProfileStore.Revision;

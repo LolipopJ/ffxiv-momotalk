@@ -43,6 +43,7 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLMのレスポンスの形式に対応していません。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>APIキー</value></data>
   <data name="AppName" xml:space="preserve"><value>モモトーク</value></data>
+  <data name="AvatarColor" xml:space="preserve"><value>アイコン背景色</value></data>
   <data name="Cancel" xml:space="preserve"><value>キャンセル</value></data>
   <data name="CannotGenerateReplies" xml:space="preserve"><value>現在は返信候補を生成できません</value></data>
   <data name="ChannelSlot" xml:space="preserve"><value>{0}・スロット{1}</value></data>
@@ -89,6 +90,7 @@
   <data name="DurationMonths" xml:space="preserve"><value>{0}か月</value></data>
   <data name="DurationYearOne" xml:space="preserve"><value>{0}年</value></data>
   <data name="DurationYears" xml:space="preserve"><value>{0}年</value></data>
+  <data name="EditAvatarColor" xml:space="preserve"><value>アイコン背景色を変更</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>ネームプレートの色を変更</value></data>
   <data name="EditNote" xml:space="preserve"><value>クリックでメモを編集</value></data>
   <data name="Endpoint" xml:space="preserve"><value>エンドポイント</value></data>

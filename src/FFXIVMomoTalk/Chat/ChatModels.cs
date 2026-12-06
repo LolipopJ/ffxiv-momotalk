@@ -66,6 +66,10 @@ internal sealed record FriendCustomizations(
     IReadOnlyDictionary<ulong, IReadOnlyList<string>> Tags,
     IReadOnlyDictionary<ulong, uint> NameColors);
 
+internal sealed record GroupCustomizations(
+    IReadOnlyDictionary<ConversationKey, uint> NameColors,
+    IReadOnlyDictionary<ConversationKey, uint> AvatarColors);
+
 internal sealed class PlayerSession(ulong contentId, PlayerIdentity player)
 {
     public ulong ContentId { get; } = contentId;
