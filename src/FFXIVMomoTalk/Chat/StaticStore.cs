@@ -197,4 +197,32 @@ internal sealed class StaticStore(string charactersDirectory)
             return changed;
         });
     }
+
+    public Task<bool> DeleteStaticAsync(ulong owner, string stableKey) =>
+        Enqueue(owner, connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            using (var deleteMembers = connection.CreateCommand())
+            {
+                deleteMembers.Transaction = transaction;
+                deleteMembers.CommandText = "DELETE FROM static_members WHERE static_key = $stableKey";
+                deleteMembers.Parameters.AddWithValue("$stableKey", stableKey);
+                deleteMembers.ExecuteNonQuery();
+            }
+
+            bool deleted;
+            using (var deleteGroup = connection.CreateCommand())
+            {
+                deleteGroup.Transaction = transaction;
+                deleteGroup.CommandText = "DELETE FROM static_groups WHERE stable_key = $stableKey";
+                deleteGroup.Parameters.AddWithValue("$stableKey", stableKey);
+                deleted = deleteGroup.ExecuteNonQuery() != 0;
+            }
+
+            transaction.Commit();
+            if (deleted)
+                Interlocked.Increment(ref revision);
+
+            return deleted;
+        });
 }

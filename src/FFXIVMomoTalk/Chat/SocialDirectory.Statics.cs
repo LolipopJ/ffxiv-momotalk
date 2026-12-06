@@ -2,24 +2,47 @@ namespace FFXIVMomoTalk.Chat;
 
 internal sealed partial class SocialDirectory
 {
-    public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, ActiveParty party, string rawName)
+    private readonly record struct ConfirmedStaticChange(PlayerSession Owner, string StableKey, StaticGroup? Group);
+
+    public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, ActiveParty party, string rawName) =>
+        CreateStaticAsync(owner, party.Members, rawName);
+
+    public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, IReadOnlyList<PlayerIdentity> rawMembers, string rawName)
     {
         var trimmed = rawName.Trim();
         var snapshot = Current;
-        if (trimmed.Length == 0 || !ReferenceEquals(snapshot.Session, owner))
+        if (trimmed.Length == 0 || !ReferenceEquals(snapshot.Session, owner) || owner.ContentId == 0)
             return Task.FromResult<StaticGroup?>(null);
 
-        if (snapshot.Statics?.GetValueOrDefault(party.RosterKey) is { } existing)
+        var membersByCid = new Dictionary<ulong, PlayerIdentity>();
+        foreach (var member in rawMembers)
+        {
+            if (member.ContentId != 0)
+                membersByCid.TryAdd(member.ContentId, member);
+        }
+
+        membersByCid[owner.ContentId] = owner.Player;
+        if (membersByCid.Count is < 2 or > 8)
+            return Task.FromResult<StaticGroup?>(null);
+
+        var orderedMembers = membersByCid.Values
+            .OrderBy(m => m.ContentId == owner.ContentId ? 0 : 1)
+            .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.ContentId)
+            .ToList();
+
+        var rosterKey = ConversationKey.BuildStaticRosterKey(membersByCid.Keys);
+        if (snapshot.Statics?.GetValueOrDefault(rosterKey) is { } existing)
             return Task.FromResult<StaticGroup?>(existing);
 
         var group = new StaticGroup(
-            party.RosterKey,
+            rosterKey,
             trimmed,
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            party.Members);
+            orderedMembers);
 
         return statics.CreateStaticAsync(owner.ContentId, group).ContinueWith<StaticGroup?>(
-            completed => ConfirmStaticWrite(owner, completed.GetAwaiter().GetResult()),
+            completed => ConfirmStaticCreate(owner, completed.GetAwaiter().GetResult()),
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
@@ -47,9 +70,58 @@ internal sealed partial class SocialDirectory
             TaskScheduler.Default);
     }
 
+    public Task<bool> DisbandStaticAsync(PlayerSession owner, string stableKey)
+    {
+        var snapshot = Current;
+        if (!ReferenceEquals(snapshot.Session, owner)
+            || snapshot.Statics?.GetValueOrDefault(stableKey) is not { } existing)
+        {
+            return Task.FromResult(false);
+        }
+
+        var culture = Loc.Culture;
+        var disbandNotice = string.Format(culture, Loc.TextFor(culture, "StaticDisbanded"), existing.Name);
+
+        return statics.DeleteStaticAsync(owner.ContentId, stableKey).ContinueWith(
+            completed =>
+            {
+                if (!completed.GetAwaiter().GetResult())
+                    return false;
+
+                confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null));
+                ObserveTask(
+                    messages.RecordExistingOnlyAsync(
+                        new CapturedMessage(
+                            owner,
+                            existing.ToDescriptor(),
+                            owner.Player,
+                            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                            Outgoing: true,
+                            disbandNotice,
+                            MessageKind.SilentSystem),
+                        updateDisplayName: false),
+                    "Failed to record static disband notice.");
+                return true;
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private StaticGroup ConfirmStaticCreate(PlayerSession owner, StaticGroup group)
+    {
+        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
+        var culture = Loc.Culture;
+        var reformNotice = string.Format(culture, Loc.TextFor(culture, "StaticReformed"), group.Name);
+        ObserveTask(
+            messages.RecordStaticReformedAsync(owner.ContentId, group.Key, group.Name, reformNotice, owner.Player),
+            "Failed to update reformed static conversation.");
+        return group;
+    }
+
     private StaticGroup ConfirmStaticWrite(PlayerSession owner, StaticGroup group, string? renameNotice = null)
     {
-        confirmedStatics.Enqueue((owner, group));
+        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
         ObserveTask(
             messages.RenameConversationAsync(owner.ContentId, group.Key, group.Name, renameNotice,
                 renameNotice is not null ? owner.Player : null),
@@ -91,10 +163,17 @@ internal sealed partial class SocialDirectory
             var next = snapshot.Statics is { } groups
                 ? new Dictionary<string, StaticGroup>(groups, StringComparer.Ordinal)
                 : new Dictionary<string, StaticGroup>(StringComparer.Ordinal);
-            var group = confirmed.Group;
-            next[group.StableKey] = next.TryGetValue(group.StableKey, out var currentGroup)
-                ? currentGroup with { Name = group.Name }
-                : group;
+            if (confirmed.Group is { } group)
+            {
+                next[group.StableKey] = next.TryGetValue(group.StableKey, out var currentGroup)
+                    ? currentGroup with { Name = group.Name }
+                    : group;
+            }
+            else
+            {
+                next.Remove(confirmed.StableKey);
+            }
+
             Publish(snapshot with { Statics = next });
         }
 

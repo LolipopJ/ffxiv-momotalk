@@ -36,7 +36,7 @@ internal sealed unsafe partial class SocialDirectory(
     private PlayerSession? staticsQueryFor;
     private Task<IReadOnlyList<StaticGroup>>? staticsQuery;
     private long staticsRevision = -1;
-    private readonly ConcurrentQueue<(PlayerSession Owner, StaticGroup Group)> confirmedStatics = new();
+    private readonly ConcurrentQueue<ConfirmedStaticChange> confirmedStatics = new();
     private InfoProxyInterface* friendProxy;
     private readonly Dictionary<nint, Hook<InfoProxyInterface.Delegates.RequestData>> requestHooks = new();
     private readonly Dictionary<nint, Hook<InfoProxyInterface.Delegates.EndRequest>> endHooks = new();

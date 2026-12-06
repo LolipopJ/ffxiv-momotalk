@@ -17,6 +17,9 @@ internal static class FriendDates
     public static DateOnly ToLocalDate(long unixSeconds) =>
         DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToLocalTime().DateTime);
 
+    public static DateOnly ToLocalDateFromMilliseconds(long unixMilliseconds) =>
+        DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeMilliseconds(unixMilliseconds).ToLocalTime().DateTime);
+
     public static FriendDuration CalculateDuration(DateOnly startDate, DateOnly today)
     {
         if (today <= startDate)

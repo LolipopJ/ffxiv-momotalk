@@ -228,9 +228,21 @@ internal sealed partial class MomoTalkWindow
     private static string FormatFriendshipDuration(DateOnly addedDate, DateOnly today)
     {
         var duration = FriendDates.CalculateDuration(addedDate, today);
-        if (duration.IsZero)
-            return Loc.Text("FriendAddedToday");
+        return duration.IsZero
+            ? Loc.Text("FriendAddedToday")
+            : Loc.Format("FriendDuration", FormatDurationParts(duration));
+    }
 
+    private static string FormatStaticDuration(DateOnly createdDate, DateOnly today)
+    {
+        var duration = FriendDates.CalculateDuration(createdDate, today);
+        return duration.IsZero
+            ? Loc.Text("StaticCreatedToday")
+            : Loc.Format("StaticDuration", FormatDurationParts(duration));
+    }
+
+    private static string FormatDurationParts(FriendDuration duration)
+    {
         var parts = new List<string>(3);
         if (duration.Years > 0)
             parts.Add(Loc.Format(duration.Years == 1 ? "DurationYearOne" : "DurationYears", duration.Years));
@@ -239,13 +251,12 @@ internal sealed partial class MomoTalkWindow
         if (duration.Days > 0)
             parts.Add(Loc.Format(duration.Days == 1 ? "DurationDayOne" : "DurationDays", duration.Days));
 
-        var joined = parts.Count switch
+        return parts.Count switch
         {
             1 => parts[0],
             2 => Loc.Format("DurationJoinTwo", parts[0], parts[1]),
             _ => Loc.Format("DurationJoinThree", parts[0], parts[1], parts[2]),
         };
-        return Loc.Format("FriendDuration", joined);
     }
 
     private readonly record struct FriendAnniversaryEntry(PlayerIdentity Friend, UpcomingAnniversary Anniversary);

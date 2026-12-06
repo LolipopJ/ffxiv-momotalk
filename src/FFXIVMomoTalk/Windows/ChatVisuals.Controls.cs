@@ -15,7 +15,8 @@ internal static partial class ChatVisuals
         bool primary,
         bool enabled,
         float scale,
-        float alpha = 1f)
+        float alpha = 1f,
+        bool danger = false)
     {
         var clicked = false;
         var hovered = false;
@@ -33,7 +34,32 @@ internal static partial class ChatVisuals
         Vector4 fill;
         Vector4 textCol;
         Vector4? borderCol = null;
-        if (primary)
+        if (danger && primary)
+        {
+            fill = !enabled
+                ? SwitchOffBg
+                : active
+                    ? DangerButtonActive
+                    : hovered
+                        ? DangerButtonHover
+                        : DangerButton;
+            textCol = enabled ? White : Muted;
+        }
+        else if (danger)
+        {
+            fill = !enabled
+                ? ListBg
+                : active || hovered
+                    ? DangerHoverBg
+                    : White;
+            borderCol = !enabled
+                ? ModalDivider
+                : hovered || active
+                    ? AlertText
+                    : WithAlpha(AlertText, 0.45f);
+            textCol = enabled ? AlertText : Muted;
+        }
+        else if (primary)
         {
             fill = !enabled
                 ? SwitchOffBg

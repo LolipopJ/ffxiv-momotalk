@@ -140,6 +140,12 @@ internal sealed partial class MomoTalkWindow
         if (group.Key.Kind == ConversationKind.Static && snapshot.Statics is not null)
             snapshot.Statics.TryGetValue(group.Key.StableKey, out staticInfo);
 
+        if (staticInfo is not null)
+        {
+            DrawStaticDetailBody(snapshot, group, staticInfo, contentPos, contentSize, scale);
+            return;
+        }
+
         var avatarSize = staticInfo is not null
             ? Math.Clamp(MathF.Min(contentSize.X * 0.30f, contentSize.Y * 0.24f), 60f * scale, 92f * scale)
             : Math.Clamp(MathF.Min(contentSize.X * 0.42f, contentSize.Y * 0.36f), 64f * scale, 112f * scale);

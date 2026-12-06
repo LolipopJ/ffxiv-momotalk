@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>複製到自訂</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>複製翻譯</value></data>
   <data name="Create" xml:space="preserve"><value>建立</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>從好友建立固定隊</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>建立固定隊</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>跨界通訊貝</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>你已不屬於此跨界通訊貝。</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>跨界通訊貝已從「{0}」更名為「{1}」。</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>跨界貝</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>目前無法使用跨界通訊貝聊天。</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>目前小隊（{0} 人）尚未儲存為固定隊</value></data>
   <data name="CustomColor" xml:space="preserve"><value>調色盤</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>資料庫發生錯誤（{0}），已保留原檔案。詳細資訊請查看 /xllog。</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>刪除對話</value></data>
+  <data name="Delete" xml:space="preserve"><value>刪除</value></data>
+  <data name="Deleting" xml:space="preserve"><value>正在刪除…</value></data>
+  <data name="Disband" xml:space="preserve"><value>解散</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>解散固定隊</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>確定要解散「{0}」嗎？本地聊天記錄與備註將會保留；之後若以完全相同的成員重建固定隊，將自動沿用歷史記錄。</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>無法解散固定隊，請再試一次。</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>正在解散…</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0} 天</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} 天</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0} {1} {2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>群組名稱</value></data>
   <data name="Groups" xml:space="preserve"><value>群組</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>目前沒有群組。開啟遊戲內的公會、通訊貝或跨界通訊貝名單以同步，或以滑鼠右鍵點擊小隊成員來建立固定隊。</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>已隱藏對話</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>目前沒有已隱藏的對話。</value></data>
   <data name="Hide" xml:space="preserve"><value>隱藏</value></data>
+  <data name="HideChat" xml:space="preserve"><value>隱藏對話</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>請輸入 3 位或 6 位十六進位色值（例如 #4A8AC6）。</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>無效的正規表達式：{0}</value></data>
   <data name="Language" xml:space="preserve"><value>語言</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>{0} 名成員 · 小隊已配對</value></data>
   <data name="Maximum" xml:space="preserve"><value>最多</value></data>
   <data name="MemberCount" xml:space="preserve"><value>{0} 名成員</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>在目前小隊中</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>聊天受到限制，無法傳送訊息。</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>訊息包含不允許的內容，無法傳送。</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>訊息傳送失敗，詳細資訊請查看遊戲聊天欄。</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>分鐘</value></data>
   <data name="Model" xml:space="preserve"><value>模型</value></data>
   <data name="NameColor" xml:space="preserve"><value>名單名稱顏色</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ 固定隊</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>目前沒有對話範例。</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>沒有符合條件的對話。</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>沒有符合條件的好友。</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>開啟固定隊</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>你：{0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>小隊成員（{0} 人）</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>徹底刪除對話</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>確定要徹底刪除「{0}」及其全部本機對話紀錄嗎？此操作無法復原。</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>無法刪除對話紀錄，請再試一次。</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>無法讀取對話。</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>無法讀取聊天記錄。</value></data>
   <data name="Remove" xml:space="preserve"><value>移除</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>重新命名群組</value></data>
   <data name="Reply" xml:space="preserve"><value>回覆</value></data>
   <data name="ResetColor" xml:space="preserve"><value>重設</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>復原並開啟</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>復原對話</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>復原到對話列表</value></data>
   <data name="Retry" xml:space="preserve"><value>重試</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>點擊重試儲存備註</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>按 Enter 鍵重試儲存備註。</value></data>
   <data name="Save" xml:space="preserve"><value>儲存</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>將目前小隊儲存為固定隊，即可保留小隊聊天記錄。</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>儲存失敗</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>無法儲存固定隊，請再試一次。</value></data>
   <data name="Saving" xml:space="preserve"><value>儲存中…</value></data>
   <data name="SearchChats" xml:space="preserve"><value>搜尋對話…</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>搜尋好友…</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>搜尋群組…</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>搜尋已隱藏對話…</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>選擇一位好友以查看個人資料。</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>選擇一個群組以查看詳細資料。</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>選擇 1–7 位好友（已選 {0} 位 · 共 {1}/8 人）</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>人名過濾正規式</value></data>
   <data name="Settings" xml:space="preserve"><value>設定</value></data>
   <data name="Show" xml:space="preserve"><value>顯示</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>最近</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>依最近訊息排序，點擊切換為依名稱排序。</value></data>
   <data name="Static" xml:space="preserve"><value>固定隊</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>已存在相同成員的固定隊：「{0}」。</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>固定隊建立於今天。</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>固定隊「{0}」已解散。</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>此固定隊已解散。</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>固定隊已成立 {0}。</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>偵測到原固定隊「{0}」的 {1} 則歷史記錄，建立後將自動沿用。</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>組隊中</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>固定隊 · {0} 人</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>與固定隊全員組成小隊後即可傳送訊息。</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>目前的小隊包含固定隊全員</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>目前的小隊尚未集齊固定隊全員</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>目前小隊包含 {0}/{1} 名成員</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>目前小隊包含 {0}/{1} 名成員（另有 {2} 名隊外成員）</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>固定隊已重新組建為「{0}」。</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>固定隊已從「{0}」更名為「{1}」。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>此固定隊目前無法使用。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>系統提示詞</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>正在翻譯…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻譯語言</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>不支援此對話類型。</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>查看好友個人資料</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>輸入跨界通訊貝訊息…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>輸入公會訊息…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>輸入通訊貝訊息…</value></data>

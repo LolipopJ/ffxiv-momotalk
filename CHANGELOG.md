@@ -4,6 +4,19 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add a **Hidden Chats** entry in the navigation bar (bottom-left of the wide rail and 4th slot of the narrow bottom bar, icon-only without a count badge) with search filtering, preview-only row selection without unhiding, inline and header restore buttons, and right-click `Restore & Open` / `Delete Chat Permanently` (with a confirmation modal that permanently erases local message history) menu actions.
+- Add in-app static creation in the `Groups` tab via a `+ Static` toolbar button (multi-selecting 1–7 friends with search and duplicate-roster blocking) and a one-click banner when the current party (2+ real players) is not yet saved as a static.
+- Add `Disband Static` with a confirmation modal from the `Groups` right-click menu and Static Detail Card, keeping local chat history and notes intact while recording a silent disband notice on existing conversations, blocking sends on disbanded statics in `Chats`, and automatically reusing existing history and notes (with history count notice, prefilled previous name, and silent re-form notice) when re-creating a static with the exact same members.
+- Enhance the Static Detail Card with a creation-date badge (hover tooltip showing elapsed duration), live party-presence progress pill, Rename/Disband action buttons, and an interactive member grid with friend name colors, in-party green dot indicators, tooltips, left-click to Friend Profile, double-click to Tell chat, and a member context menu.
+
+### Changed
+
+- Pin and highlight the currently matched full-party static at the top of the `Groups` list, and omit `Rename Group` from the `Chats` context menu for disbanded statics.
+- Rename the `Chats` right-click menu action from `Delete Chat` to `Hide Chat` to reflect that local message history is preserved.
+- Match the `+ Static` toolbar button width in `Groups` to the `Friends` `Filter` button without a corner indicator, and show the `Filter` corner indicator only while tag filters are active.
+
 ## [v1.4.1.0] - 2026-12-06
 
 ### Fixed

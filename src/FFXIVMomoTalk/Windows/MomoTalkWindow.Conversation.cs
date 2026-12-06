@@ -17,7 +17,10 @@ internal sealed partial class MomoTalkWindow
         if (selected is not { } currentConv || conversation is not { } view)
         {
             if (narrow)
-                DrawSubHeader(draw, pos, size.X, subHeaderH, Loc.Text("Chats"), null, showBack: true, scale);
+            {
+                var emptyTitle = activeTab == NavTab.HiddenChats ? Loc.Text("HiddenChats") : Loc.Text("Chats");
+                DrawSubHeader(draw, pos, size.X, subHeaderH, emptyTitle, null, showBack: true, scale);
+            }
 
             var emptyPos = narrow ? pos + new Vector2(0, subHeaderH) : pos;
             var emptySize = narrow ? new Vector2(size.X, MathF.Max(1f, size.Y - subHeaderH)) : size;
@@ -32,8 +35,12 @@ internal sealed partial class MomoTalkWindow
         var subLabel = currentConv.Key.Kind == ConversationKind.Tell
             ? (string.IsNullOrEmpty(currentConv.WorldName) ? null : $"@ {currentConv.WorldName}")
             : FormatChannelTag(snapshot, currentConv);
-        DrawSubHeader(draw, pos, size.X, subHeaderH, LocalizeChannelName(snapshot, currentConv).DisplayName,
-            subLabel, showBack: narrow, scale);
+        var isHiddenPreview = activeTab == NavTab.HiddenChats && hidden.Contains(currentConv.Key);
+        if (DrawSubHeader(draw, pos, size.X, subHeaderH, LocalizeChannelName(snapshot, currentConv).DisplayName,
+            subLabel, showBack: narrow, scale, showRestore: isHiddenPreview))
+        {
+            RestoreHiddenConversation(snapshot, currentConv, openInChats: true);
+        }
         view.Update();
 
         var draft = drafts[currentConv.Key];
@@ -162,8 +169,8 @@ internal sealed partial class MomoTalkWindow
             new Vector2(size.X, sendBarHeight), bottomCorners, scale);
     }
 
-    private void DrawSubHeader(ImDrawListPtr draw, Vector2 pos, float width, float height, string title, string? subtitle,
-        bool showBack, float scale)
+    private bool DrawSubHeader(ImDrawListPtr draw, Vector2 pos, float width, float height, string title, string? subtitle,
+        bool showBack, float scale, bool showRestore = false)
     {
         var left = pos.X + 14f * scale;
         if (showBack)
@@ -185,7 +192,19 @@ internal sealed partial class MomoTalkWindow
             left = btnPos.X + btnSize + 8f * scale;
         }
 
+        var restoreClicked = false;
         var rightLimit = pos.X + width - 14f * scale;
+        if (showRestore)
+        {
+            var restoreLabel = Loc.Text("RestoreChat");
+            var btnW = ChatVisuals.MeasureCompactModalButton(restoreLabel, scale, MathF.Min(120f * scale, width * 0.36f));
+            var btnH = 26f * scale;
+            var btnPos = new Vector2(rightLimit - btnW, pos.Y + (height - btnH) * 0.5f);
+            restoreClicked = ChatVisuals.DrawCompactModalButton(draw, "##subheader-restore-chat", restoreLabel,
+                btnPos, new Vector2(btnW, btnH), enabled: true, scale, alpha: 1f);
+            rightLimit = btnPos.X - 8f * scale;
+        }
+
         var avail = MathF.Max(30f * scale, rightLimit - left);
         var titleFontSize = ImGui.GetFontSize() * 1.06f;
 
@@ -217,6 +236,7 @@ internal sealed partial class MomoTalkWindow
         var lineY = pos.Y + height - 1f;
         draw.AddLine(new Vector2(pos.X, lineY), new Vector2(pos.X + width, lineY),
             ChatVisuals.Color(ChatVisuals.Divider), 1f);
+        return restoreClicked;
     }
 
     private void DrawSendBar(ImDrawListPtr draw, SocialSnapshot snapshot, ConversationDescriptor currentConv,

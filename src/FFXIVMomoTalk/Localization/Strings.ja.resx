@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>カスタムにコピー</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>翻訳をコピー</value></data>
   <data name="Create" xml:space="preserve"><value>作成</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>フレンドから固定パーティを作成</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>固定パーティを作成</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>クロスワールドリンクシェル</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>このクロスワールドリンクシェルには所属していません。</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>クロスワールドリンクシェル名が「{0}」から「{1}」に変更されました。</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>CWLS</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>現在クロスワールドリンクシェルチャットは利用できません。</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>現在のパーティ（{0}人）はまだ固定パーティとして保存されていません</value></data>
   <data name="CustomColor" xml:space="preserve"><value>パレット</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>データベースエラー（{0}）。既存のファイルは保持しました。詳細は /xllog を確認してください。</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>チャットを削除</value></data>
+  <data name="Delete" xml:space="preserve"><value>削除</value></data>
+  <data name="Deleting" xml:space="preserve"><value>削除中…</value></data>
+  <data name="Disband" xml:space="preserve"><value>解散</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>固定パーティを解散</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>「{0}」を解散しますか？チャット履歴とメモはローカルに保持され、まったく同じメンバーで固定パーティを再作成すると自動的に再利用されます。</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>固定パーティを解散できませんでした。もう一度お試しください。</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>解散中…</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0}日</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0}日</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0}{1}{2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>グループ名</value></data>
   <data name="Groups" xml:space="preserve"><value>グループ</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>グループがありません。ゲーム内でフリーカンパニー、リンクシェル、クロスワールドリンクシェルのリストを開いて同期するか、パーティメンバーを右クリックして固定パーティを作成してください。</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>非表示のチャット</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>非表示のチャットはありません。</value></data>
   <data name="Hide" xml:space="preserve"><value>隠す</value></data>
+  <data name="HideChat" xml:space="preserve"><value>チャットを非表示</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>3桁または6桁の16進カラーコードを入力してください（例: #4A8AC6）。</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>無効な正規表現：{0}</value></data>
   <data name="Language" xml:space="preserve"><value>言語</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>メンバー：{0}人・パーティ一致</value></data>
   <data name="Maximum" xml:space="preserve"><value>最大</value></data>
   <data name="MemberCount" xml:space="preserve"><value>メンバー：{0}人</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>現在のパーティに参加中</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>チャットが制限されているため、メッセージを送信できません。</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>禁止されている文字列が含まれているため、メッセージを送信できません。</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>メッセージを送信できませんでした。詳細はゲーム内のチャットを確認してください。</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>分</value></data>
   <data name="Model" xml:space="preserve"><value>モデル</value></data>
   <data name="NameColor" xml:space="preserve"><value>リスト名の色</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ 固定</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>会話例はまだありません。</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>該当する会話がありません。</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>該当するフレンドがいません。</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>固定パーティを開く</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>自分：{0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>パーティメンバー（{0}人）</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>チャットを完全に削除</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>「{0}」とすべてのローカルチャット履歴を完全に削除しますか？この操作は取り消せません。</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>チャット履歴を削除できませんでした。もう一度お試しください。</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>会話を読み込めませんでした。</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>チャット履歴を読み込めませんでした。</value></data>
   <data name="Remove" xml:space="preserve"><value>削除</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>グループ名を変更</value></data>
   <data name="Reply" xml:space="preserve"><value>返信</value></data>
   <data name="ResetColor" xml:space="preserve"><value>リセット</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>復元して開く</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>チャットを復元</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>チャット一覧に戻す</value></data>
   <data name="Retry" xml:space="preserve"><value>再試行</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>クリックでメモの保存を再試行</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>Enterキーでメモの保存を再試行します。</value></data>
   <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>現在のパーティを固定パーティとして保存すると、パーティチャットの履歴を残せます。</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>保存できませんでした</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>固定パーティを保存できませんでした。もう一度お試しください。</value></data>
   <data name="Saving" xml:space="preserve"><value>保存中…</value></data>
   <data name="SearchChats" xml:space="preserve"><value>チャットを検索…</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>フレンドを検索…</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>グループを検索…</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>非表示のチャットを検索…</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>フレンドを選ぶとプロフィールを表示できます。</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>グループを選ぶと詳細を表示できます。</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>フレンドを1～7人選択（{0}人選択中・合計{1}/8人）</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>発言者名フィルタ正規表現</value></data>
   <data name="Settings" xml:space="preserve"><value>設定</value></data>
   <data name="Show" xml:space="preserve"><value>表示</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>最新順</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>最新順（クリックで名前順）</value></data>
   <data name="Static" xml:space="preserve"><value>固定</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>同じメンバーの固定パーティ「{0}」が既に存在します。</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>今日作成された固定パーティです。</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>固定パーティ「{0}」は解散されました。</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>この固定パーティは解散されました。</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>固定パーティ結成から{0}です。</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>以前の固定パーティ「{0}」の履歴メッセージが{1}件見つかりました。作成するとこのチャット履歴が再利用されます。</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>パーティ中</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>固定・{0}人</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>固定メンバー全員でパーティを組むと、メッセージを送信できます。</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>メンバー一致・現在のパーティで有効</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>現在のパーティに固定メンバー全員がそろっていません</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>現在のパーティに{0}/{1}人が参加中</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>現在のパーティに{0}/{1}人が参加中（固定外+{2}人）</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>固定パーティが「{0}」として再結成されました。</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>固定パーティ名が「{0}」から「{1}」に変更されました。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>この固定パーティは利用できません。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>システムプロンプト</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>翻訳中…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻訳言語</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>この種類の会話には対応していません。</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>プロフィールを表示</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>CWLSにメッセージを入力…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>FCにメッセージを入力…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>LSにメッセージを入力…</value></data>

@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>复制到自定义</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>复制翻译</value></data>
   <data name="Create" xml:space="preserve"><value>创建</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>从好友创建固定队</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>创建固定队</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>跨服通讯贝</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>你已不属于该跨服通讯贝。</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>跨服通讯贝已从“{0}”更名为“{1}”。</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>跨服贝</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>当前无法使用跨服通讯贝聊天。</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>当前小队（{0} 人）尚未保存为固定队</value></data>
   <data name="CustomColor" xml:space="preserve"><value>调色板</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>数据库出错（{0}），已保留原文件。详情请查看 /xllog。</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>删除会话</value></data>
+  <data name="Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Deleting" xml:space="preserve"><value>正在删除…</value></data>
+  <data name="Disband" xml:space="preserve"><value>解散</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>解散固定队</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>确定要解散“{0}”吗？本地聊天记录与备注将被保留；之后若以完全相同的成员重建固定队，将自动复用历史记录。</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>无法解散固定队，请重试。</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>正在解散…</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0} 天</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} 天</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0} {1} {2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>群组名称</value></data>
   <data name="Groups" xml:space="preserve"><value>群组</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>暂无群组。打开游戏内的部队、通讯贝或跨服通讯贝列表进行同步，或右键点击小队成员创建固定队。</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>已隐藏会话</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>暂无已隐藏的会话。</value></data>
   <data name="Hide" xml:space="preserve"><value>隐藏</value></data>
+  <data name="HideChat" xml:space="preserve"><value>隐藏会话</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>请输入 3 位或 6 位十六进制色值（如 #4A8AC6）。</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>无效的正则表达式：{0}</value></data>
   <data name="Language" xml:space="preserve"><value>语言</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>{0} 名成员 · 小队已匹配</value></data>
   <data name="Maximum" xml:space="preserve"><value>最多</value></data>
   <data name="MemberCount" xml:space="preserve"><value>{0} 名成员</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>在当前小队中</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>聊天受到限制，无法发送消息。</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>消息含有不允许的内容，无法发送。</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>消息发送失败，详情请查看游戏聊天栏。</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>分钟</value></data>
   <data name="Model" xml:space="preserve"><value>模型</value></data>
   <data name="NameColor" xml:space="preserve"><value>列表名颜色</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ 固定队</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>暂无对话示例。</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>没有匹配的会话。</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>没有匹配的好友。</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>打开固定队</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>你：{0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>小队成员（{0} 人）</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>彻底删除会话</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>确定要彻底删除“{0}”及其全部本地聊天记录吗？此操作无法撤销。</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>无法删除会话历史记录，请重试。</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>无法读取会话。</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>无法读取聊天记录。</value></data>
   <data name="Remove" xml:space="preserve"><value>删除</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>重命名群组</value></data>
   <data name="Reply" xml:space="preserve"><value>回复</value></data>
   <data name="ResetColor" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>恢复并打开</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>恢复会话</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>恢复到会话列表</value></data>
   <data name="Retry" xml:space="preserve"><value>重试</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>点击重试保存备注</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>按回车键重试保存备注。</value></data>
   <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>保存当前小队为固定队，即可保留小队聊天记录。</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>保存失败</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>无法保存固定队，请重试。</value></data>
   <data name="Saving" xml:space="preserve"><value>正在保存…</value></data>
   <data name="SearchChats" xml:space="preserve"><value>搜索会话…</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>搜索好友…</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>搜索群组…</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>搜索已隐藏会话…</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>选择一位好友以查看资料。</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>选择一个群组以查看详情。</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>选择 1–7 位好友（已选 {0} 位 · 共 {1}/8 人）</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>人名过滤正则</value></data>
   <data name="Settings" xml:space="preserve"><value>设置</value></data>
   <data name="Show" xml:space="preserve"><value>显示</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>最近</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>按最近消息排序，点击切换为按名称排序。</value></data>
   <data name="Static" xml:space="preserve"><value>固定队</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>已存在相同成员的固定队：“{0}”。</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>固定队创建于今天。</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>固定队“{0}”已解散。</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>该固定队已解散。</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>固定队已成立 {0}。</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>检测到原固定队“{0}”的 {1} 条历史记录，创建后将自动复用。</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>组队中</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>固定队 · {0} 人</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>与固定队全员组成小队后才能发送消息。</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>当前小队包含固定队全员</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>当前小队未集齐固定队全员</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>当前小队包含 {0}/{1} 名成员</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>当前小队包含 {0}/{1} 名成员（另有 {2} 名队外成员）</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>固定队已重新组建为“{0}”。</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>固定队已从“{0}”更名为“{1}”。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>该固定队不可用。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>系统提示词</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>正在翻译…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻译语言</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>不支持该会话类型。</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>查看好友资料</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>输入跨服通讯贝消息…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>输入部队消息…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>输入通讯贝消息…</value></data>

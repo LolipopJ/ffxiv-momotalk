@@ -35,6 +35,7 @@ internal sealed partial class MomoTalkWindow
         summaryFailed = false;
         summaries = [];
         rows = [];
+        hiddenRows = [];
         notes.Clear();
         noteEdits.Clear();
         friendTags.Clear();
@@ -49,6 +50,7 @@ internal sealed partial class MomoTalkWindow
         contactsSearch = string.Empty;
         chatsSearch = string.Empty;
         groupsSearch = string.Empty;
+        hiddenChatsSearch = string.Empty;
         editingNoteFor = null;
         focusNoteInput = false;
         tagDraft = string.Empty;
@@ -69,7 +71,9 @@ internal sealed partial class MomoTalkWindow
         colorSaveFailed = false;
         contextFriend = null;
         contextConversation = null;
+        contextHiddenConversation = null;
         contextStatic = null;
+        contextStaticMember = null;
         contextMessageId = null;
         contextMessageBody = null;
         contextMessageIsSystem = false;
@@ -77,6 +81,16 @@ internal sealed partial class MomoTalkWindow
         inputFocusedConversation = null;
         wasShowingTyping = false;
         staticSave = null;
+        staticDisbandTask = null;
+        disbandStaticGroup = null;
+        deleteChatTarget = null;
+        deleteChatTask = null;
+        staticFriendSelection.Clear();
+        staticFriendSearch = string.Empty;
+        staticHistoryQueryKey = null;
+        staticHistoryQuery = null;
+        staticHistoryInfo = null;
+        staticNameUserEdited = false;
         CloseStaticModal();
     }
 
@@ -207,7 +221,7 @@ internal sealed partial class MomoTalkWindow
         }
     }
 
-    private void DeleteChatFromList(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
+    private void HideChatFromList(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
     {
         if (session is null)
             return;

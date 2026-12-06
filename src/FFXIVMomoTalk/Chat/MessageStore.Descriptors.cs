@@ -258,6 +258,152 @@ internal sealed partial class MessageStore
         });
     }
 
+    public Task<StaticHistoryInfo?> ReadStaticHistoryInfoAsync(ulong owner, string stableKey)
+    {
+        if (string.IsNullOrWhiteSpace(stableKey))
+            return Task.FromResult<StaticHistoryInfo?>(null);
+
+        return Enqueue<StaticHistoryInfo?>(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT c.display_name, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id)
+                FROM conversations c
+                WHERE c.kind = $kind AND c.stable_key = $stableKey
+                """;
+            command.Parameters.AddWithValue("$kind", (int)ConversationKind.Static);
+            command.Parameters.AddWithValue("$stableKey", stableKey);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+                return null;
+
+            var name = reader.GetString(0);
+            var count = reader.GetInt32(1);
+            return count > 0 ? new StaticHistoryInfo(name, count) : null;
+        });
+    }
+
+    public Task<bool> RecordStaticReformedAsync(
+        ulong owner,
+        ConversationKey key,
+        string newName,
+        string? reformNotice,
+        PlayerIdentity actor,
+        long? recordedAt = null) =>
+        Enqueue(owner, connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            long convId;
+            int messageCount;
+            using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = """
+                    SELECT id, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id)
+                    FROM conversations c
+                    WHERE c.kind = $kind AND c.stable_key = $stableKey
+                    """;
+                BindConversationKey(select, key);
+                using var reader = select.ExecuteReader();
+                if (!reader.Read())
+                {
+                    transaction.Commit();
+                    return false;
+                }
+
+                convId = reader.GetInt64(0);
+                messageCount = reader.GetInt32(1);
+            }
+
+            var trimmed = newName.Trim();
+            if (trimmed.Length > 0)
+            {
+                using var update = connection.CreateCommand();
+                update.Transaction = transaction;
+                update.CommandText = "UPDATE conversations SET display_name = $name WHERE id = $id";
+                update.Parameters.AddWithValue("$id", convId);
+                update.Parameters.AddWithValue("$name", trimmed);
+                update.ExecuteNonQuery();
+            }
+
+            if (messageCount > 0 && !string.IsNullOrWhiteSpace(reformNotice))
+            {
+                InsertSilentSystemRow(
+                    connection,
+                    transaction,
+                    convId,
+                    recordedAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    outgoing: true,
+                    actor,
+                    reformNotice);
+            }
+
+            transaction.Commit();
+            Interlocked.Increment(ref revision);
+            return true;
+        });
+
+    public Task<bool> DeleteConversationAsync(ulong owner, ConversationKey key) =>
+        Enqueue(owner, connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            long conversationId;
+            using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = """
+                    SELECT id
+                    FROM conversations
+                    WHERE kind = $kind AND stable_key = $stableKey
+                    """;
+                BindConversationKey(select, key);
+                if (select.ExecuteScalar() is not long id)
+                {
+                    transaction.Commit();
+                    return false;
+                }
+
+                conversationId = id;
+            }
+
+            using (var deleteRejections = connection.CreateCommand())
+            {
+                deleteRejections.Transaction = transaction;
+                deleteRejections.CommandText = """
+                    DELETE FROM message_rejections
+                    WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = $conversation)
+                    """;
+                deleteRejections.Parameters.AddWithValue("$conversation", conversationId);
+                deleteRejections.ExecuteNonQuery();
+            }
+
+            using (var deleteMessages = connection.CreateCommand())
+            {
+                deleteMessages.Transaction = transaction;
+                deleteMessages.CommandText = "DELETE FROM messages WHERE conversation_id = $conversation";
+                deleteMessages.Parameters.AddWithValue("$conversation", conversationId);
+                deleteMessages.ExecuteNonQuery();
+            }
+
+            bool deleted;
+            using (var deleteConversation = connection.CreateCommand())
+            {
+                deleteConversation.Transaction = transaction;
+                deleteConversation.CommandText = "DELETE FROM conversations WHERE id = $conversation";
+                deleteConversation.Parameters.AddWithValue("$conversation", conversationId);
+                deleted = deleteConversation.ExecuteNonQuery() != 0;
+            }
+
+            transaction.Commit();
+            if (deleted)
+            {
+                Interlocked.Increment(ref rejectionRevision);
+                Interlocked.Increment(ref revision);
+            }
+
+            return deleted;
+        });
+
     internal static bool IsPlaceholderChannelName(ConversationKind kind, string name)
     {
         var trimmed = name.Trim();

@@ -48,6 +48,13 @@ internal sealed partial class ChatCapture
         foreach (var cwls in snapshot.CrossWorldLinkshells.Values)
             lastKnownCrossWorldLinkshells[cwls.Key] = cwls;
 
+        if (lastMatchedStatic is { } tracked
+            && snapshot.Statics is not null
+            && !snapshot.Statics.ContainsKey(tracked.Group.StableKey))
+        {
+            lastMatchedStatic = null;
+        }
+
         if (snapshot.FindMatchedStatic() is { } matched)
             lastMatchedStatic = (matched, Stopwatch.GetTimestamp());
     }
@@ -159,6 +166,7 @@ internal sealed partial class ChatCapture
                 if (snapshot.Party is null
                     && incoming.AllowLastKnown
                     && lastMatchedStatic is { } recentStatic
+                    && (snapshot.Statics is null || snapshot.Statics.ContainsKey(recentStatic.Group.StableKey))
                     && Stopwatch.GetElapsedTime(recentStatic.ObservedAt) <= StaticEndGrace)
                 {
                     var endedMsg = new CapturedMessage(

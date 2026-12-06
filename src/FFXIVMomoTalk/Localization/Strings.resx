@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>Copy to Custom</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>Copy Translation</value></data>
   <data name="Create" xml:space="preserve"><value>Create</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>Create Static from Friends</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>Create Static Group</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>Cross-World Linkshell</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>You are no longer a member of this Cross-World Linkshell.</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>Cross-World Linkshell renamed from "{0}" to "{1}".</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>CWLS</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>Cross-World Linkshell chat is unavailable right now.</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>Current party ({0}) isn&apos;t saved as a static yet</value></data>
   <data name="CustomColor" xml:space="preserve"><value>Palette</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>Database error ({0}). Existing files were preserved; see /xllog.</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>Delete Chat</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Deleting" xml:space="preserve"><value>Deleting...</value></data>
+  <data name="Disband" xml:space="preserve"><value>Disband</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>Disband Static</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>Disband "{0}"? Chat history and notes will be kept locally and reused if you re-create a static with the exact same members.</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>Could not disband the static group. Try again.</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>Disbanding...</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0} day</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0}, {1}, and {2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>Group Name</value></data>
   <data name="Groups" xml:space="preserve"><value>Groups</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>No groups yet. Open your in-game FC, Linkshell, or Cross-World Linkshell list to sync, or right-click a party member to create a Static.</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>Hidden Chats</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>No hidden chats.</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="HideChat" xml:space="preserve"><value>Hide Chat</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Enter a 3- or 6-digit hex color (e.g. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Invalid regular expression: {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Language</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>Members: {0} · Party matched</value></data>
   <data name="Maximum" xml:space="preserve"><value>Max</value></data>
   <data name="MemberCount" xml:space="preserve"><value>Members: {0}</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>In current party</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>Unable to send the message because chat is restricted.</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>Unable to send the message because it contains disallowed text.</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>Failed to send message. Check the in-game chat for details.</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>Minutes</value></data>
   <data name="Model" xml:space="preserve"><value>Model</value></data>
   <data name="NameColor" xml:space="preserve"><value>Name Color</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ Static</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>No examples yet.</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>No matching conversations.</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>No matching friends.</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>Open Static Group</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>You: {0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>Party Members ({0})</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>Delete Chat Permanently</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>Permanently delete "{0}" and all of its local chat history? This cannot be undone.</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>Could not delete the chat history. Try again.</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>Failed to read conversations.</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>History could not be read.</value></data>
   <data name="Remove" xml:space="preserve"><value>Remove</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>Rename Group</value></data>
   <data name="Reply" xml:space="preserve"><value>Reply</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Reset</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>Restore &amp; Open</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>Restore Chat</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>Restore to Chats</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>Click to retry saving the note</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>Press Enter to retry saving the note.</value></data>
   <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>Save current party as a static group to keep party chat history.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Save failed</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>Could not save the static group. Try again.</value></data>
   <data name="Saving" xml:space="preserve"><value>Saving...</value></data>
   <data name="SearchChats" xml:space="preserve"><value>Search chats...</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>Search friends...</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>Search groups...</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>Search hidden chats...</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>Select a friend to view profile.</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>Select a group to view details.</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>Select 1–7 friends ({0} selected · {1}/8 total)</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>Sender Name Filter Regex</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Show" xml:space="preserve"><value>Show</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>Recent</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>Sorted by recent message (click for Name)</value></data>
   <data name="Static" xml:space="preserve"><value>Static</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>A static with these members already exists: "{0}".</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>Static created today.</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>Static "{0}" was disbanded.</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>This static group has been disbanded.</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>Static formed for {0}.</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>Found {1} archived messages from "{0}". Creating this static will reuse that chat history.</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>In Party</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>Static · Members: {0}</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>Form a party with all static members to send messages.</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>Party matched — active in current party</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>Not currently in full static party</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>{0}/{1} members in current party</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>{0}/{1} members in party (+{2} outside static)</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>Static re-formed as "{0}".</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>Static renamed from "{0}" to "{1}".</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>This static group is unavailable.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>System Prompt</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>Translating...</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>Translation Language</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>Unsupported conversation type.</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>View Profile</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>Message CWLS...</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>Message Free Company...</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>Message Linkshell...</value></data>

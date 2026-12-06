@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>Copier vers Personnalisé</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>Copier la traduction</value></data>
   <data name="Create" xml:space="preserve"><value>Créer</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>Créer un groupe fixe depuis les amis</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>Créer un groupe fixe</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>Linkshell inter-Monde</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>Vous ne faites plus partie de cette linkshell inter-Monde.</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>La linkshell inter-Monde a été renommée de « {0} » en « {1} ».</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>LSIM</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>La discussion de linkshell inter-Monde est actuellement indisponible.</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>L’équipe actuelle ({0}) n’est pas encore enregistrée en tant que groupe fixe</value></data>
   <data name="CustomColor" xml:space="preserve"><value>Palette</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>Erreur de base de données ({0}). Les fichiers existants ont été conservés. Consultez /xllog.</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>Supprimer la discussion</value></data>
+  <data name="Delete" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="Deleting" xml:space="preserve"><value>Suppression…</value></data>
+  <data name="Disband" xml:space="preserve"><value>Dissoudre</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>Dissoudre le groupe fixe</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>Dissoudre « {0} » ? L’historique et les notes seront conservés localement et réutilisés si vous recréez un groupe fixe avec exactement les mêmes membres.</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>Impossible de dissoudre le groupe fixe. Réessayez.</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>Dissolution…</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0} jour</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} jours</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0}, {1} et {2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>Nom du groupe</value></data>
   <data name="Groups" xml:space="preserve"><value>Groupes</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>Aucun groupe pour le moment. Ouvrez la liste de compagnie libre, de linkshells ou de linkshells inter-Mondes en jeu pour la synchroniser. Faites un clic droit sur un membre de l’équipe pour créer un groupe fixe.</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>Discussions masquées</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>Aucune discussion masquée.</value></data>
   <data name="Hide" xml:space="preserve"><value>Masquer</value></data>
+  <data name="HideChat" xml:space="preserve"><value>Masquer la discussion</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Saisissez un code couleur hexadécimal à 3 ou 6 chiffres (ex. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Expression régulière invalide : {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Langue</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>Membres : {0} · Équipe complète</value></data>
   <data name="Maximum" xml:space="preserve"><value>Max.</value></data>
   <data name="MemberCount" xml:space="preserve"><value>Membres : {0}</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>Dans l’équipe actuelle</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>Impossible d’envoyer le message, car la discussion est restreinte.</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>Impossible d’envoyer le message, car il contient du texte interdit.</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>Impossible d’envoyer le message. Consultez la discussion en jeu pour plus de détails.</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>Minutes</value></data>
   <data name="Model" xml:space="preserve"><value>Modèle</value></data>
   <data name="NameColor" xml:space="preserve"><value>Couleur du nom</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ Groupe fixe</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>Aucun exemple pour le moment.</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>Aucune discussion correspondante.</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>Aucun ami correspondant.</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>Ouvrir le groupe fixe</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>Vous : {0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>Membres de l’équipe ({0})</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>Supprimer définitivement</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>Supprimer définitivement « {0} » et tout son historique de discussion local ? Cette action est irréversible.</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>Impossible de supprimer l’historique de discussion. Réessayez.</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>Impossible de lire les discussions.</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>Impossible de lire l’historique.</value></data>
   <data name="Remove" xml:space="preserve"><value>Supprimer</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>Renommer le groupe</value></data>
   <data name="Reply" xml:space="preserve"><value>Réponses</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Réinitialiser</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>Restaurer et ouvrir</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>Restaurer la discussion</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>Restaurer dans les discussions</value></data>
   <data name="Retry" xml:space="preserve"><value>Réessayer</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>Cliquer pour réessayer d’enregistrer la note</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>Appuyez sur Entrée pour réessayer d’enregistrer la note.</value></data>
   <data name="Save" xml:space="preserve"><value>Enregistrer</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>Enregistrez l’équipe actuelle en tant que groupe fixe pour conserver l’historique de discussion d’équipe.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Échec de l’enregistrement</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>Impossible d’enregistrer le groupe fixe. Réessayez.</value></data>
   <data name="Saving" xml:space="preserve"><value>Enregistrement…</value></data>
   <data name="SearchChats" xml:space="preserve"><value>Rechercher des discussions…</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>Rechercher des amis…</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>Rechercher des groupes…</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>Rechercher des discussions masquées…</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>Choisissez un ami pour afficher son profil.</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>Sélectionnez un groupe pour afficher ses détails.</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>Sélectionnez 1 à 7 amis ({0} sélectionné(s) · {1}/8 au total)</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>Regex de filtre d&apos;expéditeur</value></data>
   <data name="Settings" xml:space="preserve"><value>Paramètres</value></data>
   <data name="Show" xml:space="preserve"><value>Afficher</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>Récents</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>Tri par dernier message. Cliquez pour trier par nom.</value></data>
   <data name="Static" xml:space="preserve"><value>Groupe fixe</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>Un groupe fixe avec ces membres existe déjà : « {0} ».</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>Groupe fixe créé aujourd’hui.</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>Le groupe fixe « {0} » a été dissous.</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>Ce groupe fixe a été dissous.</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>Groupe fixe formé depuis {0}.</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>{1} message(s) archivé(s) trouvé(s) pour « {0} ». La création de ce groupe fixe réutilisera cet historique.</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>En équipe</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>Groupe fixe · Membres : {0}</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>Formez une équipe avec tous les membres du groupe fixe pour envoyer des messages.</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>Groupe fixe complet dans l’équipe actuelle</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>Groupe fixe incomplet dans l’équipe actuelle</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>{0}/{1} membres dans l’équipe actuelle</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>{0}/{1} membres dans l’équipe (+{2} hors groupe fixe)</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>Le groupe fixe a été reformé sous le nom « {0} ».</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>Le groupe fixe a été renommé de « {0} » en « {1} ».</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>Ce groupe fixe est indisponible.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>Instruction système</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>Traduction…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>Langue de traduction</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>Ce type de discussion n’est pas pris en charge.</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>Voir le profil</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>Écrire à la LSIM…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>Écrire à la compagnie libre…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>Écrire à la linkshell…</value></data>

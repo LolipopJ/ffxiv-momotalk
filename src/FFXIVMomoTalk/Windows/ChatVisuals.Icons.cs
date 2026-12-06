@@ -299,6 +299,58 @@ internal static partial class ChatVisuals
         DrawFourPointStar(draw, center + new Vector2(size * 0.28f, -size * 0.26f), size * 0.16f, col);
     }
 
+    public static void DrawHiddenChatsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
+    {
+        var halfLidW = size * 0.44f;
+        var lidTop = center.Y - size * 0.34f;
+        var lidBottom = center.Y - size * 0.14f;
+        draw.AddRectFilled(
+            new Vector2(center.X - halfLidW, lidTop),
+            new Vector2(center.X + halfLidW, lidBottom),
+            col,
+            size * 0.08f);
+
+        var halfBodyW = size * 0.38f;
+        var bodyTop = center.Y - size * 0.08f;
+        var bodyBottom = center.Y + size * 0.36f;
+        draw.AddRectFilled(
+            new Vector2(center.X - halfBodyW, bodyTop),
+            new Vector2(center.X + halfBodyW, bodyBottom),
+            col,
+            size * 0.10f,
+            ImDrawFlags.RoundCornersBottom);
+
+        var slotHalfW = size * 0.16f;
+        var slotHalfH = MathF.Max(1.4f, size * 0.06f);
+        var slotCenterY = center.Y + size * 0.11f;
+        draw.AddRectFilled(
+            new Vector2(center.X - slotHalfW, slotCenterY - slotHalfH),
+            new Vector2(center.X + slotHalfW, slotCenterY + slotHalfH),
+            bgCol,
+            slotHalfH);
+    }
+
+    public static void DrawRestoreIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, float thickness)
+    {
+        var halfT = thickness * 0.5f;
+        var trayHalfW = size * 0.36f;
+        var trayTop = center.Y + size * 0.08f;
+        var trayBottom = center.Y + size * 0.34f;
+
+        draw.AddLine(new Vector2(center.X - trayHalfW, trayTop), new Vector2(center.X - trayHalfW, trayBottom + halfT), col, thickness);
+        draw.AddLine(new Vector2(center.X - trayHalfW - halfT, trayBottom), new Vector2(center.X + trayHalfW + halfT, trayBottom), col, thickness);
+        draw.AddLine(new Vector2(center.X + trayHalfW, trayBottom + halfT), new Vector2(center.X + trayHalfW, trayTop), col, thickness);
+
+        var arrowTip = new Vector2(center.X, center.Y - size * 0.34f);
+        var arrowBottom = center.Y + size * 0.14f;
+        var headSpan = size * 0.22f;
+
+        draw.AddLine(new Vector2(center.X, arrowBottom), new Vector2(center.X, arrowTip.Y), col, thickness);
+        draw.AddLine(arrowTip + new Vector2(-headSpan, headSpan), arrowTip, col, thickness);
+        draw.AddLine(arrowTip + new Vector2(headSpan, headSpan), arrowTip, col, thickness);
+        draw.AddCircleFilled(arrowTip, thickness * 0.45f, col, 8);
+    }
+
     private static void DrawFourPointStar(ImDrawListPtr draw, Vector2 center, float outerRadius, uint col)
     {
         var innerRadius = outerRadius * 0.28f;

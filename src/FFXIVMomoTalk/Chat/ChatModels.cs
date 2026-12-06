@@ -185,6 +185,13 @@ internal sealed record StaticGroup(
     public ConversationDescriptor ToDescriptor() => new(Key, Name);
 }
 
+internal readonly record struct StaticHistoryInfo(string DisplayName, int MessageCount);
+
+internal readonly record struct StaticPartyMatchState(int PresentCount, int TotalCount, int ExtraCount, bool IsFullMatch)
+{
+    public bool HasMultiplePresent => PresentCount >= 2;
+}
+
 internal sealed record ActiveParty(string RosterKey, IReadOnlyList<PlayerIdentity> Members);
 
 internal sealed record SendTarget(
@@ -281,9 +288,15 @@ internal sealed record SocialSnapshot(
                 return null;
 
             case ConversationKind.Static:
-                if (Statics is null || !Statics.TryGetValue(key.StableKey, out var group))
+                if (Statics is null)
                 {
                     unavailable = "StaticUnavailable";
+                    return null;
+                }
+
+                if (!Statics.TryGetValue(key.StableKey, out var group))
+                {
+                    unavailable = "StaticDisbandedNotice";
                     return null;
                 }
 
@@ -336,6 +349,36 @@ internal sealed record SocialSnapshot(
 
     public bool IsStaticMatched(string stableKey) =>
         Party is { } party && StringComparer.Ordinal.Equals(party.RosterKey, stableKey);
+
+    public bool IsMemberInCurrentParty(ulong contentId) =>
+        contentId != 0 && Party is { } party && party.Members.Any(m => m.ContentId == contentId);
+
+    public StaticPartyMatchState EvaluateStaticParty(StaticGroup group)
+    {
+        var totalCount = group.Members.Count;
+        if (Party is not { } party)
+            return new StaticPartyMatchState(0, totalCount, 0, false);
+
+        var presentCount = 0;
+        foreach (var member in group.Members)
+        {
+            if (member.ContentId == 0)
+                continue;
+
+            foreach (var partyMember in party.Members)
+            {
+                if (partyMember.ContentId == member.ContentId)
+                {
+                    presentCount++;
+                    break;
+                }
+            }
+        }
+
+        var extraCount = Math.Max(0, party.Members.Count - presentCount);
+        var isFullMatch = StringComparer.Ordinal.Equals(party.RosterKey, group.StableKey);
+        return new StaticPartyMatchState(presentCount, totalCount, extraCount, isFullMatch);
+    }
 
     public string FormatChannelTag(ConversationDescriptor conversation) => conversation.Key.Kind switch
     {

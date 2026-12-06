@@ -64,15 +64,23 @@
   <data name="CopyToCustom" xml:space="preserve"><value>In eigenen Stil kopieren</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>Übersetzung kopieren</value></data>
   <data name="Create" xml:space="preserve"><value>Erstellen</value></data>
+  <data name="CreateStaticFromFriends" xml:space="preserve"><value>Stammgruppe aus Freunden erstellen</value></data>
   <data name="CreateStaticGroup" xml:space="preserve"><value>Stammgruppe erstellen</value></data>
   <data name="CrossWorldLinkshell" xml:space="preserve"><value>Welten-Kontaktkreis</value></data>
   <data name="CrossWorldLinkshellLeft" xml:space="preserve"><value>Du bist nicht mehr Mitglied dieses Welten-Kontaktkreises.</value></data>
   <data name="CrossWorldLinkshellRenamed" xml:space="preserve"><value>Weltenübergreifender Kontaktkreis wurde von „{0}“ in „{1}“ umbenannt.</value></data>
   <data name="CrossWorldLinkshellTag" xml:space="preserve"><value>WKK</value></data>
   <data name="CrossWorldLinkshellUnavailable" xml:space="preserve"><value>Der Welten-Kontaktkreis-Chat ist momentan nicht verfügbar.</value></data>
+  <data name="CurrentPartyBanner" xml:space="preserve"><value>Aktuelle Gruppe ({0}) ist noch nicht als Stammgruppe gespeichert</value></data>
   <data name="CustomColor" xml:space="preserve"><value>Farbpalette</value></data>
   <data name="DatabaseError" xml:space="preserve"><value>Datenbankfehler ({0}). Vorhandene Dateien wurden beibehalten. Details unter /xllog.</value></data>
-  <data name="DeleteChat" xml:space="preserve"><value>Chat löschen</value></data>
+  <data name="Delete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="Deleting" xml:space="preserve"><value>Wird gelöscht…</value></data>
+  <data name="Disband" xml:space="preserve"><value>Auflösen</value></data>
+  <data name="DisbandStatic" xml:space="preserve"><value>Stammgruppe auflösen</value></data>
+  <data name="DisbandStaticConfirm" xml:space="preserve"><value>„{0}“ auflösen? Chatverlauf und Notizen bleiben lokal gespeichert und werden wiederverwendet, falls du eine Stammgruppe mit genau denselben Mitgliedern neu erstellst.</value></data>
+  <data name="DisbandStaticFailed" xml:space="preserve"><value>Die Stammgruppe konnte nicht aufgelöst werden. Versuche es erneut.</value></data>
+  <data name="Disbanding" xml:space="preserve"><value>Wird aufgelöst…</value></data>
   <data name="DurationDayOne" xml:space="preserve"><value>{0} Tag</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} Tagen</value></data>
   <data name="DurationJoinThree" xml:space="preserve"><value>{0}, {1} und {2}</value></data>
@@ -124,7 +132,10 @@
   <data name="GroupName" xml:space="preserve"><value>Gruppenname</value></data>
   <data name="Groups" xml:space="preserve"><value>Gruppen</value></data>
   <data name="GroupsEmpty" xml:space="preserve"><value>Noch keine Gruppen. Öffne im Spiel die Liste deiner Freien Gesellschaft, Kontaktkreise oder Welten-Kontaktkreise zum Synchronisieren. Per Rechtsklick auf ein Gruppenmitglied kannst du eine Stammgruppe erstellen.</value></data>
+  <data name="HiddenChats" xml:space="preserve"><value>Ausgeblendete Chats</value></data>
+  <data name="HiddenChatsEmpty" xml:space="preserve"><value>Keine ausgeblendeten Chats.</value></data>
   <data name="Hide" xml:space="preserve"><value>Ausblenden</value></data>
+  <data name="HideChat" xml:space="preserve"><value>Chat ausblenden</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Gib einen 3- oder 6-stelligen Hex-Farbwert ein (z. B. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Ungültiger regulärer Ausdruck: {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Sprache</value></data>
@@ -142,6 +153,7 @@
   <data name="MatchedMemberCount" xml:space="preserve"><value>Mitglieder: {0} · Gruppe vollständig</value></data>
   <data name="Maximum" xml:space="preserve"><value>Max.</value></data>
   <data name="MemberCount" xml:space="preserve"><value>Mitglieder: {0}</value></data>
+  <data name="MemberInCurrentParty" xml:space="preserve"><value>In aktueller Gruppe</value></data>
   <data name="MessageChatRestricted" xml:space="preserve"><value>Die Nachricht konnte wegen einer Chatbeschränkung nicht gesendet werden.</value></data>
   <data name="MessageDisallowedText" xml:space="preserve"><value>Die Nachricht enthält unzulässigen Text und konnte nicht gesendet werden.</value></data>
   <data name="MessageFailedCheckGameChat" xml:space="preserve"><value>Die Nachricht konnte nicht gesendet werden. Details stehen im Spielchat.</value></data>
@@ -156,6 +168,7 @@
   <data name="Minutes" xml:space="preserve"><value>Minuten</value></data>
   <data name="Model" xml:space="preserve"><value>Modell</value></data>
   <data name="NameColor" xml:space="preserve"><value>Namensfarbe</value></data>
+  <data name="NewStatic" xml:space="preserve"><value>+ Stammgruppe</value></data>
   <data name="NoExamplesYet" xml:space="preserve"><value>Noch keine Beispiele.</value></data>
   <data name="NoMatchingChats" xml:space="preserve"><value>Keine passenden Chats.</value></data>
   <data name="NoMatchingFriends" xml:space="preserve"><value>Keine passenden Freunde.</value></data>
@@ -169,6 +182,9 @@
   <data name="OpenStaticGroup" xml:space="preserve"><value>Stammgruppe öffnen</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>Du: {0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>Gruppenmitglieder ({0})</value></data>
+  <data name="PermanentlyDeleteChat" xml:space="preserve"><value>Chat endgültig löschen</value></data>
+  <data name="PermanentlyDeleteChatConfirm" xml:space="preserve"><value>„{0}“ und den gesamten lokalen Chatverlauf endgültig löschen? Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>Der Chatverlauf konnte nicht gelöscht werden. Versuche es erneut.</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>Chats konnten nicht geladen werden.</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>Der Chatverlauf konnte nicht geladen werden.</value></data>
   <data name="Remove" xml:space="preserve"><value>Entfernen</value></data>
@@ -176,18 +192,24 @@
   <data name="RenameGroup" xml:space="preserve"><value>Gruppe umbenennen</value></data>
   <data name="Reply" xml:space="preserve"><value>Antworten</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Standard</value></data>
+  <data name="RestoreAndOpen" xml:space="preserve"><value>Wiederherstellen &amp; öffnen</value></data>
+  <data name="RestoreChat" xml:space="preserve"><value>Chat wiederherstellen</value></data>
+  <data name="RestoreToChats" xml:space="preserve"><value>In Chats wiederherstellen</value></data>
   <data name="Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
   <data name="RetryNoteByClick" xml:space="preserve"><value>Klicken, um die Notiz erneut zu speichern</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>Drücke die Eingabetaste, um die Notiz erneut zu speichern.</value></data>
   <data name="Save" xml:space="preserve"><value>Speichern</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>Speichere die aktuelle Gruppe als Stammgruppe, um den Gruppenchatverlauf zu behalten.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Speichern fehlgeschlagen</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>Die Stammgruppe konnte nicht gespeichert werden. Versuche es erneut.</value></data>
   <data name="Saving" xml:space="preserve"><value>Wird gespeichert…</value></data>
   <data name="SearchChats" xml:space="preserve"><value>Chats suchen…</value></data>
   <data name="SearchFriends" xml:space="preserve"><value>Freunde suchen…</value></data>
   <data name="SearchGroups" xml:space="preserve"><value>Gruppen suchen…</value></data>
+  <data name="SearchHiddenChats" xml:space="preserve"><value>Ausgeblendete Chats suchen…</value></data>
   <data name="SelectFriend" xml:space="preserve"><value>Wähle einen Freund, um das Profil anzuzeigen.</value></data>
   <data name="SelectGroup" xml:space="preserve"><value>Wähle eine Gruppe, um ihre Details zu sehen.</value></data>
+  <data name="SelectStaticFriendsHint" xml:space="preserve"><value>1–7 Freunde auswählen ({0} ausgewählt · {1}/8 gesamt)</value></data>
   <data name="SenderFilterRegex" xml:space="preserve"><value>Absendername-Filter (Regex)</value></data>
   <data name="Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="Show" xml:space="preserve"><value>Anzeigen</value></data>
@@ -202,10 +224,20 @@
   <data name="SortRecent" xml:space="preserve"><value>Aktuell</value></data>
   <data name="SortRecentHint" xml:space="preserve"><value>Nach letzter Nachricht sortiert. Klicken, um nach Namen zu sortieren.</value></data>
   <data name="Static" xml:space="preserve"><value>Stammgruppe</value></data>
+  <data name="StaticAlreadyExists" xml:space="preserve"><value>Eine Stammgruppe mit diesen Mitgliedern existiert bereits: „{0}“.</value></data>
+  <data name="StaticCreatedToday" xml:space="preserve"><value>Stammgruppe wurde heute erstellt.</value></data>
+  <data name="StaticDisbanded" xml:space="preserve"><value>Stammgruppe „{0}“ wurde aufgelöst.</value></data>
+  <data name="StaticDisbandedNotice" xml:space="preserve"><value>Diese Stammgruppe wurde aufgelöst.</value></data>
+  <data name="StaticDuration" xml:space="preserve"><value>Stammgruppe besteht seit {0}.</value></data>
+  <data name="StaticHistoryReuseNotice" xml:space="preserve"><value>{1} archivierte Nachrichten von „{0}“ gefunden. Beim Erstellen dieser Stammgruppe wird dieser Chatverlauf wiederverwendet.</value></data>
+  <data name="StaticMatchedBadge" xml:space="preserve"><value>In Gruppe</value></data>
   <data name="StaticMembers" xml:space="preserve"><value>Stammgruppe · Mitglieder: {0}</value></data>
   <data name="StaticNeedsFullParty" xml:space="preserve"><value>Bilde eine Gruppe mit allen Mitgliedern der Stammgruppe, um Nachrichten zu senden.</value></data>
   <data name="StaticPartyMatched" xml:space="preserve"><value>Stammgruppe in aktueller Gruppe vollständig</value></data>
   <data name="StaticPartyNotMatched" xml:space="preserve"><value>Stammgruppe in aktueller Gruppe unvollständig</value></data>
+  <data name="StaticPartyPartial" xml:space="preserve"><value>{0}/{1} Mitglieder in aktueller Gruppe</value></data>
+  <data name="StaticPartyPartialWithExtra" xml:space="preserve"><value>{0}/{1} Mitglieder in Gruppe (+{2} außerhalb der Stammgruppe)</value></data>
+  <data name="StaticReformed" xml:space="preserve"><value>Stammgruppe wurde als „{0}“ neu gebildet.</value></data>
   <data name="StaticRenamed" xml:space="preserve"><value>Stammgruppe wurde von „{0}“ in „{1}“ umbenannt.</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>Diese Stammgruppe ist nicht verfügbar.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>System-Prompt</value></data>
@@ -242,6 +274,7 @@
   <data name="Translating" xml:space="preserve"><value>Wird übersetzt…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>Übersetzungssprache</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>Dieser Chattyp wird nicht unterstützt.</value></data>
+  <data name="ViewFriendProfile" xml:space="preserve"><value>Profil anzeigen</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>An den WKK schreiben…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>An die FG schreiben…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>An den Kontaktkreis schreiben…</value></data>

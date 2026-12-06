@@ -39,6 +39,9 @@ internal sealed partial class MomoTalkWindow
             case NavTab.Groups:
                 DrawGroupsList(snapshot, scale);
                 break;
+            case NavTab.HiddenChats:
+                DrawHiddenChatsList(snapshot, scale);
+                break;
             default:
                 DrawChatsList(snapshot, scale);
                 break;
@@ -53,12 +56,15 @@ internal sealed partial class MomoTalkWindow
 
         var showSort = activeTab == NavTab.Chats;
         var showFilter = activeTab == NavTab.Contacts;
+        var showNewStatic = activeTab == NavTab.Groups;
+        var newStaticLabel = showNewStatic ? Loc.Text("NewStatic") : string.Empty;
+        var newStaticWidth = showNewStatic ? 74f * scale : 0f;
         var sortWidth = showSort ? 74f * scale : 0f;
         var dirWidth = showSort ? 42f * scale : 0f;
         var filterWidth = showFilter ? 74f * scale : 0f;
-        var gap = showSort || showFilter ? 8f * scale : 0f;
+        var gap = showSort || showFilter || showNewStatic ? 8f * scale : 0f;
         var dirGap = showSort ? 5f * scale : 0f;
-        var searchWidth = MathF.Max(60f * scale, size.X - padX * 2f - sortWidth - dirWidth - filterWidth - gap - dirGap);
+        var searchWidth = MathF.Max(60f * scale, size.X - padX * 2f - sortWidth - dirWidth - filterWidth - newStaticWidth - gap - dirGap);
 
         switch (activeTab)
         {
@@ -70,10 +76,25 @@ internal sealed partial class MomoTalkWindow
                 DrawSearchPill(draw, "##groups-search", Loc.Text("SearchGroups"), ref groupsSearch,
                     new Vector2(pos.X + padX, controlY), new Vector2(searchWidth, controlH), scale);
                 break;
+            case NavTab.HiddenChats:
+                DrawSearchPill(draw, "##hidden-chats-search", Loc.Text("SearchHiddenChats"), ref hiddenChatsSearch,
+                    new Vector2(pos.X + padX, controlY), new Vector2(searchWidth, controlH), scale);
+                break;
             default:
                 DrawSearchPill(draw, "##chats-search", Loc.Text("SearchChats"), ref chatsSearch,
                     new Vector2(pos.X + padX, controlY), new Vector2(searchWidth, controlH), scale);
                 break;
+        }
+
+        if (showNewStatic)
+        {
+            var newStaticPos = new Vector2(pos.X + padX + searchWidth + gap, controlY + 1f * scale);
+            var newStaticSize = new Vector2(newStaticWidth, controlH - 2f * scale);
+            if (ChatVisuals.SkewButton(draw, "##groups-new-static", newStaticLabel, newStaticPos, newStaticSize, scale, cornerIndicator: false))
+                OpenCreateStaticFromFriendsModal();
+
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(Loc.Text("CreateStaticFromFriends"));
         }
 
         if (showFilter)
@@ -83,9 +104,8 @@ internal sealed partial class MomoTalkWindow
             var filterLabel = activeTagFilters.Count > 0
                 ? $"{Loc.Text("Filter")} ({activeTagFilters.Count})"
                 : Loc.Text("Filter");
-            var indicator = activeTagFilters.Count > 0 ? ChatVisuals.HeaderPink : (Vector4?)null;
             if (ChatVisuals.SkewButton(draw, "##contacts-tag-filter", filterLabel, filterPos, filterSize, scale,
-                cornerIndicator: true, indicatorColor: indicator))
+                cornerIndicator: activeTagFilters.Count > 0))
             {
                 filterPopupAnchor = new Vector2(filterPos.X, filterPos.Y + filterSize.Y + 4f * scale);
                 ImGui.OpenPopup("##contacts-tag-filter-popup");
@@ -232,6 +252,9 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawGroupsList(SocialSnapshot snapshot, float scale)
     {
+        if (snapshot.Party is { } activeParty && snapshot.Statics is not null && !snapshot.Statics.ContainsKey(activeParty.RosterKey))
+            DrawCurrentPartyBanner(activeParty, scale);
+
         var items = BuildActiveGroupItems(snapshot);
         if (items.Count == 0)
         {
@@ -253,7 +276,10 @@ internal sealed partial class MomoTalkWindow
             var isSelected = inspectedGroup?.Key == item.Conversation.Key;
             var subtitle = string.IsNullOrEmpty(note) ? item.Subtitle : note;
             DrawListRow(display, subtitle, item.Tag, isSelected,
-                $"##group-{item.Conversation.Key.StorageId}", out var clicked, out var doubleClicked, out var rightClicked, scale);
+                $"##group-{item.Conversation.Key.StorageId}", out var clicked, out var doubleClicked, out var rightClicked, scale,
+                tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
+                leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
+                rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null);
 
             if (rightClicked && item.Static is { } rightClickedStatic)
             {
@@ -283,7 +309,75 @@ internal sealed partial class MomoTalkWindow
         {
             if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
                 OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
+
+            if (ChatVisuals.ContextMenuItem("##ctx-group-disband", Loc.Text("DisbandStatic"), 156f * scale, scale, danger: true))
+                OpenDisbandStaticModal(menuStatic);
         }
+    }
+
+    private void DrawCurrentPartyBanner(ActiveParty activeParty, float scale)
+    {
+        var origin = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var padX = 12f * scale;
+        var padY = 10f * scale;
+        var accentW = 3f * scale;
+        var btnLabel = Loc.Text("Create");
+        var btnFontSize = ImGui.GetFontSize() * 0.96f;
+        var btnH = 28f * scale;
+        var btnGap = 10f * scale;
+        var btnW = Math.Clamp(
+            ChatVisuals.CalcTextSize(btnLabel, btnFontSize).X + 24f * scale,
+            56f * scale,
+            MathF.Max(56f * scale, width * 0.34f));
+
+        var textLeft = origin.X + padX;
+        var textWidth = MathF.Max(40f * scale, origin.X + width - padX - btnW - btnGap - textLeft);
+        var titleText = Loc.Format("CurrentPartyBanner", activeParty.Members.Count);
+        var hintText = Loc.Text("SaveCurrentPartyHint");
+        var titleFontSize = ImGui.GetFontSize() * 0.94f;
+        var hintFontSize = ImGui.GetFontSize() * 0.84f;
+        var titleSize = ChatVisuals.CalcTextSize(titleText, titleFontSize, textWidth);
+        var hintSize = ChatVisuals.CalcTextSize(hintText, hintFontSize, textWidth);
+        var lineGap = 3f * scale;
+        var textBlockH = titleSize.Y + lineGap + hintSize.Y;
+        var bannerH = MathF.Max(btnH, textBlockH) + padY * 2f;
+        var bannerSize = new Vector2(width, bannerH);
+
+        var draw = ImGui.GetWindowDrawList();
+        if (ImGui.IsRectVisible(origin, origin + bannerSize))
+        {
+            draw.AddRectFilled(origin, origin + bannerSize, ChatVisuals.Color(ChatVisuals.PartyBannerBg));
+            draw.AddRectFilled(origin, new Vector2(origin.X + accentW, origin.Y + bannerH),
+                ChatVisuals.Color(ChatVisuals.OutgoingBubble));
+            draw.AddLine(new Vector2(origin.X, origin.Y + bannerH - 1f),
+                new Vector2(origin.X + width, origin.Y + bannerH - 1f),
+                ChatVisuals.Color(ChatVisuals.PartyBannerDivider), MathF.Max(1f, scale));
+
+            var textTop = origin.Y + (bannerH - textBlockH) * 0.5f;
+            var titlePos = new Vector2(textLeft, textTop);
+            var titleCol = ChatVisuals.Color(ChatVisuals.Ink);
+            var boldOffset = MathF.Max(0.55f, 0.6f * scale);
+            ChatVisuals.AddText(draw, titlePos, titleFontSize, titleCol, titleText, textWidth);
+            ChatVisuals.AddText(draw, titlePos + new Vector2(boldOffset, 0), titleFontSize, titleCol, titleText, textWidth);
+            ChatVisuals.AddText(draw, new Vector2(textLeft, textTop + titleSize.Y + lineGap), hintFontSize,
+                ChatVisuals.Color(ChatVisuals.Muted), hintText, textWidth);
+        }
+
+        var visibleBtnLabel = ChatVisuals.TruncateSingleLine(btnLabel, btnFontSize, MathF.Max(16f * scale, btnW - 10f * scale));
+        var btnPos = new Vector2(origin.X + width - padX - btnW, origin.Y + (bannerH - btnH) * 0.5f);
+        if (ChatVisuals.DrawModalButton(draw, "##current-party-create-static", visibleBtnLabel, btnPos,
+            new Vector2(btnW, btnH), primary: true, enabled: true, scale))
+        {
+            OpenCreateStaticModal(activeParty);
+        }
+        else if (visibleBtnLabel != btnLabel && ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(btnLabel);
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + bannerH));
+        ImGui.Dummy(Vector2.Zero);
     }
 
     private void DrawChatsList(SocialSnapshot snapshot, float scale)
@@ -353,14 +447,14 @@ internal sealed partial class MomoTalkWindow
                 if (ChatVisuals.ContextMenuItem("##ctx-chat-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
                     Util.OpenLink(avatars.GetLodestoneUrl(tellPeer));
             }
-            else if (menuConv.Key.Kind == ConversationKind.Static)
+            else if (menuConv.Key.Kind == ConversationKind.Static && snapshot.Statics is not null && snapshot.Statics.ContainsKey(menuConv.Key.StableKey))
             {
                 if (ChatVisuals.ContextMenuItem("##ctx-chat-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
                     OpenRenameStaticModal(menuConv.Key.StableKey, menuConv.DisplayName);
             }
 
-            if (ChatVisuals.ContextMenuItem("##ctx-chat-delete", Loc.Text("DeleteChat"), 156f * scale, scale, danger: true))
-                DeleteChatFromList(snapshot, menuConv);
+            if (ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale))
+                HideChatFromList(snapshot, menuConv);
         }
     }
 
@@ -411,7 +505,7 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawListRow(ConversationDescriptor conversationDesc, string? subtitle, string trailingTag,
         bool isSelected, string id, out bool clicked, out bool doubleClicked, out bool rightClicked, float scale,
-        Vector4? nameColor = null)
+        Vector4? nameColor = null, Vector4? tagColor = null, Vector4? leftAccent = null, Vector4? rowBgOverride = null)
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
@@ -429,6 +523,11 @@ internal sealed partial class MomoTalkWindow
         var draw = ImGui.GetWindowDrawList();
         if (isSelected || hovered)
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(ChatVisuals.ListHover));
+        else if (rowBgOverride is { } bgOverride)
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bgOverride));
+
+        if (leftAccent is { } accent)
+            draw.AddRectFilled(origin, new Vector2(origin.X + 3f * scale, origin.Y + rowHeight), ChatVisuals.Color(accent));
 
         draw.AddLine(new Vector2(origin.X, origin.Y + rowHeight - 1f),
             new Vector2(origin.X + width, origin.Y + rowHeight - 1f),
@@ -451,7 +550,7 @@ internal sealed partial class MomoTalkWindow
         var tagX = origin.X + width - padX - tagSize.X;
         var tagY = origin.Y + (rowHeight - tagSize.Y) * 0.5f;
         if (tagText.Length > 0)
-            ChatVisuals.AddText(draw, new Vector2(tagX, tagY), tagFontSize, ChatVisuals.Color(ChatVisuals.Muted), tagText);
+            ChatVisuals.AddText(draw, new Vector2(tagX, tagY), tagFontSize, ChatVisuals.Color(tagColor ?? ChatVisuals.Muted), tagText);
 
         var textLeft = avatarPos.X + avatarSize + 10f * scale;
         var rightEdge = tagText.Length > 0 ? tagX - 10f * scale : origin.X + width - padX;
@@ -490,13 +589,14 @@ internal sealed partial class MomoTalkWindow
             rows = selected is { } activeSelected
                 ? [new ConversationSummary(snapshot.RefreshDescriptor(activeSelected), null, null)]
                 : [];
+            hiddenRows = [];
             return;
         }
 
         IEnumerable<ConversationSummary> visible = summaries
             .Where(row => !hidden.Contains(row.Conversation.Key))
             .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) });
-        if (selected is { } current && !visible.Any(row => row.Conversation.Key == current.Key))
+        if (selected is { } current && !hidden.Contains(current.Key) && !visible.Any(row => row.Conversation.Key == current.Key))
             visible = visible.Append(new ConversationSummary(current, null, null));
 
         IOrderedEnumerable<ConversationSummary> ranked;
@@ -522,11 +622,32 @@ internal sealed partial class MomoTalkWindow
             .ThenBy(row => row.Conversation.WorldName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Conversation.Key.StorageId, StringComparer.Ordinal)
             .ToArray();
+
+        hiddenRows = summaries
+            .Where(row => hidden.Contains(row.Conversation.Key))
+            .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) })
+            .OrderByDescending(row => row.LastSentAt)
+            .ThenByDescending(row => row.Latest?.Id)
+            .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Conversation.WorldName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Conversation.Key.StorageId, StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static List<GroupListItem> BuildActiveGroupItems(SocialSnapshot snapshot)
     {
         var items = new List<GroupListItem>();
+        var matchedStatic = snapshot.FindMatchedStatic();
+        if (matchedStatic is not null)
+        {
+            items.Add(new GroupListItem(
+                matchedStatic.ToDescriptor(),
+                Loc.Format("MatchedMemberCount", matchedStatic.Members.Count),
+                Loc.Text("StaticMatchedBadge"),
+                matchedStatic,
+                IsMatched: true));
+        }
+
         if (snapshot.FreeCompany is { } fc)
             items.Add(new GroupListItem(fc.ToDescriptor(), Loc.Text("FreeCompany"), Loc.Text("FreeCompanyTag"), null));
 
@@ -539,11 +660,15 @@ internal sealed partial class MomoTalkWindow
         if (snapshot.Statics is not null)
         {
             foreach (var group in snapshot.Statics.Values
+                .Where(s => matchedStatic is null || !StringComparer.Ordinal.Equals(s.StableKey, matchedStatic.StableKey))
                 .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(s => s.CreatedAt))
             {
-                var subtitle = snapshot.IsStaticMatched(group.StableKey)
-                    ? Loc.Format("MatchedMemberCount", group.Members.Count)
+                var match = snapshot.EvaluateStaticParty(group);
+                var subtitle = match.HasMultiplePresent
+                    ? (match.ExtraCount > 0
+                        ? Loc.Format("StaticPartyPartialWithExtra", match.PresentCount, match.TotalCount, match.ExtraCount)
+                        : Loc.Format("StaticPartyPartial", match.PresentCount, match.TotalCount))
                     : Loc.Format("MemberCount", group.Members.Count);
                 items.Add(new GroupListItem(group.ToDescriptor(), subtitle, Loc.Text("Static"), group));
             }
@@ -641,5 +766,6 @@ internal sealed partial class MomoTalkWindow
         ConversationDescriptor Conversation,
         string Subtitle,
         string Tag,
-        StaticGroup? Static);
+        StaticGroup? Static,
+        bool IsMatched = false);
 }

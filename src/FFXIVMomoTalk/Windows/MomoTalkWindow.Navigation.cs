@@ -78,6 +78,11 @@ internal sealed partial class MomoTalkWindow
             new Vector2(size.X, tabHeight), ImDrawFlags.None, scale);
         DrawNavTabButton(draw, "##nav-chats", NavTab.Chats, pos + new Vector2(0, tabHeight * 2f),
             new Vector2(size.X, tabHeight), ImDrawFlags.None, scale);
+
+        var hiddenY = size.Y >= tabHeight * 4f ? pos.Y + size.Y - tabHeight : pos.Y + tabHeight * 3f;
+        var hiddenCorners = size.Y >= tabHeight * 4f ? ImDrawFlags.RoundCornersBottomLeft : ImDrawFlags.None;
+        DrawNavTabButton(draw, "##nav-hidden", NavTab.HiddenChats, new Vector2(pos.X, hiddenY),
+            new Vector2(size.X, tabHeight), hiddenCorners, scale);
     }
 
     private void DrawBottomNavBar(ImDrawListPtr draw, Vector2 pos, Vector2 size, float scale)
@@ -85,13 +90,15 @@ internal sealed partial class MomoTalkWindow
         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.RailBg), 10f * scale,
             ImDrawFlags.RoundCornersBottom);
 
-        var third = MathF.Floor(size.X / 3f);
-        DrawNavTabButton(draw, "##bnav-contacts", NavTab.Contacts, pos, new Vector2(third, size.Y),
+        var quarter = MathF.Floor(size.X / 4f);
+        DrawNavTabButton(draw, "##bnav-contacts", NavTab.Contacts, pos, new Vector2(quarter, size.Y),
             ImDrawFlags.RoundCornersBottomLeft, scale);
-        DrawNavTabButton(draw, "##bnav-groups", NavTab.Groups, pos + new Vector2(third, 0), new Vector2(third, size.Y),
+        DrawNavTabButton(draw, "##bnav-groups", NavTab.Groups, pos + new Vector2(quarter, 0), new Vector2(quarter, size.Y),
             ImDrawFlags.None, scale);
-        DrawNavTabButton(draw, "##bnav-chats", NavTab.Chats, pos + new Vector2(third * 2f, 0),
-            new Vector2(size.X - third * 2f, size.Y), ImDrawFlags.RoundCornersBottomRight, scale);
+        DrawNavTabButton(draw, "##bnav-chats", NavTab.Chats, pos + new Vector2(quarter * 2f, 0), new Vector2(quarter, size.Y),
+            ImDrawFlags.None, scale);
+        DrawNavTabButton(draw, "##bnav-hidden", NavTab.HiddenChats, pos + new Vector2(quarter * 3f, 0),
+            new Vector2(size.X - quarter * 3f, size.Y), ImDrawFlags.RoundCornersBottomRight, scale);
     }
 
     private void DrawNavTabButton(ImDrawListPtr draw, string id, NavTab tab, Vector2 pos, Vector2 size,
@@ -101,6 +108,26 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.InvisibleButton(id, size))
         {
             CommitActiveNote();
+            if (activeTab != tab)
+            {
+                var enteringHidden = tab == NavTab.HiddenChats;
+                var leavingHidden = activeTab == NavTab.HiddenChats;
+                if (selected is { } currentSelected
+                    && ((enteringHidden && !hidden.Contains(currentSelected.Key))
+                        || (leavingHidden && hidden.Contains(currentSelected.Key))))
+                {
+                    selected = null;
+                    conversation = null;
+                    bubbleMeasurements.Clear();
+                    contextMessageId = null;
+                    contextMessageBody = null;
+                    contextMessageIsSystem = false;
+                    inputFocused = false;
+                    inputFocusedConversation = null;
+                    wasShowingTyping = false;
+                }
+            }
+
             activeTab = tab;
             narrowShowingDetail = false;
         }
@@ -136,6 +163,9 @@ internal sealed partial class MomoTalkWindow
             case NavTab.Chats:
                 ChatVisuals.DrawChatIcon(draw, center, iconSize, iconColor, bgCol);
                 break;
+            case NavTab.HiddenChats:
+                ChatVisuals.DrawHiddenChatsIcon(draw, center, iconSize, iconColor, bgCol);
+                break;
         }
 
         if (hovered)
@@ -145,6 +175,7 @@ internal sealed partial class MomoTalkWindow
                 NavTab.Contacts => Loc.Text("Friends"),
                 NavTab.Groups => Loc.Text("Groups"),
                 NavTab.Chats => Loc.Text("Chats"),
+                NavTab.HiddenChats => Loc.Text("HiddenChats"),
                 _ => string.Empty,
             });
         }
@@ -155,5 +186,6 @@ internal sealed partial class MomoTalkWindow
         Contacts,
         Groups,
         Chats,
+        HiddenChats,
     }
 }

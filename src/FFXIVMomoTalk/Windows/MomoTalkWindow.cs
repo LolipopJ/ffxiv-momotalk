@@ -54,6 +54,7 @@ internal sealed partial class MomoTalkWindow : Window
     private ConversationHistory? conversation;
     private IReadOnlyList<ConversationSummary> summaries = [];
     private ConversationSummary[] rows = [];
+    private ConversationSummary[] hiddenRows = [];
     private Task<IReadOnlyList<ConversationSummary>>? summaryQuery;
     private Task<IReadOnlyDictionary<ConversationKey, string>>? notesQuery;
     private Task<FriendCustomizations>? friendProfilesQuery;
@@ -71,6 +72,7 @@ internal sealed partial class MomoTalkWindow : Window
     private string contactsSearch = string.Empty;
     private string chatsSearch = string.Empty;
     private string groupsSearch = string.Empty;
+    private string hiddenChatsSearch = string.Empty;
     private float firstMessageY;
     private SendWarning? unassignedWarning;
     private Vector2 dragWindowOrigin;
@@ -92,9 +94,19 @@ internal sealed partial class MomoTalkWindow : Window
     private bool focusStaticNameInput;
     private ActiveParty? createStaticParty;
     private string? renameStaticKey;
+    private StaticGroup? disbandStaticGroup;
+    private ConversationDescriptor? deleteChatTarget;
     private string staticNameDraft = string.Empty;
     private bool staticSaveFailed;
     private Task<StaticGroup?>? staticSave;
+    private Task<bool>? staticDisbandTask;
+    private Task<bool>? deleteChatTask;
+    private readonly HashSet<ulong> staticFriendSelection = new();
+    private string staticFriendSearch = string.Empty;
+    private string? staticHistoryQueryKey;
+    private Task<StaticHistoryInfo?>? staticHistoryQuery;
+    private StaticHistoryInfo? staticHistoryInfo;
+    private bool staticNameUserEdited;
     private IReadOnlyDictionary<string, StaticGroup>? lastStatics;
     private ConversationKey? editingNoteFor;
     private bool focusNoteInput;
@@ -119,7 +131,9 @@ internal sealed partial class MomoTalkWindow : Window
     private Vector2 filterPopupAnchor;
     private PlayerIdentity? contextFriend;
     private ConversationDescriptor? contextConversation;
+    private ConversationDescriptor? contextHiddenConversation;
     private StaticGroup? contextStatic;
+    private PlayerIdentity? contextStaticMember;
     private long? contextMessageId;
     private string? contextMessageBody;
     private bool contextMessageIsSystem;
@@ -378,7 +392,7 @@ internal sealed partial class MomoTalkWindow : Window
         if (settingsOpen || settingsAnim > 0.001f)
             DrawSettingsOverlay(winPos, winSize, scale);
         else if (session is not null && staticModalMode != StaticModalMode.None)
-            DrawStaticModalOverlay(winPos, winSize, scale);
+            DrawStaticModalOverlay(snapshot, winPos, winSize, scale);
     }
 
     private void DrawHeader(ImDrawListPtr draw, Vector2 winPos, float width, float height, float scale)
