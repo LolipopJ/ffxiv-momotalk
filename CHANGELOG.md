@@ -4,6 +4,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [v1.4.1.0] - 2026-12-06
+
 ### Fixed
 
 - Capture incoming and outgoing targeted friend standard emotes across full and abbreviated in-game name display formats without misattributing or consuming entries from unrelated player emotes.
@@ -169,7 +171,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Attached native in-game outgoing Tell rejection errors to matching message bubbles or conversation banners.
 - Hidden the floating entry button while logged out or on the title/character select screens.
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.1.0...main
+[v1.4.1.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.0.0...v1.4.1.0
 [v1.4.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.3.0.0...v1.4.0.0
 [v1.3.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.2.0.0...v1.3.0.0
 [v1.2.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.1.1.0...v1.2.0.0
