@@ -185,6 +185,7 @@
   <data name="OpenChat" xml:space="preserve"><value>チャットを開く</value></data>
   <data name="OpenFriendsToSendTell" xml:space="preserve"><value>Tellを送るにはゲーム内のフレンドリストを開いてください。</value></data>
   <data name="OpenLodestone" xml:space="preserve"><value>Lodestoneを開く</value></data>
+  <data name="OpenMomoTalkChat" xml:space="preserve"><value>MomoTalkを開く</value></data>
   <data name="OpenStaticGroup" xml:space="preserve"><value>固定パーティを開く</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>自分：{0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>パーティメンバー（{0}人）</value></data>

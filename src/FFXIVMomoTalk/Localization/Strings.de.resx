@@ -185,6 +185,7 @@
   <data name="OpenChat" xml:space="preserve"><value>Chat öffnen</value></data>
   <data name="OpenFriendsToSendTell" xml:space="preserve"><value>Öffne die Freundesliste im Spiel, um eine Flüsternachricht zu senden.</value></data>
   <data name="OpenLodestone" xml:space="preserve"><value>Lodestone öffnen</value></data>
+  <data name="OpenMomoTalkChat" xml:space="preserve"><value>MomoTalk öffnen</value></data>
   <data name="OpenStaticGroup" xml:space="preserve"><value>Stammgruppe öffnen</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>Du: {0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>Gruppenmitglieder ({0})</value></data>

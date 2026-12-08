@@ -435,6 +435,19 @@ internal sealed partial class MomoTalkWindow
             SubmitDraft(target, draft);
     }
 
+    public void OpenFriendConversation(PlayerIdentity friend)
+    {
+        CommitActiveNote();
+        OpenImmediate();
+        CloseSettings(immediate: true);
+        CloseStaticModal();
+        SyncSession(directory.Current.Session);
+        if (session is null)
+            return;
+
+        OpenConversation(ConversationDescriptor.FromFriend(friend));
+    }
+
     private void OpenConversation(ConversationDescriptor conversationDesc)
     {
         activeTab = NavTab.Chats;

@@ -70,7 +70,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly ChatSender sender;
     private readonly AvatarCache avatars;
     private readonly AiReplyService aiReply;
-    private readonly PartyContextMenu partyContextMenu;
+    private readonly GameContextMenu gameContextMenu;
     private readonly MomoTalkWindow mainWindow;
     private readonly FloatingEntryWindow entryWindow;
     private bool attached;
@@ -93,9 +93,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
         mainWindow = new MomoTalkWindow(directory, messages, notes, statics, cache, friendProfiles, groupProfiles, capture, sender, avatars, aiReply, config, SaveConfig, Textures, Log);
-        partyContextMenu = new PartyContextMenu(
+        gameContextMenu = new GameContextMenu(
             ContextMenu,
             directory,
+            mainWindow.OpenFriendConversation,
             mainWindow.OpenCreateStaticModal,
             mainWindow.OpenStaticConversation);
         entryWindow = new FloatingEntryWindow(directory, config, SaveConfig, Textures, ToggleMainWindow);
@@ -112,7 +113,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         capture.Attach();
         aiReply.Attach();
         sender.Attach();
-        partyContextMenu.Attach();
+        gameContextMenu.Attach();
         Framework.Update += Update;
 
         windows.AddWindow(entryWindow);
@@ -161,7 +162,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         uiFont = null;
 
         Framework.Update -= Update;
-        partyContextMenu.Dispose();
+        gameContextMenu.Dispose();
         sender.Dispose();
         aiReply.Detach();
         capture.Dispose();

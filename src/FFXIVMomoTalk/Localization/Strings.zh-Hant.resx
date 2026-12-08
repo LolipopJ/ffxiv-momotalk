@@ -185,6 +185,7 @@
   <data name="OpenChat" xml:space="preserve"><value>開啟對話</value></data>
   <data name="OpenFriendsToSendTell" xml:space="preserve"><value>請開啟遊戲內的好友名單以傳送密語。</value></data>
   <data name="OpenLodestone" xml:space="preserve"><value>開啟 Lodestone</value></data>
+  <data name="OpenMomoTalkChat" xml:space="preserve"><value>開啟 MomoTalk</value></data>
   <data name="OpenStaticGroup" xml:space="preserve"><value>開啟固定隊</value></data>
   <data name="OutgoingPreview" xml:space="preserve"><value>你：{0}</value></data>
   <data name="PartyMembers" xml:space="preserve"><value>小隊成員（{0} 人）</value></data>
