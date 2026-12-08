@@ -43,7 +43,11 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM 回應使用了不支援的內容格式。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API 金鑰</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
-  <data name="AvatarColor" xml:space="preserve"><value>頭像背景色</value></data>
+  <data name="AvatarIconPresets" xml:space="preserve"><value>可選圖示</value></data>
+  <data name="AvatarStyle" xml:space="preserve"><value>群組頭像</value></data>
+  <data name="AvatarTabBackground" xml:space="preserve"><value>背景色</value></data>
+  <data name="AvatarTabIcon" xml:space="preserve"><value>圖示</value></data>
+  <data name="AvatarTabIconColor" xml:space="preserve"><value>圖示顏色</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="CannotGenerateReplies" xml:space="preserve"><value>目前無法產生回覆</value></data>
   <data name="ChannelSlot" xml:space="preserve"><value>{0} · 欄位 {1}</value></data>
@@ -90,7 +94,7 @@
   <data name="DurationMonths" xml:space="preserve"><value>{0} 個月</value></data>
   <data name="DurationYearOne" xml:space="preserve"><value>{0} 年</value></data>
   <data name="DurationYears" xml:space="preserve"><value>{0} 年</value></data>
-  <data name="EditAvatarColor" xml:space="preserve"><value>修改頭像背景色</value></data>
+  <data name="EditAvatarStyle" xml:space="preserve"><value>修改群組頭像樣式</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>修改名牌顏色</value></data>
   <data name="EditNote" xml:space="preserve"><value>點擊編輯備註</value></data>
   <data name="Endpoint" xml:space="preserve"><value>端點</value></data>

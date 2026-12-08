@@ -28,45 +28,6 @@ internal static partial class ChatVisuals
             center + new Vector2(size * 0.28f, size * 0.34f), fg, size * 0.15f);
     }
 
-    public static void GroupAvatar(ImDrawListPtr draw, ConversationKind kind, Vector2 position, float size,
-        Vector4? backgroundColor = null, bool dropShadow = false)
-    {
-        var radius = size / 2f;
-        var center = position + new Vector2(radius);
-        if (dropShadow)
-            draw.AddCircleFilled(center + new Vector2(0, 1.5f), radius + 1.5f, Color(Shadow), 36);
-
-        var bg = backgroundColor ?? (kind switch
-        {
-            ConversationKind.FreeCompany => GroupFcBg,
-            ConversationKind.CrossWorldLinkshell => GroupCwlsBg,
-            ConversationKind.Linkshell => GroupLsBg,
-            ConversationKind.Static => GroupStaticBg,
-            _ => AvatarFallbackBg,
-        });
-        draw.AddCircleFilled(center, radius, Color(bg), 36);
-        if (GroupProfileStore.RelativeLuminance(bg.X, bg.Y, bg.Z) > 0.85f)
-            draw.AddCircle(center, radius, Color(BadgeBorder), 36, 1f);
-
-        var fg = Color(AdaptiveGroupIconColor(bg));
-        var iconSize = size * 0.54f;
-        switch (kind)
-        {
-            case ConversationKind.FreeCompany:
-                DrawShieldIcon(draw, center, iconSize, fg);
-                break;
-            case ConversationKind.CrossWorldLinkshell:
-                DrawCrossWorldPearlIcon(draw, center, iconSize, fg);
-                break;
-            case ConversationKind.Linkshell:
-                DrawLinkshellIcon(draw, center, iconSize, fg);
-                break;
-            case ConversationKind.Static:
-                DrawGroupsIcon(draw, center, iconSize * 1.06f, fg, Color(bg));
-                break;
-        }
-    }
-
     public static void DrawGroupsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
     {
         // Side silhouettes
@@ -109,41 +70,6 @@ internal static partial class ChatVisuals
             new Vector2(center.X - mainHalfW, mainBodyTop),
             new Vector2(center.X + mainHalfW, mainBodyBottom),
             col, mainHalfW * 0.7f, ImDrawFlags.RoundCornersTop);
-    }
-
-    private static void DrawShieldIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
-    {
-        var halfW = size * 0.38f;
-        var topY = center.Y - size * 0.42f;
-        var midY = center.Y + size * 0.06f;
-        var botY = center.Y + size * 0.46f;
-        draw.AddRectFilled(
-            new Vector2(center.X - halfW, topY),
-            new Vector2(center.X + halfW, midY),
-            col, size * 0.10f, ImDrawFlags.RoundCornersTop);
-        draw.AddTriangleFilled(
-            new Vector2(center.X - halfW, midY - 1f),
-            new Vector2(center.X + halfW, midY - 1f),
-            new Vector2(center.X, botY),
-            col);
-    }
-
-    private static void DrawCrossWorldPearlIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
-    {
-        var r = size * 0.42f;
-        var thickness = MathF.Max(1.5f, size * 0.11f);
-        draw.AddCircle(center, r, col, 28, thickness);
-        draw.AddLine(new Vector2(center.X - r, center.Y), new Vector2(center.X + r, center.Y), col, thickness * 0.85f);
-        draw.AddLine(new Vector2(center.X, center.Y - r), new Vector2(center.X, center.Y + r), col, thickness * 0.85f);
-        draw.AddCircleFilled(center, size * 0.14f, col, 18);
-    }
-
-    private static void DrawLinkshellIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
-    {
-        var thickness = MathF.Max(1.5f, size * 0.11f);
-        draw.AddCircle(center, size * 0.40f, col, 28, thickness);
-        draw.AddCircle(center, size * 0.22f, col, 22, thickness * 0.85f);
-        draw.AddCircleFilled(center, size * 0.09f, col, 14);
     }
 
     public static void DrawContactsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)

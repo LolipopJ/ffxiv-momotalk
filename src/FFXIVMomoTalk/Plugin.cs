@@ -86,7 +86,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         statics = new StaticStore(charactersRoot);
         cache = new CacheStore(charactersRoot);
         friendProfiles = new FriendProfileStore(charactersRoot);
-        groupProfiles = new GroupProfileStore(charactersRoot);
+        groupProfiles = new GroupProfileStore(charactersRoot, info => Log.Information("{Message}", info));
         directory = new SocialDirectory(ClientState, PlayerState, Condition, Data, Interop, cache, statics, messages, Log);
         capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
         sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);

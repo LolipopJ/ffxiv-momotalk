@@ -46,6 +46,8 @@ internal sealed partial class MomoTalkWindow
         friendColors.Clear();
         groupNameColors.Clear();
         groupAvatarColors.Clear();
+        groupAvatarIcons.Clear();
+        groupAvatarIconColors.Clear();
         activeTagFilters.Clear();
         lastStatics = null;
         hidden.Clear();
@@ -66,6 +68,7 @@ internal sealed partial class MomoTalkWindow
         tagSaveTask = null;
         tagSaveFailed = false;
         colorPickerTarget = default;
+        groupAvatarTab = GroupAvatarTab.Background;
         colorPickerOpen = false;
         colorPickerLivePreview = false;
         colorPickerDirty = false;

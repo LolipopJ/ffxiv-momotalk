@@ -43,6 +43,8 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly Dictionary<ulong, uint> friendColors = new();
     private readonly Dictionary<ConversationKey, uint> groupNameColors = new();
     private readonly Dictionary<ConversationKey, uint> groupAvatarColors = new();
+    private readonly Dictionary<ConversationKey, GroupAvatarIcon> groupAvatarIcons = new();
+    private readonly Dictionary<ConversationKey, uint> groupAvatarIconColors = new();
     private readonly HashSet<string> activeTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ConversationKey> hidden = new();
     private readonly Dictionary<long, (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)> bubbleMeasurements = new();
@@ -123,6 +125,7 @@ internal sealed partial class MomoTalkWindow : Window
     private Task<IReadOnlyList<string>>? tagSaveTask;
     private bool tagSaveFailed;
     private ColorPickerTarget colorPickerTarget;
+    private GroupAvatarTab groupAvatarTab = GroupAvatarTab.Background;
     private bool colorPickerOpen;
     private bool colorPickerLivePreview;
     private bool colorPickerDirty;

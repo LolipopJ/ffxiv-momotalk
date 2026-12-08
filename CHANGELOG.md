@@ -4,6 +4,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Expand the Group Detail Card avatar customization popup with tabbed **Background**, **Icon**, and **Icon Color** controls, adding 54 selectable vector group icons and custom foreground icon colors (resetting icon color restores the luminance-based adaptive light/dark foreground) persisted per character in `group_profiles.sqlite3`.
+
+### Changed
+
+- **Breaking:** Upgraded per-character `group_profiles.sqlite3` schema from version 1 to version 2 (`group_styles.avatar_icon`, `group_styles.avatar_icon_color_rgb`). Existing v1 databases are automatically backed up via SQLite backup to `group_profiles.sqlite3.v1.bak` before migrating in place while preserving existing group name and avatar background colors. To downgrade to an earlier plugin version, close the game and replace `group_profiles.sqlite3` with a copy of `group_profiles.sqlite3.v1.bak`.
+
 ### Fixed
 
 - Eliminate timeline jitter and bottom scroll shortfall when switching conversations by snapping timeline item heights to whole pixels, pre-sizing and scrolling the message pane before rendering, and delaying the loading placeholder on fast local history reads.

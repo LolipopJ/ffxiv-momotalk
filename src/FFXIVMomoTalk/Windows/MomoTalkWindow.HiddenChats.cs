@@ -142,8 +142,12 @@ internal sealed partial class MomoTalkWindow
         if (conversationDesc.ToTellPeer() is { } peer)
             ChatVisuals.Avatar(draw, avatars, peer, avatarPos, avatarSize);
         else
-            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize,
-                GetGroupAvatarColor(conversationDesc.Key, conversationDesc.DisplayName));
+        {
+            var avatarBg = GetGroupAvatarColor(conversationDesc.Key, conversationDesc.DisplayName);
+            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize, avatarBg,
+                icon: GetGroupAvatarIcon(conversationDesc.Key),
+                iconColor: GetGroupAvatarIconColor(conversationDesc.Key));
+        }
 
         var restoreBg = restoreActive
             ? ChatVisuals.ModalButtonActive
