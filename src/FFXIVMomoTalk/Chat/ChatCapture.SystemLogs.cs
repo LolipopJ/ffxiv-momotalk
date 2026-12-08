@@ -21,7 +21,8 @@ internal sealed partial class ChatCapture
         ObservedPlayer? target,
         PlayerIdentity? localPlayer,
         out TellPeer peer,
-        out bool outgoing)
+        out bool outgoing
+    )
     {
         if (source is { } src && target is { } dst && localPlayer is not null)
         {
@@ -92,7 +93,8 @@ internal sealed partial class ChatCapture
     private bool TryConsumeObservedLog(
         Func<ObservedLogEntry, bool> preferredMatch,
         Func<ObservedLogEntry, bool>? fallbackMatch,
-        out ObservedLogEntry? consumed)
+        out ObservedLogEntry? consumed
+    )
     {
         lock (observedLogGate)
         {
@@ -146,23 +148,28 @@ internal sealed partial class ChatCapture
 
         if (logKind == XivChatType.StandardEmote)
         {
-            if (TryReadPlayerEntity(message.SourceEntity, out var emoteSource)
-                && TryReadPlayerEntity(message.TargetEntity, out var emoteTarget))
+            if (
+                TryReadPlayerEntity(message.SourceEntity, out var emoteSource)
+                && TryReadPlayerEntity(message.TargetEntity, out var emoteTarget)
+            )
             {
                 var localPlayer = directory?.Current.Session?.Player;
                 if (localPlayer is null || TryResolveLocalPeerPair(emoteSource, emoteTarget, localPlayer, out _, out _))
                 {
-                    EnqueueObservedLog(new ObservedLogEntry(
-                        SystemLogCategory.StandardEmote,
-                        logKind,
-                        logId,
-                        emoteSource,
-                        emoteTarget,
-                        ChannelName: null,
-                        ExtraText: null,
-                        Outgoing: false,
-                        Spec: default,
-                        ObservedAt: now));
+                    EnqueueObservedLog(
+                        new ObservedLogEntry(
+                            SystemLogCategory.StandardEmote,
+                            logKind,
+                            logId,
+                            emoteSource,
+                            emoteTarget,
+                            ChannelName: null,
+                            ExtraText: null,
+                            Outgoing: false,
+                            Spec: default,
+                            ObservedAt: now
+                        )
+                    );
                 }
             }
 
@@ -185,17 +192,20 @@ internal sealed partial class ChatCapture
         };
         var extraText = spec.Category == SystemLogCategory.FreeCompanyAnnouncement ? channelName : null;
 
-        EnqueueObservedLog(new ObservedLogEntry(
-            spec.Category,
-            logKind,
-            logId,
-            sourcePlayer,
-            targetPlayer,
-            spec.Category == SystemLogCategory.FreeCompanyAnnouncement ? null : channelName,
-            extraText,
-            Outgoing: false,
-            Spec: spec,
-            ObservedAt: now));
+        EnqueueObservedLog(
+            new ObservedLogEntry(
+                spec.Category,
+                logKind,
+                logId,
+                sourcePlayer,
+                targetPlayer,
+                spec.Category == SystemLogCategory.FreeCompanyAnnouncement ? null : channelName,
+                extraText,
+                Outgoing: false,
+                Spec: spec,
+                ObservedAt: now
+            )
+        );
     }
 
     private bool TryObserveTradeLog(ILogMessage message, uint logId, long now)
@@ -216,7 +226,8 @@ internal sealed partial class ChatCapture
                 {
                     lock (observedLogGate)
                     {
-                        var outgoing = activeTrade is { } existing
+                        var outgoing =
+                            activeTrade is { } existing
                             && existing.Partner.WorldId == waitingPartner.WorldId
                             && StringComparer.OrdinalIgnoreCase.Equals(existing.Partner.Name, waitingPartner.Name)
                             && existing.Outgoing;
@@ -226,7 +237,8 @@ internal sealed partial class ChatCapture
 
                 return true;
 
-            case 35 or 37:
+            case 35
+            or 37:
                 lock (observedLogGate)
                 {
                     if (activeTrade is { } existing)
@@ -241,7 +253,7 @@ internal sealed partial class ChatCapture
                 return true;
 
             case 38:
-                PendingTrade? completed = null;
+                PendingTrade? completed;
                 lock (observedLogGate)
                 {
                     PruneObservedLogsLocked();
@@ -257,18 +269,22 @@ internal sealed partial class ChatCapture
                     var spec = new SystemLogSpec(
                         SystemLogCategory.FriendTradeComplete,
                         ConversationKind.Tell,
-                        MessageKind.System);
-                    EnqueueObservedLog(new ObservedLogEntry(
-                        SystemLogCategory.FriendTradeComplete,
-                        XivChatType.SystemMessage,
-                        logId,
-                        trade.Partner,
-                        TargetPlayer: null,
-                        ChannelName: null,
-                        ExtraText: string.IsNullOrEmpty(expectedBody) ? null : expectedBody,
-                        Outgoing: trade.Outgoing,
-                        Spec: spec,
-                        ObservedAt: now));
+                        MessageKind.System
+                    );
+                    EnqueueObservedLog(
+                        new ObservedLogEntry(
+                            SystemLogCategory.FriendTradeComplete,
+                            XivChatType.SystemMessage,
+                            logId,
+                            trade.Partner,
+                            TargetPlayer: null,
+                            ChannelName: null,
+                            ExtraText: string.IsNullOrEmpty(expectedBody) ? null : expectedBody,
+                            Outgoing: trade.Outgoing,
+                            Spec: spec,
+                            ObservedAt: now
+                        )
+                    );
                 }
 
                 return true;
@@ -287,14 +303,19 @@ internal sealed partial class ChatCapture
         if (string.IsNullOrWhiteSpace(body))
             return false;
 
-        if (!TryConsumeObservedLog(
-            entry => entry.Category != SystemLogCategory.StandardEmote
-                && entry.LogKind == message.LogKind
-                && MatchesRenderedSystemBody(entry, body),
-            entry => entry.Category != SystemLogCategory.StandardEmote
-                && entry.LogKind == message.LogKind
-                && CanFallbackFifoMatch(entry),
-            out var observed) || observed is null)
+        if (
+            !TryConsumeObservedLog(
+                entry =>
+                    entry.Category != SystemLogCategory.StandardEmote
+                    && entry.LogKind == message.LogKind
+                    && MatchesRenderedSystemBody(entry, body),
+                entry =>
+                    entry.Category != SystemLogCategory.StandardEmote
+                    && entry.LogKind == message.LogKind
+                    && CanFallbackFifoMatch(entry),
+                out var observed
+            ) || observed is null
+        )
         {
             return false;
         }
@@ -320,7 +341,8 @@ internal sealed partial class ChatCapture
                 peer = new TellPeer(tradePartner.Name, tradePartner.WorldId, null, HasPlayerPayload: true);
                 break;
 
-            case SystemLogCategory.FriendAdded or SystemLogCategory.FriendRemoved:
+            case SystemLogCategory.FriendAdded
+            or SystemLogCategory.FriendRemoved:
                 peer = TryResolveSinglePlayerPeer(observed.SourcePlayer, message.OriginalMessage, localPlayer);
                 if (peer is null)
                     return true;
@@ -332,26 +354,30 @@ internal sealed partial class ChatCapture
             return true;
 
         var spec = observed.Spec;
-        var dedupKey = observed.Category == SystemLogCategory.FreeCompanyAnnouncement
-            ? (!string.IsNullOrWhiteSpace(observed.ExtraText) ? observed.ExtraText : body)
-            : null;
+        var dedupKey =
+            observed.Category == SystemLogCategory.FreeCompanyAnnouncement
+                ? (!string.IsNullOrWhiteSpace(observed.ExtraText) ? observed.ExtraText : body)
+                : null;
 
-        DispatchIncoming(new IncomingChat(
-            message.LogKind,
-            spec.ConversationKind,
-            Slot: 0,
-            Peer: peer,
-            TellOutgoing: outgoing,
-            SentAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Body: body,
-            MessageKind: spec.MessageKind,
-            SystemCategory: observed.Category,
-            ChannelName: observed.ChannelName,
-            DedupKey: dedupKey,
-            AllowLastKnown: spec.AllowLastKnown,
-            QueueUntilResolved: spec.QueueUntilResolved,
-            ExistingConversationOnly: spec.ExistingConversationOnly,
-            SkipPreDispatchReread: spec.SkipPreDispatchSocialReread));
+        DispatchIncoming(
+            new IncomingChat(
+                message.LogKind,
+                spec.ConversationKind,
+                Slot: 0,
+                Peer: peer,
+                TellOutgoing: outgoing,
+                SentAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Body: body,
+                MessageKind: spec.MessageKind,
+                SystemCategory: observed.Category,
+                ChannelName: observed.ChannelName,
+                DedupKey: dedupKey,
+                AllowLastKnown: spec.AllowLastKnown,
+                QueueUntilResolved: spec.QueueUntilResolved,
+                ExistingConversationOnly: spec.ExistingConversationOnly,
+                SkipPreDispatchReread: spec.SkipPreDispatchSocialReread
+            )
+        );
         return true;
     }
 
@@ -360,7 +386,8 @@ internal sealed partial class ChatCapture
         ReadOnlySeString renderedMessage,
         PlayerIdentity? localPlayer,
         out TellPeer peer,
-        out bool outgoing)
+        out bool outgoing
+    )
     {
         if (TryResolveLocalPeerPair(observed.SourcePlayer, observed.TargetPlayer, localPlayer, out peer, out outgoing))
             return true;
@@ -393,15 +420,18 @@ internal sealed partial class ChatCapture
     private static TellPeer? TryResolveSinglePlayerPeer(
         ObservedPlayer? observedPlayer,
         ReadOnlySeString renderedMessage,
-        PlayerIdentity? localPlayer)
+        PlayerIdentity? localPlayer
+    )
     {
         var links = CollectValidPlayerLinks(renderedMessage, localPlayer);
         if (observedPlayer is { } player)
         {
             foreach (var link in links)
             {
-                if ((player.WorldId == 0 || link.WorldId == player.WorldId)
-                    && SocialSnapshot.MatchesCharacterName(link.Name, player.Name, allowAbbreviation: false))
+                if (
+                    (player.WorldId == 0 || link.WorldId == player.WorldId)
+                    && SocialSnapshot.MatchesCharacterName(link.Name, player.Name, allowAbbreviation: false)
+                )
                 {
                     return link;
                 }
@@ -488,7 +518,8 @@ internal sealed partial class ChatCapture
         string? ExtraText,
         bool Outgoing,
         SystemLogSpec Spec,
-        long ObservedAt);
+        long ObservedAt
+    );
 
     private readonly record struct PendingTrade(ObservedPlayer Partner, bool Outgoing, long UpdatedAt);
 }

@@ -124,7 +124,10 @@ internal sealed partial class MomoTalkWindow
             {
                 if (editingNoteFor == ConversationKey.Tell(friend.ContentId))
                     editingNoteFor = null;
-                if (colorPickerTarget.Kind == ColorPickerKind.FriendName && colorPickerTarget.FriendContentId == friend.ContentId)
+                if (
+                    colorPickerTarget.Kind == ColorPickerKind.FriendName
+                    && colorPickerTarget.FriendContentId == friend.ContentId
+                )
                 {
                     colorPickerTarget = default;
                     colorPickerOpen = false;
@@ -144,7 +147,8 @@ internal sealed partial class MomoTalkWindow
                 ConversationKind.FreeCompany => snapshot.FreeCompany?.Key == group.Key,
                 ConversationKind.Linkshell => snapshot.FindActiveSlot(group.Key) is not null,
                 ConversationKind.CrossWorldLinkshell => snapshot.FindActiveSlot(group.Key) is not null,
-                ConversationKind.Static => snapshot.Statics is null || snapshot.Statics.ContainsKey(group.Key.StableKey),
+                ConversationKind.Static => snapshot.Statics is null
+                    || snapshot.Statics.ContainsKey(group.Key.StableKey),
                 _ => false,
             };
 
@@ -156,8 +160,10 @@ internal sealed partial class MomoTalkWindow
             {
                 if (editingNoteFor == group.Key)
                     editingNoteFor = null;
-                if (colorPickerTarget.Kind is ColorPickerKind.GroupName or ColorPickerKind.GroupAvatar
-                    && colorPickerTarget.GroupKey == group.Key)
+                if (
+                    colorPickerTarget.Kind is ColorPickerKind.GroupName or ColorPickerKind.GroupAvatar
+                    && colorPickerTarget.GroupKey == group.Key
+                )
                 {
                     colorPickerTarget = default;
                     colorPickerOpen = false;
@@ -217,10 +223,15 @@ internal sealed partial class MomoTalkWindow
 
                     foreach (var row in summaries)
                     {
-                        if (row.Latest is { } latest && hidden.Contains(row.Conversation.Key)
-                            && (!previousLatest.TryGetValue(row.Conversation.Key, out var oldLatest)
+                        if (
+                            row.Latest is { } latest
+                            && hidden.Contains(row.Conversation.Key)
+                            && (
+                                !previousLatest.TryGetValue(row.Conversation.Key, out var oldLatest)
                                 || latest.Id > oldLatest.Id
-                                || !StringComparer.Ordinal.Equals(latest.Body, oldLatest.Body)))
+                                || !StringComparer.Ordinal.Equals(latest.Body, oldLatest.Body)
+                            )
+                        )
                         {
                             hidden.Remove(row.Conversation.Key);
                         }
@@ -253,8 +264,10 @@ internal sealed partial class MomoTalkWindow
         hidden.Add(conversationDesc.Key);
         if (cache.IncompatibleOwner != session.ContentId)
         {
-            ObserveStoreTask(cache.HideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to hide conversation.");
+            ObserveStoreTask(
+                cache.HideConversationAsync(session.ContentId, conversationDesc.Key),
+                "Failed to hide conversation."
+            );
         }
         aiReply.Clear(conversationDesc.Key);
         aiReply.ClearTranslationState(conversationDesc.Key);
@@ -311,7 +324,8 @@ internal sealed partial class MomoTalkWindow
         float width,
         string text,
         float scale,
-        out bool dismissed)
+        out bool dismissed
+    )
     {
         var fontSize = ImGui.GetFontSize() * 0.90f;
         var pad = new Vector2(12f * scale, 6f * scale);
@@ -322,10 +336,20 @@ internal sealed partial class MomoTalkWindow
         var height = MathF.Max(closeBtnSize + pad.Y, textSize.Y + pad.Y * 2f);
 
         draw.AddRectFilled(pos, pos + new Vector2(width, height), ChatVisuals.Color(ChatVisuals.SystemBg));
-        draw.AddLine(new Vector2(pos.X, pos.Y + height - 1f), new Vector2(pos.X + width, pos.Y + height - 1f),
-            ChatVisuals.Color(ChatVisuals.Divider), 1f);
-        ChatVisuals.AddText(draw, new Vector2(pos.X + pad.X, pos.Y + (height - textSize.Y) * 0.5f), fontSize,
-            ChatVisuals.Color(ChatVisuals.AlertText), text, maxTextWidth);
+        draw.AddLine(
+            new Vector2(pos.X, pos.Y + height - 1f),
+            new Vector2(pos.X + width, pos.Y + height - 1f),
+            ChatVisuals.Color(ChatVisuals.Divider),
+            1f
+        );
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(pos.X + pad.X, pos.Y + (height - textSize.Y) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.AlertText),
+            text,
+            maxTextWidth
+        );
 
         var btnPos = new Vector2(pos.X + width - pad.X - closeBtnSize, pos.Y + (height - closeBtnSize) * 0.5f);
         var cursorBackup = ImGui.GetCursorScreenPos();
@@ -348,7 +372,8 @@ internal sealed partial class MomoTalkWindow
             btnPos + new Vector2(closeBtnSize * 0.5f),
             10f * scale,
             ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.AlertText, hovered || active ? 1f : 0.72f)),
-            MathF.Max(1.3f, 1.5f * scale));
+            MathF.Max(1.3f, 1.5f * scale)
+        );
         return height;
     }
 
@@ -357,5 +382,6 @@ internal sealed partial class MomoTalkWindow
             completed => log.Error(completed.Exception, message),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
 }

@@ -35,7 +35,8 @@ internal sealed partial class AiReplyService
         string model,
         string systemPrompt,
         string userPrompt,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         var trimmedApiKey = apiKey.Trim();
         AuthenticationHeaderValue authHeader;
@@ -50,27 +51,36 @@ internal sealed partial class AiReplyService
 
         var trimmedModel = model.Trim();
         var result = await SendOnceAsync(
-            endpointUri,
-            authHeader,
-            trimmedModel,
-            systemPrompt,
-            userPrompt,
-            includeResponseFormat: true,
-            token).ConfigureAwait(false);
-
-        if (!result.IsSuccess
-            && result.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity
-            && ShouldRetryWithoutResponseFormat(result.Body))
-        {
-            log.Debug("LLM endpoint rejected response_format (HTTP {StatusCode}); retrying without it.", (int)result.StatusCode);
-            result = await SendOnceAsync(
                 endpointUri,
                 authHeader,
                 trimmedModel,
                 systemPrompt,
                 userPrompt,
-                includeResponseFormat: false,
-                token).ConfigureAwait(false);
+                includeResponseFormat: true,
+                token
+            )
+            .ConfigureAwait(false);
+
+        if (
+            !result.IsSuccess
+            && result.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity
+            && ShouldRetryWithoutResponseFormat(result.Body)
+        )
+        {
+            log.Debug(
+                "LLM endpoint rejected response_format (HTTP {StatusCode}); retrying without it.",
+                (int)result.StatusCode
+            );
+            result = await SendOnceAsync(
+                    endpointUri,
+                    authHeader,
+                    trimmedModel,
+                    systemPrompt,
+                    userPrompt,
+                    includeResponseFormat: false,
+                    token
+                )
+                .ConfigureAwait(false);
         }
 
         if (!result.IsSuccess)
@@ -86,7 +96,8 @@ internal sealed partial class AiReplyService
         string systemPrompt,
         string userPrompt,
         bool includeResponseFormat,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         var payloadJson = BuildRequestJson(model, systemPrompt, userPrompt, includeResponseFormat);
         using var message = new HttpRequestMessage(HttpMethod.Post, endpointUri)
@@ -95,7 +106,8 @@ internal sealed partial class AiReplyService
         };
         message.Headers.Authorization = authHeader;
 
-        using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseContentRead, token)
+        using var response = await httpClient
+            .SendAsync(message, HttpCompletionOption.ResponseContentRead, token)
             .ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
         return (response.IsSuccessStatusCode, response.StatusCode, body);
@@ -104,19 +116,29 @@ internal sealed partial class AiReplyService
     private static bool ShouldRetryWithoutResponseFormat(string errorBody)
     {
         var error = ReadApiError(errorBody);
-        if ((error.Parameter is "response_format" or "response_format.type")
-            && (error.Code is "unsupported_parameter" or "unsupported_value" or "unknown_parameter"))
+        if (
+            (error.Parameter is "response_format" or "response_format.type")
+            && (error.Code is "unsupported_parameter" or "unsupported_value" or "unknown_parameter")
+        )
         {
             return true;
         }
 
         var message = error.Message ?? errorBody.TrimStart();
-        return !message.StartsWith('{') && !message.StartsWith('[') && UnsupportedResponseFormatRegex().IsMatch(message);
+        return !message.StartsWith('{')
+            && !message.StartsWith('[')
+            && UnsupportedResponseFormatRegex().IsMatch(message);
     }
 
-    private static AiRequestException CreateHttpError(HttpStatusCode statusCode, string responseBody, string trimmedApiKey) =>
-        new(DescribeHttpError(statusCode),
-            statusCode == HttpStatusCode.Unauthorized ? null : ReadHttpErrorPreview(responseBody, trimmedApiKey));
+    private static AiRequestException CreateHttpError(
+        HttpStatusCode statusCode,
+        string responseBody,
+        string trimmedApiKey
+    ) =>
+        new(
+            DescribeHttpError(statusCode),
+            statusCode == HttpStatusCode.Unauthorized ? null : ReadHttpErrorPreview(responseBody, trimmedApiKey)
+        );
 
     private static string? ReadHttpErrorPreview(string responseBody, string trimmedApiKey)
     {
@@ -138,8 +160,7 @@ internal sealed partial class AiReplyService
     {
         return statusCode switch
         {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                new("AiAuthenticationError", (int)statusCode),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new("AiAuthenticationError", (int)statusCode),
             HttpStatusCode.TooManyRequests => new("AiRateLimitExceeded"),
             _ => new("AiHttpError", (int)statusCode),
         };
@@ -157,9 +178,10 @@ internal sealed partial class AiReplyService
             if (root.ValueKind != JsonValueKind.Object)
                 return default;
 
-            var error = root.TryGetProperty("error", out var nested) && nested.ValueKind == JsonValueKind.Object
-                ? nested
-                : root;
+            var error =
+                root.TryGetProperty("error", out var nested) && nested.ValueKind == JsonValueKind.Object
+                    ? nested
+                    : root;
             var message = ReadString(error, "message") ?? ReadString(root, "message") ?? ReadString(root, "error");
             return (message, ReadString(error, "param"), ReadString(error, "code"));
         }
@@ -169,10 +191,17 @@ internal sealed partial class AiReplyService
         }
 
         static string? ReadString(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
     }
 
-    private static string BuildRequestJson(string model, string systemPrompt, string userPrompt, bool includeResponseFormat)
+    private static string BuildRequestJson(
+        string model,
+        string systemPrompt,
+        string userPrompt,
+        bool includeResponseFormat
+    )
     {
         var messages = new[]
         {
@@ -182,19 +211,17 @@ internal sealed partial class AiReplyService
 
         if (includeResponseFormat)
         {
-            return JsonSerializer.Serialize(new
-            {
-                model,
-                messages,
-                response_format = new { type = "json_object" },
-            });
+            return JsonSerializer.Serialize(
+                new
+                {
+                    model,
+                    messages,
+                    response_format = new { type = "json_object" },
+                }
+            );
         }
 
-        return JsonSerializer.Serialize(new
-        {
-            model,
-            messages,
-        });
+        return JsonSerializer.Serialize(new { model, messages });
     }
 
     private static string ExtractAssistantContent(string responseJson)
@@ -202,19 +229,23 @@ internal sealed partial class AiReplyService
         try
         {
             using var doc = JsonDocument.Parse(responseJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object
+            if (
+                doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("choices", out var choices)
                 || choices.ValueKind != JsonValueKind.Array
-                || choices.GetArrayLength() == 0)
+                || choices.GetArrayLength() == 0
+            )
             {
                 throw new AiRequestException(new("AiNoChoices"));
             }
 
             var firstChoice = choices[0];
-            if (firstChoice.ValueKind != JsonValueKind.Object
+            if (
+                firstChoice.ValueKind != JsonValueKind.Object
                 || !firstChoice.TryGetProperty("message", out var message)
                 || message.ValueKind != JsonValueKind.Object
-                || !message.TryGetProperty("content", out var content))
+                || !message.TryGetProperty("content", out var content)
+            )
             {
                 throw new AiRequestException(new("AiMissingMessage"));
             }
@@ -227,9 +258,11 @@ internal sealed partial class AiReplyService
                 var sb = new StringBuilder();
                 foreach (var part in content.EnumerateArray())
                 {
-                    if (part.ValueKind == JsonValueKind.Object
+                    if (
+                        part.ValueKind == JsonValueKind.Object
                         && part.TryGetProperty("text", out var textElement)
-                        && textElement.ValueKind == JsonValueKind.String)
+                        && textElement.ValueKind == JsonValueKind.String
+                    )
                     {
                         sb.Append(textElement.GetString());
                     }
@@ -254,7 +287,9 @@ internal sealed partial class AiReplyService
         | \bresponse_format\b['"\x60]?(?:\s+(?:parameter|argument))?
             (?:\s+of\s+type\s+['"\x60]?json_(?:object|schema)['"\x60]?)?
             \s+(?:is\s+)?(?:not\s+supported|unsupported)\b
-        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
+        """,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace
+    )]
     private static partial Regex UnsupportedResponseFormatRegex();
 
     private sealed class AiRequestException(AiNotice summary, string? preview = null)

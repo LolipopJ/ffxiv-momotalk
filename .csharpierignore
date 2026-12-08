@@ -1,0 +1,4 @@
+bin/
+obj/
+*.Designer.cs
+*.g.cs

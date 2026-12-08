@@ -99,8 +99,14 @@ internal static partial class ChatVisuals
         return ImGui.CalcTextSizeA(ImGui.GetFont(), fontSize, float.MaxValue, wrapWidth, text, out _);
     }
 
-    public static void AddText(ImDrawListPtr draw, Vector2 pos, float fontSize, uint col, string text, float wrapWidth = 0f) =>
-        draw.AddText(ImGui.GetFont(), fontSize, pos, col, text, wrapWidth);
+    public static void AddText(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float fontSize,
+        uint col,
+        string text,
+        float wrapWidth = 0f
+    ) => draw.AddText(ImGui.GetFont(), fontSize, pos, col, text, wrapWidth);
 
     public static void AddBoldText(ImDrawListPtr draw, Vector2 pos, float fontSize, uint col, string text, float scale)
     {

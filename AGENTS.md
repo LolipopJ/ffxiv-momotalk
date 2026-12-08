@@ -20,8 +20,12 @@ openspec/changes/               变更提案、设计、任务与归档
 在仓库根目录运行。构建需要 .NET 10 SDK 和对应的 Dalamud 开发程序集。
 
 ```powershell
+dotnet tool restore
+dotnet husky install
 dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
-dotnet build .\FFXIVMomoTalk.slnx -c Debug
+dotnet csharpier format .
+dotnet csharpier check .
+dotnet build .\FFXIVMomoTalk.slnx -c Debug -warnaserror
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 openspec list
 openspec validate --all --strict

@@ -8,7 +8,8 @@ internal sealed partial class MessageStore
         ulong owner,
         IReadOnlyList<PlayerIdentity> friends,
         Func<string, string, string, string, string>? formatChangeNotice = null,
-        long? recordedAt = null)
+        long? recordedAt = null
+    )
     {
         if (friends.Count == 0)
             return Task.CompletedTask;
@@ -57,9 +58,11 @@ internal sealed partial class MessageStore
                     oldWorldName = reader.GetString(3);
                 }
 
-                if (StringComparer.Ordinal.Equals(oldName, friend.Name)
+                if (
+                    StringComparer.Ordinal.Equals(oldName, friend.Name)
                     && oldWorldId == friend.WorldId
-                    && StringComparer.Ordinal.Equals(oldWorldName, friend.World))
+                    && StringComparer.Ordinal.Equals(oldWorldName, friend.World)
+                )
                 {
                     continue;
                 }
@@ -74,13 +77,16 @@ internal sealed partial class MessageStore
                 if (formatChangeNotice is null)
                     continue;
 
-                var nameChanged = !string.IsNullOrWhiteSpace(oldName)
-                    && !StringComparer.Ordinal.Equals(oldName, friend.Name);
-                var worldChanged = !string.IsNullOrWhiteSpace(oldWorldName)
+                var nameChanged =
+                    !string.IsNullOrWhiteSpace(oldName) && !StringComparer.Ordinal.Equals(oldName, friend.Name);
+                var worldChanged =
+                    !string.IsNullOrWhiteSpace(oldWorldName)
                     && !string.IsNullOrWhiteSpace(friend.World)
-                    && (oldWorldId != 0 && friend.WorldId != 0
-                        ? oldWorldId != friend.WorldId
-                        : !StringComparer.OrdinalIgnoreCase.Equals(oldWorldName, friend.World));
+                    && (
+                        oldWorldId != 0 && friend.WorldId != 0
+                            ? oldWorldId != friend.WorldId
+                            : !StringComparer.OrdinalIgnoreCase.Equals(oldWorldName, friend.World)
+                    );
                 if (!nameChanged && !worldChanged)
                     continue;
 
@@ -103,7 +109,8 @@ internal sealed partial class MessageStore
         IReadOnlyList<ChannelInfo> channels,
         Func<string, string, string>? formatRenameNotice = null,
         IReadOnlyDictionary<ConversationKey, string>? previousNames = null,
-        long? recordedAt = null)
+        long? recordedAt = null
+    )
     {
         var hasNamedChannel = false;
         foreach (var channel in channels)
@@ -167,28 +174,48 @@ internal sealed partial class MessageStore
                     updateConv.ExecuteNonQuery();
                     changed = true;
 
-                    if (formatRenameNotice is not null
+                    if (
+                        formatRenameNotice is not null
                         && !string.IsNullOrWhiteSpace(existingName)
-                        && !IsPlaceholderChannelName(kind, existingName))
+                        && !IsPlaceholderChannelName(kind, existingName)
+                    )
                     {
                         var notice = formatRenameNotice(existingName, channel.Name);
                         if (!string.IsNullOrWhiteSpace(notice))
-                            InsertSilentSystemRow(connection, transaction, convId, timestamp, outgoing: false, SystemSender, notice);
+                            InsertSilentSystemRow(
+                                connection,
+                                transaction,
+                                convId,
+                                timestamp,
+                                outgoing: false,
+                                SystemSender,
+                                notice
+                            );
                     }
                 }
-                else if (formatRenameNotice is not null
+                else if (
+                    formatRenameNotice is not null
                     && previousNames is not null
                     && previousNames.TryGetValue(channel.Key, out var previousName)
                     && !string.IsNullOrWhiteSpace(previousName)
                     && !IsPlaceholderChannelName(kind, previousName)
-                    && !StringComparer.Ordinal.Equals(previousName, channel.Name))
+                    && !StringComparer.Ordinal.Equals(previousName, channel.Name)
+                )
                 {
                     var notice = formatRenameNotice(previousName, channel.Name);
                     if (string.IsNullOrWhiteSpace(notice))
                         continue;
 
                     var insertedId = InsertConversationShell(connection, transaction, channel.ToDescriptor());
-                    InsertSilentSystemRow(connection, transaction, insertedId, timestamp, outgoing: false, SystemSender, notice);
+                    InsertSilentSystemRow(
+                        connection,
+                        transaction,
+                        insertedId,
+                        timestamp,
+                        outgoing: false,
+                        SystemSender,
+                        notice
+                    );
                     changed = true;
                 }
             }
@@ -207,7 +234,8 @@ internal sealed partial class MessageStore
         string newName,
         string? systemNotice = null,
         PlayerIdentity? noticeSender = null,
-        long? recordedAt = null)
+        long? recordedAt = null
+    )
     {
         var trimmed = newName.Trim();
         if (trimmed.Length == 0)
@@ -250,8 +278,15 @@ internal sealed partial class MessageStore
             }
 
             var timestamp = recordedAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            InsertSilentSystemRow(connection, transaction, convId, timestamp,
-                outgoing: noticeSender is not null, noticeSender ?? SystemSender, systemNotice);
+            InsertSilentSystemRow(
+                connection,
+                transaction,
+                convId,
+                timestamp,
+                outgoing: noticeSender is not null,
+                noticeSender ?? SystemSender,
+                systemNotice
+            );
             transaction.Commit();
             Interlocked.Increment(ref revision);
             return true;
@@ -289,8 +324,8 @@ internal sealed partial class MessageStore
         string newName,
         string? reformNotice,
         PlayerIdentity actor,
-        long? recordedAt = null) =>
-        Enqueue(owner, connection =>
+        long? recordedAt = null
+    ) => Enqueue(owner, connection =>
         {
             using var transaction = connection.BeginTransaction();
             long convId;
@@ -335,7 +370,8 @@ internal sealed partial class MessageStore
                     recordedAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     outgoing: true,
                     actor,
-                    reformNotice);
+                    reformNotice
+                );
             }
 
             transaction.Commit();
@@ -343,8 +379,7 @@ internal sealed partial class MessageStore
             return true;
         });
 
-    public Task<bool> DeleteConversationAsync(ulong owner, ConversationKey key) =>
-        Enqueue(owner, connection =>
+    public Task<bool> DeleteConversationAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
         {
             using var transaction = connection.BeginTransaction();
             long conversationId;
@@ -423,7 +458,8 @@ internal sealed partial class MessageStore
     private static long InsertConversationShell(
         SqliteConnection connection,
         SqliteTransaction transaction,
-        ConversationDescriptor descriptor)
+        ConversationDescriptor descriptor
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;

@@ -57,14 +57,27 @@ internal sealed class WrappedPromptEditor
         var io = ImGui.GetIO();
         var ctrl = wasActive && io.KeyCtrl && !io.KeyAlt;
         undoRequested = !readOnly && ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z);
-        redoRequested = !readOnly && ctrl && (ImGui.IsKeyPressed(ImGuiKey.Y)
-            || (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z)));
-        var copy = ctrl && !io.KeyShift && (ImGui.IsKeyPressed(ImGuiKey.C, false) || ImGui.IsKeyPressed(ImGuiKey.Insert, false));
-        var cut = !readOnly && ((ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.X, false))
-            || (wasActive && io.KeyShift && !io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.Delete, false)));
-        var clipboardText = (copy || cut) && position.Start != position.End
-            ? Encoding.UTF8.GetString(layout.Original.AsSpan(Math.Min(position.Start, position.End), Math.Abs(position.End - position.Start)))
-            : null;
+        redoRequested =
+            !readOnly && ctrl && (ImGui.IsKeyPressed(ImGuiKey.Y) || (io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z)));
+        var copy =
+            ctrl
+            && !io.KeyShift
+            && (ImGui.IsKeyPressed(ImGuiKey.C, false) || ImGui.IsKeyPressed(ImGuiKey.Insert, false));
+        var cut =
+            !readOnly
+            && (
+                (ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.X, false))
+                || (wasActive && io.KeyShift && !io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.Delete, false))
+            );
+        var clipboardText =
+            (copy || cut) && position.Start != position.End
+                ? Encoding.UTF8.GetString(
+                    layout.Original.AsSpan(
+                        Math.Min(position.Start, position.End),
+                        Math.Abs(position.End - position.Start)
+                    )
+                )
+                : null;
 
         // Each inserted line break consumes at most one byte per original UTF-8 byte.
         var capacity = 2 * Math.Max(MaxPromptBytes, layout.Original.Length) + 1;
@@ -74,8 +87,11 @@ internal sealed class WrappedPromptEditor
         inputBuffer[layout.Display.Length] = 0;
 
         // ImGui 1.88 edits visual lines, so undo and clipboard work on the original text here.
-        var flags = ImGuiInputTextFlags.CallbackEdit | ImGuiInputTextFlags.CallbackAlways
-            | ImGuiInputTextFlags.NoHorizontalScroll | ImGuiInputTextFlags.NoUndoRedo;
+        var flags =
+            ImGuiInputTextFlags.CallbackEdit
+            | ImGuiInputTextFlags.CallbackAlways
+            | ImGuiInputTextFlags.NoHorizontalScroll
+            | ImGuiInputTextFlags.NoUndoRedo;
         if (readOnly)
             flags |= ImGuiInputTextFlags.ReadOnly;
         ImGui.InputTextMultiline(id, inputBuffer.AsSpan(), size, flags, editCallback);
@@ -97,9 +113,10 @@ internal sealed class WrappedPromptEditor
         var displayChanged = !buffer.SequenceEqual(layout.Display);
         var previous = new EditState(layout.Text, position);
         var textEdited = displayChanged && data.EventFlag == ImGuiInputTextFlags.CallbackEdit;
-        var edit = textEdited && !readOnly
-            ? ReadEdit(buffer, displayPosition)
-            : new EditState(layout.Text, displayPosition.ToOriginal(layout));
+        var edit =
+            textEdited && !readOnly
+                ? ReadEdit(buffer, displayPosition)
+                : new EditState(layout.Text, displayPosition.ToOriginal(layout));
 
         if (undoRequested && undo.Count > 0)
         {
@@ -188,10 +205,15 @@ internal sealed class WrappedPromptEditor
         }
 
         var rawDelta = inserted.Length - (originalEnd - originalStart);
-        int ToOriginal(int offset) => offset <= start ? layout.ToOriginal(offset)
+        int ToOriginal(int offset) =>
+            offset <= start ? layout.ToOriginal(offset)
             : offset <= newEnd ? originalStart + offset - start
             : layout.ToOriginal(offset + oldEnd - newEnd) + rawDelta;
-        var selection = new TextPosition(ToOriginal(displayPosition.Cursor), ToOriginal(displayPosition.Start), ToOriginal(displayPosition.End));
+        var selection = new TextPosition(
+            ToOriginal(displayPosition.Cursor),
+            ToOriginal(displayPosition.Start),
+            ToOriginal(displayPosition.End)
+        );
         return new EditState(Replace(originalStart, originalEnd, inserted), selection);
     }
 

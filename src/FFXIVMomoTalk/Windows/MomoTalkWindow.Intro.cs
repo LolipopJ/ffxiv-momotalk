@@ -11,15 +11,26 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        using var overlay = ImRaii.Child("##intro-overlay", winSize, false,
-            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        using var overlay = ImRaii.Child(
+            "##intro-overlay",
+            winSize,
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+        );
         if (!overlay)
             return;
 
         DrawIntroCover(ImGui.GetWindowDrawList(), winPos, winSize, elapsed, alpha, scale);
     }
 
-    private void DrawIntroCover(ImDrawListPtr draw, Vector2 winPos, Vector2 winSize, float elapsed, float alpha, float scale)
+    private void DrawIntroCover(
+        ImDrawListPtr draw,
+        Vector2 winPos,
+        Vector2 winSize,
+        float elapsed,
+        float alpha,
+        float scale
+    )
     {
         var winMin = winPos;
         var winMax = winPos + winSize;
@@ -53,17 +64,25 @@ internal sealed partial class MomoTalkWindow
 
         var slotMin = new Vector2(
             Math.Clamp(MathF.Round(rawMin.X), safeLeft, safeRight),
-            Math.Clamp(MathF.Round(rawMin.Y), safeTop, safeBottom));
+            Math.Clamp(MathF.Round(rawMin.Y), safeTop, safeBottom)
+        );
         var slotMax = new Vector2(
             Math.Clamp(MathF.Round(rawMax.X), slotMin.X, safeRight),
-            Math.Clamp(MathF.Round(rawMax.Y), slotMin.Y, safeBottom));
+            Math.Clamp(MathF.Round(rawMax.Y), slotMin.Y, safeBottom)
+        );
 
         draw.PushClipRect(winMin, new Vector2(winMax.X, slotMin.Y), true);
         draw.AddRectFilled(winMin, new Vector2(winMax.X, slotMin.Y + 2f), pink, rounding, ImDrawFlags.RoundCornersTop);
         draw.PopClipRect();
 
         draw.PushClipRect(new Vector2(winMin.X, slotMax.Y), winMax, true);
-        draw.AddRectFilled(new Vector2(winMin.X, slotMax.Y - 2f), winMax, pink, rounding, ImDrawFlags.RoundCornersBottom);
+        draw.AddRectFilled(
+            new Vector2(winMin.X, slotMax.Y - 2f),
+            winMax,
+            pink,
+            rounding,
+            ImDrawFlags.RoundCornersBottom
+        );
         draw.PopClipRect();
 
         if (slotMin.X > winMin.X && slotMax.Y > slotMin.Y)
@@ -76,8 +95,14 @@ internal sealed partial class MomoTalkWindow
         {
             var uvMin = new Vector2((slotMin.X - rawMin.X) / rawSize.X, (slotMin.Y - rawMin.Y) / rawSize.Y);
             var uvMax = new Vector2((slotMax.X - rawMin.X) / rawSize.X, (slotMax.Y - rawMin.Y) / rawSize.Y);
-            draw.AddImage(wrap.Handle, slotMin, slotMax, uvMin, uvMax,
-                ChatVisuals.Color(new Vector4(1f, 1f, 1f, alpha)));
+            draw.AddImage(
+                wrap.Handle,
+                slotMin,
+                slotMax,
+                uvMin,
+                uvMax,
+                ChatVisuals.Color(new Vector4(1f, 1f, 1f, alpha))
+            );
         }
     }
 

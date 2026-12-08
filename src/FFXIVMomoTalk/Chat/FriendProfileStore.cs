@@ -4,7 +4,14 @@ using Microsoft.Data.Sqlite;
 namespace FFXIVMomoTalk.Chat;
 
 internal sealed class FriendProfileStore(string charactersDirectory)
-    : CharacterSqliteStore(charactersDirectory, "friend_profiles.sqlite3", "friend profiles", SchemaVersion, Schema, Indexes)
+    : CharacterSqliteStore(
+        charactersDirectory,
+        "friend_profiles.sqlite3",
+        "friend profiles",
+        SchemaVersion,
+        Schema,
+        Indexes
+    )
 {
     public const int MaxTagLength = 32;
     private const int SchemaVersion = 1;
@@ -80,8 +87,11 @@ internal sealed class FriendProfileStore(string charactersDirectory)
         if (span.Length == 6)
             return uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rgb);
 
-        if (allowShortForm && span.Length == 3
-            && uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var shortRgb))
+        if (
+            allowShortForm
+            && span.Length == 3
+            && uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var shortRgb)
+        )
         {
             var r = (shortRgb >> 8) & 0xF;
             var g = (shortRgb >> 4) & 0xF;
@@ -95,8 +105,7 @@ internal sealed class FriendProfileStore(string charactersDirectory)
 
     public static string FormatHexColor(uint rgb) => $"#{rgb & 0xFFFFFF:X6}";
 
-    public Task<FriendCustomizations> ReadAllAsync(ulong owner) =>
-        Enqueue(owner, connection =>
+    public Task<FriendCustomizations> ReadAllAsync(ulong owner) => Enqueue(owner, connection =>
         {
             var tags = new Dictionary<ulong, IReadOnlyList<string>>();
             var builder = new Dictionary<ulong, List<string>>();
@@ -199,34 +208,35 @@ internal sealed class FriendProfileStore(string charactersDirectory)
     }
 
     public Task SaveColorAsync(ulong owner, ulong friendContentId, uint? colorRgb) => Enqueue(owner, connection =>
-    {
-        using var command = connection.CreateCommand();
-        if (colorRgb is not { } rgb)
         {
-            command.CommandText = "DELETE FROM friend_colors WHERE content_id = $cid";
-            BindContentId(command, "$cid", friendContentId);
-        }
-        else
-        {
-            command.CommandText = """
-                INSERT INTO friend_colors (content_id, color_rgb) VALUES ($cid, $rgb)
-                ON CONFLICT (content_id) DO UPDATE SET color_rgb = excluded.color_rgb
-                """;
-            BindContentId(command, "$cid", friendContentId);
-            command.Parameters.AddWithValue("$rgb", (long)(rgb & 0xFFFFFF));
-        }
+            using var command = connection.CreateCommand();
+            if (colorRgb is not { } rgb)
+            {
+                command.CommandText = "DELETE FROM friend_colors WHERE content_id = $cid";
+                BindContentId(command, "$cid", friendContentId);
+            }
+            else
+            {
+                command.CommandText = """
+                    INSERT INTO friend_colors (content_id, color_rgb) VALUES ($cid, $rgb)
+                    ON CONFLICT (content_id) DO UPDATE SET color_rgb = excluded.color_rgb
+                    """;
+                BindContentId(command, "$cid", friendContentId);
+                command.Parameters.AddWithValue("$rgb", (long)(rgb & 0xFFFFFF));
+            }
 
-        if (command.ExecuteNonQuery() != 0)
-            Interlocked.Increment(ref revision);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref revision);
 
-        return true;
-    });
+            return true;
+        });
 
     private static List<string> ReadFriendTags(
         SqliteConnection connection,
         SqliteTransaction transaction,
         ulong friendContentId,
-        out int maxSortOrder)
+        out int maxSortOrder
+    )
     {
         var tags = new List<string>();
         maxSortOrder = 0;

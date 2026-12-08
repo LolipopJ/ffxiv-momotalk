@@ -8,9 +8,7 @@ using System.Reflection;
 using System.Resources;
 using System.Text;
 
-var pluginPath = args.Length == 0
-    ? "src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll"
-    : args[0];
+var pluginPath = args.Length == 0 ? "src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll" : args[0];
 var assembly = Assembly.LoadFrom(Path.GetFullPath(pluginPath));
 var localization = assembly.GetType("FFXIVMomoTalk.Loc", throwOnError: true)!;
 var selectLanguage = localization.GetMethod("SetLanguage")!.CreateDelegate<Action<string, string?>>();
@@ -19,15 +17,17 @@ var reason = localization.GetMethod("Reason")!.CreateDelegate<Func<string, strin
 var resources = new ResourceManager("FFXIVMomoTalk.Localization.Strings", assembly);
 var english = ReadCatalog(CultureInfo.InvariantCulture);
 
-foreach (var (culture, settings, appName) in new[]
-{
-    ("en", "Settings", "MomoTalk"),
-    ("ja", "設定", "モモトーク"),
-    ("de", "Einstellungen", "MomoTalk"),
-    ("fr", "Paramètres", "MomoTalk"),
-    ("zh-Hans", "设置", "MomoTalk"),
-    ("zh-Hant", "設定", "MomoTalk"),
-})
+foreach (
+    var (culture, settings, appName) in new[]
+    {
+        ("en", "Settings", "MomoTalk"),
+        ("ja", "設定", "モモトーク"),
+        ("de", "Einstellungen", "MomoTalk"),
+        ("fr", "Paramètres", "MomoTalk"),
+        ("zh-Hans", "设置", "MomoTalk"),
+        ("zh-Hant", "設定", "MomoTalk"),
+    }
+)
 {
     if (culture != "en")
     {
@@ -37,8 +37,11 @@ foreach (var (culture, settings, appName) in new[]
 
         foreach (var (key, value) in catalog)
         {
-            if (string.IsNullOrWhiteSpace(value) ||
-                CompositeFormat.Parse(value).MinimumArgumentCount != CompositeFormat.Parse(english[key]).MinimumArgumentCount)
+            if (
+                string.IsNullOrWhiteSpace(value)
+                || CompositeFormat.Parse(value).MinimumArgumentCount
+                    != CompositeFormat.Parse(english[key]).MinimumArgumentCount
+            )
             {
                 throw new InvalidOperationException($"{culture}/{key} has empty text or mismatched placeholders.");
             }
@@ -58,8 +61,11 @@ const string savedReason = "TellRecipientBusy";
 selectLanguage("en", "zh-Hans");
 var chineseReason = reason(savedReason);
 selectLanguage("en", null);
-if (chineseReason == reason(savedReason) || reason(savedReason) == savedReason ||
-    reason("Native game error.") != "Native game error.")
+if (
+    chineseReason == reason(savedReason)
+    || reason(savedReason) == savedReason
+    || reason("Native game error.") != "Native game error."
+)
 {
     throw new InvalidOperationException("Stored rejection reasons did not follow the language selection.");
 }
@@ -73,7 +79,9 @@ void CheckInterface(string culture, string settings, string appName)
 }
 
 Dictionary<string, string> ReadCatalog(CultureInfo culture) =>
-    (resources.GetResourceSet(culture, createIfNotExists: true, tryParents: false)
-        ?? throw new InvalidOperationException($"Missing satellite catalog for {culture}."))
-    .Cast<DictionaryEntry>()
-    .ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
+    (
+        resources.GetResourceSet(culture, createIfNotExists: true, tryParents: false)
+        ?? throw new InvalidOperationException($"Missing satellite catalog for {culture}.")
+    )
+        .Cast<DictionaryEntry>()
+        .ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);

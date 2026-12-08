@@ -9,7 +9,9 @@ internal sealed partial class MomoTalkWindow
 {
     private const string ColorPickerPopupId = "##color-picker-popup";
 
-    private static readonly uint DefaultInkRgb = Vec3ToRgb(new Vector3(ChatVisuals.Ink.X, ChatVisuals.Ink.Y, ChatVisuals.Ink.Z));
+    private static readonly uint DefaultInkRgb = Vec3ToRgb(
+        new Vector3(ChatVisuals.Ink.X, ChatVisuals.Ink.Y, ChatVisuals.Ink.Z)
+    );
 
     private static readonly uint[] PresetNameColors =
     [
@@ -70,8 +72,11 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        if (groupProfilesQuery is null && groupColorSaveTask is null
-            && groupProfilesRevision != groupProfileStore.Revision)
+        if (
+            groupProfilesQuery is null
+            && groupColorSaveTask is null
+            && groupProfilesRevision != groupProfileStore.Revision
+        )
         {
             groupProfilesRevision = groupProfileStore.Revision;
             groupProfilesQuery = groupProfileStore.ReadAllAsync(session!.ContentId);
@@ -80,16 +85,17 @@ internal sealed partial class MomoTalkWindow
 
     private Vector4 GetFriendNameColor(ulong contentId)
     {
-        if (colorPickerOpen && colorPickerLivePreview
+        if (
+            colorPickerOpen
+            && colorPickerLivePreview
             && colorPickerTarget.Kind == ColorPickerKind.FriendName
-            && colorPickerTarget.FriendContentId == contentId)
+            && colorPickerTarget.FriendContentId == contentId
+        )
         {
             return new Vector4(colorPickerRgb, 1f);
         }
 
-        return friendColors.TryGetValue(contentId, out var rgb)
-            ? ChatVisuals.Hex(rgb)
-            : ChatVisuals.Ink;
+        return friendColors.TryGetValue(contentId, out var rgb) ? ChatVisuals.Hex(rgb) : ChatVisuals.Ink;
     }
 
     private Vector4 GetGroupSpeakerNameColor(SocialSnapshot snapshot, PlayerIdentity author)
@@ -107,16 +113,17 @@ internal sealed partial class MomoTalkWindow
 
     private Vector4 GetGroupNameColor(ConversationKey groupKey)
     {
-        if (colorPickerOpen && colorPickerLivePreview
+        if (
+            colorPickerOpen
+            && colorPickerLivePreview
             && colorPickerTarget.Kind == ColorPickerKind.GroupName
-            && colorPickerTarget.GroupKey == groupKey)
+            && colorPickerTarget.GroupKey == groupKey
+        )
         {
             return new Vector4(colorPickerRgb, 1f);
         }
 
-        return groupNameColors.TryGetValue(groupKey, out var rgb)
-            ? ChatVisuals.Hex(rgb)
-            : ChatVisuals.Ink;
+        return groupNameColors.TryGetValue(groupKey, out var rgb) ? ChatVisuals.Hex(rgb) : ChatVisuals.Ink;
     }
 
     private void DrawInteractiveFriendName(
@@ -127,12 +134,24 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale)
+        float scale
+    )
     {
         var target = new ColorPickerTarget(ColorPickerKind.FriendName, FriendContentId: contentId);
         uint? stored = friendColors.TryGetValue(contentId, out var rgb) ? rgb : null;
-        DrawInteractiveNameColor(draw, target, stored, DefaultInkRgb, GetFriendNameColor(contentId),
-            nameText, nameFontSize, namePos, nameSize, maxWidth, scale);
+        DrawInteractiveNameColor(
+            draw,
+            target,
+            stored,
+            DefaultInkRgb,
+            GetFriendNameColor(contentId),
+            nameText,
+            nameFontSize,
+            namePos,
+            nameSize,
+            maxWidth,
+            scale
+        );
     }
 
     private void DrawInteractiveGroupName(
@@ -143,12 +162,24 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale)
+        float scale
+    )
     {
         var target = new ColorPickerTarget(ColorPickerKind.GroupName, GroupKey: groupKey);
         uint? stored = groupNameColors.TryGetValue(groupKey, out var rgb) ? rgb : null;
-        DrawInteractiveNameColor(draw, target, stored, DefaultInkRgb, GetGroupNameColor(groupKey),
-            nameText, nameFontSize, namePos, nameSize, maxWidth, scale);
+        DrawInteractiveNameColor(
+            draw,
+            target,
+            stored,
+            DefaultInkRgb,
+            GetGroupNameColor(groupKey),
+            nameText,
+            nameFontSize,
+            namePos,
+            nameSize,
+            maxWidth,
+            scale
+        );
     }
 
     private void DrawInteractiveNameColor(
@@ -162,7 +193,8 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale)
+        float scale
+    )
     {
         var pad = new Vector2(8f, 3f) * scale;
         var boxWidth = MathF.Min(maxWidth, nameSize.X + pad.X * 2f);
@@ -225,7 +257,8 @@ internal sealed partial class MomoTalkWindow
             DefaultInkRgb,
             friendColors.ContainsKey(friendContentId),
             friendColorSaveTask is not null,
-            scale);
+            scale
+        );
     }
 
     private void DrawGroupColorPopup(ConversationKey groupKey, string displayName, float scale)
@@ -241,7 +274,8 @@ internal sealed partial class MomoTalkWindow
                 DefaultInkRgb,
                 groupNameColors.ContainsKey(groupKey),
                 groupColorSaveTask is not null,
-                scale);
+                scale
+            );
         }
         else if (colorPickerTarget.Kind == ColorPickerKind.GroupAvatar)
         {
@@ -255,7 +289,8 @@ internal sealed partial class MomoTalkWindow
         uint defaultRgb,
         bool hasStoredCustom,
         bool isSaving,
-        float scale)
+        float scale
+    )
     {
         if (colorPickerTarget != target || target.Kind == ColorPickerKind.None)
             return;
@@ -264,9 +299,11 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetNextWindowPos(colorPopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
-        using var colors = ImRaii.PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
+        using var colors = ImRaii
+            .PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
             .Push(ImGuiCol.Border, ChatVisuals.InputBorder);
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
+        using var style = ImRaii
+            .PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
             .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
         using var popup = ImRaii.Popup(ColorPickerPopupId);
@@ -287,7 +324,16 @@ internal sealed partial class MomoTalkWindow
         var origin = ImGui.GetCursorScreenPos();
         var innerW = MathF.Max(100f * scale, ImGui.GetContentRegionAvail().X);
         var hasCustom = hasStoredCustom || colorPickerLivePreview;
-        var cursorY = DrawColorPopupHeader(draw, origin, innerW, title, hasCustom, isSaving, scale, out var resetClicked);
+        var cursorY = DrawColorPopupHeader(
+            draw,
+            origin,
+            innerW,
+            title,
+            hasCustom,
+            isSaving,
+            scale,
+            out var resetClicked
+        );
         if (resetClicked)
         {
             colorPickerDirty = false;
@@ -309,7 +355,8 @@ internal sealed partial class MomoTalkWindow
         bool hasCustom,
         bool isSaving,
         float scale,
-        out bool resetClicked)
+        out bool resetClicked
+    )
     {
         var headerH = 24f * scale;
         var titleFont = ImGui.GetFontSize() * 0.94f;
@@ -320,11 +367,20 @@ internal sealed partial class MomoTalkWindow
         var resetBtnSize = new Vector2(resetSize.X + 12f * scale, headerH);
         var resetPos = new Vector2(origin.X + innerW - resetBtnSize.X, origin.Y);
 
-        var titleText = ChatVisuals.TruncateSingleLine(title, titleFont,
-            MathF.Max(40f * scale, innerW - resetBtnSize.X - 6f * scale));
+        var titleText = ChatVisuals.TruncateSingleLine(
+            title,
+            titleFont,
+            MathF.Max(40f * scale, innerW - resetBtnSize.X - 6f * scale)
+        );
         var titleSize = ChatVisuals.CalcTextSize(titleText, titleFont);
-        ChatVisuals.AddBoldText(draw, new Vector2(origin.X, origin.Y + (headerH - titleSize.Y) * 0.5f),
-            titleFont, ChatVisuals.Color(ChatVisuals.Ink), titleText, scale);
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(origin.X, origin.Y + (headerH - titleSize.Y) * 0.5f),
+            titleFont,
+            ChatVisuals.Color(ChatVisuals.Ink),
+            titleText,
+            scale
+        );
 
         ImGui.SetCursorScreenPos(resetPos);
         using (ImRaii.Disabled(!hasCustom || isSaving))
@@ -337,12 +393,21 @@ internal sealed partial class MomoTalkWindow
             draw.AddRectFilled(resetPos, resetPos + resetBtnSize, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
         }
 
-        ChatVisuals.AddText(draw, resetPos + (resetBtnSize - resetSize) * 0.5f, resetFont,
-            ChatVisuals.Color(hasCustom ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder), resetLabel);
+        ChatVisuals.AddText(
+            draw,
+            resetPos + (resetBtnSize - resetSize) * 0.5f,
+            resetFont,
+            ChatVisuals.Color(hasCustom ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
+            resetLabel
+        );
 
         var cursorY = origin.Y + headerH + 6f * scale;
-        draw.AddLine(new Vector2(origin.X, cursorY), new Vector2(origin.X + innerW, cursorY),
-            ChatVisuals.Color(ChatVisuals.ModalDivider), 1f);
+        draw.AddLine(
+            new Vector2(origin.X, cursorY),
+            new Vector2(origin.X + innerW, cursorY),
+            ChatVisuals.Color(ChatVisuals.ModalDivider),
+            1f
+        );
         return cursorY + 8f * scale;
     }
 
@@ -355,11 +420,17 @@ internal sealed partial class MomoTalkWindow
         ReadOnlySpan<uint> presets,
         uint defaultRgb,
         bool isSaving,
-        float scale)
+        float scale
+    )
     {
         var subLabelFont = ImGui.GetFontSize() * 0.84f;
-        ChatVisuals.AddText(draw, new Vector2(origin.X, cursorY), subLabelFont,
-            ChatVisuals.Color(ChatVisuals.Muted), Loc.Text("ColorPresets"));
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(origin.X, cursorY),
+            subLabelFont,
+            ChatVisuals.Color(ChatVisuals.Muted),
+            Loc.Text("ColorPresets")
+        );
         cursorY += subLabelFont + 5f * scale;
 
         const int columns = 6;
@@ -373,7 +444,10 @@ internal sealed partial class MomoTalkWindow
         {
             var col = i % columns;
             var row = i / columns;
-            var swatchPos = new Vector2(gridStartX + col * (swatchSide + swatchGap), cursorY + row * (swatchSide + swatchGap));
+            var swatchPos = new Vector2(
+                gridStartX + col * (swatchSide + swatchGap),
+                cursorY + row * (swatchSide + swatchGap)
+            );
             var swatchSize = new Vector2(swatchSide);
             var presetRgb = presets[i];
 
@@ -396,9 +470,21 @@ internal sealed partial class MomoTalkWindow
             if (GroupProfileStore.RelativeLuminance(swatchVec.X, swatchVec.Y, swatchVec.Z) > 0.85f)
                 draw.AddCircle(center, radius, ChatVisuals.Color(ChatVisuals.BadgeBorder), 24, 1f);
             if (isCurrent)
-                draw.AddCircle(center, radius + 1.5f * scale, ChatVisuals.Color(ChatVisuals.Ink), 24, MathF.Max(1.6f, 1.8f * scale));
+                draw.AddCircle(
+                    center,
+                    radius + 1.5f * scale,
+                    ChatVisuals.Color(ChatVisuals.Ink),
+                    24,
+                    MathF.Max(1.6f, 1.8f * scale)
+                );
             else if (hovered)
-                draw.AddCircle(center, radius + 1.2f * scale, ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder), 24, MathF.Max(1.3f, 1.4f * scale));
+                draw.AddCircle(
+                    center,
+                    radius + 1.2f * scale,
+                    ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder),
+                    24,
+                    MathF.Max(1.3f, 1.4f * scale)
+                );
 
             if (picked)
             {
@@ -414,13 +500,19 @@ internal sealed partial class MomoTalkWindow
         var rows = (presets.Length + columns - 1) / columns;
         cursorY += rows * swatchSide + Math.Max(0, rows - 1) * swatchGap + 10f * scale;
 
-        ChatVisuals.AddText(draw, new Vector2(origin.X, cursorY), subLabelFont,
-            ChatVisuals.Color(ChatVisuals.Muted), Loc.Text("CustomColor"));
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(origin.X, cursorY),
+            subLabelFont,
+            ChatVisuals.Color(ChatVisuals.Muted),
+            Loc.Text("CustomColor")
+        );
         cursorY += subLabelFont + 5f * scale;
 
         ImGui.SetCursorScreenPos(new Vector2(origin.X, cursorY));
         ImGui.SetNextItemWidth(innerW);
-        const ImGuiColorEditFlags pickerFlags = ImGuiColorEditFlags.NoAlpha
+        const ImGuiColorEditFlags pickerFlags =
+            ImGuiColorEditFlags.NoAlpha
             | ImGuiColorEditFlags.NoSidePreview
             | ImGuiColorEditFlags.NoSmallPreview
             | ImGuiColorEditFlags.NoInputs
@@ -453,11 +545,23 @@ internal sealed partial class MomoTalkWindow
         var previewRgbVec = colorPickerLivePreview ? new Vector4(colorPickerRgb, 1f) : ChatVisuals.Hex(defaultRgb);
 
         draw.AddRectFilled(hexRowPos, hexRowPos + new Vector2(previewSq), ChatVisuals.Color(previewRgbVec), 6f * scale);
-        draw.AddRect(hexRowPos, hexRowPos + new Vector2(previewSq), ChatVisuals.Color(ChatVisuals.BadgeBorder), 6f * scale, ImDrawFlags.None, 1f);
+        draw.AddRect(
+            hexRowPos,
+            hexRowPos + new Vector2(previewSq),
+            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+            6f * scale,
+            ImDrawFlags.None,
+            1f
+        );
 
         var hexInputPos = new Vector2(hexRowPos.X + previewSq + hexGap, hexRowPos.Y);
         var hexInputW = MathF.Max(60f * scale, innerW - previewSq - hexGap);
-        draw.AddRectFilled(hexInputPos, hexInputPos + new Vector2(hexInputW, hexH), ChatVisuals.Color(ChatVisuals.White), 7f * scale);
+        draw.AddRectFilled(
+            hexInputPos,
+            hexInputPos + new Vector2(hexInputW, hexH),
+            ChatVisuals.Color(ChatVisuals.White),
+            7f * scale
+        );
 
         var padY = MathF.Max(2f, (hexH - ImGui.GetFontSize()) * 0.5f);
         ImGui.SetCursorScreenPos(new Vector2(hexInputPos.X + 8f * scale, hexInputPos.Y));
@@ -471,8 +575,13 @@ internal sealed partial class MomoTalkWindow
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, padY)))
         {
             ImGui.SetNextItemWidth(MathF.Max(30f * scale, hexInputW - 14f * scale));
-            hexEnter = ImGui.InputTextWithHint("##color-picker-hex", Loc.Text("ColorHexHint"), ref colorPickerHex, 16,
-                ImGuiInputTextFlags.EnterReturnsTrue);
+            hexEnter = ImGui.InputTextWithHint(
+                "##color-picker-hex",
+                Loc.Text("ColorHexHint"),
+                ref colorPickerHex,
+                16,
+                ImGuiInputTextFlags.EnterReturnsTrue
+            );
         }
 
         var hexActive = ImGui.IsItemActive();
@@ -505,13 +614,18 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        var borderCol = colorPickerHexInvalid
-            ? ChatVisuals.AlertText
-            : hexActive
-                ? ChatVisuals.InputFocus
-                : ChatVisuals.InputBorder;
-        draw.AddRect(hexInputPos, hexInputPos + new Vector2(hexInputW, hexH), ChatVisuals.Color(borderCol),
-            7f * scale, ImDrawFlags.None, MathF.Max(1.3f, 1.5f * scale));
+        var borderCol =
+            colorPickerHexInvalid ? ChatVisuals.AlertText
+            : hexActive ? ChatVisuals.InputFocus
+            : ChatVisuals.InputBorder;
+        draw.AddRect(
+            hexInputPos,
+            hexInputPos + new Vector2(hexInputW, hexH),
+            ChatVisuals.Color(borderCol),
+            7f * scale,
+            ImDrawFlags.None,
+            MathF.Max(1.3f, 1.5f * scale)
+        );
 
         ImGui.SetCursorScreenPos(hexRowPos);
         ImGui.Dummy(new Vector2(innerW, hexH));
@@ -540,7 +654,10 @@ internal sealed partial class MomoTalkWindow
     {
         if (!colorPickerDirty || colorPickerTarget.Kind == ColorPickerKind.None)
             return;
-        if (colorPickerHexInvalid || (colorPickerTarget.Kind == ColorPickerKind.GroupAvatar && groupAvatarTab == GroupAvatarTab.Icon))
+        if (
+            colorPickerHexInvalid
+            || (colorPickerTarget.Kind == ColorPickerKind.GroupAvatar && groupAvatarTab == GroupAvatarTab.Icon)
+        )
         {
             colorPickerDirty = false;
             return;
@@ -567,7 +684,11 @@ internal sealed partial class MomoTalkWindow
                 else
                     friendColors.Remove(target.FriendContentId);
 
-                friendColorSaveTask = friendProfileStore.SaveColorAsync(session.ContentId, target.FriendContentId, colorRgb);
+                friendColorSaveTask = friendProfileStore.SaveColorAsync(
+                    session.ContentId,
+                    target.FriendContentId,
+                    colorRgb
+                );
                 ObserveStoreTask(friendColorSaveTask, "Failed to save friend name color.");
                 break;
 
@@ -597,7 +718,11 @@ internal sealed partial class MomoTalkWindow
                     else
                         groupAvatarIconColors.Remove(target.GroupKey);
 
-                    groupColorSaveTask = groupProfileStore.SaveAvatarIconColorAsync(session.ContentId, target.GroupKey, colorRgb);
+                    groupColorSaveTask = groupProfileStore.SaveAvatarIconColorAsync(
+                        session.ContentId,
+                        target.GroupKey,
+                        colorRgb
+                    );
                     ObserveStoreTask(groupColorSaveTask, "Failed to save group avatar icon color.");
                 }
                 else
@@ -607,7 +732,11 @@ internal sealed partial class MomoTalkWindow
                     else
                         groupAvatarColors.Remove(target.GroupKey);
 
-                    groupColorSaveTask = groupProfileStore.SaveAvatarColorAsync(session.ContentId, target.GroupKey, colorRgb);
+                    groupColorSaveTask = groupProfileStore.SaveAvatarColorAsync(
+                        session.ContentId,
+                        target.GroupKey,
+                        colorRgb
+                    );
                     ObserveStoreTask(groupColorSaveTask, "Failed to save group avatar color.");
                 }
                 break;
@@ -636,5 +765,6 @@ internal sealed partial class MomoTalkWindow
     private readonly record struct ColorPickerTarget(
         ColorPickerKind Kind,
         ulong FriendContentId = 0,
-        ConversationKey GroupKey = default);
+        ConversationKey GroupKey = default
+    );
 }

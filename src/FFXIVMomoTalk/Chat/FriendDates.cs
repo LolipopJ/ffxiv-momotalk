@@ -39,7 +39,8 @@ internal static class FriendDates
     public static UpcomingAnniversary? TryGetUpcomingAnniversary(
         DateOnly addedDate,
         DateOnly today,
-        int windowDays = UpcomingAnniversaryWindowDays)
+        int windowDays = UpcomingAnniversaryWindowDays
+    )
     {
         if (today < addedDate)
             return null;

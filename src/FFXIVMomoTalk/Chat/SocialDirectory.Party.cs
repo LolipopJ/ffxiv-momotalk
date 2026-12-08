@@ -11,19 +11,15 @@ internal sealed unsafe partial class SocialDirectory
     {
         var worlds = data.GetExcelSheet<World>();
         var mainMembers = ReadMainGroupParty(session, worlds);
-        var crossMembers = InfoProxyCrossRealm.IsCrossRealmParty()
-            ? ReadCrossRealmParty(session, worlds)
-            : null;
+        var crossMembers = InfoProxyCrossRealm.IsCrossRealmParty() ? ReadCrossRealmParty(session, worlds) : null;
 
-        var selected = crossMembers is not null && crossMembers.Count > mainMembers.Count
-            ? crossMembers
-            : mainMembers;
+        var selected = crossMembers is not null && crossMembers.Count > mainMembers.Count ? crossMembers : mainMembers;
 
         if (selected.Count < 2 || !selected.ContainsKey(session.ContentId))
             return null;
 
-        var ordered = selected.Values
-            .OrderBy(m => m.ContentId == session.ContentId ? 0 : 1)
+        var ordered = selected
+            .Values.OrderBy(m => m.ContentId == session.ContentId ? 0 : 1)
             .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.ContentId)
             .ToArray();
@@ -59,13 +55,21 @@ internal sealed unsafe partial class SocialDirectory
                 continue;
 
             var worldId = (uint)member.HomeWorld;
-            members[member.ContentId] = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            members[member.ContentId] = new PlayerIdentity(
+                member.ContentId,
+                name,
+                worldId,
+                ResolveWorldName(worlds, worldId)
+            );
         }
 
         return members;
     }
 
-    private static Dictionary<ulong, PlayerIdentity> ReadCrossRealmParty(PlayerSession session, ExcelSheet<World> worlds)
+    private static Dictionary<ulong, PlayerIdentity> ReadCrossRealmParty(
+        PlayerSession session,
+        ExcelSheet<World> worlds
+    )
     {
         var members = new Dictionary<ulong, PlayerIdentity>();
         var crossRealm = InfoProxyCrossRealm.Instance();
@@ -95,7 +99,12 @@ internal sealed unsafe partial class SocialDirectory
                 continue;
 
             var worldId = member.HomeWorld > 0 ? (uint)(ushort)member.HomeWorld : 0u;
-            members[member.ContentId] = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            members[member.ContentId] = new PlayerIdentity(
+                member.ContentId,
+                name,
+                worldId,
+                ResolveWorldName(worlds, worldId)
+            );
         }
 
         return members;
@@ -126,8 +135,10 @@ internal sealed unsafe partial class SocialDirectory
             return false;
         if (previous is null || next is null)
             return true;
-        if (!StringComparer.Ordinal.Equals(previous.RosterKey, next.RosterKey)
-            || previous.Members.Count != next.Members.Count)
+        if (
+            !StringComparer.Ordinal.Equals(previous.RosterKey, next.RosterKey)
+            || previous.Members.Count != next.Members.Count
+        )
             return true;
 
         for (var i = 0; i < previous.Members.Count; i++)

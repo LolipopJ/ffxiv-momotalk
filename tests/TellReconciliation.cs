@@ -11,7 +11,13 @@ using System.Runtime.Loader;
 
 var pluginPath = Path.GetFullPath("src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll");
 var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
-    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncher", "addon", "Hooks", "dev");
+    ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "XIVLauncher",
+        "addon",
+        "Hooks",
+        "dev"
+    );
 AssemblyLoadContext.Default.Resolving += (context, name) =>
 {
     var path = Path.Combine(Path.GetDirectoryName(pluginPath)!, $"{name.Name}.dll");
@@ -39,30 +45,47 @@ try
     var snapshot = TypeOf("SocialSnapshot").GetMethod("Empty")!.Invoke(null, [session]);
     SetField(social, "current", snapshot);
     var sender = New("ChatSender", null, null, social, capture, null, null);
-    var pending = (IList)sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
+    var pending = (IList)
+        sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
     var pendingType = sender.GetType().GetNestedType("PendingMessage", BindingFlags.NonPublic)!;
 
     var rejected = Submit();
     Call(sender, "Reject", rejected, busy);
     var retry = Submit();
-    var outgoing = New("CapturedMessage", session, conversation, owner, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), true, body, Enum.ToObject(TypeOf("MessageKind"), 0));
+    var outgoing = New(
+        "CapturedMessage",
+        session,
+        conversation,
+        owner,
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        true,
+        body,
+        Enum.ToObject(TypeOf("MessageKind"), 0)
+    );
     var echo = (Task<long>)Call(store, "RecordAsync", outgoing, true)!;
     Call(sender, "OnCaptured", outgoing, echo);
-    Check(Get(retry, "Echo") == echo && Get(rejected, "Echo") is null,
-        "The immediate outgoing echo must belong to the current submission.");
+    Check(
+        Get(retry, "Echo") == echo && Get(rejected, "Echo") is null,
+        "The immediate outgoing echo must belong to the current submission."
+    );
     SetField(sender, "submitting", null);
     Call(sender, "Update", session);
     var retryHistory = await ReadHistoryAsync();
-    Check(retryHistory.Length == 2 && retryHistory.Any(row => (string?)Get(row, "Rejection") == busy)
-        && Get(retryHistory.Single(row => (long)Get(row, "Id")! == echo.Result), "Rejection") is null,
-        "The failed first attempt and successful echo must both survive a history reload.");
+    Check(
+        retryHistory.Length == 2
+            && retryHistory.Any(row => (string?)Get(row, "Rejection") == busy)
+            && Get(retryHistory.Single(row => (long)Get(row, "Id")! == echo.Result), "Rejection") is null,
+        "The failed first attempt and successful echo must both survive a history reload."
+    );
 
     var expired = Submit();
     expired.GetType().GetProperty("StartedAt")!.SetValue(expired, Stopwatch.GetTimestamp() - 6 * Stopwatch.Frequency);
     SetField(sender, "submitting", null);
     Call(sender, "Update", session);
-    Check((await ReadHistoryAsync()).Count(row => (string?)Get(row, "Rejection") == timeout) == 1,
-        "A submitted Tell that never echoes must be saved with a timeout reason.");
+    Check(
+        (await ReadHistoryAsync()).Count(row => (string?)Get(row, "Rejection") == timeout) == 1,
+        "A submitted Tell that never echoes must be saved with a timeout reason."
+    );
 
     var loadContext = (Task)Call(store, "ReadAiContextAsync", 1UL, key, 5)!;
     await loadContext;
@@ -115,8 +138,10 @@ static void SetField(object instance, string name, object? value) =>
     instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
 
 static object? Call(object instance, string name, params object?[] arguments) =>
-    (instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public)
-        ?? instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic))!.Invoke(instance, arguments);
+    (
+        instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public)
+        ?? instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+    )!.Invoke(instance, arguments);
 
 static void Check(bool condition, string message)
 {

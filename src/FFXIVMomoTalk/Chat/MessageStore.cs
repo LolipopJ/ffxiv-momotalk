@@ -4,7 +4,16 @@ using Microsoft.Data.Sqlite;
 namespace FFXIVMomoTalk.Chat;
 
 internal sealed partial class MessageStore(string charactersDirectory, Action<string>? onInfo = null)
-    : CharacterSqliteStore(charactersDirectory, "messages.sqlite3", "message history", SchemaVersion, Schema, Indexes, [V1ToV2.Migration], onInfo)
+    : CharacterSqliteStore(
+        charactersDirectory,
+        "messages.sqlite3",
+        "message history",
+        SchemaVersion,
+        Schema,
+        Indexes,
+        [V1ToV2.Migration],
+        onInfo
+    )
 {
     internal const long MergeIntervalMs = 500;
     private const int PageSize = 40;
@@ -66,24 +75,48 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
     public long RejectionRevision => Interlocked.Read(ref rejectionRevision);
 
     public Task<long> RecordAsync(CapturedMessage captured, bool updateDisplayName = true) =>
-        RecordCoreAsync(captured, updateDisplayName, rejection: null, onlyIfConversationExists: false, deduplicateBody: false);
+        RecordCoreAsync(
+            captured,
+            updateDisplayName,
+            rejection: null,
+            onlyIfConversationExists: false,
+            deduplicateBody: false
+        );
 
     public Task<long> RecordExistingOnlyAsync(CapturedMessage captured, bool updateDisplayName = false) =>
-        RecordCoreAsync(captured, updateDisplayName, rejection: null, onlyIfConversationExists: true, deduplicateBody: false);
+        RecordCoreAsync(
+            captured,
+            updateDisplayName,
+            rejection: null,
+            onlyIfConversationExists: true,
+            deduplicateBody: false
+        );
 
     public Task<long> RecordUniqueSystemAsync(CapturedMessage captured, bool updateDisplayName = true) =>
-        RecordCoreAsync(captured, updateDisplayName, rejection: null, onlyIfConversationExists: false, deduplicateBody: true);
+        RecordCoreAsync(
+            captured,
+            updateDisplayName,
+            rejection: null,
+            onlyIfConversationExists: false,
+            deduplicateBody: true
+        );
 
     public Task<long> RecordFailedTellAsync(CapturedMessage attempt, string reason) =>
-        RecordCoreAsync(attempt, updateDisplayName: false, reason, onlyIfConversationExists: false, deduplicateBody: false);
+        RecordCoreAsync(
+            attempt,
+            updateDisplayName: false,
+            reason,
+            onlyIfConversationExists: false,
+            deduplicateBody: false
+        );
 
     private Task<long> RecordCoreAsync(
         CapturedMessage captured,
         bool updateDisplayName,
         string? rejection,
         bool onlyIfConversationExists,
-        bool deduplicateBody) =>
-        Enqueue(captured.Session.ContentId, connection =>
+        bool deduplicateBody
+    ) => Enqueue(captured.Session.ContentId, connection =>
         {
             using var transaction = connection.BeginTransaction();
             long conversationId;
@@ -91,7 +124,16 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             long? lastSentAt;
             if (onlyIfConversationExists)
             {
-                if (!TryFindConversation(connection, transaction, captured.Conversation.Key, out conversationId, out lastMessageId, out lastSentAt))
+                if (
+                    !TryFindConversation(
+                        connection,
+                        transaction,
+                        captured.Conversation.Key,
+                        out conversationId,
+                        out lastMessageId,
+                        out lastSentAt
+                    )
+                )
                 {
                     transaction.Commit();
                     return 0L;
@@ -102,8 +144,12 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             }
             else
             {
-                (conversationId, lastMessageId, lastSentAt) =
-                    UpsertConversation(connection, transaction, captured, updateDisplayName);
+                (conversationId, lastMessageId, lastSentAt) = UpsertConversation(
+                    connection,
+                    transaction,
+                    captured,
+                    updateDisplayName
+                );
             }
 
             if (deduplicateBody && HasSilentSystemBody(connection, transaction, conversationId, captured.Body))
@@ -112,12 +158,14 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                 return 0L;
             }
 
-            if (captured.Kind == MessageKind.Chat
+            if (
+                captured.Kind == MessageKind.Chat
                 && !captured.Outgoing
                 && lastMessageId is { } mergeTargetId
                 && lastSentAt is { } previousSentAt
                 && ShouldMergeInterval(previousSentAt, captured.SentAt)
-                && CanMergeIncomingMessage(connection, transaction, conversationId, mergeTargetId, captured.Sender))
+                && CanMergeIncomingMessage(connection, transaction, conversationId, mergeTargetId, captured.Sender)
+            )
             {
                 using var append = connection.CreateCommand();
                 append.Transaction = transaction;
@@ -155,20 +203,25 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         });
 
     public Task RecordRejectionAsync(ulong owner, Task<long> echo, string reason) => Enqueue(owner, connection =>
-    {
-        if (!echo.IsCompletedSuccessfully)
-            return false;
-
-        if (InsertRejection(connection, echo.Result, reason))
         {
-            Interlocked.Increment(ref rejectionRevision);
-            Interlocked.Increment(ref revision);
-        }
+            if (!echo.IsCompletedSuccessfully)
+                return false;
 
-        return true;
-    });
+            if (InsertRejection(connection, echo.Result, reason))
+            {
+                Interlocked.Increment(ref rejectionRevision);
+                Interlocked.Increment(ref revision);
+            }
 
-    private static bool InsertRejection(SqliteConnection connection, long messageId, string reason, SqliteTransaction? transaction = null)
+            return true;
+        });
+
+    private static bool InsertRejection(
+        SqliteConnection connection,
+        long messageId,
+        string reason,
+        SqliteTransaction? transaction = null
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -202,7 +255,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                     key,
                     reader.GetString(12),
                     (uint)reader.GetInt64(13),
-                    reader.GetString(14));
+                    reader.GetString(14)
+                );
                 conversations.Add(new ConversationSummary(descriptor, ReadMessage(reader), reader.GetInt64(15)));
             }
 
@@ -241,7 +295,9 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
 
             using var command = connection.CreateCommand();
             BindConversationKey(command, key);
-            command.CommandText = SelectMessages + "\nAND r.reason IS NULL AND m.kind <> $silentKind ORDER BY m.sent_at DESC, m.id DESC LIMIT $limit";
+            command.CommandText =
+                SelectMessages
+                + "\nAND r.reason IS NULL AND m.kind <> $silentKind ORDER BY m.sent_at DESC, m.id DESC LIMIT $limit";
             command.Parameters.AddWithValue("$silentKind", (int)MessageKind.SilentSystem);
             command.Parameters.AddWithValue("$limit", maxCount);
             var messages = ReadMessages(command);
@@ -250,17 +306,26 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         });
 
     public Task<IReadOnlyList<ChatMessage>> ReadUpdatesAsync(
-        ulong owner, ConversationKey key, long afterId, long latestDisplayedId, bool includeRejections) =>
-        Enqueue<IReadOnlyList<ChatMessage>>(owner, connection =>
+        ulong owner,
+        ConversationKey key,
+        long afterId,
+        long latestDisplayedId,
+        bool includeRejections
+    ) => Enqueue<IReadOnlyList<ChatMessage>>(owner, connection =>
         {
             using var command = connection.CreateCommand();
             // A merge can update the conversation's latest message without allocating a new ID.
-            command.CommandText = SelectMessages + "\nAND m.id > $after"
-                + "\nUNION ALL\n" + SelectMessages
+            command.CommandText =
+                SelectMessages
+                + "\nAND m.id > $after"
+                + "\nUNION ALL\n"
+                + SelectMessages
                 + "\nAND m.id <= $after AND m.id IN ($displayed, c.last_message_id)";
             if (includeRejections)
             {
-                command.CommandText += "\nUNION ALL\n" + SelectMessages
+                command.CommandText +=
+                    "\nUNION ALL\n"
+                    + SelectMessages
                     + "\nAND m.id <= $after AND r.message_id IS NOT NULL"
                     + "\nAND m.id NOT IN ($displayed, c.last_message_id)";
             }
@@ -282,7 +347,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         string previousName,
         uint previousWorldId,
         string previousWorldName,
-        PlayerIdentity currentSender)
+        PlayerIdentity currentSender
+    )
     {
         if (previousContentId != 0 && currentSender.ContentId != 0)
             return previousContentId == currentSender.ContentId;
@@ -290,8 +356,10 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         if (previousWorldId != currentSender.WorldId)
             return false;
 
-        if (previousWorldId == 0
-            && !StringComparer.OrdinalIgnoreCase.Equals(previousWorldName.Trim(), currentSender.World.Trim()))
+        if (
+            previousWorldId == 0
+            && !StringComparer.OrdinalIgnoreCase.Equals(previousWorldName.Trim(), currentSender.World.Trim())
+        )
         {
             return false;
         }
@@ -303,7 +371,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SqliteConnection connection,
         SqliteTransaction transaction,
         long conversationId,
-        CapturedMessage captured)
+        CapturedMessage captured
+    )
     {
         var messageId = InsertRawMessageRow(
             connection,
@@ -313,7 +382,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             captured.Outgoing,
             captured.Sender,
             captured.Body,
-            captured.Kind);
+            captured.Kind
+        );
 
         if (!captured.IsSilentSystem)
         {
@@ -340,8 +410,18 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         long sentAt,
         bool outgoing,
         PlayerIdentity sender,
-        string body) =>
-        InsertRawMessageRow(connection, transaction, conversationId, sentAt, outgoing, sender, body, MessageKind.SilentSystem);
+        string body
+    ) =>
+        InsertRawMessageRow(
+            connection,
+            transaction,
+            conversationId,
+            sentAt,
+            outgoing,
+            sender,
+            body,
+            MessageKind.SilentSystem
+        );
 
     private static long InsertRawMessageRow(
         SqliteConnection connection,
@@ -351,7 +431,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         bool outgoing,
         PlayerIdentity sender,
         string body,
-        MessageKind kind)
+        MessageKind kind
+    )
     {
         using var message = connection.CreateCommand();
         message.Transaction = transaction;
@@ -380,7 +461,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         ConversationKey key,
         out long conversationId,
         out long? lastMessageId,
-        out long? lastSentAt)
+        out long? lastSentAt
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -409,7 +491,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SqliteConnection connection,
         SqliteTransaction transaction,
         long conversationId,
-        ConversationDescriptor descriptor)
+        ConversationDescriptor descriptor
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -429,7 +512,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SqliteConnection connection,
         SqliteTransaction transaction,
         long conversationId,
-        string body)
+        string body
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -448,7 +532,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SqliteConnection connection,
         SqliteTransaction transaction,
         CapturedMessage captured,
-        bool updateDisplayName)
+        bool updateDisplayName
+    )
     {
         using var conversation = connection.CreateCommand();
         conversation.Transaction = transaction;
@@ -480,7 +565,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         return (
             reader.GetInt64(0),
             reader.IsDBNull(1) ? null : reader.GetInt64(1),
-            reader.IsDBNull(2) ? null : reader.GetInt64(2));
+            reader.IsDBNull(2) ? null : reader.GetInt64(2)
+        );
     }
 
     private static bool CanMergeIncomingMessage(
@@ -488,7 +574,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SqliteTransaction transaction,
         long conversationId,
         long messageId,
-        PlayerIdentity sender)
+        PlayerIdentity sender
+    )
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -506,12 +593,14 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         command.Parameters.AddWithValue("$conversation", conversationId);
 
         using var reader = command.ExecuteReader();
-        return reader.Read() && IsSameSender(
-            ReadContentId(reader, 0),
-            reader.GetString(1),
-            (uint)reader.GetInt64(2),
-            reader.GetString(3),
-            sender);
+        return reader.Read()
+            && IsSameSender(
+                ReadContentId(reader, 0),
+                reader.GetString(1),
+                (uint)reader.GetInt64(2),
+                reader.GetString(3),
+                sender
+            );
     }
 
     private static List<ChatMessage> ReadMessages(SqliteCommand command)
@@ -530,7 +619,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             ReadContentId(reader, 3),
             reader.GetString(4),
             (uint)reader.GetInt64(5),
-            reader.GetString(6));
+            reader.GetString(6)
+        );
         return new ChatMessage(
             reader.GetInt64(0),
             reader.GetInt64(1),
@@ -538,6 +628,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             sender,
             reader.GetString(7),
             reader.IsDBNull(8) ? null : reader.GetString(8),
-            (MessageKind)reader.GetInt32(9));
+            (MessageKind)reader.GetInt32(9)
+        );
     }
 }

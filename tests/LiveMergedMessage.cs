@@ -33,8 +33,11 @@ try
     await store.ReadPageAsync(owner.ContentId, conversation.Key);
     history.Update();
 
-    if (history.Messages.Count != 2 || history.Messages[^1] is not { SentAt: 1_000, Body: "Latest\nMerged line" } latest
-        || latest.Id != latestId)
+    if (
+        history.Messages.Count != 2
+        || history.Messages[^1] is not { SentAt: 1_000, Body: "Latest\nMerged line" } latest
+        || latest.Id != latestId
+    )
     {
         throw new InvalidOperationException("Live history missed the merged line in its lower-ID latest bubble.");
     }

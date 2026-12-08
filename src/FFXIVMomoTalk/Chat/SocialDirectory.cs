@@ -18,7 +18,8 @@ internal sealed unsafe partial class SocialDirectory(
     CacheStore cache,
     StaticStore statics,
     MessageStore messages,
-    IPluginLog log) : IDisposable
+    IPluginLog log
+) : IDisposable
 {
     private SocialSnapshot current = SocialSnapshot.Empty(null);
     private PlayerSession? requestedFor;
@@ -29,9 +30,27 @@ internal sealed unsafe partial class SocialDirectory(
     private Task<CachedChannels>? cachedChannelsQuery;
     private readonly ChannelState[] channels =
     [
-        new(ConversationKind.FreeCompany, ChannelAvailability.FreeCompany, InfoProxyId.FreeCompany, requiresHomeWorld: true, "Free Company info"),
-        new(ConversationKind.Linkshell, ChannelAvailability.Linkshells, InfoProxyId.Linkshell, requiresHomeWorld: true, "Linkshell list"),
-        new(ConversationKind.CrossWorldLinkshell, ChannelAvailability.CrossWorldLinkshells, InfoProxyId.CrossWorldLinkshell, requiresHomeWorld: false, "Cross-World Linkshell list"),
+        new(
+            ConversationKind.FreeCompany,
+            ChannelAvailability.FreeCompany,
+            InfoProxyId.FreeCompany,
+            requiresHomeWorld: true,
+            "Free Company info"
+        ),
+        new(
+            ConversationKind.Linkshell,
+            ChannelAvailability.Linkshells,
+            InfoProxyId.Linkshell,
+            requiresHomeWorld: true,
+            "Linkshell list"
+        ),
+        new(
+            ConversationKind.CrossWorldLinkshell,
+            ChannelAvailability.CrossWorldLinkshells,
+            InfoProxyId.CrossWorldLinkshell,
+            requiresHomeWorld: false,
+            "Cross-World Linkshell list"
+        ),
     ];
     private PlayerSession? staticsQueryFor;
     private Task<IReadOnlyList<StaticGroup>>? staticsQuery;
@@ -50,8 +69,10 @@ internal sealed unsafe partial class SocialDirectory(
     public SocialSnapshot Current => Volatile.Read(ref current);
 
     public bool IsPlayerReady(PlayerSession session) =>
-        playerState.IsLoaded && playerState.ContentId == session.ContentId
-        && !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51];
+        playerState.IsLoaded
+        && playerState.ContentId == session.ContentId
+        && !condition[ConditionFlag.BetweenAreas]
+        && !condition[ConditionFlag.BetweenAreas51];
 
     public void Attach()
     {
@@ -119,7 +140,8 @@ internal sealed unsafe partial class SocialDirectory(
 
         WatchChannelProxies();
 
-        var shouldReadFriends = rereadFriends
+        var shouldReadFriends =
+            rereadFriends
             || lastFriendsRead == 0
             || Stopwatch.GetElapsedTime(lastFriendsRead) >= TimeSpan.FromMilliseconds(500);
 
@@ -136,8 +158,11 @@ internal sealed unsafe partial class SocialDirectory(
             }
         }
 
-        if (rereadSocial || lastSocialRead == 0
-            || Stopwatch.GetElapsedTime(lastSocialRead) >= TimeSpan.FromMilliseconds(500))
+        if (
+            rereadSocial
+            || lastSocialRead == 0
+            || Stopwatch.GetElapsedTime(lastSocialRead) >= TimeSpan.FromMilliseconds(500)
+        )
         {
             ReadSocialState(session);
         }
@@ -155,14 +180,22 @@ internal sealed unsafe partial class SocialDirectory(
             return null;
         }
 
-        if (playerState.IsLoaded && playerState.ContentId != 0
-            && playerState.HomeWorld.ValueNullable is { } world && !string.IsNullOrEmpty(playerState.CharacterName))
+        if (
+            playerState.IsLoaded
+            && playerState.ContentId != 0
+            && playerState.HomeWorld.ValueNullable is { } world
+            && !string.IsNullOrEmpty(playerState.CharacterName)
+        )
         {
             if (Current.Session is { } session && session.ContentId == playerState.ContentId)
                 return session;
 
-            var player = new PlayerIdentity(playerState.ContentId, playerState.CharacterName, world.RowId,
-                world.Name.ToString());
+            var player = new PlayerIdentity(
+                playerState.ContentId,
+                playerState.CharacterName,
+                world.RowId,
+                world.Name.ToString()
+            );
             var next = new PlayerSession(playerState.ContentId, player);
             Reset(next);
             return next;
@@ -202,7 +235,8 @@ internal sealed unsafe partial class SocialDirectory(
             completed => log.Error(completed.Exception, message),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
 
     private void Publish(SocialSnapshot snapshot) => Volatile.Write(ref current, snapshot);
 
@@ -248,14 +282,18 @@ internal sealed unsafe partial class SocialDirectory(
 
         try
         {
-            EnsureHook(clearListHooks, (nint)proxy->VirtualTable->ClearListData,
-                getHook => (InfoProxyInterface* self) => OnClearListData(self, getHook()));
-            EnsureHook(zoneInitHooks, (nint)proxy->VirtualTable->HandleZoneInitPacket,
-                getHook => (InfoProxyInterface* self, ZoneInitPacket* packet) => OnHandleZoneInitPacket(self, packet, getHook()));
-            EnsureHook(endHooks, (nint)proxy->VirtualTable->EndRequest,
-                getHook => (InfoProxyInterface* self) => OnEndRequest(self, getHook()));
-            EnsureHook(requestHooks, (nint)proxy->VirtualTable->RequestData,
-                getHook => (InfoProxyInterface* self) => OnRequestData(self, getHook()));
+            EnsureHook(clearListHooks, (nint)proxy->VirtualTable->ClearListData, getHook =>
+                (InfoProxyInterface* self) => OnClearListData(self, getHook())
+            );
+            EnsureHook(zoneInitHooks, (nint)proxy->VirtualTable->HandleZoneInitPacket, getHook =>
+                (InfoProxyInterface* self, ZoneInitPacket* packet) => OnHandleZoneInitPacket(self, packet, getHook())
+            );
+            EnsureHook(endHooks, (nint)proxy->VirtualTable->EndRequest, getHook =>
+                (InfoProxyInterface* self) => OnEndRequest(self, getHook())
+            );
+            EnsureHook(requestHooks, (nint)proxy->VirtualTable->RequestData, getHook =>
+                (InfoProxyInterface* self) => OnRequestData(self, getHook())
+            );
         }
         catch (Exception exception)
         {
@@ -266,7 +304,8 @@ internal sealed unsafe partial class SocialDirectory(
     private void EnsureHook<TDelegate>(
         Dictionary<nint, Hook<TDelegate>> hooks,
         nint address,
-        Func<Func<Hook<TDelegate>>, TDelegate> createDetour)
+        Func<Func<Hook<TDelegate>>, TDelegate> createDetour
+    )
         where TDelegate : Delegate
     {
         if (address == 0 || hooks.ContainsKey(address))
@@ -340,7 +379,8 @@ internal sealed unsafe partial class SocialDirectory(
     private void OnHandleZoneInitPacket(
         InfoProxyInterface* self,
         ZoneInitPacket* packet,
-        Hook<InfoProxyInterface.Delegates.HandleZoneInitPacket> hook)
+        Hook<InfoProxyInterface.Delegates.HandleZoneInitPacket> hook
+    )
     {
         hook.Original(self, packet);
         if (self == friendProxy)
@@ -421,9 +461,11 @@ internal sealed unsafe partial class SocialDirectory(
             loadedFor = owner;
             ReadFriends(owner, forcePersist: true);
         }
-        else if (FindChannelByProxy(self) is { } channel
+        else if (
+            FindChannelByProxy(self) is { } channel
             && channel.RequestedFor is { } owner
-            && ReferenceEquals(UpdateSession(), owner))
+            && ReferenceEquals(UpdateSession(), owner)
+        )
         {
             channel.RequestedFor = null;
             OnChannelRequestEnd(channel, owner);

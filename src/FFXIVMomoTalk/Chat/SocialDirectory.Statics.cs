@@ -7,7 +7,11 @@ internal sealed partial class SocialDirectory
     public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, ActiveParty party, string rawName) =>
         CreateStaticAsync(owner, party.Members, rawName);
 
-    public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, IReadOnlyList<PlayerIdentity> rawMembers, string rawName)
+    public Task<StaticGroup?> CreateStaticAsync(
+        PlayerSession owner,
+        IReadOnlyList<PlayerIdentity> rawMembers,
+        string rawName
+    )
     {
         var trimmed = rawName.Trim();
         var snapshot = Current;
@@ -25,8 +29,8 @@ internal sealed partial class SocialDirectory
         if (membersByCid.Count is < 2 or > 8)
             return Task.FromResult<StaticGroup?>(null);
 
-        var orderedMembers = membersByCid.Values
-            .OrderBy(m => m.ContentId == owner.ContentId ? 0 : 1)
+        var orderedMembers = membersByCid
+            .Values.OrderBy(m => m.ContentId == owner.ContentId ? 0 : 1)
             .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.ContentId)
             .ToList();
@@ -35,25 +39,27 @@ internal sealed partial class SocialDirectory
         if (snapshot.Statics?.GetValueOrDefault(rosterKey) is { } existing)
             return Task.FromResult<StaticGroup?>(existing);
 
-        var group = new StaticGroup(
-            rosterKey,
-            trimmed,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            orderedMembers);
+        var group = new StaticGroup(rosterKey, trimmed, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), orderedMembers);
 
-        return statics.CreateStaticAsync(owner.ContentId, group).ContinueWith<StaticGroup?>(
-            completed => ConfirmStaticCreate(owner, completed.GetAwaiter().GetResult()),
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        return statics
+            .CreateStaticAsync(owner.ContentId, group)
+            .ContinueWith<StaticGroup?>(
+                completed => ConfirmStaticCreate(owner, completed.GetAwaiter().GetResult()),
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
     }
 
     public Task<StaticGroup?> RenameStaticAsync(PlayerSession owner, string stableKey, string rawName)
     {
         var trimmed = rawName.Trim();
         var snapshot = Current;
-        if (trimmed.Length == 0 || !ReferenceEquals(snapshot.Session, owner)
-            || snapshot.Statics?.GetValueOrDefault(stableKey) is not { } existing)
+        if (
+            trimmed.Length == 0
+            || !ReferenceEquals(snapshot.Session, owner)
+            || snapshot.Statics?.GetValueOrDefault(stableKey) is not { } existing
+        )
             return Task.FromResult<StaticGroup?>(null);
 
         var culture = Loc.Culture;
@@ -61,20 +67,26 @@ internal sealed partial class SocialDirectory
             ? string.Format(culture, Loc.TextFor(culture, "StaticRenamed"), existing.Name, trimmed)
             : null;
 
-        return statics.RenameStaticAsync(owner.ContentId, stableKey, trimmed).ContinueWith(
-            completed => completed.GetAwaiter().GetResult()
-                ? ConfirmStaticWrite(owner, existing with { Name = trimmed }, renameNotice)
-                : null,
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        return statics
+            .RenameStaticAsync(owner.ContentId, stableKey, trimmed)
+            .ContinueWith(
+                completed =>
+                    completed.GetAwaiter().GetResult()
+                        ? ConfirmStaticWrite(owner, existing with { Name = trimmed }, renameNotice)
+                        : null,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
     }
 
     public Task<bool> DisbandStaticAsync(PlayerSession owner, string stableKey)
     {
         var snapshot = Current;
-        if (!ReferenceEquals(snapshot.Session, owner)
-            || snapshot.Statics?.GetValueOrDefault(stableKey) is not { } existing)
+        if (
+            !ReferenceEquals(snapshot.Session, owner)
+            || snapshot.Statics?.GetValueOrDefault(stableKey) is not { } existing
+        )
         {
             return Task.FromResult(false);
         }
@@ -82,30 +94,36 @@ internal sealed partial class SocialDirectory
         var culture = Loc.Culture;
         var disbandNotice = string.Format(culture, Loc.TextFor(culture, "StaticDisbanded"), existing.Name);
 
-        return statics.DeleteStaticAsync(owner.ContentId, stableKey).ContinueWith(
-            completed =>
-            {
-                if (!completed.GetAwaiter().GetResult())
-                    return false;
+        return statics
+            .DeleteStaticAsync(owner.ContentId, stableKey)
+            .ContinueWith(
+                completed =>
+                {
+                    if (!completed.GetAwaiter().GetResult())
+                        return false;
 
-                confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null));
-                ObserveTask(
-                    messages.RecordExistingOnlyAsync(
-                        new CapturedMessage(
-                            owner,
-                            existing.ToDescriptor(),
-                            owner.Player,
-                            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                            Outgoing: true,
-                            disbandNotice,
-                            MessageKind.SilentSystem),
-                        updateDisplayName: false),
-                    "Failed to record static disband notice.");
-                return true;
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+                    confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null));
+                    ObserveTask(
+                        messages.RecordExistingOnlyAsync(
+                            new CapturedMessage(
+                                owner,
+                                existing.ToDescriptor(),
+                                owner.Player,
+                                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                                Outgoing: true,
+                                disbandNotice,
+                                MessageKind.SilentSystem
+                            ),
+                            updateDisplayName: false
+                        ),
+                        "Failed to record static disband notice."
+                    );
+                    return true;
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default
+            );
     }
 
     private StaticGroup ConfirmStaticCreate(PlayerSession owner, StaticGroup group)
@@ -115,7 +133,8 @@ internal sealed partial class SocialDirectory
         var reformNotice = string.Format(culture, Loc.TextFor(culture, "StaticReformed"), group.Name);
         ObserveTask(
             messages.RecordStaticReformedAsync(owner.ContentId, group.Key, group.Name, reformNotice, owner.Player),
-            "Failed to update reformed static conversation.");
+            "Failed to update reformed static conversation."
+        );
         return group;
     }
 
@@ -123,9 +142,15 @@ internal sealed partial class SocialDirectory
     {
         confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
         ObserveTask(
-            messages.RenameConversationAsync(owner.ContentId, group.Key, group.Name, renameNotice,
-                renameNotice is not null ? owner.Player : null),
-            "Failed to update static conversation name.");
+            messages.RenameConversationAsync(
+                owner.ContentId,
+                group.Key,
+                group.Name,
+                renameNotice,
+                renameNotice is not null ? owner.Player : null
+            ),
+            "Failed to update static conversation name."
+        );
         return group;
     }
 
@@ -141,7 +166,10 @@ internal sealed partial class SocialDirectory
             {
                 if (completed.IsCompletedSuccessfully && staticsRevision == statics.Revision)
                 {
-                    var loadedStatics = new Dictionary<string, StaticGroup>(completed.Result.Count, StringComparer.Ordinal);
+                    var loadedStatics = new Dictionary<string, StaticGroup>(
+                        completed.Result.Count,
+                        StringComparer.Ordinal
+                    );
                     foreach (var group in completed.Result)
                         loadedStatics[group.StableKey] = group;
 
@@ -166,7 +194,10 @@ internal sealed partial class SocialDirectory
             if (confirmed.Group is { } group)
             {
                 next[group.StableKey] = next.TryGetValue(group.StableKey, out var currentGroup)
-                    ? currentGroup with { Name = group.Name }
+                    ? currentGroup with
+                    {
+                        Name = group.Name,
+                    }
                     : group;
             }
             else

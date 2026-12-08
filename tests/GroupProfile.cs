@@ -22,7 +22,9 @@ try
     VerifyDeterministicDefaultAvatarColors();
     VerifyAdaptiveForegroundThreshold();
 
-    Console.WriteLine("GroupProfileStore v2 persistence, v1->v2 migration, version guard, icon keys, deterministic avatar colors, and adaptive contrast passed.");
+    Console.WriteLine(
+        "GroupProfileStore v2 persistence, v1->v2 migration, version guard, icon keys, deterministic avatar colors, and adaptive contrast passed."
+    );
 }
 finally
 {
@@ -41,8 +43,12 @@ static async Task VerifyGroupProfileStoreAsync(string root)
 
     var initialRev = store.Revision;
     var initial = await store.ReadAllAsync(owner);
-    if (initial.NameColors.Count != 0 || initial.AvatarColors.Count != 0
-        || initial.AvatarIcons.Count != 0 || initial.AvatarIconColors.Count != 0)
+    if (
+        initial.NameColors.Count != 0
+        || initial.AvatarColors.Count != 0
+        || initial.AvatarIcons.Count != 0
+        || initial.AvatarIconColors.Count != 0
+    )
     {
         throw new InvalidOperationException("Fresh GroupProfileStore must be empty.");
     }
@@ -81,26 +87,32 @@ static async Task VerifyGroupProfileStoreAsync(string root)
     await store.SaveAvatarColorAsync(owner, lsKey, 0x1F8A5B);
 
     var afterSave = await store.ReadAllAsync(owner);
-    if (afterSave.NameColors[fcKey] != 0xD9536F
+    if (
+        afterSave.NameColors[fcKey] != 0xD9536F
         || afterSave.AvatarColors[fcKey] != 0x2E7AC5
         || afterSave.AvatarIcons[fcKey] != GroupAvatarIcon.Crystal
         || afterSave.AvatarIconColors[fcKey] != 0xFDE047
         || afterSave.AvatarColors[lsKey] != 0x1F8A5B
         || afterSave.NameColors.ContainsKey(lsKey)
         || afterSave.AvatarIcons.ContainsKey(lsKey)
-        || afterSave.AvatarIconColors.ContainsKey(lsKey))
+        || afterSave.AvatarIconColors.ContainsKey(lsKey)
+    )
     {
-        throw new InvalidOperationException("GroupProfileStore ReadAllAsync did not preserve independent group customizations.");
+        throw new InvalidOperationException(
+            "GroupProfileStore ReadAllAsync did not preserve independent group customizations."
+        );
     }
 
     // Resetting columns one by one preserves remaining customizations.
     await store.SaveNameColorAsync(owner, fcKey, null);
     await store.SaveAvatarIconColorAsync(owner, fcKey, null);
     var afterPartialReset = await store.ReadAllAsync(owner);
-    if (afterPartialReset.NameColors.ContainsKey(fcKey)
+    if (
+        afterPartialReset.NameColors.ContainsKey(fcKey)
         || afterPartialReset.AvatarIconColors.ContainsKey(fcKey)
         || afterPartialReset.AvatarColors[fcKey] != 0x2E7AC5
-        || afterPartialReset.AvatarIcons[fcKey] != GroupAvatarIcon.Crystal)
+        || afterPartialReset.AvatarIcons[fcKey] != GroupAvatarIcon.Crystal
+    )
     {
         throw new InvalidOperationException("Clearing name/icon colors must preserve avatar background and icon.");
     }
@@ -119,8 +131,12 @@ static async Task VerifyGroupProfileStoreAsync(string root)
 
     await store.SaveAvatarIconAsync(owner, fcKey, null);
     var afterResetAll = await store.ReadAllAsync(owner);
-    if (afterResetAll.NameColors.ContainsKey(fcKey) || afterResetAll.AvatarColors.ContainsKey(fcKey)
-        || afterResetAll.AvatarIcons.ContainsKey(fcKey) || afterResetAll.AvatarIconColors.ContainsKey(fcKey))
+    if (
+        afterResetAll.NameColors.ContainsKey(fcKey)
+        || afterResetAll.AvatarColors.ContainsKey(fcKey)
+        || afterResetAll.AvatarIcons.ContainsKey(fcKey)
+        || afterResetAll.AvatarIconColors.ContainsKey(fcKey)
+    )
     {
         throw new InvalidOperationException("Clearing all columns must remove group customization.");
     }
@@ -169,8 +185,12 @@ static async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
     var infoLogs = new List<string>();
     await using var store = new GroupProfileStore(storeRoot, infoLogs.Add);
     var migrated = await store.ReadAllAsync(owner);
-    if (migrated.NameColors[fcKey] != 0xD9536F || migrated.AvatarColors[fcKey] != 0x2E7AC5
-        || migrated.AvatarIcons.Count != 0 || migrated.AvatarIconColors.Count != 0)
+    if (
+        migrated.NameColors[fcKey] != 0xD9536F
+        || migrated.AvatarColors[fcKey] != 0x2E7AC5
+        || migrated.AvatarIcons.Count != 0
+        || migrated.AvatarIconColors.Count != 0
+    )
     {
         throw new InvalidOperationException("v1->v2 migration did not preserve existing group colors.");
     }
@@ -191,7 +211,8 @@ static async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
             throw new InvalidOperationException("v1 backup user_version must remain 1.");
 
         using var backupRow = backupVerify.CreateCommand();
-        backupRow.CommandText = "SELECT name_color_rgb, avatar_color_rgb FROM group_styles WHERE kind = $kind AND stable_key = $stableKey;";
+        backupRow.CommandText =
+            "SELECT name_color_rgb, avatar_color_rgb FROM group_styles WHERE kind = $kind AND stable_key = $stableKey;";
         backupRow.Parameters.AddWithValue("$kind", (int)fcKey.Kind);
         backupRow.Parameters.AddWithValue("$stableKey", fcKey.StableKey);
         using var reader = backupRow.ExecuteReader();
@@ -226,7 +247,8 @@ static async Task VerifyUnknownVersionPreservedAsync(string root)
     {
         seed.Open();
         using var cmd = seed.CreateCommand();
-        cmd.CommandText = "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (7); PRAGMA user_version = 99;";
+        cmd.CommandText =
+            "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (7); PRAGMA user_version = 99;";
         cmd.ExecuteNonQuery();
     }
 
@@ -234,12 +256,16 @@ static async Task VerifyUnknownVersionPreservedAsync(string root)
     try
     {
         await store.ReadAllAsync(owner);
-        throw new InvalidOperationException("Expected InvalidDataException for unrecognized group_profiles.sqlite3 user_version.");
+        throw new InvalidOperationException(
+            "Expected InvalidDataException for unrecognized group_profiles.sqlite3 user_version."
+        );
     }
     catch (InvalidDataException)
     {
         if (store.IncompatibleOwner != owner)
-            throw new InvalidOperationException("IncompatibleOwner was not set for unrecognized group profiles version.");
+            throw new InvalidOperationException(
+                "IncompatibleOwner was not set for unrecognized group profiles version."
+            );
     }
 
     using var verify = new SqliteConnection($"Data Source={dbPath};Pooling=False");
@@ -254,7 +280,9 @@ static void VerifyIconKeysAndDefaults()
 {
     var allIcons = Enum.GetValues<GroupAvatarIcon>();
     if (GroupProfileStore.SelectableIcons.Count != 54 || GroupProfileStore.SelectableIcons.Count != allIcons.Length)
-        throw new InvalidOperationException($"Expected 54 selectable icons matching enum values, got {GroupProfileStore.SelectableIcons.Count}/{allIcons.Length}.");
+        throw new InvalidOperationException(
+            $"Expected 54 selectable icons matching enum values, got {GroupProfileStore.SelectableIcons.Count}/{allIcons.Length}."
+        );
 
     var seen = new HashSet<string>(StringComparer.Ordinal);
     foreach (var icon in GroupProfileStore.SelectableIcons)
@@ -269,10 +297,12 @@ static void VerifyIconKeysAndDefaults()
     if (GroupProfileStore.TryParseIconKey("unknown_icon", out _) || GroupProfileStore.TryParseIconKey("", out _))
         throw new InvalidOperationException("TryParseIconKey must reject invalid or empty keys.");
 
-    if (GroupProfileStore.GetDefaultIcon(ConversationKind.FreeCompany) != GroupAvatarIcon.Shield
+    if (
+        GroupProfileStore.GetDefaultIcon(ConversationKind.FreeCompany) != GroupAvatarIcon.Shield
         || GroupProfileStore.GetDefaultIcon(ConversationKind.CrossWorldLinkshell) != GroupAvatarIcon.CrossWorld
         || GroupProfileStore.GetDefaultIcon(ConversationKind.Linkshell) != GroupAvatarIcon.Linkshell
-        || GroupProfileStore.GetDefaultIcon(ConversationKind.Static) != GroupAvatarIcon.Groups)
+        || GroupProfileStore.GetDefaultIcon(ConversationKind.Static) != GroupAvatarIcon.Groups
+    )
     {
         throw new InvalidOperationException("GetDefaultIcon must match each group ConversationKind.");
     }
@@ -284,7 +314,9 @@ static void VerifyDeterministicDefaultAvatarColors()
     var a2 = GroupProfileStore.GenerateAvatarColorRgb("Alpha Raid", ConversationKind.Static);
     var aTrim = GroupProfileStore.GenerateAvatarColorRgb("  Alpha Raid  ", ConversationKind.Static);
     if (a1 != a2 || a1 != aTrim)
-        throw new InvalidOperationException("GenerateAvatarColorRgb must be deterministic and ignore surrounding whitespace.");
+        throw new InvalidOperationException(
+            "GenerateAvatarColorRgb must be deterministic and ignore surrounding whitespace."
+        );
 
     var cwls1 = GroupProfileStore.GenerateAvatarColorRgb("CWLS 1", ConversationKind.CrossWorldLinkshell);
     var cwls2 = GroupProfileStore.GenerateAvatarColorRgb("CWLS 2", ConversationKind.CrossWorldLinkshell);
@@ -301,8 +333,18 @@ static void VerifyAdaptiveForegroundThreshold()
 {
     uint[] presetColors =
     [
-        0xD9536F, 0xC0392B, 0xD97706, 0x9A7B0A, 0x1F8A5B, 0x14848B,
-        0x2E7AC5, 0x4F46E5, 0x7C3AED, 0xC0267A, 0x8B5A2B, 0x4B5A6F,
+        0xD9536F,
+        0xC0392B,
+        0xD97706,
+        0x9A7B0A,
+        0x1F8A5B,
+        0x14848B,
+        0x2E7AC5,
+        0x4F46E5,
+        0x7C3AED,
+        0xC0267A,
+        0x8B5A2B,
+        0x4B5A6F,
     ];
     foreach (var rgb in presetColors)
     {

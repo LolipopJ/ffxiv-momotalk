@@ -11,7 +11,8 @@ internal sealed class GameContextMenu(
     SocialDirectory directory,
     Action<PlayerIdentity> onOpenFriend,
     Action<ActiveParty> onCreateStatic,
-    Action<StaticGroup> onOpenStatic) : IDisposable
+    Action<StaticGroup> onOpenStatic
+) : IDisposable
 {
     private const byte PinkR = 0xFC;
     private const byte PinkG = 0x96;
@@ -59,13 +60,14 @@ internal sealed class GameContextMenu(
         args.AddMenuItem(CreateMenuItem(Loc.Text("CreateStaticGroup"), _ => onCreateStatic(party)));
     }
 
-    private MenuItem CreateMenuItem(string name, Action<IMenuItemClickedArgs> onClicked) => new()
-    {
-        Name = name,
-        PrefixChar = 'M',
-        PrefixColor = prefixColor,
-        OnClicked = onClicked,
-    };
+    private MenuItem CreateMenuItem(string name, Action<IMenuItemClickedArgs> onClicked) =>
+        new()
+        {
+            Name = name,
+            PrefixChar = 'M',
+            PrefixColor = prefixColor,
+            OnClicked = onClicked,
+        };
 
     private ushort ResolvePinkPrefixColor()
     {
@@ -127,13 +129,19 @@ internal sealed class GameContextMenu(
 
     private static uint ResolveTargetWorldId(MenuTargetDefault target)
     {
-        if (target.TargetHomeWorld.RowId != 0 && target.TargetHomeWorld.IsValid && target.TargetHomeWorld.Value.IsPublic)
+        if (
+            target.TargetHomeWorld.RowId != 0
+            && target.TargetHomeWorld.IsValid
+            && target.TargetHomeWorld.Value.IsPublic
+        )
             return target.TargetHomeWorld.RowId;
 
-        if (target.TargetObject is IPlayerCharacter player
+        if (
+            target.TargetObject is IPlayerCharacter player
             && player.HomeWorld.RowId != 0
             && player.HomeWorld.IsValid
-            && player.HomeWorld.Value.IsPublic)
+            && player.HomeWorld.Value.IsPublic
+        )
         {
             return player.HomeWorld.RowId;
         }
@@ -156,6 +164,7 @@ internal sealed class GameContextMenu(
         var targetWorldId = ResolveTargetWorldId(playerTarget);
         return party.Members.Any(member =>
             StringComparer.OrdinalIgnoreCase.Equals(member.Name.Trim(), targetName)
-            && (targetWorldId == 0 || member.WorldId == targetWorldId));
+            && (targetWorldId == 0 || member.WorldId == targetWorldId)
+        );
     }
 }

@@ -35,7 +35,9 @@ internal sealed partial class AiReplyService
             var endpoint = config.LlmEndpoint;
             var apiKey = config.LlmApiKey;
             var model = config.LlmModel;
-            inFlight[generationId] = Task.Run(() => RunConnectionTestAsync(endpoint, apiKey, model, generationId, testCts));
+            inFlight[generationId] = Task.Run(() =>
+                RunConnectionTestAsync(endpoint, apiKey, model, generationId, testCts)
+            );
             return true;
         }
     }
@@ -54,7 +56,8 @@ internal sealed partial class AiReplyService
         string apiKey,
         string model,
         long generationId,
-        CancellationTokenSource testCts)
+        CancellationTokenSource testCts
+    )
     {
         try
         {
@@ -79,13 +82,15 @@ internal sealed partial class AiReplyService
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, testCts.Token);
             var startedAt = Stopwatch.GetTimestamp();
             var result = await SendOnceAsync(
-                endpointUri,
-                authHeader,
-                model.Trim(),
-                "Reply with OK.",
-                "ping",
-                includeResponseFormat: false,
-                linked.Token).ConfigureAwait(false);
+                    endpointUri,
+                    authHeader,
+                    model.Trim(),
+                    "Reply with OK.",
+                    "ping",
+                    includeResponseFormat: false,
+                    linked.Token
+                )
+                .ConfigureAwait(false);
 
             if (!result.IsSuccess)
                 throw CreateHttpError(result.StatusCode, result.Body, trimmedApiKey);

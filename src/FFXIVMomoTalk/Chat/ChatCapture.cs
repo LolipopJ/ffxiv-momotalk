@@ -16,7 +16,8 @@ internal sealed partial class ChatCapture(
     CacheStore cache,
     IPluginLog log,
     Configuration? config = null,
-    ISeStringEvaluator? evaluator = null) : IDisposable
+    ISeStringEvaluator? evaluator = null
+) : IDisposable
 {
     private const int PendingLimit = 128;
     private static readonly PlayerIdentity SystemSender = new(0, string.Empty, 0, string.Empty);
@@ -30,15 +31,21 @@ internal sealed partial class ChatCapture(
 
     public ulong FailedWriteOwner => Volatile.Read(ref failedWriteOwner);
 
-    public void ClearFailedWrite(ulong contentId) =>
-        Interlocked.CompareExchange(ref failedWriteOwner, 0, contentId);
+    public void ClearFailedWrite(ulong contentId) => Interlocked.CompareExchange(ref failedWriteOwner, 0, contentId);
 
     public void RecordRejection(PlayerSession session, Task<long> echo, string reason) =>
         _ = ObserveWriteAsync(session.ContentId, messages.RecordRejectionAsync(session.ContentId, echo, reason));
 
     public void RecordFailedTell(PlayerSession session, PlayerIdentity peer, long sentAt, string body, string reason)
     {
-        var attempt = new CapturedMessage(session, ConversationDescriptor.FromFriend(peer), session.Player, sentAt, true, body);
+        var attempt = new CapturedMessage(
+            session,
+            ConversationDescriptor.FromFriend(peer),
+            session.Player,
+            sentAt,
+            true,
+            body
+        );
         _ = ObserveWriteAsync(session.ContentId, messages.RecordFailedTellAsync(attempt, reason));
     }
 
@@ -112,10 +119,14 @@ internal sealed partial class ChatCapture(
         if (config.CompiledSenderFilterRegex is { } senderRegex)
         {
             var visibleSender = FormatVisibleSender(sender);
-            if (IsRegexMatch(senderRegex, visibleSender)
-                || (peer is { } resolvedPeer
+            if (
+                IsRegexMatch(senderRegex, visibleSender)
+                || (
+                    peer is { } resolvedPeer
                     && !StringComparer.Ordinal.Equals(resolvedPeer.Name, visibleSender)
-                    && IsRegexMatch(senderRegex, resolvedPeer.Name)))
+                    && IsRegexMatch(senderRegex, resolvedPeer.Name)
+                )
+            )
             {
                 return true;
             }
@@ -248,16 +259,17 @@ internal sealed partial class ChatCapture(
             return value;
 
         return string.Create(value.Length, value, static (span, src) =>
-        {
-            var len = 0;
-            foreach (var ch in src)
             {
-                if (ch is not (>= '\uE000' and <= '\uF8FF'))
-                    span[len++] = ch;
-            }
+                var len = 0;
+                foreach (var ch in src)
+                {
+                    if (ch is not (>= '\uE000' and <= '\uF8FF'))
+                        span[len++] = ch;
+                }
 
-            span[len..].Fill(' ');
-        }).Trim();
+                span[len..].Fill(' ');
+            })
+            .Trim();
     }
 
     private static bool TryMapChatType(XivChatType logKind, out ConversationKind kind, out int slot)
@@ -271,22 +283,70 @@ internal sealed partial class ChatCapture(
             case XivChatType.FreeCompany:
                 kind = ConversationKind.FreeCompany;
                 return true;
-            case XivChatType.Ls1: kind = ConversationKind.Linkshell; slot = 1; return true;
-            case XivChatType.Ls2: kind = ConversationKind.Linkshell; slot = 2; return true;
-            case XivChatType.Ls3: kind = ConversationKind.Linkshell; slot = 3; return true;
-            case XivChatType.Ls4: kind = ConversationKind.Linkshell; slot = 4; return true;
-            case XivChatType.Ls5: kind = ConversationKind.Linkshell; slot = 5; return true;
-            case XivChatType.Ls6: kind = ConversationKind.Linkshell; slot = 6; return true;
-            case XivChatType.Ls7: kind = ConversationKind.Linkshell; slot = 7; return true;
-            case XivChatType.Ls8: kind = ConversationKind.Linkshell; slot = 8; return true;
-            case XivChatType.CrossLinkShell1: kind = ConversationKind.CrossWorldLinkshell; slot = 1; return true;
-            case XivChatType.CrossLinkShell2: kind = ConversationKind.CrossWorldLinkshell; slot = 2; return true;
-            case XivChatType.CrossLinkShell3: kind = ConversationKind.CrossWorldLinkshell; slot = 3; return true;
-            case XivChatType.CrossLinkShell4: kind = ConversationKind.CrossWorldLinkshell; slot = 4; return true;
-            case XivChatType.CrossLinkShell5: kind = ConversationKind.CrossWorldLinkshell; slot = 5; return true;
-            case XivChatType.CrossLinkShell6: kind = ConversationKind.CrossWorldLinkshell; slot = 6; return true;
-            case XivChatType.CrossLinkShell7: kind = ConversationKind.CrossWorldLinkshell; slot = 7; return true;
-            case XivChatType.CrossLinkShell8: kind = ConversationKind.CrossWorldLinkshell; slot = 8; return true;
+            case XivChatType.Ls1:
+                kind = ConversationKind.Linkshell;
+                slot = 1;
+                return true;
+            case XivChatType.Ls2:
+                kind = ConversationKind.Linkshell;
+                slot = 2;
+                return true;
+            case XivChatType.Ls3:
+                kind = ConversationKind.Linkshell;
+                slot = 3;
+                return true;
+            case XivChatType.Ls4:
+                kind = ConversationKind.Linkshell;
+                slot = 4;
+                return true;
+            case XivChatType.Ls5:
+                kind = ConversationKind.Linkshell;
+                slot = 5;
+                return true;
+            case XivChatType.Ls6:
+                kind = ConversationKind.Linkshell;
+                slot = 6;
+                return true;
+            case XivChatType.Ls7:
+                kind = ConversationKind.Linkshell;
+                slot = 7;
+                return true;
+            case XivChatType.Ls8:
+                kind = ConversationKind.Linkshell;
+                slot = 8;
+                return true;
+            case XivChatType.CrossLinkShell1:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 1;
+                return true;
+            case XivChatType.CrossLinkShell2:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 2;
+                return true;
+            case XivChatType.CrossLinkShell3:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 3;
+                return true;
+            case XivChatType.CrossLinkShell4:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 4;
+                return true;
+            case XivChatType.CrossLinkShell5:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 5;
+                return true;
+            case XivChatType.CrossLinkShell6:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 6;
+                return true;
+            case XivChatType.CrossLinkShell7:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 7;
+                return true;
+            case XivChatType.CrossLinkShell8:
+                kind = ConversationKind.CrossWorldLinkshell;
+                slot = 8;
+                return true;
             case XivChatType.Party or XivChatType.CrossParty:
                 kind = ConversationKind.Static;
                 return true;
@@ -298,9 +358,11 @@ internal sealed partial class ChatCapture(
 
     private static void OnChatMessageCaptureOriginals(IHandleableChatMessage message)
     {
-        if (message.LogKind == XivChatType.StandardEmote
+        if (
+            message.LogKind == XivChatType.StandardEmote
             || IsSystemLogChatType(message.LogKind)
-            || TryMapChatType(message.LogKind, out _, out _))
+            || TryMapChatType(message.LogKind, out _, out _)
+        )
         {
             _ = message.OriginalSender;
             _ = message.OriginalMessage;
@@ -315,13 +377,16 @@ internal sealed partial class ChatCapture(
             if (string.IsNullOrWhiteSpace(emoteBody))
                 return;
 
-            if (!TryResolveObservedEmote(
-                message.OriginalSender,
-                message.OriginalMessage,
-                emoteBody,
-                directory.Current.Session?.Player,
-                out var emotePeer,
-                out var emoteOutgoing))
+            if (
+                !TryResolveObservedEmote(
+                    message.OriginalSender,
+                    message.OriginalMessage,
+                    emoteBody,
+                    directory.Current.Session?.Player,
+                    out var emotePeer,
+                    out var emoteOutgoing
+                )
+            )
             {
                 return;
             }
@@ -332,16 +397,19 @@ internal sealed partial class ChatCapture(
             if (ShouldFilterMessage(config, senderSe, emotePeer, emoteBody))
                 return;
 
-            DispatchIncoming(new IncomingChat(
-                message.LogKind,
-                ConversationKind.Tell,
-                0,
-                emotePeer,
-                TellOutgoing: emoteOutgoing,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                emoteBody,
-                MessageKind.System,
-                SystemCategory: SystemLogCategory.StandardEmote));
+            DispatchIncoming(
+                new IncomingChat(
+                    message.LogKind,
+                    ConversationKind.Tell,
+                    0,
+                    emotePeer,
+                    TellOutgoing: emoteOutgoing,
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    emoteBody,
+                    MessageKind.System,
+                    SystemCategory: SystemLogCategory.StandardEmote
+                )
+            );
             return;
         }
 
@@ -363,14 +431,17 @@ internal sealed partial class ChatCapture(
         if (ShouldFilterMessage(config, senderSeString, peer, body))
             return;
 
-        DispatchIncoming(new IncomingChat(
-            message.LogKind,
-            kind,
-            slot,
-            peer,
-            message.LogKind == XivChatType.TellOutgoing,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            body));
+        DispatchIncoming(
+            new IncomingChat(
+                message.LogKind,
+                kind,
+                slot,
+                peer,
+                message.LogKind == XivChatType.TellOutgoing,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                body
+            )
+        );
     }
 
     private void DispatchIncoming(IncomingChat incoming)
@@ -414,7 +485,8 @@ internal sealed partial class ChatCapture(
                 incoming.SentAt,
                 incoming.TellOutgoing,
                 incoming.Body,
-                incoming.MessageKind);
+                incoming.MessageKind
+            );
             if (snapshot.Friends is not null)
             {
                 ArchiveIfFriend(snapshot, tell);
@@ -428,8 +500,10 @@ internal sealed partial class ChatCapture(
             return;
         }
 
-        if (directory.ResolveGroupSender(snapshot, incoming.ChatType, incoming.Kind, incoming.Peer, out var outgoing)
-            is not { } sender)
+        if (
+            directory.ResolveGroupSender(snapshot, incoming.ChatType, incoming.Kind, incoming.Peer, out var outgoing)
+            is not { } sender
+        )
         {
             return;
         }
@@ -438,24 +512,60 @@ internal sealed partial class ChatCapture(
         {
             case ConversationKind.FreeCompany:
                 if (snapshot.FreeCompany is { } fc)
-                    Archive(new CapturedMessage(session, fc.ToDescriptor(), sender, incoming.SentAt, outgoing, incoming.Body), fc.HasRealName);
+                    Archive(
+                        new CapturedMessage(
+                            session,
+                            fc.ToDescriptor(),
+                            sender,
+                            incoming.SentAt,
+                            outgoing,
+                            incoming.Body
+                        ),
+                        fc.HasRealName
+                    );
                 break;
 
             case ConversationKind.Linkshell:
                 if (snapshot.Linkshells.TryGetValue(incoming.Slot, out var ls))
-                    Archive(new CapturedMessage(session, ls.ToDescriptor(), sender, incoming.SentAt, outgoing, incoming.Body), ls.HasRealName);
+                    Archive(
+                        new CapturedMessage(
+                            session,
+                            ls.ToDescriptor(),
+                            sender,
+                            incoming.SentAt,
+                            outgoing,
+                            incoming.Body
+                        ),
+                        ls.HasRealName
+                    );
                 break;
 
             case ConversationKind.CrossWorldLinkshell:
                 if (snapshot.CrossWorldLinkshells.TryGetValue(incoming.Slot, out var cwls))
-                    Archive(new CapturedMessage(session, cwls.ToDescriptor(), sender, incoming.SentAt, outgoing, incoming.Body), cwls.HasRealName);
+                    Archive(
+                        new CapturedMessage(
+                            session,
+                            cwls.ToDescriptor(),
+                            sender,
+                            incoming.SentAt,
+                            outgoing,
+                            incoming.Body
+                        ),
+                        cwls.HasRealName
+                    );
                 break;
 
             case ConversationKind.Static:
                 if (snapshot.Party is not { } party)
                     return;
 
-                var partyMsg = new UnresolvedPartyMessage(party.RosterKey, sender, incoming.SentAt, outgoing, incoming.Body);
+                var partyMsg = new UnresolvedPartyMessage(
+                    party.RosterKey,
+                    sender,
+                    incoming.SentAt,
+                    outgoing,
+                    incoming.Body
+                );
                 if (snapshot.Statics is not null)
                 {
                     ArchiveIfMatchedStatic(snapshot, partyMsg);
@@ -476,21 +586,38 @@ internal sealed partial class ChatCapture(
             return;
 
         var sender = tell.Outgoing ? session.Player : friend;
-        var captured = new CapturedMessage(session, ConversationDescriptor.FromFriend(friend), sender, tell.SentAt,
-            tell.Outgoing, tell.Body, tell.Kind);
+        var captured = new CapturedMessage(
+            session,
+            ConversationDescriptor.FromFriend(friend),
+            sender,
+            tell.SentAt,
+            tell.Outgoing,
+            tell.Body,
+            tell.Kind
+        );
         Archive(captured, updateDisplayName: true);
     }
 
     private void ArchiveIfMatchedStatic(SocialSnapshot snapshot, UnresolvedPartyMessage message)
     {
-        if (snapshot.Session is not { } session || snapshot.Statics is null
-            || !snapshot.Statics.TryGetValue(message.RosterKey, out var group))
+        if (
+            snapshot.Session is not { } session
+            || snapshot.Statics is null
+            || !snapshot.Statics.TryGetValue(message.RosterKey, out var group)
+        )
         {
             return;
         }
 
-        var captured = new CapturedMessage(session, group.ToDescriptor(), message.Sender, message.SentAt,
-            message.Outgoing, message.Body, message.Kind);
+        var captured = new CapturedMessage(
+            session,
+            group.ToDescriptor(),
+            message.Sender,
+            message.SentAt,
+            message.Outgoing,
+            message.Body,
+            message.Kind
+        );
         Archive(captured, updateDisplayName: true);
     }
 
@@ -545,14 +672,16 @@ internal sealed partial class ChatCapture(
         bool AllowLastKnown = false,
         bool QueueUntilResolved = false,
         bool ExistingConversationOnly = false,
-        bool SkipPreDispatchReread = false);
+        bool SkipPreDispatchReread = false
+    );
 
     private sealed record UnresolvedTell(
         TellPeer Peer,
         long SentAt,
         bool Outgoing,
         string Body,
-        MessageKind Kind = MessageKind.Chat);
+        MessageKind Kind = MessageKind.Chat
+    );
 
     private sealed record UnresolvedPartyMessage(
         string RosterKey,
@@ -560,5 +689,6 @@ internal sealed partial class ChatCapture(
         long SentAt,
         bool Outgoing,
         string Body,
-        MessageKind Kind = MessageKind.Chat);
+        MessageKind Kind = MessageKind.Chat
+    );
 }

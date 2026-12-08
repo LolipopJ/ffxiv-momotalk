@@ -11,7 +11,8 @@ internal static partial class ChatVisuals
         Vector2 size,
         float timeSeconds,
         bool showTail,
-        float scale)
+        float scale
+    )
     {
         var fillU32 = Color(OutgoingBubble);
         var rounding = 8f * scale;
@@ -26,7 +27,8 @@ internal static partial class ChatVisuals
                 new Vector2(right - 1f, tailY - tailSize * 0.55f),
                 new Vector2(right + tailSize, tailY),
                 new Vector2(right - 1f, tailY + tailSize * 0.55f),
-                fillU32);
+                fillU32
+            );
         }
 
         const float period = 0.55f;
@@ -65,7 +67,8 @@ internal static partial class ChatVisuals
         float scale,
         Vector2 bodySize = default,
         string? translation = null,
-        bool translationPending = false)
+        bool translationPending = false
+    )
     {
         var fillU32 = Color(fill);
         var rounding = 8f * scale;
@@ -82,7 +85,8 @@ internal static partial class ChatVisuals
                     new Vector2(right - 1f, tailY - tailSize * 0.55f),
                     new Vector2(right + tailSize, tailY),
                     new Vector2(right - 1f, tailY + tailSize * 0.55f),
-                    fillU32);
+                    fillU32
+                );
             }
             else
             {
@@ -91,7 +95,8 @@ internal static partial class ChatVisuals
                     new Vector2(left + 1f, tailY - tailSize * 0.55f),
                     new Vector2(left - tailSize, tailY),
                     new Vector2(left + 1f, tailY + tailSize * 0.55f),
-                    fillU32);
+                    fillU32
+                );
             }
         }
 
@@ -107,7 +112,8 @@ internal static partial class ChatVisuals
                 new Vector2(bodyPos.X, dividerY),
                 new Vector2(position.X + size.X - padding.X, dividerY),
                 Color(BubbleTranslationDivider),
-                dividerThickness);
+                dividerThickness
+            );
 
             var translationPos = new Vector2(bodyPos.X, bodyPos.Y + bodySize.Y + dividerGap * 2f + dividerThickness);
             var translationCol = Color(translationPending ? WithAlpha(BubbleText, 0.72f) : BubbleTranslationText);
@@ -124,8 +130,14 @@ internal static partial class ChatVisuals
         return new TimeDividerLayout(pillSize.Y + 12f * scale, pillSize, textSize, fontSize);
     }
 
-    public static void DrawTimeDivider(ImDrawListPtr draw, Vector2 origin, float availWidth, string label, float scale,
-        TimeDividerLayout layout)
+    public static void DrawTimeDivider(
+        ImDrawListPtr draw,
+        Vector2 origin,
+        float availWidth,
+        string label,
+        float scale,
+        TimeDividerLayout layout
+    )
     {
         var pillPos = new Vector2(origin.X + (availWidth - layout.PillSize.X) * 0.5f, origin.Y + 6f * scale);
         draw.AddRectFilled(pillPos, pillPos + layout.PillSize, Color(SystemBg), layout.PillSize.Y * 0.5f);
@@ -152,28 +164,46 @@ internal static partial class ChatVisuals
         float scale,
         BannerLayout layout,
         out Vector2 pillPos,
-        out Vector2 pillSize)
+        out Vector2 pillSize
+    )
     {
         pillPos = new Vector2(origin.X + (availWidth - layout.BannerSize.X) * 0.5f, origin.Y + 2f * scale);
         pillSize = layout.BannerSize;
         draw.AddRectFilled(pillPos, pillPos + pillSize, Color(SystemBg), 10f * scale);
-        var textX = layout.TextSize.X < layout.MaxTextWidth
-            ? pillPos.X + (pillSize.X - layout.TextSize.X) * 0.5f
-            : pillPos.X + layout.Padding.X;
+        var textX =
+            layout.TextSize.X < layout.MaxTextWidth
+                ? pillPos.X + (pillSize.X - layout.TextSize.X) * 0.5f
+                : pillPos.X + layout.Padding.X;
         var textPos = new Vector2(textX, pillPos.Y + layout.Padding.Y);
         AddText(draw, textPos, layout.FontSize, Color(SystemText), text, layout.MaxTextWidth);
     }
 
-    public static BannerLayout MeasureSystemBanner(string text, float maxBannerWidth, float scale, bool closable = false)
+    public static BannerLayout MeasureSystemBanner(
+        string text,
+        float maxBannerWidth,
+        float scale,
+        bool closable = false
+    )
     {
         var fontSize = ImGui.GetFontSize() * 0.92f;
         var padding = new Vector2(14f, 6f) * scale;
         var closeSlot = closable ? 22f * scale : 0f;
         var maxTextWidth = MathF.Max(40f * scale, maxBannerWidth - padding.X * 2f - closeSlot);
         var textSize = CalcTextSize(text, fontSize, maxTextWidth);
-        var width = MathF.Min(maxBannerWidth, MathF.Max(textSize.X + padding.X * 2f + closeSlot, maxBannerWidth * 0.55f));
+        var width = MathF.Min(
+            maxBannerWidth,
+            MathF.Max(textSize.X + padding.X * 2f + closeSlot, maxBannerWidth * 0.55f)
+        );
         var bannerSize = new Vector2(width, textSize.Y + padding.Y * 2f);
-        return new BannerLayout(bannerSize.Y + 8f * scale, bannerSize, textSize, fontSize, padding, maxTextWidth, closable);
+        return new BannerLayout(
+            bannerSize.Y + 8f * scale,
+            bannerSize,
+            textSize,
+            fontSize,
+            padding,
+            maxTextWidth,
+            closable
+        );
     }
 
     public static bool DrawSystemBanner(
@@ -187,16 +217,22 @@ internal static partial class ChatVisuals
         float alpha = 1f,
         Vector4? bgOverride = null,
         Vector4? textOverride = null,
-        string? closeButtonId = null)
+        string? closeButtonId = null
+    )
     {
         var bannerPos = new Vector2(origin.X + (availWidth - layout.BannerSize.X) * 0.5f, origin.Y + 3f * scale);
-        draw.AddRectFilled(bannerPos, bannerPos + layout.BannerSize,
-            Color(ScaleAlpha(bgOverride ?? SystemBg, alpha)), 10f * scale);
+        draw.AddRectFilled(
+            bannerPos,
+            bannerPos + layout.BannerSize,
+            Color(ScaleAlpha(bgOverride ?? SystemBg, alpha)),
+            10f * scale
+        );
         var closeSlot = layout.Closable ? 22f * scale : 0f;
         var textAreaWidth = layout.BannerSize.X - closeSlot;
-        var textX = layout.TextSize.X < layout.MaxTextWidth
-            ? bannerPos.X + (textAreaWidth - layout.TextSize.X) * 0.5f
-            : bannerPos.X + layout.Padding.X;
+        var textX =
+            layout.TextSize.X < layout.MaxTextWidth
+                ? bannerPos.X + (textAreaWidth - layout.TextSize.X) * 0.5f
+                : bannerPos.X + layout.Padding.X;
         var textPos = new Vector2(textX, bannerPos.Y + layout.Padding.Y);
         var fg = textOverride ?? (isAlert ? AlertText : SystemText);
         AddText(draw, textPos, layout.FontSize, Color(ScaleAlpha(fg, alpha)), text, layout.MaxTextWidth);
@@ -207,7 +243,8 @@ internal static partial class ChatVisuals
         var btnSize = 18f * scale;
         var btnPos = new Vector2(
             bannerPos.X + layout.BannerSize.X - layout.Padding.X * 0.6f - btnSize,
-            bannerPos.Y + (layout.BannerSize.Y - btnSize) * 0.5f);
+            bannerPos.Y + (layout.BannerSize.Y - btnSize) * 0.5f
+        );
         var cursorBackup = ImGui.GetCursorScreenPos();
         ImGui.SetCursorScreenPos(btnPos);
         var clicked = ImGui.InvisibleButton(closeButtonId, new Vector2(btnSize));
@@ -228,7 +265,8 @@ internal static partial class ChatVisuals
             btnPos + new Vector2(btnSize * 0.5f),
             10f * scale,
             Color(ScaleAlpha(fg, hovered || active ? 1f : 0.72f)),
-            MathF.Max(1.3f, 1.5f * scale));
+            MathF.Max(1.3f, 1.5f * scale)
+        );
         return clicked;
     }
 
@@ -241,7 +279,8 @@ internal static partial class ChatVisuals
         float FontSize,
         Vector2 Padding,
         float MaxTextWidth,
-        bool Closable = false);
+        bool Closable = false
+    );
 
     public static bool ShouldInsertTimeDivider(long? previousSentAt, long currentSentAt)
     {

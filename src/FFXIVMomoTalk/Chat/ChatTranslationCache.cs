@@ -21,8 +21,7 @@ internal sealed class ChatTranslationCache(int maxEntries = ChatTranslationCache
     public string? TryGet(ulong ownerContentId, long messageId, string currentBody)
     {
         var key = new TranslationCacheKey(ownerContentId, messageId);
-        return entries.TryGetValue(key, out var cached)
-            && StringComparer.Ordinal.Equals(cached.SourceBody, currentBody)
+        return entries.TryGetValue(key, out var cached) && StringComparer.Ordinal.Equals(cached.SourceBody, currentBody)
             ? cached.Translation
             : null;
     }

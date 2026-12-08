@@ -75,8 +75,10 @@ internal static partial class AiReplyParser
             }
         }
 
-        if (TrySliceJsonSpan(text, '[', ']', out var arraySlice)
-            && TryExtractFromJson(arraySlice, out _, out _, out parsed))
+        if (
+            TrySliceJsonSpan(text, '[', ']', out var arraySlice)
+            && TryExtractFromJson(arraySlice, out _, out _, out parsed)
+        )
         {
             stopFallback = true;
             return parsed;
@@ -104,7 +106,8 @@ internal static partial class AiReplyParser
         string json,
         out bool isNonStringJson,
         out bool hasKnownReplyKey,
-        out List<AiReplyOption> candidates)
+        out List<AiReplyOption> candidates
+    )
     {
         isNonStringJson = false;
         hasKnownReplyKey = false;
@@ -207,15 +210,17 @@ internal static partial class AiReplyParser
             }
             else if (item.ValueKind == JsonValueKind.Object)
             {
-                var hasText = TryGetStringPropertyIgnoreCase(item, "text", out var text)
+                var hasText =
+                    TryGetStringPropertyIgnoreCase(item, "text", out var text)
                     || TryGetStringPropertyIgnoreCase(item, "reply", out text);
                 if (!hasText || string.IsNullOrWhiteSpace(text))
                     continue;
 
-                var translation = TryGetStringPropertyIgnoreCase(item, "translation", out var rawTranslation)
+                var translation =
+                    TryGetStringPropertyIgnoreCase(item, "translation", out var rawTranslation)
                     && !string.IsNullOrWhiteSpace(rawTranslation)
-                    ? rawTranslation
-                    : null;
+                        ? rawTranslation
+                        : null;
                 target.Add(new AiReplyOption(text, translation));
             }
         }
@@ -250,7 +255,8 @@ internal static partial class AiReplyParser
 
         var first = value[0];
         var last = value[^1];
-        var isWrapped = (first == '"' && last == '"')
+        var isWrapped =
+            (first == '"' && last == '"')
             || (first == '\'' && last == '\'')
             || (first == '“' && last == '”')
             || (first == '「' && last == '」')
@@ -262,7 +268,8 @@ internal static partial class AiReplyParser
     internal static AiReplyOption[] FilterValidReplies(
         SendTarget target,
         IEnumerable<AiReplyOption> candidates,
-        bool allowTranslation = true)
+        bool allowTranslation = true
+    )
     {
         var valid = new List<AiReplyOption>(MaxReplyOptions);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -283,8 +290,10 @@ internal static partial class AiReplyParser
             if (allowTranslation && !string.IsNullOrWhiteSpace(candidate.Translation))
             {
                 var normalizedTranslation = CollapseSingleLine(candidate.Translation);
-                if (normalizedTranslation.Length > 0
-                    && !StringComparer.OrdinalIgnoreCase.Equals(normalizedTranslation, normalizedBody))
+                if (
+                    normalizedTranslation.Length > 0
+                    && !StringComparer.OrdinalIgnoreCase.Equals(normalizedTranslation, normalizedBody)
+                )
                 {
                     translation = normalizedTranslation;
                 }

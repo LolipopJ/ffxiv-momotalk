@@ -5,8 +5,8 @@ namespace FFXIVMomoTalk.Migrations.GroupProfiles;
 
 internal static class V1ToV2
 {
-    public static SqliteMigration Migration { get; } = new(
-        1, 2, "add avatar icon and icon color columns", Apply, BackupBeforeMigrate: true);
+    public static SqliteMigration Migration { get; } =
+        new(1, 2, "add avatar icon and icon color columns", Apply, BackupBeforeMigrate: true);
 
     private static void Apply(SqliteConnection connection, SqliteTransaction transaction)
     {

@@ -140,7 +140,8 @@ public sealed class Configuration : IPluginConfiguration
     public string LlmPromptPreset
     {
         get => llmPreset?.Id ?? AiReplyPresets.CustomId;
-        set => llmPreset = value == AiReplyPresets.CustomId ? null : AiReplyPresets.Find(value) ?? AiReplyPresets.Default;
+        set =>
+            llmPreset = value == AiReplyPresets.CustomId ? null : AiReplyPresets.Find(value) ?? AiReplyPresets.Default;
     }
 
     public string LlmCustomPrompt
@@ -186,7 +187,8 @@ public sealed class Configuration : IPluginConfiguration
 
     [JsonIgnore]
     public string EffectiveLlmPrompt =>
-        llmPreset?.Prompt ?? (string.IsNullOrWhiteSpace(LlmCustomPrompt) ? AiReplyPresets.DefaultPrompt : LlmCustomPrompt);
+        llmPreset?.Prompt
+        ?? (string.IsNullOrWhiteSpace(LlmCustomPrompt) ? AiReplyPresets.DefaultPrompt : LlmCustomPrompt);
 
     [JsonIgnore]
     public IReadOnlyList<IAiReplyExample> EffectiveLlmExamples =>
@@ -212,24 +214,30 @@ public sealed class Configuration : IPluginConfiguration
             return;
 
         LlmCustomPrompt = preset.Prompt;
-        LlmCustomExamples = preset.Examples.Select(example => new AiReplyExample
-        {
-            Context = example.Context,
-            Replies = [.. example.Replies],
-        }).ToList();
+        LlmCustomExamples = preset
+            .Examples.Select(example => new AiReplyExample
+            {
+                Context = example.Context,
+                Replies = [.. example.Replies],
+            })
+            .ToList();
         LlmPromptPreset = AiReplyPresets.CustomId;
     }
 
     private bool HasValidExamples() =>
         LlmCustomExamples is { Count: <= MaxCustomExamples }
-        && LlmCustomExamples.All(example => example is { Context: not null, Replies.Count: >= 1 and <= MaxExampleReplies }
-            && example.Replies.All(reply => reply is not null));
+        && LlmCustomExamples.All(example =>
+            example is { Context: not null, Replies.Count: >= 1 and <= MaxExampleReplies }
+            && example.Replies.All(reply => reply is not null)
+        );
 
     internal static Configuration DeserializeCurrent(JObject json)
     {
         var serializer = new JsonSerializer { MetadataPropertyHandling = MetadataPropertyHandling.Ignore };
-        if (json.ToObject<Configuration>(serializer) is not { Version: CurrentVersion } config
-            || !config.HasValidExamples())
+        if (
+            json.ToObject<Configuration>(serializer) is not { Version: CurrentVersion } config
+            || !config.HasValidExamples()
+        )
         {
             throw new JsonSerializationException("Settings do not match the current configuration.");
         }
@@ -243,7 +251,8 @@ public sealed class Configuration : IPluginConfiguration
     internal static Configuration Load(
         IDalamudPluginInterface pluginInterface,
         IPluginLog log,
-        Action<string, string>? replaceFile)
+        Action<string, string>? replaceFile
+    )
     {
         var file = pluginInterface.ConfigFile;
         if (!file.Exists)
@@ -254,13 +263,17 @@ public sealed class Configuration : IPluginConfiguration
         try
         {
             using var reader = new JsonTextReader(new StringReader(File.ReadAllText(file.FullName)));
-            var json = new JsonSerializer { DateParseHandling = DateParseHandling.None, CheckAdditionalContent = true }
-                .Deserialize<JObject>(reader);
+            var json = new JsonSerializer
+            {
+                DateParseHandling = DateParseHandling.None,
+                CheckAdditionalContent = true,
+            }.Deserialize<JObject>(reader);
             if (json?[nameof(Version)] is { Type: JTokenType.Integer } versionToken)
                 version = versionToken.Value<long>();
 
             if (version == 1)
-                return V1ToV2.Migrate(file.FullName, json!, log, replaceFile) ?? new Configuration { PreserveExistingFile = true };
+                return V1ToV2.Migrate(file.FullName, json!, log, replaceFile)
+                    ?? new Configuration { PreserveExistingFile = true };
 
             if (version == CurrentVersion)
             {
@@ -268,13 +281,21 @@ public sealed class Configuration : IPluginConfiguration
                 return DeserializeCurrent(json!);
             }
 
-            log.Error("Configuration version check failed (source {SourceVersion}, target v{TargetVersion}). The existing file was preserved.",
-                version?.ToString(CultureInfo.InvariantCulture) ?? "unknown", CurrentVersion);
+            log.Error(
+                "Configuration version check failed (source {SourceVersion}, target v{TargetVersion}). The existing file was preserved.",
+                version?.ToString(CultureInfo.InvariantCulture) ?? "unknown",
+                CurrentVersion
+            );
         }
         catch (Exception exception)
         {
-            log.Error("Configuration {Step} failed (source {SourceVersion}, target v{TargetVersion}, {ErrorType}). The existing file was preserved.",
-                step, version?.ToString(CultureInfo.InvariantCulture) ?? "unknown", CurrentVersion, exception.GetType().Name);
+            log.Error(
+                "Configuration {Step} failed (source {SourceVersion}, target v{TargetVersion}, {ErrorType}). The existing file was preserved.",
+                step,
+                version?.ToString(CultureInfo.InvariantCulture) ?? "unknown",
+                CurrentVersion,
+                exception.GetType().Name
+            );
         }
 
         return new Configuration { PreserveExistingFile = true };
@@ -299,7 +320,11 @@ public sealed class Configuration : IPluginConfiguration
 
             try
             {
-                return new CompiledRegexFilter(pattern, new Regex(pattern, RegexOptions.CultureInvariant, FilterRegexTimeout), null);
+                return new CompiledRegexFilter(
+                    pattern,
+                    new Regex(pattern, RegexOptions.CultureInvariant, FilterRegexTimeout),
+                    null
+                );
             }
             catch (ArgumentException exception)
             {

@@ -48,9 +48,11 @@ internal sealed partial class ChatCapture
         foreach (var cwls in snapshot.CrossWorldLinkshells.Values)
             lastKnownCrossWorldLinkshells[cwls.Key] = cwls;
 
-        if (lastMatchedStatic is { } tracked
+        if (
+            lastMatchedStatic is { } tracked
             && snapshot.Statics is not null
-            && !snapshot.Statics.ContainsKey(tracked.Group.StableKey))
+            && !snapshot.Statics.ContainsKey(tracked.Group.StableKey)
+        )
         {
             lastMatchedStatic = null;
         }
@@ -63,7 +65,8 @@ internal sealed partial class ChatCapture
         IncomingChat incoming,
         SystemLogCategory category,
         SocialSnapshot snapshot,
-        PlayerSession session)
+        PlayerSession session
+    )
     {
         switch (category)
         {
@@ -76,7 +79,8 @@ internal sealed partial class ChatCapture
                     incoming.SentAt,
                     incoming.TellOutgoing,
                     incoming.Body,
-                    MessageKind.System);
+                    MessageKind.System
+                );
                 if (snapshot.Friends is not null)
                 {
                     ArchiveIfFriend(snapshot, tell);
@@ -102,7 +106,8 @@ internal sealed partial class ChatCapture
                         incoming.SentAt,
                         Outgoing: true,
                         incoming.Body,
-                        MessageKind.System);
+                        MessageKind.System
+                    );
                     Archive(captured, updateDisplayName: true);
                     return;
                 }
@@ -110,7 +115,9 @@ internal sealed partial class ChatCapture
                 if (waitingNewFriends.Count >= PendingLimit)
                     waitingNewFriends.RemoveAt(0);
 
-                waitingNewFriends.Add(new PendingNewFriend(addedPeer, incoming.SentAt, incoming.Body, Stopwatch.GetTimestamp()));
+                waitingNewFriends.Add(
+                    new PendingNewFriend(addedPeer, incoming.SentAt, incoming.Body, Stopwatch.GetTimestamp())
+                );
                 return;
 
             case SystemLogCategory.FriendRemoved:
@@ -118,7 +125,11 @@ internal sealed partial class ChatCapture
                     return;
 
                 var removedFriend = snapshot.ResolveTellPeer(removedPeer)
-                    ?? (lastKnownFriends.Count > 0 ? SocialSnapshot.MatchPlayer(lastKnownFriends.Values, removedPeer) : null);
+                    ?? (
+                        lastKnownFriends.Count > 0
+                            ? SocialSnapshot.MatchPlayer(lastKnownFriends.Values, removedPeer)
+                            : null
+                    );
                 if (removedFriend is null)
                     return;
 
@@ -129,7 +140,8 @@ internal sealed partial class ChatCapture
                     incoming.SentAt,
                     Outgoing: true,
                     incoming.Body,
-                    MessageKind.SilentSystem);
+                    MessageKind.SilentSystem
+                );
                 Archive(removalMessage, updateDisplayName: false, onlyIfConversationExists: true);
                 return;
 
@@ -143,7 +155,8 @@ internal sealed partial class ChatCapture
                         incoming.SentAt,
                         Outgoing: false,
                         incoming.Body,
-                        MessageKind.SilentSystem);
+                        MessageKind.SilentSystem
+                    );
                     Archive(dutyMsg, updateDisplayName: true);
                     return;
                 }
@@ -153,21 +166,26 @@ internal sealed partial class ChatCapture
                     if (waitingParty.Count == PendingLimit)
                         waitingParty.Dequeue();
 
-                    waitingParty.Enqueue(new UnresolvedPartyMessage(
-                        party.RosterKey,
-                        SystemSender,
-                        incoming.SentAt,
-                        Outgoing: false,
-                        incoming.Body,
-                        MessageKind.SilentSystem));
+                    waitingParty.Enqueue(
+                        new UnresolvedPartyMessage(
+                            party.RosterKey,
+                            SystemSender,
+                            incoming.SentAt,
+                            Outgoing: false,
+                            incoming.Body,
+                            MessageKind.SilentSystem
+                        )
+                    );
                     return;
                 }
 
-                if (snapshot.Party is null
+                if (
+                    snapshot.Party is null
                     && incoming.AllowLastKnown
                     && lastMatchedStatic is { } recentStatic
                     && (snapshot.Statics is null || snapshot.Statics.ContainsKey(recentStatic.Group.StableKey))
-                    && Stopwatch.GetElapsedTime(recentStatic.ObservedAt) <= StaticEndGrace)
+                    && Stopwatch.GetElapsedTime(recentStatic.ObservedAt) <= StaticEndGrace
+                )
                 {
                     var endedMsg = new CapturedMessage(
                         session,
@@ -176,18 +194,19 @@ internal sealed partial class ChatCapture
                         incoming.SentAt,
                         Outgoing: false,
                         incoming.Body,
-                        MessageKind.SilentSystem);
+                        MessageKind.SilentSystem
+                    );
                     Archive(endedMsg, updateDisplayName: true);
                 }
 
                 return;
 
             case SystemLogCategory.FreeCompanyMember
-                or SystemLogCategory.FreeCompanyGovernance
-                or SystemLogCategory.FreeCompanyRename
-                or SystemLogCategory.FreeCompanyAnnouncement
-                or SystemLogCategory.LinkshellEvent
-                or SystemLogCategory.CrossWorldLinkshellEvent:
+            or SystemLogCategory.FreeCompanyGovernance
+            or SystemLogCategory.FreeCompanyRename
+            or SystemLogCategory.FreeCompanyAnnouncement
+            or SystemLogCategory.LinkshellEvent
+            or SystemLogCategory.CrossWorldLinkshellEvent:
                 _ = TryArchiveGroupSystemMessage(incoming, snapshot, session, allowQueue: true);
                 return;
         }
@@ -208,7 +227,7 @@ internal sealed partial class ChatCapture
 
             if (snapshot.Friends is not null)
             {
-                for (var i = 0; i < waitingNewFriends.Count;)
+                for (var i = 0; i < waitingNewFriends.Count; )
                 {
                     var pending = waitingNewFriends[i];
                     if (snapshot.ResolveTellPeer(pending.Peer) is { } friend)
@@ -221,7 +240,8 @@ internal sealed partial class ChatCapture
                             pending.SentAt,
                             Outgoing: true,
                             pending.Body,
-                            MessageKind.System);
+                            MessageKind.System
+                        );
                         Archive(captured, updateDisplayName: true);
                     }
                     else
@@ -240,7 +260,7 @@ internal sealed partial class ChatCapture
                     waitingGroupSystem.RemoveAt(i);
             }
 
-            for (var i = 0; i < waitingGroupSystem.Count;)
+            for (var i = 0; i < waitingGroupSystem.Count; )
             {
                 if (TryArchiveGroupSystemMessage(waitingGroupSystem[i].Message, snapshot, session, allowQueue: false))
                     waitingGroupSystem.RemoveAt(i);
@@ -254,7 +274,8 @@ internal sealed partial class ChatCapture
         IncomingChat incoming,
         SocialSnapshot snapshot,
         PlayerSession session,
-        bool allowQueue)
+        bool allowQueue
+    )
     {
         switch (incoming.Kind)
         {
@@ -262,15 +283,23 @@ internal sealed partial class ChatCapture
                 var fc = ResolveFreeCompanyChannel(snapshot, incoming);
                 if (fc is null)
                 {
-                    if (allowQueue && (incoming.QueueUntilResolved || !snapshot.LiveChannels.HasFlag(ChannelAvailability.FreeCompany)))
+                    if (
+                        allowQueue
+                        && (
+                            incoming.QueueUntilResolved
+                            || !snapshot.LiveChannels.HasFlag(ChannelAvailability.FreeCompany)
+                        )
+                    )
                         EnqueueGroupSystem(incoming);
                     return false;
                 }
 
                 ConversationDescriptor descriptor;
                 bool updateDisplayName;
-                if (incoming.SystemCategory == SystemLogCategory.FreeCompanyRename
-                    && !string.IsNullOrWhiteSpace(incoming.ChannelName))
+                if (
+                    incoming.SystemCategory == SystemLogCategory.FreeCompanyRename
+                    && !string.IsNullOrWhiteSpace(incoming.ChannelName)
+                )
                 {
                     descriptor = new ConversationDescriptor(fc.Key, incoming.ChannelName.Trim());
                     updateDisplayName = true;
@@ -288,7 +317,8 @@ internal sealed partial class ChatCapture
                     incoming.SentAt,
                     Outgoing: false,
                     incoming.Body,
-                    MessageKind.SilentSystem);
+                    MessageKind.SilentSystem
+                );
 
                 if (incoming.SystemCategory == SystemLogCategory.FreeCompanyAnnouncement)
                     ArchiveFreeCompanyAnnouncement(fcMessage, incoming.DedupKey ?? incoming.Body, updateDisplayName);
@@ -296,11 +326,14 @@ internal sealed partial class ChatCapture
                     Archive(fcMessage, updateDisplayName);
                 return true;
 
-            case ConversationKind.Linkshell or ConversationKind.CrossWorldLinkshell:
+            case ConversationKind.Linkshell
+            or ConversationKind.CrossWorldLinkshell:
                 var isCrossWorld = incoming.Kind == ConversationKind.CrossWorldLinkshell;
                 var activeChannels = isCrossWorld ? snapshot.CrossWorldLinkshells : snapshot.Linkshells;
                 var lastKnown = isCrossWorld ? lastKnownCrossWorldLinkshells : lastKnownLinkshells;
-                var availability = isCrossWorld ? ChannelAvailability.CrossWorldLinkshells : ChannelAvailability.Linkshells;
+                var availability = isCrossWorld
+                    ? ChannelAvailability.CrossWorldLinkshells
+                    : ChannelAvailability.Linkshells;
 
                 var channel = TryResolveChannelByUniqueName(activeChannels.Values, incoming.ChannelName);
                 if (channel is null && incoming.AllowLastKnown)
@@ -308,8 +341,13 @@ internal sealed partial class ChatCapture
 
                 if (channel is null)
                 {
-                    if (allowQueue
-                        && (incoming.QueueUntilResolved || (activeChannels.Count == 0 && !snapshot.LiveChannels.HasFlag(availability))))
+                    if (
+                        allowQueue
+                        && (
+                            incoming.QueueUntilResolved
+                            || (activeChannels.Count == 0 && !snapshot.LiveChannels.HasFlag(availability))
+                        )
+                    )
                     {
                         EnqueueGroupSystem(incoming);
                     }
@@ -324,7 +362,8 @@ internal sealed partial class ChatCapture
                     incoming.SentAt,
                     Outgoing: false,
                     incoming.Body,
-                    MessageKind.SilentSystem);
+                    MessageKind.SilentSystem
+                );
                 Archive(lsMessage, channel.HasRealName);
                 return true;
 
@@ -335,15 +374,17 @@ internal sealed partial class ChatCapture
 
     private ChannelInfo? ResolveFreeCompanyChannel(SocialSnapshot snapshot, IncomingChat incoming)
     {
-        var expectedName = incoming.SystemCategory == SystemLogCategory.FreeCompanyRename
-            ? null
-            : incoming.ChannelName?.Trim();
+        var expectedName =
+            incoming.SystemCategory == SystemLogCategory.FreeCompanyRename ? null : incoming.ChannelName?.Trim();
 
         if (snapshot.FreeCompany is { } currentFc && MatchesChannelNameOrUnnamed(currentFc, expectedName))
             return currentFc;
 
-        if (incoming.AllowLastKnown && lastKnownFreeCompany is { } previousFc
-            && MatchesChannelNameOrUnnamed(previousFc, expectedName))
+        if (
+            incoming.AllowLastKnown
+            && lastKnownFreeCompany is { } previousFc
+            && MatchesChannelNameOrUnnamed(previousFc, expectedName)
+        )
         {
             return previousFc;
         }
@@ -373,8 +414,10 @@ internal sealed partial class ChatCapture
         var cacheKey = (captured.Session.ContentId, captured.Conversation.Key.StableKey);
         lock (fcAnnouncementGate)
         {
-            if (lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var recorded)
-                && StringComparer.Ordinal.Equals(recorded, normalized))
+            if (
+                lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var recorded)
+                && StringComparer.Ordinal.Equals(recorded, normalized)
+            )
             {
                 return;
             }
@@ -389,7 +432,8 @@ internal sealed partial class ChatCapture
         CapturedMessage captured,
         (ulong Owner, string StableKey) cacheKey,
         string dedupKey,
-        bool updateDisplayName)
+        bool updateDisplayName
+    )
     {
         var ownerId = cacheKey.Owner;
         var useCacheStore = cache.IncompatibleOwner != ownerId;
@@ -397,7 +441,9 @@ internal sealed partial class ChatCapture
         {
             try
             {
-                var stored = await cache.ReadFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey).ConfigureAwait(false);
+                var stored = await cache
+                    .ReadFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey)
+                    .ConfigureAwait(false);
                 if (StringComparer.Ordinal.Equals(stored, dedupKey))
                     return;
             }
@@ -417,8 +463,10 @@ internal sealed partial class ChatCapture
         {
             lock (fcAnnouncementGate)
             {
-                if (lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var current)
-                    && StringComparer.Ordinal.Equals(current, dedupKey))
+                if (
+                    lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var current)
+                    && StringComparer.Ordinal.Equals(current, dedupKey)
+                )
                 {
                     lastRecordedFcAnnouncements.Remove(cacheKey);
                 }
@@ -431,7 +479,8 @@ internal sealed partial class ChatCapture
             Captured?.Invoke(captured, write);
 
         if (useCacheStore)
-            await ObserveCacheAsync(cache.SaveFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey, dedupKey)).ConfigureAwait(false);
+            await ObserveCacheAsync(cache.SaveFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey, dedupKey))
+                .ConfigureAwait(false);
     }
 
     private sealed record PendingNewFriend(TellPeer Peer, long SentAt, string Body, long QueuedAt);

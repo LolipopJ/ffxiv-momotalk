@@ -11,15 +11,14 @@ internal sealed partial class MomoTalkWindow
         float labelHeight,
         float inputHeight,
         float fieldGap,
-        float uiScale)
+        float uiScale
+    )
     {
         var hintText = Loc.Text("MessageFilterHint");
         var hintFontSize = labelFontSize * 0.92f;
         var hintHeight = ChatVisuals.CalcTextSize(hintText, hintFontSize, innerWidth).Y;
 
-        var senderError = config.SenderFilterRegexError is { } senderErr
-            ? Loc.Format("InvalidRegex", senderErr)
-            : null;
+        var senderError = config.SenderFilterRegexError is { } senderErr ? Loc.Format("InvalidRegex", senderErr) : null;
         var senderBanner = senderError is not null
             ? ChatVisuals.MeasureSystemBanner(senderError, innerWidth, uiScale)
             : (ChatVisuals.BannerLayout?)null;
@@ -32,11 +31,15 @@ internal sealed partial class MomoTalkWindow
             : (ChatVisuals.BannerLayout?)null;
 
         var bannerGap = 6f * uiScale;
-        var bodyHeight = hintHeight + fieldGap
-            + labelHeight + inputHeight
+        var bodyHeight =
+            hintHeight
+            + fieldGap
+            + labelHeight
+            + inputHeight
             + (senderBanner is { } sb ? bannerGap + sb.Height : 0f)
             + fieldGap
-            + labelHeight + inputHeight
+            + labelHeight
+            + inputHeight
             + (messageBanner is { } mb ? bannerGap + mb.Height : 0f);
 
         return new AdvancedSettingsMetrics(
@@ -53,7 +56,8 @@ internal sealed partial class MomoTalkWindow
             senderBanner,
             messageError,
             messageBanner,
-            bodyHeight);
+            bodyHeight
+        );
     }
 
     private float DrawAdvancedSettings(
@@ -64,23 +68,50 @@ internal sealed partial class MomoTalkWindow
         float cardWidth,
         in AdvancedSettingsMetrics metrics,
         float alpha,
-        bool interactive)
+        bool interactive
+    )
     {
         var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
         var muted = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha));
         var bannerGap = 6f * metrics.UiScale;
 
-        ChatVisuals.AddText(draw, new Vector2(leftX, cursorY), metrics.HintFontSize, muted, metrics.HintText, metrics.InnerWidth);
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(leftX, cursorY),
+            metrics.HintFontSize,
+            muted,
+            metrics.HintText,
+            metrics.InnerWidth
+        );
         cursorY += metrics.HintHeight + metrics.FieldGap;
 
-        ChatVisuals.AddBoldText(draw, new Vector2(leftX, cursorY), metrics.LabelFontSize, ink,
-            Loc.Text("SenderFilterRegex"), metrics.UiScale);
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            metrics.LabelFontSize,
+            ink,
+            Loc.Text("SenderFilterRegex"),
+            metrics.UiScale
+        );
         cursorY += metrics.LabelHeight;
 
         var senderPattern = config.SenderFilterRegex;
-        if (DrawSettingTextField(draw, "##adv-sender-filter", "^\\[CT\\]",
-            new Vector2(leftX, cursorY), metrics.InnerWidth, metrics.InputHeight, ref senderPattern, 512,
-            ImGuiInputTextFlags.None, metrics.UiScale, alpha, interactive))
+        if (
+            DrawSettingTextField(
+                draw,
+                "##adv-sender-filter",
+                "^\\[CT\\]",
+                new Vector2(leftX, cursorY),
+                metrics.InnerWidth,
+                metrics.InputHeight,
+                ref senderPattern,
+                512,
+                ImGuiInputTextFlags.None,
+                metrics.UiScale,
+                alpha,
+                interactive
+            )
+        )
         {
             config.SenderFilterRegex = senderPattern;
             saveConfig();
@@ -90,20 +121,47 @@ internal sealed partial class MomoTalkWindow
         if (metrics.SenderBanner is { } senderBanner && !string.IsNullOrEmpty(metrics.SenderError))
         {
             cursorY += bannerGap;
-            ChatVisuals.DrawSystemBanner(draw, new Vector2(bannerOriginX, cursorY), cardWidth,
-                metrics.SenderError, isAlert: true, metrics.UiScale, senderBanner, alpha);
+            ChatVisuals.DrawSystemBanner(
+                draw,
+                new Vector2(bannerOriginX, cursorY),
+                cardWidth,
+                metrics.SenderError,
+                isAlert: true,
+                metrics.UiScale,
+                senderBanner,
+                alpha
+            );
             cursorY += senderBanner.Height;
         }
 
         cursorY += metrics.FieldGap;
-        ChatVisuals.AddBoldText(draw, new Vector2(leftX, cursorY), metrics.LabelFontSize, ink,
-            Loc.Text("MessageFilterRegex"), metrics.UiScale);
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            metrics.LabelFontSize,
+            ink,
+            Loc.Text("MessageFilterRegex"),
+            metrics.UiScale
+        );
         cursorY += metrics.LabelHeight;
 
         var messagePattern = config.MessageFilterRegex;
-        if (DrawSettingTextField(draw, "##adv-message-filter", "^\\[CT\\]|spam",
-            new Vector2(leftX, cursorY), metrics.InnerWidth, metrics.InputHeight, ref messagePattern, 512,
-            ImGuiInputTextFlags.None, metrics.UiScale, alpha, interactive))
+        if (
+            DrawSettingTextField(
+                draw,
+                "##adv-message-filter",
+                "^\\[CT\\]|spam",
+                new Vector2(leftX, cursorY),
+                metrics.InnerWidth,
+                metrics.InputHeight,
+                ref messagePattern,
+                512,
+                ImGuiInputTextFlags.None,
+                metrics.UiScale,
+                alpha,
+                interactive
+            )
+        )
         {
             config.MessageFilterRegex = messagePattern;
             saveConfig();
@@ -113,8 +171,16 @@ internal sealed partial class MomoTalkWindow
         if (metrics.MessageBanner is { } messageBanner && !string.IsNullOrEmpty(metrics.MessageError))
         {
             cursorY += bannerGap;
-            ChatVisuals.DrawSystemBanner(draw, new Vector2(bannerOriginX, cursorY), cardWidth,
-                metrics.MessageError, isAlert: true, metrics.UiScale, messageBanner, alpha);
+            ChatVisuals.DrawSystemBanner(
+                draw,
+                new Vector2(bannerOriginX, cursorY),
+                cardWidth,
+                metrics.MessageError,
+                isAlert: true,
+                metrics.UiScale,
+                messageBanner,
+                alpha
+            );
             cursorY += messageBanner.Height;
         }
 
@@ -135,5 +201,6 @@ internal sealed partial class MomoTalkWindow
         ChatVisuals.BannerLayout? SenderBanner,
         string? MessageError,
         ChatVisuals.BannerLayout? MessageBanner,
-        float BodyHeight);
+        float BodyHeight
+    );
 }

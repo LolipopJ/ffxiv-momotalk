@@ -14,7 +14,8 @@ internal sealed partial class MomoTalkWindow
         StaticGroup staticInfo,
         Vector2 contentPos,
         Vector2 contentSize,
-        float scale)
+        float scale
+    )
     {
         ImGui.SetCursorScreenPos(contentPos);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
@@ -36,7 +37,16 @@ internal sealed partial class MomoTalkWindow
         var nameText = ChatVisuals.TruncateSingleLine(staticInfo.Name, nameFontSize, maxCardTextWidth);
         var nameSize = ChatVisuals.CalcTextSize(nameText, nameFontSize);
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + 14f * scale);
-        DrawInteractiveGroupName(scrollDraw, group.Key, nameText, nameFontSize, namePos, nameSize, maxCardTextWidth, scale);
+        DrawInteractiveGroupName(
+            scrollDraw,
+            group.Key,
+            nameText,
+            nameFontSize,
+            namePos,
+            nameSize,
+            maxCardTextWidth,
+            scale
+        );
 
         var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, scale);
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + 8f * scale);
@@ -45,7 +55,15 @@ internal sealed partial class MomoTalkWindow
         var cursorY = notePos.Y + noteLayout.Height + 12f * scale;
         cursorY = DrawStaticMetadataPills(scrollDraw, staticInfo, centerX, cursorY, maxCardTextWidth, scale);
         cursorY += 10f * scale;
-        cursorY = DrawStaticPartyStatusPill(scrollDraw, snapshot, staticInfo, centerX, cursorY, maxCardTextWidth, scale);
+        cursorY = DrawStaticPartyStatusPill(
+            scrollDraw,
+            snapshot,
+            staticInfo,
+            centerX,
+            cursorY,
+            maxCardTextWidth,
+            scale
+        );
         cursorY += 16f * scale;
 
         var rosterW = MathF.Min(380f * scale, maxCardTextWidth);
@@ -60,7 +78,12 @@ internal sealed partial class MomoTalkWindow
         var rosterH = MathF.Max(140f * scale, rowsCount * rowH + 18f * scale);
         var rosterBoxPos = new Vector2(centerX - rosterW * 0.5f, cursorY);
         var rosterBoxSize = new Vector2(rosterW, rosterH);
-        scrollDraw.AddRectFilled(rosterBoxPos, rosterBoxPos + rosterBoxSize, ChatVisuals.Color(ChatVisuals.ListBg), 10f * scale);
+        scrollDraw.AddRectFilled(
+            rosterBoxPos,
+            rosterBoxPos + rosterBoxSize,
+            ChatVisuals.Color(ChatVisuals.ListBg),
+            10f * scale
+        );
 
         var memberStartX = rosterBoxPos.X + rosterPadX;
         var memberStartY = rosterBoxPos.Y + rosterPadY;
@@ -73,8 +96,16 @@ internal sealed partial class MomoTalkWindow
             var row = twoCols ? i / 2 : i;
             var cellOrigin = new Vector2(memberStartX + col * (colW + colGap), memberStartY + row * rowH);
             var cellSize = new Vector2(colW, rowH);
-            DrawInteractiveStaticMemberCell(scrollDraw, snapshot, staticInfo.Members[i], cellOrigin, cellSize,
-                avatarCellSize, memberFontSize, scale);
+            DrawInteractiveStaticMemberCell(
+                scrollDraw,
+                snapshot,
+                staticInfo.Members[i],
+                cellOrigin,
+                cellSize,
+                avatarCellSize,
+                memberFontSize,
+                scale
+            );
         }
 
         var bottomY = rosterBoxPos.Y + rosterH + 20f * scale;
@@ -120,7 +151,8 @@ internal sealed partial class MomoTalkWindow
         float centerX,
         float topY,
         float maxCardTextWidth,
-        float scale)
+        float scale
+    )
     {
         var maxRowWidth = MathF.Min(360f * scale, maxCardTextWidth);
         var fontSize = ImGui.GetFontSize() * 0.90f;
@@ -130,15 +162,26 @@ internal sealed partial class MomoTalkWindow
         var gap = 6f * scale;
         var borderThickness = MathF.Max(1.4f, 1.5f * scale);
 
-        var membersLabel = ChatVisuals.TruncateSingleLine(Loc.Format("StaticMembers", staticInfo.Members.Count),
-            fontSize, MathF.Max(30f * scale, maxRowWidth - padX * 2f));
+        var membersLabel = ChatVisuals.TruncateSingleLine(
+            Loc.Format("StaticMembers", staticInfo.Members.Count),
+            fontSize,
+            MathF.Max(30f * scale, maxRowWidth - padX * 2f)
+        );
         var membersTextSize = ChatVisuals.CalcTextSize(membersLabel, fontSize);
         var membersSize = new Vector2(MathF.Min(maxRowWidth, membersTextSize.X + padX * 2f), pillHeight);
 
         if (staticInfo.CreatedAt <= 0)
         {
             var membersPos = new Vector2(centerX - membersSize.X * 0.5f, topY);
-            DrawStaticOutlinePill(draw, membersPos, membersSize, membersLabel, membersTextSize, fontSize, borderThickness);
+            DrawStaticOutlinePill(
+                draw,
+                membersPos,
+                membersSize,
+                membersLabel,
+                membersTextSize,
+                fontSize,
+                borderThickness
+            );
             return topY + pillHeight;
         }
 
@@ -146,8 +189,11 @@ internal sealed partial class MomoTalkWindow
         var dateStr = createdDate.ToString("d", Loc.Culture);
         var iconSize = 13f * scale;
         var iconGap = 6f * scale;
-        var dateLabel = ChatVisuals.TruncateSingleLine(dateStr, fontSize,
-            MathF.Max(30f * scale, maxRowWidth - padX * 2f - iconSize - iconGap));
+        var dateLabel = ChatVisuals.TruncateSingleLine(
+            dateStr,
+            fontSize,
+            MathF.Max(30f * scale, maxRowWidth - padX * 2f - iconSize - iconGap)
+        );
         var dateTextSize = ChatVisuals.CalcTextSize(dateLabel, fontSize);
         var dateSize = new Vector2(MathF.Min(maxRowWidth, padX * 2f + iconSize + iconGap + dateTextSize.X), pillHeight);
 
@@ -168,18 +214,34 @@ internal sealed partial class MomoTalkWindow
             bottomY = topY + pillHeight * 2f + gap;
         }
 
-        DrawStaticOutlinePill(draw, membersOrigin, membersSize, membersLabel, membersTextSize, fontSize, borderThickness);
+        DrawStaticOutlinePill(
+            draw,
+            membersOrigin,
+            membersSize,
+            membersLabel,
+            membersTextSize,
+            fontSize,
+            borderThickness
+        );
 
         var dateRounding = pillHeight * 0.5f;
         draw.AddRectFilled(dateOrigin, dateOrigin + dateSize, ChatVisuals.Color(ChatVisuals.White), dateRounding);
-        draw.AddRect(dateOrigin, dateOrigin + dateSize, ChatVisuals.Color(ChatVisuals.BadgeBorder),
-            dateRounding, ImDrawFlags.None, borderThickness);
+        draw.AddRect(
+            dateOrigin,
+            dateOrigin + dateSize,
+            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+            dateRounding,
+            ImDrawFlags.None,
+            borderThickness
+        );
 
         var iconCenter = new Vector2(dateOrigin.X + padX + iconSize * 0.5f, dateOrigin.Y + pillHeight * 0.5f);
         ChatVisuals.DrawCalendarIcon(draw, iconCenter, iconSize, ChatVisuals.Color(ChatVisuals.BadgeText));
 
-        var dateTextPos = new Vector2(dateOrigin.X + padX + iconSize + iconGap,
-            dateOrigin.Y + (pillHeight - dateTextSize.Y) * 0.5f);
+        var dateTextPos = new Vector2(
+            dateOrigin.X + padX + iconSize + iconGap,
+            dateOrigin.Y + (pillHeight - dateTextSize.Y) * 0.5f
+        );
         ChatVisuals.AddText(draw, dateTextPos, fontSize, ChatVisuals.Color(ChatVisuals.BadgeText), dateLabel);
 
         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(dateOrigin, dateOrigin + dateSize))
@@ -195,12 +257,24 @@ internal sealed partial class MomoTalkWindow
         string label,
         Vector2 textSize,
         float fontSize,
-        float borderThickness)
+        float borderThickness
+    )
     {
-        draw.AddRect(pos, pos + size, ChatVisuals.Color(ChatVisuals.BadgeBorder),
-            size.Y * 0.5f, ImDrawFlags.None, borderThickness);
-        ChatVisuals.AddText(draw, pos + (size - textSize) * 0.5f, fontSize,
-            ChatVisuals.Color(ChatVisuals.BadgeText), label);
+        draw.AddRect(
+            pos,
+            pos + size,
+            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+            size.Y * 0.5f,
+            ImDrawFlags.None,
+            borderThickness
+        );
+        ChatVisuals.AddText(
+            draw,
+            pos + (size - textSize) * 0.5f,
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.BadgeText),
+            label
+        );
     }
 
     private static float DrawStaticPartyStatusPill(
@@ -210,7 +284,8 @@ internal sealed partial class MomoTalkWindow
         float centerX,
         float topY,
         float maxCardTextWidth,
-        float scale)
+        float scale
+    )
     {
         var match = snapshot.EvaluateStaticParty(staticInfo);
         Vector4 statusBg;
@@ -226,9 +301,10 @@ internal sealed partial class MomoTalkWindow
         {
             statusBg = ChatVisuals.PartyBannerBg;
             statusFg = ChatVisuals.OutgoingBubble;
-            statusLabel = match.ExtraCount > 0
-                ? Loc.Format("StaticPartyPartialWithExtra", match.PresentCount, match.TotalCount, match.ExtraCount)
-                : Loc.Format("StaticPartyPartial", match.PresentCount, match.TotalCount);
+            statusLabel =
+                match.ExtraCount > 0
+                    ? Loc.Format("StaticPartyPartialWithExtra", match.PresentCount, match.TotalCount, match.ExtraCount)
+                    : Loc.Format("StaticPartyPartial", match.PresentCount, match.TotalCount);
         }
         else
         {
@@ -239,15 +315,22 @@ internal sealed partial class MomoTalkWindow
 
         var statusFontSize = ImGui.GetFontSize() * 0.88f;
         var statusPad = new Vector2(12f, 4f) * scale;
-        var statusText = ChatVisuals.TruncateSingleLine(statusLabel, statusFontSize,
-            MathF.Max(40f * scale, maxCardTextWidth - statusPad.X * 2f));
+        var statusText = ChatVisuals.TruncateSingleLine(
+            statusLabel,
+            statusFontSize,
+            MathF.Max(40f * scale, maxCardTextWidth - statusPad.X * 2f)
+        );
         var statusTextSize = ChatVisuals.CalcTextSize(statusText, statusFontSize);
         var statusSize = statusTextSize + statusPad * 2f;
         var statusPos = new Vector2(centerX - statusSize.X * 0.5f, topY);
         draw.AddRectFilled(statusPos, statusPos + statusSize, ChatVisuals.Color(statusBg), statusSize.Y * 0.5f);
         ChatVisuals.AddText(draw, statusPos + statusPad, statusFontSize, ChatVisuals.Color(statusFg), statusText);
 
-        if (statusText != statusLabel && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(statusPos, statusPos + statusSize))
+        if (
+            statusText != statusLabel
+            && ImGui.IsWindowHovered()
+            && ImGui.IsMouseHoveringRect(statusPos, statusPos + statusSize)
+        )
             ImGui.SetTooltip(statusLabel);
 
         return topY + statusSize.Y;
@@ -261,7 +344,8 @@ internal sealed partial class MomoTalkWindow
         Vector2 cellSize,
         float avatarSize,
         float fontSize,
-        float scale)
+        float scale
+    )
     {
         ImGui.SetCursorScreenPos(cellOrigin);
         var clicked = ImGui.InvisibleButton($"##static-member-{member.ContentId:X16}", cellSize);
@@ -296,8 +380,13 @@ internal sealed partial class MomoTalkWindow
         var maxTextW = MathF.Max(20f * scale, cellOrigin.X + cellSize.X - padX - textX);
         var label = ChatVisuals.TruncateSingleLine(member.Name, fontSize, maxTextW);
         var textSize = ChatVisuals.CalcTextSize(label, fontSize);
-        ChatVisuals.AddText(draw, new Vector2(textX, cellOrigin.Y + (cellSize.Y - textSize.Y) * 0.5f),
-            fontSize, ChatVisuals.Color(nameCol), label);
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(textX, cellOrigin.Y + (cellSize.Y - textSize.Y) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(nameCol),
+            label
+        );
 
         if (hovered && !ImGui.IsPopupOpen("##static-member-menu"))
         {

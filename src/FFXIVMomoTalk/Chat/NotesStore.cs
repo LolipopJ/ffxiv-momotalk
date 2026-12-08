@@ -26,32 +26,33 @@ internal sealed class NotesStore(string charactersDirectory)
             using var reader = command.ExecuteReader();
             var notes = new Dictionary<ConversationKey, string>();
             while (reader.Read())
-                notes[new ConversationKey((ConversationKind)reader.GetInt32(0), reader.GetString(1))] = reader.GetString(2);
+                notes[new ConversationKey((ConversationKind)reader.GetInt32(0), reader.GetString(1))] =
+                    reader.GetString(2);
 
             return notes;
         });
 
     public Task SaveNoteAsync(ulong owner, ConversationKey key, string note) => Enqueue(owner, connection =>
-    {
-        var trimmed = note.Trim();
-        using var command = connection.CreateCommand();
-        if (trimmed.Length == 0)
         {
-            command.CommandText = "DELETE FROM conversation_notes WHERE kind = $kind AND stable_key = $stableKey";
-            BindConversationKey(command, key);
-        }
-        else
-        {
-            command.CommandText = """
-                INSERT INTO conversation_notes (kind, stable_key, note) VALUES ($kind, $stableKey, $note)
-                ON CONFLICT (kind, stable_key) DO UPDATE SET note = excluded.note
-                """;
-            BindConversationKey(command, key);
-            command.Parameters.AddWithValue("$note", trimmed);
-        }
+            var trimmed = note.Trim();
+            using var command = connection.CreateCommand();
+            if (trimmed.Length == 0)
+            {
+                command.CommandText = "DELETE FROM conversation_notes WHERE kind = $kind AND stable_key = $stableKey";
+                BindConversationKey(command, key);
+            }
+            else
+            {
+                command.CommandText = """
+                    INSERT INTO conversation_notes (kind, stable_key, note) VALUES ($kind, $stableKey, $note)
+                    ON CONFLICT (kind, stable_key) DO UPDATE SET note = excluded.note
+                    """;
+                BindConversationKey(command, key);
+                command.Parameters.AddWithValue("$note", trimmed);
+            }
 
-        command.ExecuteNonQuery();
-        Interlocked.Increment(ref revision);
-        return true;
-    });
+            command.ExecuteNonQuery();
+            Interlocked.Increment(ref revision);
+            return true;
+        });
 }

@@ -40,7 +40,8 @@ var unconfirmedEmpty = ChannelReconciliation.ReconcileLive(
     emptyRead,
     forceConfirm: false,
     emptyConfirmed: false,
-    cachedInStore: true);
+    cachedInStore: true
+);
 if (unconfirmedEmpty.IsLive || unconfirmedEmpty.ShouldPersist || unconfirmedEmpty.Channels.Count != 1)
     throw new InvalidOperationException("Unconfirmed empty poll should preserve cached channels without persisting.");
 
@@ -53,7 +54,8 @@ var coldEmpty = ChannelReconciliation.ReconcileLive(
     emptyRead,
     forceConfirm: false,
     emptyConfirmed: false,
-    cachedInStore: false);
+    cachedInStore: false
+);
 if (coldEmpty.IsLive || coldEmpty.ShouldPersist)
     throw new InvalidOperationException("Unconfirmed empty poll before cache load should stay unconfirmed.");
 
@@ -63,7 +65,8 @@ var confirmedEmpty = ChannelReconciliation.ReconcileLive(
     emptyRead,
     forceConfirm: true,
     emptyConfirmed: false,
-    cachedInStore: true);
+    cachedInStore: true
+);
 if (!confirmedEmpty.IsLive || !confirmedEmpty.ShouldPersist || confirmedEmpty.Channels.Count != 0)
     throw new InvalidOperationException("Confirmed empty refresh should clear cached channels and persist.");
 
@@ -80,27 +83,27 @@ var steadyEmpty = ChannelReconciliation.ReconcileLive(
     emptyRead,
     forceConfirm: false,
     emptyConfirmed: true,
-    cachedInStore: true);
+    cachedInStore: true
+);
 if (!steadyEmpty.IsLive || steadyEmpty.ShouldPersist)
     throw new InvalidOperationException("Steady confirmed-empty poll should stay live without rewriting cache.");
 
 // 5. Non-empty live read preserves previously cached real name when live entry lacks one.
-var namedCache = new Dictionary<int, ChannelInfo>
-{
-    [2] = cwls with { HasRealName = true },
-};
-var unnamedLive = new Dictionary<int, ChannelInfo>
-{
-    [4] = new(cwls.Key, "CWLS 4", Slot: 4, HasRealName: false),
-};
+var namedCache = new Dictionary<int, ChannelInfo> { [2] = cwls with { HasRealName = true } };
+var unnamedLive = new Dictionary<int, ChannelInfo> { [4] = new(cwls.Key, "CWLS 4", Slot: 4, HasRealName: false) };
 var mergedLive = ChannelReconciliation.ReconcileLive(
     namedCache,
     unnamedLive,
     forceConfirm: false,
     emptyConfirmed: false,
-    cachedInStore: true);
-if (!mergedLive.IsLive || !mergedLive.ShouldPersist
-    || !mergedLive.Channels[4].HasRealName || mergedLive.Channels[4].Name != cwls.Name)
+    cachedInStore: true
+);
+if (
+    !mergedLive.IsLive
+    || !mergedLive.ShouldPersist
+    || !mergedLive.Channels[4].HasRealName
+    || mergedLive.Channels[4].Name != cwls.Name
+)
 {
     throw new InvalidOperationException("Live read should retain cached real channel name when slot shifts.");
 }
@@ -111,7 +114,9 @@ static void ExpectTarget(SocialSnapshot snapshot, ConversationKey key, string pr
 {
     var target = snapshot.FindSendTarget(key, out var reason);
     if (target?.CommandPrefix != prefix || reason is not null)
-        throw new InvalidOperationException($"Expected {prefix} for {key.Kind}, got {target?.CommandPrefix ?? reason}.");
+        throw new InvalidOperationException(
+            $"Expected {prefix} for {key.Kind}, got {target?.CommandPrefix ?? reason}."
+        );
 }
 
 static void ExpectUnavailable(SocialSnapshot snapshot, ConversationKey key, string reason)

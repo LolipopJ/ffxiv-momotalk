@@ -4,7 +4,14 @@ using Microsoft.Data.Sqlite;
 namespace FFXIVMomoTalk.Chat;
 
 internal sealed class CacheStore(string charactersDirectory)
-    : CharacterSqliteStore(charactersDirectory, "cache.sqlite3", "cache", SchemaVersion, Schema, migrations: [Migrations.Cache.V1ToV2.Migration])
+    : CharacterSqliteStore(
+        charactersDirectory,
+        "cache.sqlite3",
+        "cache",
+        SchemaVersion,
+        Schema,
+        migrations: [Migrations.Cache.V1ToV2.Migration]
+    )
 {
     private const int SchemaVersion = 2;
     private const string FriendsCachedMetaKey = "friends_cached_at";
@@ -66,7 +73,8 @@ internal sealed class CacheStore(string charactersDirectory)
                     ReadContentId(reader, 0),
                     reader.GetString(1),
                     (uint)reader.GetInt64(2),
-                    reader.GetString(3));
+                    reader.GetString(3)
+                );
                 friends.Add(new CachedFriend(player, reader.GetInt64(4)));
             }
 
@@ -74,45 +82,44 @@ internal sealed class CacheStore(string charactersDirectory)
         });
 
     public Task SyncFriendsAsync(ulong owner, IReadOnlyList<CachedFriend> friends) => Enqueue(owner, connection =>
-    {
-        using var transaction = connection.BeginTransaction();
-
-        using (var clear = connection.CreateCommand())
         {
-            clear.Transaction = transaction;
-            clear.CommandText = "DELETE FROM cached_friends";
-            clear.ExecuteNonQuery();
-        }
+            using var transaction = connection.BeginTransaction();
 
-        using var insert = connection.CreateCommand();
-        insert.Transaction = transaction;
-        insert.CommandText = """
-            INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
-            VALUES ($cid, $name, $world, $worldName, $addedAt)
-            """;
-        var insertCid = insert.Parameters.Add("$cid", SqliteType.Integer);
-        var insertName = insert.Parameters.Add("$name", SqliteType.Text);
-        var insertWorld = insert.Parameters.Add("$world", SqliteType.Integer);
-        var insertWorldName = insert.Parameters.Add("$worldName", SqliteType.Text);
-        var insertAddedAt = insert.Parameters.Add("$addedAt", SqliteType.Integer);
+            using (var clear = connection.CreateCommand())
+            {
+                clear.Transaction = transaction;
+                clear.CommandText = "DELETE FROM cached_friends";
+                clear.ExecuteNonQuery();
+            }
 
-        foreach (var entry in friends)
-        {
-            insertCid.Value = unchecked((long)entry.Player.ContentId);
-            insertName.Value = entry.Player.Name;
-            insertWorld.Value = (long)entry.Player.WorldId;
-            insertWorldName.Value = entry.Player.World;
-            insertAddedAt.Value = entry.AddedAt;
-            insert.ExecuteNonQuery();
-        }
+            using var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
+                VALUES ($cid, $name, $world, $worldName, $addedAt)
+                """;
+            var insertCid = insert.Parameters.Add("$cid", SqliteType.Integer);
+            var insertName = insert.Parameters.Add("$name", SqliteType.Text);
+            var insertWorld = insert.Parameters.Add("$world", SqliteType.Integer);
+            var insertWorldName = insert.Parameters.Add("$worldName", SqliteType.Text);
+            var insertAddedAt = insert.Parameters.Add("$addedAt", SqliteType.Integer);
 
-        UpsertMeta(connection, transaction, FriendsCachedMetaKey);
-        transaction.Commit();
-        return true;
-    });
+            foreach (var entry in friends)
+            {
+                insertCid.Value = unchecked((long)entry.Player.ContentId);
+                insertName.Value = entry.Player.Name;
+                insertWorld.Value = (long)entry.Player.WorldId;
+                insertWorldName.Value = entry.Player.World;
+                insertAddedAt.Value = entry.AddedAt;
+                insert.ExecuteNonQuery();
+            }
 
-    public Task<CachedChannels> ReadCachedChannelsAsync(ulong owner) =>
-        Enqueue(owner, connection =>
+            UpsertMeta(connection, transaction, FriendsCachedMetaKey);
+            transaction.Commit();
+            return true;
+        });
+
+    public Task<CachedChannels> ReadCachedChannelsAsync(ulong owner) => Enqueue(owner, connection =>
         {
             var hasFc = false;
             var hasLs = false;
@@ -219,8 +226,7 @@ internal sealed class CacheStore(string charactersDirectory)
         });
     }
 
-    public Task<HashSet<ConversationKey>> ReadHiddenConversationsAsync(ulong owner) =>
-        Enqueue(owner, connection =>
+    public Task<HashSet<ConversationKey>> ReadHiddenConversationsAsync(ulong owner) => Enqueue(owner, connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT kind, stable_key FROM hidden_conversations";
@@ -233,50 +239,52 @@ internal sealed class CacheStore(string charactersDirectory)
         });
 
     public Task HideConversationAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT OR IGNORE INTO hidden_conversations (kind, stable_key)
-            VALUES ($kind, $stableKey)
-            """;
-        BindConversationKey(command, key);
-        if (command.ExecuteNonQuery() != 0)
-            Interlocked.Increment(ref hiddenRevision);
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT OR IGNORE INTO hidden_conversations (kind, stable_key)
+                VALUES ($kind, $stableKey)
+                """;
+            BindConversationKey(command, key);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref hiddenRevision);
 
-        return true;
-    });
+            return true;
+        });
 
     public Task UnhideConversationAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM hidden_conversations WHERE kind = $kind AND stable_key = $stableKey";
-        BindConversationKey(command, key);
-        if (command.ExecuteNonQuery() != 0)
-            Interlocked.Increment(ref hiddenRevision);
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM hidden_conversations WHERE kind = $kind AND stable_key = $stableKey";
+            BindConversationKey(command, key);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref hiddenRevision);
 
-        return true;
-    });
+            return true;
+        });
 
-    public Task<string?> ReadFreeCompanyAnnouncementAsync(ulong owner, string fcStableKey) => Enqueue(owner, connection =>
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT value FROM store_meta WHERE key = $key";
-        command.Parameters.AddWithValue("$key", FreeCompanyAnnouncementMetaPrefix + fcStableKey);
-        return command.ExecuteScalar() as string;
-    });
+    public Task<string?> ReadFreeCompanyAnnouncementAsync(ulong owner, string fcStableKey) =>
+        Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT value FROM store_meta WHERE key = $key";
+            command.Parameters.AddWithValue("$key", FreeCompanyAnnouncementMetaPrefix + fcStableKey);
+            return command.ExecuteScalar() as string;
+        });
 
-    public Task SaveFreeCompanyAnnouncementAsync(ulong owner, string fcStableKey, string announcement) => Enqueue(owner, connection =>
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO store_meta (key, value) VALUES ($key, $value)
-            ON CONFLICT (key) DO UPDATE SET value = excluded.value
-            """;
-        command.Parameters.AddWithValue("$key", FreeCompanyAnnouncementMetaPrefix + fcStableKey);
-        command.Parameters.AddWithValue("$value", announcement);
-        command.ExecuteNonQuery();
-        return true;
-    });
+    public Task SaveFreeCompanyAnnouncementAsync(ulong owner, string fcStableKey, string announcement) =>
+        Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO store_meta (key, value) VALUES ($key, $value)
+                ON CONFLICT (key) DO UPDATE SET value = excluded.value
+                """;
+            command.Parameters.AddWithValue("$key", FreeCompanyAnnouncementMetaPrefix + fcStableKey);
+            command.Parameters.AddWithValue("$value", announcement);
+            command.ExecuteNonQuery();
+            return true;
+        });
 
     private static void UpsertMeta(SqliteConnection connection, SqliteTransaction transaction, string key)
     {
@@ -287,15 +295,19 @@ internal sealed class CacheStore(string charactersDirectory)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value
             """;
         meta.Parameters.AddWithValue("$key", key);
-        meta.Parameters.AddWithValue("$value", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+        meta.Parameters.AddWithValue(
+            "$value",
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)
+        );
         meta.ExecuteNonQuery();
     }
 
-    private static string GetChannelCacheMetaKey(ConversationKind kind) => kind switch
-    {
-        ConversationKind.FreeCompany => FreeCompanyCachedMetaKey,
-        ConversationKind.Linkshell => LinkshellsCachedMetaKey,
-        ConversationKind.CrossWorldLinkshell => CrossWorldLinkshellsCachedMetaKey,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported cached channel kind."),
-    };
+    private static string GetChannelCacheMetaKey(ConversationKind kind) =>
+        kind switch
+        {
+            ConversationKind.FreeCompany => FreeCompanyCachedMetaKey,
+            ConversationKind.Linkshell => LinkshellsCachedMetaKey,
+            ConversationKind.CrossWorldLinkshell => CrossWorldLinkshellsCachedMetaKey,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported cached channel kind."),
+        };
 }

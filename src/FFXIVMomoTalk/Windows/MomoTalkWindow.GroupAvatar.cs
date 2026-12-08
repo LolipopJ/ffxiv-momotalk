@@ -25,10 +25,13 @@ internal sealed partial class MomoTalkWindow
 
     private Vector4 GetGroupAvatarColor(ConversationKey groupKey, string displayName)
     {
-        if (colorPickerOpen && colorPickerLivePreview
+        if (
+            colorPickerOpen
+            && colorPickerLivePreview
             && colorPickerTarget.Kind == ColorPickerKind.GroupAvatar
             && groupAvatarTab == GroupAvatarTab.Background
-            && colorPickerTarget.GroupKey == groupKey)
+            && colorPickerTarget.GroupKey == groupKey
+        )
         {
             return new Vector4(colorPickerRgb, 1f);
         }
@@ -44,17 +47,18 @@ internal sealed partial class MomoTalkWindow
 
     private Vector4? GetGroupAvatarIconColor(ConversationKey groupKey)
     {
-        if (colorPickerOpen && colorPickerLivePreview
+        if (
+            colorPickerOpen
+            && colorPickerLivePreview
             && colorPickerTarget.Kind == ColorPickerKind.GroupAvatar
             && groupAvatarTab == GroupAvatarTab.IconColor
-            && colorPickerTarget.GroupKey == groupKey)
+            && colorPickerTarget.GroupKey == groupKey
+        )
         {
             return new Vector4(colorPickerRgb, 1f);
         }
 
-        return groupAvatarIconColors.TryGetValue(groupKey, out var rgb)
-            ? ChatVisuals.Hex(rgb)
-            : null;
+        return groupAvatarIconColors.TryGetValue(groupKey, out var rgb) ? ChatVisuals.Hex(rgb) : null;
     }
 
     private void DrawInteractiveGroupAvatar(
@@ -63,7 +67,8 @@ internal sealed partial class MomoTalkWindow
         string displayName,
         Vector2 avatarPos,
         float avatarSize,
-        float scale)
+        float scale
+    )
     {
         var actionRadius = MathF.Max(15f * scale, avatarSize * 0.20f);
         var actionCenter = avatarPos + new Vector2(avatarSize * 0.84f, avatarSize * 0.84f);
@@ -91,12 +96,18 @@ internal sealed partial class MomoTalkWindow
             avatarBg,
             dropShadow: true,
             icon: GetGroupAvatarIcon(group.Key),
-            iconColor: GetGroupAvatarIconColor(group.Key));
+            iconColor: GetGroupAvatarIconColor(group.Key)
+        );
         if (avatarHovered)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            draw.AddCircle(avatarCenter, avatarRadius + 1.5f * scale, ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder),
-                36, MathF.Max(1.6f, 1.8f * scale));
+            draw.AddCircle(
+                avatarCenter,
+                avatarRadius + 1.5f * scale,
+                ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder),
+                36,
+                MathF.Max(1.6f, 1.8f * scale)
+            );
         }
 
         ChatVisuals.DrawProfileChatButtonVisuals(draw, actionCenter, actionRadius, chatHovered, chatActive, scale);
@@ -119,7 +130,11 @@ internal sealed partial class MomoTalkWindow
             groupAvatarTab = GroupAvatarTab.Background;
             var defaultRgb = GroupProfileStore.GenerateAvatarColorRgb(displayName, group.Key.Kind);
             uint? storedRgb = groupAvatarColors.TryGetValue(group.Key, out var custom) ? custom : null;
-            OpenColorPicker(new ColorPickerTarget(ColorPickerKind.GroupAvatar, GroupKey: group.Key), storedRgb, defaultRgb);
+            OpenColorPicker(
+                new ColorPickerTarget(ColorPickerKind.GroupAvatar, GroupKey: group.Key),
+                storedRgb,
+                defaultRgb
+            );
             colorPopupAnchor = new Vector2(avatarPos.X, avatarPos.Y + avatarSize + 6f * scale);
             ImGui.OpenPopup(ColorPickerPopupId);
         }
@@ -135,9 +150,11 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetNextWindowPos(colorPopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
-        using var colors = ImRaii.PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
+        using var colors = ImRaii
+            .PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
             .Push(ImGuiCol.Border, ChatVisuals.InputBorder);
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
+        using var style = ImRaii
+            .PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
             .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
         using var popup = ImRaii.Popup(ColorPickerPopupId);
@@ -173,7 +190,15 @@ internal sealed partial class MomoTalkWindow
         };
 
         var cursorY = DrawColorPopupHeader(
-            draw, origin, innerW, Loc.Text("AvatarStyle"), hasCustom, isSaving, scale, out var resetClicked);
+            draw,
+            origin,
+            innerW,
+            Loc.Text("AvatarStyle"),
+            hasCustom,
+            isSaving,
+            scale,
+            out var resetClicked
+        );
         if (resetClicked)
         {
             switch (groupAvatarTab)
@@ -205,13 +230,33 @@ internal sealed partial class MomoTalkWindow
         switch (groupAvatarTab)
         {
             case GroupAvatarTab.Background:
-                DrawColorPickerBody(draw, origin, innerW, cursorY, target, PresetNameColors, defaultBgRgb, isSaving, scale);
+                DrawColorPickerBody(
+                    draw,
+                    origin,
+                    innerW,
+                    cursorY,
+                    target,
+                    PresetNameColors,
+                    defaultBgRgb,
+                    isSaving,
+                    scale
+                );
                 break;
             case GroupAvatarTab.Icon:
                 DrawGroupIconPickerBody(draw, origin, innerW, cursorY, groupKey, isSaving, scale);
                 break;
             case GroupAvatarTab.IconColor:
-                DrawColorPickerBody(draw, origin, innerW, cursorY, target, PresetIconColors, defaultIconRgb, isSaving, scale);
+                DrawColorPickerBody(
+                    draw,
+                    origin,
+                    innerW,
+                    cursorY,
+                    target,
+                    PresetIconColors,
+                    defaultIconRgb,
+                    isSaving,
+                    scale
+                );
                 break;
         }
     }
@@ -224,7 +269,8 @@ internal sealed partial class MomoTalkWindow
         ConversationKey groupKey,
         string displayName,
         bool isSaving,
-        float scale)
+        float scale
+    )
     {
         var barH = 26f * scale;
         var pad = 2f * scale;
@@ -261,7 +307,14 @@ internal sealed partial class MomoTalkWindow
             if (active)
             {
                 draw.AddRectFilled(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.White), 5f * scale);
-                draw.AddRect(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.BadgeBorder), 5f * scale, ImDrawFlags.None, 1f);
+                draw.AddRect(
+                    tabPos,
+                    tabPos + tabSize,
+                    ChatVisuals.Color(ChatVisuals.BadgeBorder),
+                    5f * scale,
+                    ImDrawFlags.None,
+                    1f
+                );
             }
             else if (hovered)
             {
@@ -271,7 +324,10 @@ internal sealed partial class MomoTalkWindow
             var text = ChatVisuals.TruncateSingleLine(label, tabFont, MathF.Max(20f * scale, tabW - 6f * scale));
             var textSize = ChatVisuals.CalcTextSize(text, tabFont);
             var textPos = tabPos + (tabSize - textSize) * 0.5f;
-            var textCol = active ? ChatVisuals.Ink : hovered ? ChatVisuals.Ink : ChatVisuals.Muted;
+            var textCol =
+                active ? ChatVisuals.Ink
+                : hovered ? ChatVisuals.Ink
+                : ChatVisuals.Muted;
             if (active)
                 ChatVisuals.AddBoldText(draw, textPos, tabFont, ChatVisuals.Color(textCol), text, scale);
             else
@@ -320,11 +376,17 @@ internal sealed partial class MomoTalkWindow
         float cursorY,
         ConversationKey groupKey,
         bool isSaving,
-        float scale)
+        float scale
+    )
     {
         var subLabelFont = ImGui.GetFontSize() * 0.84f;
-        ChatVisuals.AddText(draw, new Vector2(origin.X, cursorY), subLabelFont,
-            ChatVisuals.Color(ChatVisuals.Muted), Loc.Text("AvatarIconPresets"));
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(origin.X, cursorY),
+            subLabelFont,
+            ChatVisuals.Color(ChatVisuals.Muted),
+            Loc.Text("AvatarIconPresets")
+        );
         cursorY += subLabelFont + 6f * scale;
 
         const int columns = 6;
@@ -354,21 +416,41 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
             var isSelected = icon == activeIcon;
-            var tileBg = isSelected
-                ? ChatVisuals.ReplyOptionActive
-                : hovered
-                    ? ChatVisuals.ListHover
-                    : ChatVisuals.ListBg;
+            var tileBg =
+                isSelected ? ChatVisuals.ReplyOptionActive
+                : hovered ? ChatVisuals.ListHover
+                : ChatVisuals.ListBg;
             draw.AddRectFilled(tilePos, tilePos + tileSize, ChatVisuals.Color(tileBg), 7f * scale);
             if (isSelected)
-                draw.AddRect(tilePos, tilePos + tileSize, ChatVisuals.Color(ChatVisuals.HeaderPinkActive), 7f * scale, ImDrawFlags.None, MathF.Max(1.6f, 1.8f * scale));
+                draw.AddRect(
+                    tilePos,
+                    tilePos + tileSize,
+                    ChatVisuals.Color(ChatVisuals.HeaderPinkActive),
+                    7f * scale,
+                    ImDrawFlags.None,
+                    MathF.Max(1.6f, 1.8f * scale)
+                );
             else if (hovered)
-                draw.AddRect(tilePos, tilePos + tileSize, ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder), 7f * scale, ImDrawFlags.None, MathF.Max(1.2f, 1.3f * scale));
+                draw.AddRect(
+                    tilePos,
+                    tilePos + tileSize,
+                    ChatVisuals.Color(ChatVisuals.ModalButtonHoverBorder),
+                    7f * scale,
+                    ImDrawFlags.None,
+                    MathF.Max(1.2f, 1.3f * scale)
+                );
 
             var iconCenter = tilePos + tileSize * 0.5f;
             var iconSize = tileSide * 0.58f;
             var iconCol = isSelected ? ChatVisuals.Ink : ChatVisuals.SystemText;
-            ChatVisuals.DrawGroupIcon(draw, icon, iconCenter, iconSize, ChatVisuals.Color(iconCol), ChatVisuals.Color(tileBg));
+            ChatVisuals.DrawGroupIcon(
+                draw,
+                icon,
+                iconCenter,
+                iconSize,
+                ChatVisuals.Color(iconCol),
+                ChatVisuals.Color(tileBg)
+            );
 
             if (picked)
             {

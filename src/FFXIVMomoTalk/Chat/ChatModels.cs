@@ -36,13 +36,14 @@ internal readonly record struct ConversationKey(ConversationKind Kind, string St
     public static ConversationKey CrossWorldLinkshell(uint foundationTime) =>
         new(ConversationKind.CrossWorldLinkshell, foundationTime.ToString(CultureInfo.InvariantCulture));
 
-    public static ConversationKey Static(string rosterKey) =>
-        new(ConversationKind.Static, rosterKey);
+    public static ConversationKey Static(string rosterKey) => new(ConversationKind.Static, rosterKey);
 
     public bool TryGetTellContentId(out ulong contentId)
     {
-        if (Kind == ConversationKind.Tell
-            && ulong.TryParse(StableKey, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out contentId))
+        if (
+            Kind == ConversationKind.Tell
+            && ulong.TryParse(StableKey, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out contentId)
+        )
         {
             return true;
         }
@@ -64,7 +65,8 @@ internal sealed record CachedFriend(PlayerIdentity Player, long AddedAt);
 
 internal sealed record FriendCustomizations(
     IReadOnlyDictionary<ulong, IReadOnlyList<string>> Tags,
-    IReadOnlyDictionary<ulong, uint> NameColors);
+    IReadOnlyDictionary<ulong, uint> NameColors
+);
 
 internal enum GroupAvatarIcon
 {
@@ -128,7 +130,8 @@ internal sealed record GroupCustomizations(
     IReadOnlyDictionary<ConversationKey, uint> NameColors,
     IReadOnlyDictionary<ConversationKey, uint> AvatarColors,
     IReadOnlyDictionary<ConversationKey, GroupAvatarIcon> AvatarIcons,
-    IReadOnlyDictionary<ConversationKey, uint> AvatarIconColors);
+    IReadOnlyDictionary<ConversationKey, uint> AvatarIconColors
+);
 
 internal sealed class PlayerSession(ulong contentId, PlayerIdentity player)
 {
@@ -141,7 +144,8 @@ internal sealed record ConversationDescriptor(
     ConversationKey Key,
     string DisplayName,
     uint WorldId = 0,
-    string WorldName = "")
+    string WorldName = ""
+)
 {
     public static ConversationDescriptor FromFriend(PlayerIdentity peer) =>
         new(ConversationKey.Tell(peer.ContentId), peer.Name, peer.WorldId, peer.World);
@@ -163,12 +167,14 @@ internal sealed record CachedChannels(
     bool HasLinkshells,
     IReadOnlyDictionary<int, ChannelInfo> Linkshells,
     bool HasCrossWorldLinkshells,
-    IReadOnlyDictionary<int, ChannelInfo> CrossWorldLinkshells);
+    IReadOnlyDictionary<int, ChannelInfo> CrossWorldLinkshells
+);
 
 internal readonly record struct ChannelReconcileResult(
     IReadOnlyDictionary<int, ChannelInfo> Channels,
     bool IsLive,
-    bool ShouldPersist);
+    bool ShouldPersist
+);
 
 internal static class ChannelReconciliation
 {
@@ -177,7 +183,8 @@ internal static class ChannelReconciliation
         IReadOnlyDictionary<int, ChannelInfo>? live,
         bool forceConfirm,
         bool emptyConfirmed,
-        bool cachedInStore)
+        bool cachedInStore
+    )
     {
         if (live is null)
             return new ChannelReconcileResult(current, IsLive: false, ShouldPersist: false);
@@ -192,7 +199,8 @@ internal static class ChannelReconciliation
 
     public static Dictionary<int, ChannelInfo> MergeNames(
         IReadOnlyDictionary<int, ChannelInfo> live,
-        IReadOnlyDictionary<int, ChannelInfo> existing)
+        IReadOnlyDictionary<int, ChannelInfo> existing
+    )
     {
         Dictionary<ConversationKey, ChannelInfo>? existingByKey = null;
         var merged = new Dictionary<int, ChannelInfo>(live.Count);
@@ -223,7 +231,8 @@ internal static class ChannelReconciliation
 
     public static bool ChannelsChanged(
         IReadOnlyDictionary<int, ChannelInfo> previous,
-        IReadOnlyDictionary<int, ChannelInfo> next)
+        IReadOnlyDictionary<int, ChannelInfo> next
+    )
     {
         if (previous.Count != next.Count)
             return true;
@@ -238,11 +247,7 @@ internal static class ChannelReconciliation
     }
 }
 
-internal sealed record StaticGroup(
-    string StableKey,
-    string Name,
-    long CreatedAt,
-    IReadOnlyList<PlayerIdentity> Members)
+internal sealed record StaticGroup(string StableKey, string Name, long CreatedAt, IReadOnlyList<PlayerIdentity> Members)
 {
     public ConversationKey Key => ConversationKey.Static(StableKey);
 
@@ -251,17 +256,19 @@ internal sealed record StaticGroup(
 
 internal readonly record struct StaticHistoryInfo(string DisplayName, int MessageCount);
 
-internal readonly record struct StaticPartyMatchState(int PresentCount, int TotalCount, int ExtraCount, bool IsFullMatch)
+internal readonly record struct StaticPartyMatchState(
+    int PresentCount,
+    int TotalCount,
+    int ExtraCount,
+    bool IsFullMatch
+)
 {
     public bool HasMultiplePresent => PresentCount >= 2;
 }
 
 internal sealed record ActiveParty(string RosterKey, IReadOnlyList<PlayerIdentity> Members);
 
-internal sealed record SendTarget(
-    ConversationKey Key,
-    string CommandPrefix,
-    PlayerIdentity? TellPeer = null);
+internal sealed record SendTarget(ConversationKey Key, string CommandPrefix, PlayerIdentity? TellPeer = null);
 
 [Flags]
 internal enum ChannelAvailability
@@ -281,7 +288,8 @@ internal sealed record SocialSnapshot(
     IReadOnlyDictionary<string, StaticGroup>? Statics,
     ActiveParty? Party,
     ChannelAvailability LiveChannels = ChannelAvailability.None,
-    IReadOnlyDictionary<ulong, long>? FriendAddedAt = null)
+    IReadOnlyDictionary<ulong, long>? FriendAddedAt = null
+)
 {
     public static SocialSnapshot Empty(PlayerSession? session) =>
         new(session, null, null, new Dictionary<int, ChannelInfo>(), new Dictionary<int, ChannelInfo>(), null, null);
@@ -311,9 +319,7 @@ internal sealed record SocialSnapshot(
                 }
 
                 var friend = FindTellRecipient(cid, out unavailable);
-                return friend is null
-                    ? null
-                    : new SendTarget(key, $"/tell {friend.Name}@{friend.World}", friend);
+                return friend is null ? null : new SendTarget(key, $"/tell {friend.Name}@{friend.World}", friend);
 
             case ConversationKind.FreeCompany:
                 if (FreeCompany?.Key == key)
@@ -407,9 +413,7 @@ internal sealed record SocialSnapshot(
     }
 
     public StaticGroup? FindMatchedStatic() =>
-        Party is { } party && Statics is not null && Statics.TryGetValue(party.RosterKey, out var group)
-            ? group
-            : null;
+        Party is { } party && Statics is not null && Statics.TryGetValue(party.RosterKey, out var group) ? group : null;
 
     public bool IsStaticMatched(string stableKey) =>
         Party is { } party && StringComparer.Ordinal.Equals(party.RosterKey, stableKey);
@@ -444,23 +448,29 @@ internal sealed record SocialSnapshot(
         return new StaticPartyMatchState(presentCount, totalCount, extraCount, isFullMatch);
     }
 
-    public string FormatChannelTag(ConversationDescriptor conversation) => conversation.Key.Kind switch
-    {
-        ConversationKind.Tell => conversation.WorldName,
-        ConversationKind.FreeCompany => "FC",
-        ConversationKind.CrossWorldLinkshell => FindActiveSlot(conversation.Key) is { } cwSlot ? $"CWLS {cwSlot}" : "CWLS",
-        ConversationKind.Linkshell => FindActiveSlot(conversation.Key) is { } lsSlot ? $"LS {lsSlot}" : "LS",
-        ConversationKind.Static => "Static",
-        _ => string.Empty,
-    };
+    public string FormatChannelTag(ConversationDescriptor conversation) =>
+        conversation.Key.Kind switch
+        {
+            ConversationKind.Tell => conversation.WorldName,
+            ConversationKind.FreeCompany => "FC",
+            ConversationKind.CrossWorldLinkshell => FindActiveSlot(conversation.Key) is { } cwSlot
+                ? $"CWLS {cwSlot}"
+                : "CWLS",
+            ConversationKind.Linkshell => FindActiveSlot(conversation.Key) is { } lsSlot ? $"LS {lsSlot}" : "LS",
+            ConversationKind.Static => "Static",
+            _ => string.Empty,
+        };
 
     public ConversationDescriptor RefreshDescriptor(ConversationDescriptor conversation)
     {
         switch (conversation.Key.Kind)
         {
             case ConversationKind.Tell:
-                if (Friends is not null && conversation.Key.TryGetTellContentId(out var cid)
-                    && Friends.TryGetValue(cid, out var friend))
+                if (
+                    Friends is not null
+                    && conversation.Key.TryGetTellContentId(out var cid)
+                    && Friends.TryGetValue(cid, out var friend)
+                )
                 {
                     return ConversationDescriptor.FromFriend(friend);
                 }
@@ -469,7 +479,10 @@ internal sealed record SocialSnapshot(
 
             case ConversationKind.FreeCompany:
                 return FreeCompany is { HasRealName: true } fc && fc.Key == conversation.Key
-                    ? conversation with { DisplayName = fc.Name }
+                    ? conversation with
+                    {
+                        DisplayName = fc.Name,
+                    }
                     : conversation;
 
             case ConversationKind.Linkshell:
@@ -492,7 +505,10 @@ internal sealed record SocialSnapshot(
 
             case ConversationKind.Static:
                 return Statics is not null && Statics.TryGetValue(conversation.Key.StableKey, out var group)
-                    ? conversation with { DisplayName = group.Name }
+                    ? conversation with
+                    {
+                        DisplayName = group.Name,
+                    }
                     : conversation;
 
             default:
@@ -508,8 +524,7 @@ internal sealed record SocialSnapshot(
         return MatchPlayer(Friends.Values, peer);
     }
 
-    public PlayerIdentity? ResolvePartyMember(TellPeer peer) =>
-        Party is null ? null : MatchPlayer(Party.Members, peer);
+    public PlayerIdentity? ResolvePartyMember(TellPeer peer) => Party is null ? null : MatchPlayer(Party.Members, peer);
 
     internal static bool MatchesCharacterName(string fullName, string observedName, bool allowAbbreviation)
     {
@@ -530,7 +545,11 @@ internal sealed record SocialSnapshot(
             && MatchesNameToken(candLast, obsLast);
     }
 
-    internal static bool TrySplitTwoPartName(ReadOnlySpan<char> value, out ReadOnlySpan<char> first, out ReadOnlySpan<char> last)
+    internal static bool TrySplitTwoPartName(
+        ReadOnlySpan<char> value,
+        out ReadOnlySpan<char> first,
+        out ReadOnlySpan<char> last
+    )
     {
         first = default;
         last = default;
@@ -554,13 +573,16 @@ internal sealed record SocialSnapshot(
 
     private static bool MatchesNameToken(ReadOnlySpan<char> fullToken, ReadOnlySpan<char> observedToken) =>
         fullToken.Equals(observedToken, StringComparison.OrdinalIgnoreCase)
-        || (observedToken.Length == 2
+        || (
+            observedToken.Length == 2
             && observedToken[1] == '.'
             && !fullToken.IsEmpty
-            && char.ToUpperInvariant(fullToken[0]) == char.ToUpperInvariant(observedToken[0]));
+            && char.ToUpperInvariant(fullToken[0]) == char.ToUpperInvariant(observedToken[0])
+        );
 
     internal static bool MatchesWorld(PlayerIdentity candidate, TellPeer peer) =>
-        peer.WorldId != 0 ? candidate.WorldId == peer.WorldId
+        peer.WorldId != 0
+            ? candidate.WorldId == peer.WorldId
             : peer.World is null || StringComparer.OrdinalIgnoreCase.Equals(peer.World, candidate.World);
 
     internal static PlayerIdentity? MatchPlayer(IEnumerable<PlayerIdentity> candidates, TellPeer peer) =>
@@ -570,7 +592,8 @@ internal sealed record SocialSnapshot(
     private static PlayerIdentity? MatchPlayerCore(
         IEnumerable<PlayerIdentity> candidates,
         TellPeer peer,
-        bool allowAbbreviation)
+        bool allowAbbreviation
+    )
     {
         var targetName = peer.Name.Trim();
         PlayerIdentity? match = null;
@@ -598,7 +621,8 @@ internal sealed record CapturedMessage(
     long SentAt,
     bool Outgoing,
     string Body,
-    MessageKind Kind = MessageKind.Chat)
+    MessageKind Kind = MessageKind.Chat
+)
 {
     public bool IsSilentSystem => Kind == MessageKind.SilentSystem;
 }
@@ -619,7 +643,8 @@ internal sealed record ChatMessage(
     PlayerIdentity Sender,
     string Body,
     string? Rejection,
-    MessageKind Kind = MessageKind.Chat)
+    MessageKind Kind = MessageKind.Chat
+)
 {
     public MessageCursor Cursor => new(SentAt, Id);
 

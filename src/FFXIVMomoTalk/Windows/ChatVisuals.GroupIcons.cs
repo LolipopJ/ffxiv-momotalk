@@ -14,21 +14,25 @@ internal static partial class ChatVisuals
         Vector4? backgroundColor = null,
         bool dropShadow = false,
         GroupAvatarIcon? icon = null,
-        Vector4? iconColor = null)
+        Vector4? iconColor = null
+    )
     {
         var radius = size / 2f;
         var center = position + new Vector2(radius);
         if (dropShadow)
             draw.AddCircleFilled(center + new Vector2(0, 1.5f), radius + 1.5f, Color(Shadow), 36);
 
-        var bg = backgroundColor ?? (kind switch
-        {
-            ConversationKind.FreeCompany => GroupFcBg,
-            ConversationKind.CrossWorldLinkshell => GroupCwlsBg,
-            ConversationKind.Linkshell => GroupLsBg,
-            ConversationKind.Static => GroupStaticBg,
-            _ => AvatarFallbackBg,
-        });
+        var bg = backgroundColor
+            ?? (
+                kind switch
+                {
+                    ConversationKind.FreeCompany => GroupFcBg,
+                    ConversationKind.CrossWorldLinkshell => GroupCwlsBg,
+                    ConversationKind.Linkshell => GroupLsBg,
+                    ConversationKind.Static => GroupStaticBg,
+                    _ => AvatarFallbackBg,
+                }
+            );
         draw.AddCircleFilled(center, radius, Color(bg), 36);
         if (GroupProfileStore.RelativeLuminance(bg.X, bg.Y, bg.Z) > 0.85f)
             draw.AddCircle(center, radius, Color(BadgeBorder), 36, 1f);
@@ -38,7 +42,14 @@ internal static partial class ChatVisuals
         DrawGroupIcon(draw, resolvedIcon, center, size * 0.54f, fg, Color(bg));
     }
 
-    public static void DrawGroupIcon(ImDrawListPtr draw, GroupAvatarIcon icon, Vector2 center, float size, uint col, uint bgCol)
+    public static void DrawGroupIcon(
+        ImDrawListPtr draw,
+        GroupAvatarIcon icon,
+        Vector2 center,
+        float size,
+        uint col,
+        uint bgCol
+    )
     {
         switch (icon)
         {
@@ -216,12 +227,16 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - halfW, topY),
             new Vector2(center.X + halfW, midY),
-            col, size * 0.10f, ImDrawFlags.RoundCornersTop);
+            col,
+            size * 0.10f,
+            ImDrawFlags.RoundCornersTop
+        );
         draw.AddTriangleFilled(
             new Vector2(center.X - halfW, midY - 1f),
             new Vector2(center.X + halfW, midY - 1f),
             new Vector2(center.X, botY),
-            col);
+            col
+        );
     }
 
     private static void DrawCrossWorldPearlIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -260,18 +275,21 @@ internal static partial class ChatVisuals
             new Vector2(leftValleyX, valleyY),
             new Vector2(leftValleyX, baseTopY + 1f),
             new Vector2(leftX, baseTopY + 1f),
-            col);
+            col
+        );
         draw.AddQuadFilled(
             new Vector2(rightValleyX, valleyY),
             new Vector2(rightX, sidePeakY),
             new Vector2(rightX, baseTopY + 1f),
             new Vector2(rightValleyX, baseTopY + 1f),
-            col);
+            col
+        );
         draw.AddTriangleFilled(
             new Vector2(center.X, centerPeakY),
             new Vector2(rightValleyX + size * 0.03f, baseTopY + 1f),
             new Vector2(leftValleyX - size * 0.03f, baseTopY + 1f),
-            col);
+            col
+        );
 
         var jewelR = MathF.Max(1.3f, size * 0.065f);
         draw.AddCircleFilled(new Vector2(leftX, sidePeakY - jewelR * 0.3f), jewelR, col, 12);
@@ -293,7 +311,8 @@ internal static partial class ChatVisuals
             shoulder + perp * halfBlade,
             shoulder - perp * halfBlade,
             bladeBase - perp * halfBlade,
-            col);
+            col
+        );
         draw.AddTriangleFilled(tip, shoulder + perp * halfBlade, shoulder - perp * halfBlade, col);
 
         var guardHalf = size * 0.23f;
@@ -322,8 +341,18 @@ internal static partial class ChatVisuals
         draw.AddTriangleFilled(bot, ll, lr, col);
 
         var lineT = MathF.Max(1.1f, size * 0.055f);
-        draw.AddLine(new Vector2(center.X, center.Y - size * 0.26f), new Vector2(center.X, center.Y + size * 0.26f), bgCol, lineT);
-        draw.AddLine(new Vector2(center.X - halfW * 0.62f, center.Y), new Vector2(center.X + halfW * 0.62f, center.Y), bgCol, lineT);
+        draw.AddLine(
+            new Vector2(center.X, center.Y - size * 0.26f),
+            new Vector2(center.X, center.Y + size * 0.26f),
+            bgCol,
+            lineT
+        );
+        draw.AddLine(
+            new Vector2(center.X - halfW * 0.62f, center.Y),
+            new Vector2(center.X + halfW * 0.62f, center.Y),
+            bgCol,
+            lineT
+        );
     }
 
     private static void DrawStarIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -364,7 +393,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X, lobeY - lobeR * 0.10f),
             new Vector2(rightLobe.X + lobeR * 0.90f, lobeY + lobeR * 0.36f),
             tip,
-            col);
+            col
+        );
     }
 
     private static void DrawMusicIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -389,7 +419,8 @@ internal static partial class ChatVisuals
             new Vector2(rightStemX + stemT * 0.5f, rightTopY),
             new Vector2(rightStemX + stemT * 0.5f, rightTopY + beamH),
             new Vector2(leftStemX - stemT * 0.5f, leftTopY + beamH),
-            col);
+            col
+        );
     }
 
     private static void DrawFlameIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -402,7 +433,8 @@ internal static partial class ChatVisuals
             new Vector2(baseCenter.X - baseR * 0.94f, baseCenter.Y - baseR * 0.18f),
             new Vector2(baseCenter.X + baseR * 0.94f, baseCenter.Y - baseR * 0.18f),
             peak,
-            col);
+            col
+        );
 
         var innerCenter = new Vector2(center.X, center.Y + size * 0.22f);
         var innerR = size * 0.13f;
@@ -411,7 +443,8 @@ internal static partial class ChatVisuals
             new Vector2(innerCenter.X - innerR * 0.90f, innerCenter.Y - innerR * 0.15f),
             new Vector2(innerCenter.X + innerR * 0.90f, innerCenter.Y - innerR * 0.15f),
             new Vector2(center.X, center.Y - size * 0.08f),
-            bgCol);
+            bgCol
+        );
     }
 
     private static void DrawMoonIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -447,7 +480,12 @@ internal static partial class ChatVisuals
         draw.AddCircleFilled(leafCenter, size * 0.12f, col, 16);
 
         var stemT = MathF.Max(1.5f, size * 0.095f);
-        draw.AddLine(leafCenter + new Vector2(0f, size * 0.14f), center + new Vector2(size * 0.12f, size * 0.43f), col, stemT);
+        draw.AddLine(
+            leafCenter + new Vector2(0f, size * 0.14f),
+            center + new Vector2(size * 0.12f, size * 0.43f),
+            col,
+            stemT
+        );
     }
 
     private static void DrawPawIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -481,7 +519,8 @@ internal static partial class ChatVisuals
             new Vector2(poleX, topY + size * 0.02f),
             new Vector2(flagRightX, flagMidY),
             new Vector2(poleX, flagBotY),
-            col);
+            col
+        );
     }
 
     private static void DrawHomeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -493,20 +532,27 @@ internal static partial class ChatVisuals
             roofPeak,
             new Vector2(center.X + roofHalfW, roofY),
             new Vector2(center.X - roofHalfW, roofY),
-            col);
+            col
+        );
 
         var bodyHalfW = size * 0.33f;
         var bodyBotY = center.Y + size * 0.40f;
         draw.AddRectFilled(
             new Vector2(center.X - bodyHalfW, roofY - 1f),
             new Vector2(center.X + bodyHalfW, bodyBotY),
-            col, size * 0.06f, ImDrawFlags.RoundCornersBottom);
+            col,
+            size * 0.06f,
+            ImDrawFlags.RoundCornersBottom
+        );
 
         var doorHalfW = size * 0.11f;
         draw.AddRectFilled(
             new Vector2(center.X - doorHalfW, center.Y + size * 0.10f),
             new Vector2(center.X + doorHalfW, bodyBotY + 0.5f),
-            bgCol, size * 0.05f, ImDrawFlags.RoundCornersTop);
+            bgCol,
+            size * 0.05f,
+            ImDrawFlags.RoundCornersTop
+        );
     }
 
     private static void DrawTrophyIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -517,7 +563,10 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - cupHalfW, cupTopY),
             new Vector2(center.X + cupHalfW, cupBotY),
-            col, size * 0.14f, ImDrawFlags.RoundCornersBottom);
+            col,
+            size * 0.14f,
+            ImDrawFlags.RoundCornersBottom
+        );
 
         var handleT = MathF.Max(1.4f, size * 0.08f);
         var handleR = size * 0.14f;
@@ -530,11 +579,14 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - stemW, cupBotY - 1f),
             new Vector2(center.X + stemW, baseTopY + 1f),
-            col);
+            col
+        );
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.26f, baseTopY),
             new Vector2(center.X + size * 0.26f, center.Y + size * 0.39f),
-            col, size * 0.06f);
+            col,
+            size * 0.06f
+        );
     }
 
     private static void DrawLightningIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -566,8 +618,18 @@ internal static partial class ChatVisuals
             var pivot = center + dir * branchStart;
             var leftAngle = angle - 0.72f;
             var rightAngle = angle + 0.72f;
-            draw.AddLine(pivot, pivot + new Vector2(MathF.Cos(leftAngle), MathF.Sin(leftAngle)) * branchLen, col, lineT * 0.8f);
-            draw.AddLine(pivot, pivot + new Vector2(MathF.Cos(rightAngle), MathF.Sin(rightAngle)) * branchLen, col, lineT * 0.8f);
+            draw.AddLine(
+                pivot,
+                pivot + new Vector2(MathF.Cos(leftAngle), MathF.Sin(leftAngle)) * branchLen,
+                col,
+                lineT * 0.8f
+            );
+            draw.AddLine(
+                pivot,
+                pivot + new Vector2(MathF.Cos(rightAngle), MathF.Sin(rightAngle)) * branchLen,
+                col,
+                lineT * 0.8f
+            );
         }
 
         draw.AddCircleFilled(center, size * 0.09f, col, 14);
@@ -583,13 +645,16 @@ internal static partial class ChatVisuals
             new Vector2(baseCenter.X - baseR * 0.94f, baseCenter.Y - baseR * 0.22f),
             new Vector2(baseCenter.X + baseR * 0.94f, baseCenter.Y - baseR * 0.22f),
             tip,
-            col);
+            col
+        );
 
         var shineT = MathF.Max(1.3f, size * 0.075f);
         draw.AddLine(
             new Vector2(center.X - baseR * 0.42f, baseCenter.Y + baseR * 0.08f),
             new Vector2(center.X - baseR * 0.18f, baseCenter.Y + baseR * 0.42f),
-            bgCol, shineT);
+            bgCol,
+            shineT
+        );
     }
 
     private static void DrawLeafIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -604,7 +669,12 @@ internal static partial class ChatVisuals
 
         var stemT = MathF.Max(1.5f, size * 0.085f);
         draw.AddLine(basePt, center + new Vector2(-size * 0.42f, size * 0.42f), col, stemT);
-        draw.AddLine(basePt + new Vector2(size * 0.06f, -size * 0.06f), center + new Vector2(size * 0.20f, -size * 0.20f), bgCol, MathF.Max(1.2f, size * 0.06f));
+        draw.AddLine(
+            basePt + new Vector2(size * 0.06f, -size * 0.06f),
+            center + new Vector2(size * 0.20f, -size * 0.20f),
+            bgCol,
+            MathF.Max(1.2f, size * 0.06f)
+        );
     }
 
     private static void DrawFlowerIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -656,11 +726,14 @@ internal static partial class ChatVisuals
             new Vector2(center.X + domeR, domeCenter.Y),
             new Vector2(center.X + size * 0.38f, center.Y + size * 0.25f),
             new Vector2(center.X - size * 0.38f, center.Y + size * 0.25f),
-            col);
+            col
+        );
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.40f, center.Y + size * 0.20f),
             new Vector2(center.X + size * 0.40f, center.Y + size * 0.29f),
-            col, size * 0.045f);
+            col,
+            size * 0.045f
+        );
         draw.AddCircleFilled(new Vector2(center.X, center.Y + size * 0.35f), size * 0.10f, col, 16);
     }
 
@@ -695,17 +768,21 @@ internal static partial class ChatVisuals
             new Vector2(center.X - size * 0.02f, topY + dip),
             new Vector2(center.X - size * 0.02f, botY + dip),
             new Vector2(center.X - halfW, botY),
-            col);
+            col
+        );
         draw.AddQuadFilled(
             new Vector2(center.X + size * 0.02f, topY + dip),
             new Vector2(center.X + halfW, topY),
             new Vector2(center.X + halfW, botY),
             new Vector2(center.X + size * 0.02f, botY + dip),
-            col);
+            col
+        );
         draw.AddLine(
             new Vector2(center.X, topY + dip),
             new Vector2(center.X, botY + dip),
-            bgCol, MathF.Max(1.3f, size * 0.065f));
+            bgCol,
+            MathF.Max(1.3f, size * 0.065f)
+        );
     }
 
     private static void DrawCoffeeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -714,18 +791,39 @@ internal static partial class ChatVisuals
         var cupRight = center.X + size * 0.20f;
         var cupTop = center.Y - size * 0.16f;
         var cupBot = center.Y + size * 0.30f;
-        draw.AddRectFilled(new Vector2(cupLeft, cupTop), new Vector2(cupRight, cupBot), col, size * 0.12f, ImDrawFlags.RoundCornersBottom);
+        draw.AddRectFilled(
+            new Vector2(cupLeft, cupTop),
+            new Vector2(cupRight, cupBot),
+            col,
+            size * 0.12f,
+            ImDrawFlags.RoundCornersBottom
+        );
 
         var handleR = size * 0.125f;
         var handleT = MathF.Max(1.5f, size * 0.085f);
         draw.AddCircle(new Vector2(cupRight + handleR * 0.45f, center.Y + size * 0.05f), handleR, col, 18, handleT);
 
         var saucerT = MathF.Max(1.6f, size * 0.085f);
-        draw.AddLine(new Vector2(center.X - size * 0.38f, center.Y + size * 0.38f), new Vector2(center.X + size * 0.30f, center.Y + size * 0.38f), col, saucerT);
+        draw.AddLine(
+            new Vector2(center.X - size * 0.38f, center.Y + size * 0.38f),
+            new Vector2(center.X + size * 0.30f, center.Y + size * 0.38f),
+            col,
+            saucerT
+        );
 
         var steamT = MathF.Max(1.3f, size * 0.07f);
-        draw.AddLine(new Vector2(center.X - size * 0.17f, cupTop - size * 0.08f), new Vector2(center.X - size * 0.13f, center.Y - size * 0.40f), col, steamT);
-        draw.AddLine(new Vector2(center.X + size * 0.03f, cupTop - size * 0.08f), new Vector2(center.X + size * 0.07f, center.Y - size * 0.40f), col, steamT);
+        draw.AddLine(
+            new Vector2(center.X - size * 0.17f, cupTop - size * 0.08f),
+            new Vector2(center.X - size * 0.13f, center.Y - size * 0.40f),
+            col,
+            steamT
+        );
+        draw.AddLine(
+            new Vector2(center.X + size * 0.03f, cupTop - size * 0.08f),
+            new Vector2(center.X + size * 0.07f, center.Y - size * 0.40f),
+            col,
+            steamT
+        );
     }
 
     private static void DrawGamepadIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -735,7 +833,9 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - halfW, center.Y - halfH),
             new Vector2(center.X + halfW, center.Y + halfH),
-            col, halfH * 0.92f);
+            col,
+            halfH * 0.92f
+        );
 
         var dpadX = center.X - size * 0.21f;
         var dpadArm = size * 0.11f;
@@ -759,7 +859,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X - size * 0.13f, center.Y - size * 0.36f),
             new Vector2(center.X + size * 0.13f, center.Y - size * 0.36f),
             new Vector2(center.X + size * 0.20f, topY + 1f),
-            col);
+            col
+        );
 
         var lensCenter = new Vector2(center.X, center.Y + size * 0.06f);
         draw.AddCircleFilled(lensCenter, size * 0.19f, bgCol, 22);
@@ -777,7 +878,12 @@ internal static partial class ChatVisuals
         var shaftTop = ringCenter.Y + ringR * 0.7f;
         var shaftBot = center.Y + size * 0.38f;
         draw.AddLine(new Vector2(center.X, shaftTop), new Vector2(center.X, shaftBot), col, lineT);
-        draw.AddLine(new Vector2(center.X - size * 0.20f, center.Y - size * 0.10f), new Vector2(center.X + size * 0.20f, center.Y - size * 0.10f), col, lineT * 0.9f);
+        draw.AddLine(
+            new Vector2(center.X - size * 0.20f, center.Y - size * 0.10f),
+            new Vector2(center.X + size * 0.20f, center.Y - size * 0.10f),
+            col,
+            lineT * 0.9f
+        );
 
         var leftTip = new Vector2(center.X - size * 0.36f, center.Y + size * 0.16f);
         var rightTip = new Vector2(center.X + size * 0.36f, center.Y + size * 0.16f);
@@ -804,8 +910,14 @@ internal static partial class ChatVisuals
             center + dir * (size * 0.24f) + perp * w,
             tip,
             center + dir * (size * 0.16f) - perp * (w * 0.72f),
-            col);
-        draw.AddTriangleFilled(basePt + perp * (w * 0.55f), basePt - perp * (w * 0.45f), center + dir * (size * 0.16f) - perp * (w * 0.72f), col);
+            col
+        );
+        draw.AddTriangleFilled(
+            basePt + perp * (w * 0.55f),
+            basePt - perp * (w * 0.45f),
+            center + dir * (size * 0.16f) - perp * (w * 0.72f),
+            col
+        );
 
         var quillT = MathF.Max(1.4f, size * 0.08f);
         draw.AddLine(basePt, center + new Vector2(-size * 0.42f, size * 0.42f), col, quillT);
@@ -818,7 +930,9 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - half, center.Y - half),
             new Vector2(center.X + half, center.Y + half),
-            col, size * 0.14f);
+            col,
+            size * 0.14f
+        );
 
         var pipOffset = size * 0.175f;
         var pipR = MathF.Max(1.4f, size * 0.068f);
@@ -839,17 +953,22 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - neckHalfW, center.Y - size * 0.32f),
             new Vector2(center.X + neckHalfW, bodyCenter.Y - bodyR * 0.55f),
-            col);
+            col
+        );
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.15f, center.Y - size * 0.40f),
             new Vector2(center.X + size * 0.15f, center.Y - size * 0.29f),
-            col, size * 0.045f);
+            col,
+            size * 0.045f
+        );
 
         var cutT = MathF.Max(1.3f, size * 0.07f);
         draw.AddLine(
             new Vector2(bodyCenter.X - bodyR * 0.68f, bodyCenter.Y - size * 0.02f),
             new Vector2(bodyCenter.X + bodyR * 0.68f, bodyCenter.Y - size * 0.02f),
-            bgCol, cutT);
+            bgCol,
+            cutT
+        );
         draw.AddCircleFilled(bodyCenter + new Vector2(-bodyR * 0.26f, bodyR * 0.34f), size * 0.05f, bgCol, 12);
     }
 
@@ -861,7 +980,9 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.20f, center.Y + size * 0.14f),
             new Vector2(center.X + size * 0.20f, center.Y + size * 0.39f),
-            col, size * 0.07f);
+            col,
+            size * 0.07f
+        );
 
         var eyeR = MathF.Max(1.6f, size * 0.095f);
         var eyeY = center.Y - size * 0.07f;
@@ -873,11 +994,22 @@ internal static partial class ChatVisuals
             new Vector2(center.X, center.Y + size * 0.03f),
             new Vector2(center.X + size * 0.055f, center.Y + size * 0.14f),
             new Vector2(center.X - size * 0.055f, center.Y + size * 0.14f),
-            bgCol);
+            bgCol
+        );
 
         var toothT = MathF.Max(1.1f, size * 0.05f);
-        draw.AddLine(new Vector2(center.X - size * 0.07f, center.Y + size * 0.28f), new Vector2(center.X - size * 0.07f, center.Y + size * 0.40f), bgCol, toothT);
-        draw.AddLine(new Vector2(center.X + size * 0.07f, center.Y + size * 0.28f), new Vector2(center.X + size * 0.07f, center.Y + size * 0.40f), bgCol, toothT);
+        draw.AddLine(
+            new Vector2(center.X - size * 0.07f, center.Y + size * 0.28f),
+            new Vector2(center.X - size * 0.07f, center.Y + size * 0.40f),
+            bgCol,
+            toothT
+        );
+        draw.AddLine(
+            new Vector2(center.X + size * 0.07f, center.Y + size * 0.28f),
+            new Vector2(center.X + size * 0.07f, center.Y + size * 0.40f),
+            bgCol,
+            toothT
+        );
     }
 
     private static void DrawHourglassIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -887,26 +1019,39 @@ internal static partial class ChatVisuals
         var topY = center.Y - size * 0.40f;
         var botY = center.Y + size * 0.40f;
 
-        draw.AddRectFilled(new Vector2(center.X - barHalfW, topY), new Vector2(center.X + barHalfW, topY + barH), col, size * 0.04f);
-        draw.AddRectFilled(new Vector2(center.X - barHalfW, botY - barH), new Vector2(center.X + barHalfW, botY), col, size * 0.04f);
+        draw.AddRectFilled(
+            new Vector2(center.X - barHalfW, topY),
+            new Vector2(center.X + barHalfW, topY + barH),
+            col,
+            size * 0.04f
+        );
+        draw.AddRectFilled(
+            new Vector2(center.X - barHalfW, botY - barH),
+            new Vector2(center.X + barHalfW, botY),
+            col,
+            size * 0.04f
+        );
 
         var glassHalfW = size * 0.26f;
         draw.AddTriangleFilled(
             new Vector2(center.X - glassHalfW, topY + barH * 0.8f),
             new Vector2(center.X + glassHalfW, topY + barH * 0.8f),
             new Vector2(center.X, center.Y + size * 0.02f),
-            col);
+            col
+        );
         draw.AddTriangleFilled(
             new Vector2(center.X, center.Y - size * 0.02f),
             new Vector2(center.X + glassHalfW, botY - barH * 0.8f),
             new Vector2(center.X - glassHalfW, botY - barH * 0.8f),
-            col);
+            col
+        );
 
         draw.AddTriangleFilled(
             new Vector2(center.X - glassHalfW * 0.50f, topY + barH + size * 0.04f),
             new Vector2(center.X + glassHalfW * 0.50f, topY + barH + size * 0.04f),
             new Vector2(center.X, center.Y - size * 0.08f),
-            bgCol);
+            bgCol
+        );
     }
 
     private static void DrawCompassIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -932,8 +1077,19 @@ internal static partial class ChatVisuals
         var boxHalfW = size * 0.35f;
         var boxBotY = center.Y + size * 0.39f;
 
-        draw.AddRectFilled(new Vector2(center.X - lidHalfW, lidTopY), new Vector2(center.X + lidHalfW, lidBotY), col, size * 0.06f);
-        draw.AddRectFilled(new Vector2(center.X - boxHalfW, lidBotY - 1f), new Vector2(center.X + boxHalfW, boxBotY), col, size * 0.07f, ImDrawFlags.RoundCornersBottom);
+        draw.AddRectFilled(
+            new Vector2(center.X - lidHalfW, lidTopY),
+            new Vector2(center.X + lidHalfW, lidBotY),
+            col,
+            size * 0.06f
+        );
+        draw.AddRectFilled(
+            new Vector2(center.X - boxHalfW, lidBotY - 1f),
+            new Vector2(center.X + boxHalfW, boxBotY),
+            col,
+            size * 0.07f,
+            ImDrawFlags.RoundCornersBottom
+        );
 
         var bowR = size * 0.115f;
         var bowT = MathF.Max(1.4f, size * 0.08f);
@@ -942,7 +1098,12 @@ internal static partial class ChatVisuals
 
         var cutT = MathF.Max(1.4f, size * 0.08f);
         draw.AddLine(new Vector2(center.X, lidTopY - 0.5f), new Vector2(center.X, boxBotY + 0.5f), bgCol, cutT);
-        draw.AddLine(new Vector2(center.X - lidHalfW, lidBotY), new Vector2(center.X + lidHalfW, lidBotY), bgCol, MathF.Max(1.2f, size * 0.06f));
+        draw.AddLine(
+            new Vector2(center.X - lidHalfW, lidBotY),
+            new Vector2(center.X + lidHalfW, lidBotY),
+            bgCol,
+            MathF.Max(1.2f, size * 0.06f)
+        );
     }
 
     private static void DrawCakeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -950,8 +1111,18 @@ internal static partial class ChatVisuals
         var baseHalfW = size * 0.40f;
         var topY = center.Y - size * 0.02f;
         var botY = center.Y + size * 0.39f;
-        draw.AddRectFilled(new Vector2(center.X - baseHalfW, topY), new Vector2(center.X + baseHalfW, botY), col, size * 0.08f);
-        draw.AddLine(new Vector2(center.X - baseHalfW, center.Y + size * 0.16f), new Vector2(center.X + baseHalfW, center.Y + size * 0.16f), bgCol, MathF.Max(1.3f, size * 0.07f));
+        draw.AddRectFilled(
+            new Vector2(center.X - baseHalfW, topY),
+            new Vector2(center.X + baseHalfW, botY),
+            col,
+            size * 0.08f
+        );
+        draw.AddLine(
+            new Vector2(center.X - baseHalfW, center.Y + size * 0.16f),
+            new Vector2(center.X + baseHalfW, center.Y + size * 0.16f),
+            bgCol,
+            MathF.Max(1.3f, size * 0.07f)
+        );
 
         var candleW = MathF.Max(1.6f, size * 0.085f);
         draw.AddLine(new Vector2(center.X, topY), new Vector2(center.X, center.Y - size * 0.22f), col, candleW);
@@ -960,7 +1131,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X - size * 0.07f, center.Y - size * 0.35f),
             new Vector2(center.X + size * 0.07f, center.Y - size * 0.35f),
             new Vector2(center.X, center.Y - size * 0.46f),
-            col);
+            col
+        );
     }
 
     private static void DrawCloudIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -972,7 +1144,8 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.23f, center.Y + size * 0.07f),
             new Vector2(center.X + size * 0.23f, botY),
-            col);
+            col
+        );
     }
 
     private static void DrawUmbrellaIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -983,13 +1156,29 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - canopyR - 1f, canopyCenter.Y),
             new Vector2(center.X + canopyR + 1f, canopyCenter.Y + canopyR + 1f),
-            bgCol);
+            bgCol
+        );
 
         var shaftT = MathF.Max(1.6f, size * 0.09f);
-        draw.AddLine(new Vector2(center.X, center.Y - size * 0.44f), new Vector2(center.X, center.Y + size * 0.34f), col, shaftT);
+        draw.AddLine(
+            new Vector2(center.X, center.Y - size * 0.44f),
+            new Vector2(center.X, center.Y + size * 0.34f),
+            col,
+            shaftT
+        );
         var hookR = size * 0.10f;
-        draw.AddLine(new Vector2(center.X, center.Y + size * 0.33f), new Vector2(center.X - hookR, center.Y + size * 0.41f), col, shaftT);
-        draw.AddLine(new Vector2(center.X - hookR, center.Y + size * 0.41f), new Vector2(center.X - hookR * 1.9f, center.Y + size * 0.33f), col, shaftT);
+        draw.AddLine(
+            new Vector2(center.X, center.Y + size * 0.33f),
+            new Vector2(center.X - hookR, center.Y + size * 0.41f),
+            col,
+            shaftT
+        );
+        draw.AddLine(
+            new Vector2(center.X - hookR, center.Y + size * 0.41f),
+            new Vector2(center.X - hookR * 1.9f, center.Y + size * 0.33f),
+            col,
+            shaftT
+        );
     }
 
     private static void DrawAxeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -1007,13 +1196,15 @@ internal static partial class ChatVisuals
             headPivot + dir * (size * 0.24f) + perp * (size * 0.32f),
             headPivot - dir * (size * 0.18f) + perp * (size * 0.30f),
             headPivot - dir * (size * 0.12f),
-            col);
+            col
+        );
         draw.AddQuadFilled(
             headPivot + dir * (size * 0.08f),
             headPivot + dir * (size * 0.18f) - perp * (size * 0.24f),
             headPivot - dir * (size * 0.14f) - perp * (size * 0.22f),
             headPivot - dir * (size * 0.10f),
-            col);
+            col
+        );
     }
 
     private static void DrawBowIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -1038,7 +1229,8 @@ internal static partial class ChatVisuals
             arrowTip + new Vector2(size * 0.04f, -size * 0.04f),
             arrowTip + new Vector2(-size * 0.18f, -size * 0.02f),
             arrowTip + new Vector2(size * 0.02f, size * 0.18f),
-            col);
+            col
+        );
     }
 
     private static void DrawFishIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -1055,8 +1247,14 @@ internal static partial class ChatVisuals
             tailPinch - new Vector2(size * 0.04f, 0f),
             new Vector2(center.X + size * 0.44f, center.Y - size * 0.24f),
             new Vector2(center.X + size * 0.44f, center.Y + size * 0.24f),
-            col);
-        draw.AddCircleFilled(new Vector2(center.X - size * 0.24f, center.Y - size * 0.05f), MathF.Max(1.5f, size * 0.065f), bgCol, 12);
+            col
+        );
+        draw.AddCircleFilled(
+            new Vector2(center.X - size * 0.24f, center.Y - size * 0.05f),
+            MathF.Max(1.5f, size * 0.065f),
+            bgCol,
+            12
+        );
     }
 
     private static void DrawLanternIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -1067,17 +1265,42 @@ internal static partial class ChatVisuals
         var lineT = MathF.Max(1.4f, size * 0.075f);
 
         draw.AddLine(new Vector2(center.X, center.Y - size * 0.45f), new Vector2(center.X, topCapY), col, lineT);
-        draw.AddRectFilled(new Vector2(center.X - capHalfW, topCapY), new Vector2(center.X + capHalfW, topCapY + size * 0.09f), col, size * 0.03f);
-        draw.AddRectFilled(new Vector2(center.X - capHalfW, botCapY - size * 0.08f), new Vector2(center.X + capHalfW, botCapY), col, size * 0.03f);
+        draw.AddRectFilled(
+            new Vector2(center.X - capHalfW, topCapY),
+            new Vector2(center.X + capHalfW, topCapY + size * 0.09f),
+            col,
+            size * 0.03f
+        );
+        draw.AddRectFilled(
+            new Vector2(center.X - capHalfW, botCapY - size * 0.08f),
+            new Vector2(center.X + capHalfW, botCapY),
+            col,
+            size * 0.03f
+        );
 
         var bodyTop = topCapY + size * 0.07f;
         var bodyBot = botCapY - size * 0.06f;
         var bodyHalfW = size * 0.32f;
-        draw.AddRectFilled(new Vector2(center.X - bodyHalfW, bodyTop), new Vector2(center.X + bodyHalfW, bodyBot), col, size * 0.22f);
+        draw.AddRectFilled(
+            new Vector2(center.X - bodyHalfW, bodyTop),
+            new Vector2(center.X + bodyHalfW, bodyBot),
+            col,
+            size * 0.22f
+        );
 
         var ribT = MathF.Max(1.1f, size * 0.055f);
-        draw.AddLine(new Vector2(center.X - size * 0.11f, bodyTop + size * 0.03f), new Vector2(center.X - size * 0.11f, bodyBot - size * 0.03f), bgCol, ribT);
-        draw.AddLine(new Vector2(center.X + size * 0.11f, bodyTop + size * 0.03f), new Vector2(center.X + size * 0.11f, bodyBot - size * 0.03f), bgCol, ribT);
+        draw.AddLine(
+            new Vector2(center.X - size * 0.11f, bodyTop + size * 0.03f),
+            new Vector2(center.X - size * 0.11f, bodyBot - size * 0.03f),
+            bgCol,
+            ribT
+        );
+        draw.AddLine(
+            new Vector2(center.X + size * 0.11f, bodyTop + size * 0.03f),
+            new Vector2(center.X + size * 0.11f, bodyBot - size * 0.03f),
+            bgCol,
+            ribT
+        );
 
         draw.AddLine(new Vector2(center.X, botCapY), new Vector2(center.X, center.Y + size * 0.44f), col, lineT);
     }
@@ -1089,8 +1312,18 @@ internal static partial class ChatVisuals
         var wingTopY = knotCenter.Y - size * 0.25f;
         var wingBotY = knotCenter.Y + size * 0.23f;
 
-        draw.AddTriangleFilled(knotCenter, new Vector2(center.X - wingW, wingTopY), new Vector2(center.X - wingW, wingBotY), col);
-        draw.AddTriangleFilled(knotCenter, new Vector2(center.X + wingW, wingTopY), new Vector2(center.X + wingW, wingBotY), col);
+        draw.AddTriangleFilled(
+            knotCenter,
+            new Vector2(center.X - wingW, wingTopY),
+            new Vector2(center.X - wingW, wingBotY),
+            col
+        );
+        draw.AddTriangleFilled(
+            knotCenter,
+            new Vector2(center.X + wingW, wingTopY),
+            new Vector2(center.X + wingW, wingBotY),
+            col
+        );
         draw.AddCircleFilled(knotCenter, size * 0.12f, col, 16);
 
         var tailT = MathF.Max(2.0f, size * 0.115f);
@@ -1115,7 +1348,8 @@ internal static partial class ChatVisuals
                 outer + perp * (toothW * 0.42f),
                 outer - perp * (toothW * 0.42f),
                 inner - perp * (toothW * 0.55f),
-                col);
+                col
+            );
         }
 
         draw.AddCircleFilled(center, bodyR, col, 24);
@@ -1139,7 +1373,8 @@ internal static partial class ChatVisuals
             headCenter + perp * halfLen + dir * halfThick,
             headCenter + perp * halfLen - dir * halfThick,
             headCenter - perp * halfLen - dir * halfThick,
-            col);
+            col
+        );
     }
 
     private static void DrawPickaxeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -1186,18 +1421,30 @@ internal static partial class ChatVisuals
             tail + perp * (halfW * 0.78f),
             tail - perp * (halfW * 0.78f),
             shoulder - perp * halfW,
-            col);
+            col
+        );
 
         var finBase = tail + dir * (size * 0.16f);
-        draw.AddTriangleFilled(finBase + perp * (halfW * 0.75f), tail + perp * (size * 0.32f), tail - dir * (size * 0.02f) + perp * (halfW * 0.4f), col);
-        draw.AddTriangleFilled(finBase - perp * (halfW * 0.75f), tail - perp * (size * 0.32f), tail - dir * (size * 0.02f) - perp * (halfW * 0.4f), col);
+        draw.AddTriangleFilled(
+            finBase + perp * (halfW * 0.75f),
+            tail + perp * (size * 0.32f),
+            tail - dir * (size * 0.02f) + perp * (halfW * 0.4f),
+            col
+        );
+        draw.AddTriangleFilled(
+            finBase - perp * (halfW * 0.75f),
+            tail - perp * (size * 0.32f),
+            tail - dir * (size * 0.02f) - perp * (halfW * 0.4f),
+            col
+        );
 
         draw.AddCircleFilled(center + dir * (size * 0.05f), MathF.Max(1.5f, size * 0.08f), bgCol, 14);
         draw.AddTriangleFilled(
             tail + perp * (halfW * 0.48f),
             tail - perp * (halfW * 0.48f),
             center + new Vector2(-size * 0.41f, size * 0.41f),
-            col);
+            col
+        );
     }
 
     private static void DrawEnvelopeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)

@@ -21,7 +21,8 @@ internal sealed class ChatSender(
     SocialDirectory directory,
     ChatCapture capture,
     IPluginLog log,
-    ISeStringEvaluator? evaluator = null) : IDisposable
+    ISeStringEvaluator? evaluator = null
+) : IDisposable
 {
     internal const int MaxCommandBytes = 500;
     private const uint ErrorMessageLogKind = 60;
@@ -54,7 +55,12 @@ internal sealed class ChatSender(
     }
 
     public bool TrySubmit(
-        PlayerSession session, SendTarget target, string draft, out Task<bool> submission, out string error)
+        PlayerSession session,
+        SendTarget target,
+        string draft,
+        out Task<bool> submission,
+        out string error
+    )
     {
         if (!TryBuildCommand(target, draft, out var body, out _, out error))
         {
@@ -73,13 +79,19 @@ internal sealed class ChatSender(
         for (var index = pending.Count - 1; index >= 0; index--)
         {
             var request = pending[index];
-            var rejectedWithoutEcho = request.Conversation.Kind == ConversationKind.Tell
-                && request.Echo is null && request.Rejection is not null;
+            var rejectedWithoutEcho =
+                request.Conversation.Kind == ConversationKind.Tell
+                && request.Echo is null
+                && request.Rejection is not null;
             if (!rejectedWithoutEcho && IsActive(request, session))
                 continue;
 
-            if (!SaveFailedTell(request) && ReferenceEquals(request.Session, session)
-                && request.Echo is null && request.Rejection is null)
+            if (
+                !SaveFailedTell(request)
+                && ReferenceEquals(request.Session, session)
+                && request.Echo is null
+                && request.Rejection is null
+            )
             {
                 Warn(request, FallbackRejection(request.Conversation.Kind));
             }
@@ -89,7 +101,12 @@ internal sealed class ChatSender(
     }
 
     internal static bool TryBuildCommand(
-        SendTarget target, string draft, out string body, out string command, out string error)
+        SendTarget target,
+        string draft,
+        out string body,
+        out string command,
+        out string error
+    )
     {
         body = string.Empty;
         command = string.Empty;
@@ -204,22 +221,30 @@ internal sealed class ChatSender(
             return;
 
         var body = NormalizeBody(captured.Body);
-        var request = submitting is { } current && MatchesEcho(current)
-            ? current
-            : pending.FirstOrDefault(candidate => MatchesEcho(candidate)
-                && (candidate.Conversation.Kind != ConversationKind.Tell || candidate.Rejection is null));
+        var request =
+            submitting is { } current && MatchesEcho(current)
+                ? current
+                : pending.FirstOrDefault(candidate =>
+                    MatchesEcho(candidate)
+                    && (candidate.Conversation.Kind != ConversationKind.Tell || candidate.Rejection is null)
+                );
         if (request is null)
         {
             // Track Tells sent directly from the native in-game chat box so server rejections still attach.
             if (captured.Conversation.ToTellPeer() is { } tellPeer)
             {
-                var target = new SendTarget(captured.Conversation.Key, $"/tell {tellPeer.Name}@{tellPeer.World}",
-                    tellPeer);
-                pending.Add(new PendingMessage(captured.Session, target, body)
-                {
-                    Echo = archive,
-                    StartedAt = Stopwatch.GetTimestamp(),
-                });
+                var target = new SendTarget(
+                    captured.Conversation.Key,
+                    $"/tell {tellPeer.Name}@{tellPeer.World}",
+                    tellPeer
+                );
+                pending.Add(
+                    new PendingMessage(captured.Session, target, body)
+                    {
+                        Echo = archive,
+                        StartedAt = Stopwatch.GetTimestamp(),
+                    }
+                );
             }
 
             return;
@@ -229,8 +254,10 @@ internal sealed class ChatSender(
         AttachRejection(request);
 
         bool MatchesEcho(PendingMessage candidate) =>
-            candidate.Echo is null && IsActive(candidate, captured.Session)
-            && candidate.Conversation == captured.Conversation.Key && candidate.Body == body;
+            candidate.Echo is null
+            && IsActive(candidate, captured.Session)
+            && candidate.Conversation == captured.Conversation.Key
+            && candidate.Body == body;
     }
 
     private void OnChatMessage(IChatMessage message)
@@ -241,7 +268,10 @@ internal sealed class ChatSender(
         if (message.LogKind is XivChatType.ErrorMessage or XivChatType.SystemError)
         {
             var reason = current.Conversation.IsGroup
-                ? ExtractErrorReason(ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator), current.Conversation.Kind)
+                ? ExtractErrorReason(
+                    ChatTextExtractor.ExtractText(message.OriginalMessage, evaluator),
+                    current.Conversation.Kind
+                )
                 : FallbackTellRejection;
             Reject(current, reason);
         }
@@ -251,7 +281,8 @@ internal sealed class ChatSender(
     {
         var id = message.LogMessageId;
         var isKnown = ClassifyTellLogMessage(id, out var hasRecipient, out var nativeCallOnly);
-        var isSyncError = submitting is not null && message.GameData.ValueNullable?.LogKind.RowId == ErrorMessageLogKind;
+        var isSyncError =
+            submitting is not null && message.GameData.ValueNullable?.LogKind.RowId == ErrorMessageLogKind;
         if (!isKnown && !isSyncError)
             return;
 
@@ -274,11 +305,16 @@ internal sealed class ChatSender(
         if (hasRecipient && message.TryGetStringParameter(0, out var parameter))
             recipient = ChatCapture.ReadPeer(SeString.Parse(parameter.Data.Span));
 
-        if (recipient is null or { WorldId: 0, World: null }
-            && message.TargetEntity is { IsPlayer: true, HomeWorldId: > 0 } target)
+        if (
+            recipient is null or { WorldId: 0, World: null }
+            && message.TargetEntity is { IsPlayer: true, HomeWorldId: > 0 } target
+        )
         {
             var name = target.Name.ExtractText();
-            if (recipient is not { } observed || SocialSnapshot.MatchesCharacterName(name, observed.Name, allowAbbreviation: true))
+            if (
+                recipient is not { } observed
+                || SocialSnapshot.MatchesCharacterName(name, observed.Name, allowAbbreviation: true)
+            )
                 recipient = new TellPeer(name, target.HomeWorldId, null);
         }
 
@@ -286,7 +322,9 @@ internal sealed class ChatSender(
         if (framework.IsInFrameworkUpdateThread)
             HandleRejection(session, id, recipient, hasRecipient, nativeCallOnly, reason);
         else if (!nativeCallOnly)
-            _ = framework.RunOnFrameworkThread(() => HandleRejection(session, id, recipient, hasRecipient, false, reason));
+            _ = framework.RunOnFrameworkThread(() =>
+                HandleRejection(session, id, recipient, hasRecipient, false, reason)
+            );
     }
 
     private void HandleRejection(
@@ -295,7 +333,8 @@ internal sealed class ChatSender(
         TellPeer? recipient,
         bool hasRecipient,
         bool nativeCallOnly,
-        string reason)
+        string reason
+    )
     {
         var snapshot = directory.Current;
         if (disposed || !ReferenceEquals(snapshot.Session, session))
@@ -315,9 +354,14 @@ internal sealed class ChatSender(
             return;
 
         var mayBeGroupRejection = peerKey is null && IsGroupRejectionLogMessage(logMessageId);
-        var candidates = pending.Where(request => request.Rejection is null && IsActive(request, session)
-            && (request.Conversation.Kind == ConversationKind.Tell || mayBeGroupRejection)
-            && (peerKey is null || request.Conversation == peerKey)).ToArray();
+        var candidates = pending
+            .Where(request =>
+                request.Rejection is null
+                && IsActive(request, session)
+                && (request.Conversation.Kind == ConversationKind.Tell || mayBeGroupRejection)
+                && (peerKey is null || request.Conversation == peerKey)
+            )
+            .ToArray();
         if (candidates.Length == 1)
         {
             var target = candidates[0];
@@ -338,7 +382,11 @@ internal sealed class ChatSender(
         }
     }
 
-    private ConversationKey? ResolveRejectionConversation(SocialSnapshot snapshot, PlayerSession session, TellPeer? recipient)
+    private ConversationKey? ResolveRejectionConversation(
+        SocialSnapshot snapshot,
+        PlayerSession session,
+        TellPeer? recipient
+    )
     {
         if (recipient is not { } target)
             return null;
@@ -350,14 +398,27 @@ internal sealed class ChatSender(
         ConversationKey? matched = null;
         foreach (var request in pending)
         {
-            if (request.Rejection is not null || !IsActive(request, session) || request.Target.TellPeer is not { } candidate
-                || !SocialSnapshot.MatchesWorld(candidate, target))
+            if (
+                request.Rejection is not null
+                || !IsActive(request, session)
+                || request.Target.TellPeer is not { } candidate
+                || !SocialSnapshot.MatchesWorld(candidate, target)
+            )
             {
                 continue;
             }
 
-            if (!SocialSnapshot.MatchesCharacterName(candidate.Name, target.Name, allowAbbreviation: !target.HasPlayerPayload)
-                && !(mayHaveUnseparatedWorld && StringComparer.OrdinalIgnoreCase.Equals(target.Name, candidate.Name + candidate.World)))
+            if (
+                !SocialSnapshot.MatchesCharacterName(
+                    candidate.Name,
+                    target.Name,
+                    allowAbbreviation: !target.HasPlayerPayload
+                )
+                && !(
+                    mayHaveUnseparatedWorld
+                    && StringComparer.OrdinalIgnoreCase.Equals(target.Name, candidate.Name + candidate.World)
+                )
+            )
             {
                 continue;
             }
@@ -371,8 +432,7 @@ internal sealed class ChatSender(
         return matched;
     }
 
-    private static bool IsGroupRejectionLogMessage(uint id) =>
-        id is 484 or 749 or 3831 or 3876 or 7382;
+    private static bool IsGroupRejectionLogMessage(uint id) => id is 484 or 749 or 3831 or 3876 or 7382;
 
     private static bool ClassifyTellLogMessage(uint id, out bool hasRecipient, out bool nativeCallOnly)
     {
@@ -380,51 +440,70 @@ internal sealed class ChatSender(
         nativeCallOnly = id is 483 or 484 or 3875 or 3877;
         return hasRecipient
             || nativeCallOnly
-            || id is 51 or 55 or 690 or 691 or 749 or 1641 or 1643
-                or 3831 or 3832 or 3872 or 3873 or 3874 or 3876 or 3881
-                or 5655 or 7382 or 7486 or 7489 or 9743;
+            || id
+                is 51
+                    or 55
+                    or 690
+                    or 691
+                    or 749
+                    or 1641
+                    or 1643
+                    or 3831
+                    or 3832
+                    or 3872
+                    or 3873
+                    or 3874
+                    or 3876
+                    or 3881
+                    or 5655
+                    or 7382
+                    or 7486
+                    or 7489
+                    or 9743;
     }
 
-    private static string ReadGroupLogRejection(uint logMessageId) => logMessageId switch
-    {
-        484 => "MessageDisallowedText",
-        749 => "MessageRateLimited",
-        3831 => "ChatUnavailableNow",
-        3876 => "MessageParticipationDisabled",
-        7382 => "MessageChatRestricted",
-        _ => FallbackGroupRejection,
-    };
+    private static string ReadGroupLogRejection(uint logMessageId) =>
+        logMessageId switch
+        {
+            484 => "MessageDisallowedText",
+            749 => "MessageRateLimited",
+            3831 => "ChatUnavailableNow",
+            3876 => "MessageParticipationDisabled",
+            7382 => "MessageChatRestricted",
+            _ => FallbackGroupRejection,
+        };
 
-    private static string ReadTellRejection(uint logMessageId) => logMessageId switch
-    {
-        49 => "TellRecipientBusy",
-        50 or 7485 => "TellRecipientMayBeOffline",
-        51 => "TellRecipientNotFound",
-        55 => "TellRecipientBlacklisted",
-        483 => "TellFailed",
-        484 => "TellDisallowedText",
-        690 => "TellUnavailableInDuty",
-        691 => "TellRecipientInDuty",
-        749 => "TellRateLimited",
-        1641 => "TellUnavailableInPvP",
-        1642 => "TellRecipientInPvP",
-        1643 => "TellUnavailableInCustomPvP",
-        3831 => "ChatUnavailableNow",
-        3832 => "TellRecipientInRestrictedArea",
-        3872 => "TellRecipientInDifferentDuty",
-        3873 => "TellCommandUnavailableInDuty",
-        3874 => "TellCannotReplyOutsideDuty",
-        3875 => "TellCommandUnavailableNow",
-        3876 => "TellParticipationDisabled",
-        3877 => "TellRecipientWorldInvalid",
-        3881 => "TellRefreshFriendList",
-        5655 => "TellRecipientOffline",
-        7382 => "TellChatRestricted",
-        7486 => "TellRecruitmentEnded",
-        7489 => "TellRecipientInDifferentDataCenter",
-        9743 => "TellRecipientMutedOrBlocked",
-        _ => FallbackTellRejection,
-    };
+    private static string ReadTellRejection(uint logMessageId) =>
+        logMessageId switch
+        {
+            49 => "TellRecipientBusy",
+            50 or 7485 => "TellRecipientMayBeOffline",
+            51 => "TellRecipientNotFound",
+            55 => "TellRecipientBlacklisted",
+            483 => "TellFailed",
+            484 => "TellDisallowedText",
+            690 => "TellUnavailableInDuty",
+            691 => "TellRecipientInDuty",
+            749 => "TellRateLimited",
+            1641 => "TellUnavailableInPvP",
+            1642 => "TellRecipientInPvP",
+            1643 => "TellUnavailableInCustomPvP",
+            3831 => "ChatUnavailableNow",
+            3832 => "TellRecipientInRestrictedArea",
+            3872 => "TellRecipientInDifferentDuty",
+            3873 => "TellCommandUnavailableInDuty",
+            3874 => "TellCannotReplyOutsideDuty",
+            3875 => "TellCommandUnavailableNow",
+            3876 => "TellParticipationDisabled",
+            3877 => "TellRecipientWorldInvalid",
+            3881 => "TellRefreshFriendList",
+            5655 => "TellRecipientOffline",
+            7382 => "TellChatRestricted",
+            7486 => "TellRecruitmentEnded",
+            7489 => "TellRecipientInDifferentDataCenter",
+            9743 => "TellRecipientMutedOrBlocked",
+            _ => FallbackTellRejection,
+        };
 
     private static string ExtractErrorReason(string rawText, ConversationKind kind)
     {
@@ -462,9 +541,14 @@ internal sealed class ChatSender(
             return false;
 
         var rejection = request.Rejection;
-        capture.RecordFailedTell(request.Session, peer, request.SentAt, request.Body, rejection?.Message ?? FallbackTellRejection);
-        if (rejection is not null)
-            rejection.AttachedToMessage = true;
+        capture.RecordFailedTell(
+            request.Session,
+            peer,
+            request.SentAt,
+            request.Body,
+            rejection?.Message ?? FallbackTellRejection
+        );
+        rejection?.AttachedToMessage = true;
 
         return true;
     }

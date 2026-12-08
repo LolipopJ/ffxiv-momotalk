@@ -7,8 +7,14 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private void DrawContactProfile(ImDrawListPtr draw, SocialSnapshot snapshot, Vector2 pos, Vector2 size, bool narrow,
-        float scale)
+    private void DrawContactProfile(
+        ImDrawListPtr draw,
+        SocialSnapshot snapshot,
+        Vector2 pos,
+        Vector2 size,
+        bool narrow,
+        float scale
+    )
     {
         var bottomCorners = narrow ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.RoundCornersBottomRight;
         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.White), 10f * scale, bottomCorners);
@@ -18,21 +24,34 @@ internal sealed partial class MomoTalkWindow
         if (narrow)
         {
             var subHeaderH = 42f * scale;
-            DrawSubHeader(draw, pos, size.X, subHeaderH, inspectedFriend?.Name ?? Loc.Text("Friends"), null, showBack: true, scale);
+            DrawSubHeader(
+                draw,
+                pos,
+                size.X,
+                subHeaderH,
+                inspectedFriend?.Name ?? Loc.Text("Friends"),
+                null,
+                showBack: true,
+                scale
+            );
             contentPos = pos + new Vector2(0, subHeaderH);
             contentSize = new Vector2(size.X, MathF.Max(1f, size.Y - subHeaderH));
         }
 
         if (inspectedFriend is not { } friend)
         {
-            var prompt = snapshot.Friends is null
-                ? Loc.Text("LoadFriends")
-                : Loc.Text("SelectFriend");
+            var prompt = snapshot.Friends is null ? Loc.Text("LoadFriends") : Loc.Text("SelectFriend");
             var fontSize = ImGui.GetFontSize();
             var maxW = MathF.Max(60f * scale, contentSize.X - 48f * scale);
             var textSize = ChatVisuals.CalcTextSize(prompt, fontSize, maxW);
-            ChatVisuals.AddText(draw, contentPos + (contentSize - textSize) * 0.5f, fontSize,
-                ChatVisuals.Color(ChatVisuals.Muted), prompt, maxW);
+            ChatVisuals.AddText(
+                draw,
+                contentPos + (contentSize - textSize) * 0.5f,
+                fontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                prompt,
+                maxW
+            );
             return;
         }
 
@@ -51,15 +70,24 @@ internal sealed partial class MomoTalkWindow
         var friendKey = ConversationKey.Tell(friend.ContentId);
         var noteLayout = MeasureProfileNote(friendKey, maxCardTextWidth, scale);
 
-        long? addedAt = snapshot.FriendAddedAt is not null
+        long? addedAt =
+            snapshot.FriendAddedAt is not null
             && snapshot.FriendAddedAt.TryGetValue(friend.ContentId, out var rawAddedAt)
             && rawAddedAt > 0
                 ? rawAddedAt
                 : null;
         var badgeFlow = MeasureFriendBadgeFlow(friend.ContentId, addedAt, maxCardTextWidth, scale);
 
-        var totalHeight = avatarSize + 16f * scale + nameSize.Y + 4f * scale + worldSize.Y
-            + 10f * scale + noteLayout.Height + 12f * scale + badgeFlow.TotalHeight;
+        var totalHeight =
+            avatarSize
+            + 16f * scale
+            + nameSize.Y
+            + 4f * scale
+            + worldSize.Y
+            + 10f * scale
+            + noteLayout.Height
+            + 12f * scale
+            + badgeFlow.TotalHeight;
 
         ImGui.SetCursorScreenPos(contentPos);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
@@ -88,7 +116,16 @@ internal sealed partial class MomoTalkWindow
             ImGui.SetTooltip(Loc.Text("OpenChat"));
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + 16f * scale);
-        DrawInteractiveFriendName(scrollDraw, friend.ContentId, nameText, nameFontSize, namePos, nameSize, maxCardTextWidth, scale);
+        DrawInteractiveFriendName(
+            scrollDraw,
+            friend.ContentId,
+            nameText,
+            nameFontSize,
+            namePos,
+            nameSize,
+            maxCardTextWidth,
+            scale
+        );
 
         var worldPos = new Vector2(centerX - worldSize.X * 0.5f, namePos.Y + nameSize.Y + 4f * scale);
         ChatVisuals.AddText(scrollDraw, worldPos, worldFontSize, ChatVisuals.Color(ChatVisuals.Muted), worldText);
@@ -106,8 +143,14 @@ internal sealed partial class MomoTalkWindow
         DrawFriendColorPopup(friend.ContentId, scale);
     }
 
-    private void DrawGroupDetail(ImDrawListPtr draw, SocialSnapshot snapshot, Vector2 pos, Vector2 size, bool narrow,
-        float scale)
+    private void DrawGroupDetail(
+        ImDrawListPtr draw,
+        SocialSnapshot snapshot,
+        Vector2 pos,
+        Vector2 size,
+        bool narrow,
+        float scale
+    )
     {
         var bottomCorners = narrow ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.RoundCornersBottomRight;
         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.White), 10f * scale, bottomCorners);
@@ -131,8 +174,14 @@ internal sealed partial class MomoTalkWindow
             var fontSize = ImGui.GetFontSize();
             var maxW = MathF.Max(60f * scale, contentSize.X - 48f * scale);
             var textSize = ChatVisuals.CalcTextSize(prompt, fontSize, maxW);
-            ChatVisuals.AddText(draw, contentPos + (contentSize - textSize) * 0.5f, fontSize,
-                ChatVisuals.Color(ChatVisuals.Muted), prompt, maxW);
+            ChatVisuals.AddText(
+                draw,
+                contentPos + (contentSize - textSize) * 0.5f,
+                fontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                prompt,
+                maxW
+            );
             return;
         }
 
@@ -170,8 +219,11 @@ internal sealed partial class MomoTalkWindow
             ConversationKind.Static => Loc.Text("Static"),
             _ => string.Empty,
         };
-        badgeLabel = ChatVisuals.TruncateSingleLine(badgeLabel, badgeFontSize,
-            MathF.Max(40f * scale, maxCardTextWidth - badgePad.X * 2f));
+        badgeLabel = ChatVisuals.TruncateSingleLine(
+            badgeLabel,
+            badgeFontSize,
+            MathF.Max(40f * scale, maxCardTextWidth - badgePad.X * 2f)
+        );
         var badgeTextSize = ChatVisuals.CalcTextSize(badgeLabel, badgeFontSize);
         var badgeSize = badgeTextSize + badgePad * 2f;
 
@@ -192,9 +244,21 @@ internal sealed partial class MomoTalkWindow
         DrawProfileNote(draw, group.Key, notePos, noteLayout, scale);
 
         var badgePos = new Vector2(centerX - badgeSize.X * 0.5f, notePos.Y + noteLayout.Height + badgeGap);
-        draw.AddRect(badgePos, badgePos + badgeSize, ChatVisuals.Color(ChatVisuals.BadgeBorder),
-            badgeSize.Y * 0.5f, ImDrawFlags.None, MathF.Max(1.5f, 1.6f * scale));
-        ChatVisuals.AddText(draw, badgePos + badgePad, badgeFontSize, ChatVisuals.Color(ChatVisuals.BadgeText), badgeLabel);
+        draw.AddRect(
+            badgePos,
+            badgePos + badgeSize,
+            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+            badgeSize.Y * 0.5f,
+            ImDrawFlags.None,
+            MathF.Max(1.5f, 1.6f * scale)
+        );
+        ChatVisuals.AddText(
+            draw,
+            badgePos + badgePad,
+            badgeFontSize,
+            ChatVisuals.Color(ChatVisuals.BadgeText),
+            badgeLabel
+        );
 
         DrawGroupColorPopup(group.Key, displayName, scale);
     }
@@ -213,10 +277,22 @@ internal sealed partial class MomoTalkWindow
             ? new Vector2(MathF.Min(260f * scale, maxCardTextWidth), 32f * scale)
             : new Vector2(MathF.Min(maxNoteWidth, noteTextSize.X + notePad.X * 2f), noteTextSize.Y + notePad.Y * 2f);
         var edit = noteEdits.GetValueOrDefault(key);
-        var status = edit?.Write is not null ? Loc.Text("Saving") : edit?.Failed == true ? Loc.Text("SaveFailed") : null;
+        var status =
+            edit?.Write is not null ? Loc.Text("Saving")
+            : edit?.Failed == true ? Loc.Text("SaveFailed")
+            : null;
         var height = noteBoxSize.Y + (status is null ? 0f : noteFontSize + 2f * scale);
-        return new ProfileNoteLayout(note, displayNote, noteFontSize, wrapWidth, noteTextSize, noteBoxSize, isEditing,
-            status, height);
+        return new ProfileNoteLayout(
+            note,
+            displayNote,
+            noteFontSize,
+            wrapWidth,
+            noteTextSize,
+            noteBoxSize,
+            isEditing,
+            status,
+            height
+        );
     }
 
     private void DrawProfileNote(
@@ -224,7 +300,8 @@ internal sealed partial class MomoTalkWindow
         ConversationKey key,
         Vector2 notePos,
         ProfileNoteLayout layout,
-        float scale)
+        float scale
+    )
     {
         var noteBoxSize = layout.BoxSize;
         var edit = noteEdits.GetValueOrDefault(key);
@@ -259,15 +336,25 @@ internal sealed partial class MomoTalkWindow
                 }
 
                 ImGui.SetNextItemWidth(MathF.Max(40f * scale, noteBoxSize.X - 16f * scale));
-                enter = ImGui.InputTextWithHint($"##note-input-{key.StorageId}", Loc.Text("AddNote"), ref activeEdit.Text, 160,
-                    ImGuiInputTextFlags.EnterReturnsTrue);
+                enter = ImGui.InputTextWithHint(
+                    $"##note-input-{key.StorageId}",
+                    Loc.Text("AddNote"),
+                    ref activeEdit.Text,
+                    160,
+                    ImGuiInputTextFlags.EnterReturnsTrue
+                );
             }
 
             var inputActive = ImGui.IsItemActive();
             var deactivated = ImGui.IsItemDeactivated();
-            draw.AddRect(notePos, notePos + noteBoxSize,
+            draw.AddRect(
+                notePos,
+                notePos + noteBoxSize,
                 ChatVisuals.Color(inputActive ? ChatVisuals.InputFocus : ChatVisuals.InputBorder),
-                inputRounding, ImDrawFlags.None, MathF.Max(1.5f, 1.8f * scale));
+                inputRounding,
+                ImDrawFlags.None,
+                MathF.Max(1.5f, 1.8f * scale)
+            );
 
             if (activeEdit.Failed && ImGui.IsItemHovered())
                 ImGui.SetTooltip(Loc.Text("RetryNoteWithEnter"));
@@ -303,9 +390,16 @@ internal sealed partial class MomoTalkWindow
         var noteColor = string.IsNullOrEmpty(layout.Note) ? ChatVisuals.Placeholder : ChatVisuals.Muted;
         var textOrigin = new Vector2(
             notePos.X + (noteBoxSize.X - layout.TextSize.X) * 0.5f,
-            notePos.Y + (noteBoxSize.Y - layout.TextSize.Y) * 0.5f);
-        ChatVisuals.AddText(draw, textOrigin, layout.FontSize, ChatVisuals.Color(noteColor),
-            layout.DisplayNote, layout.WrapWidth);
+            notePos.Y + (noteBoxSize.Y - layout.TextSize.Y) * 0.5f
+        );
+        ChatVisuals.AddText(
+            draw,
+            textOrigin,
+            layout.FontSize,
+            ChatVisuals.Color(noteColor),
+            layout.DisplayNote,
+            layout.WrapWidth
+        );
     }
 
     private void UpdateNotes()
@@ -399,7 +493,8 @@ internal sealed partial class MomoTalkWindow
         Vector2 BoxSize,
         bool IsEditing,
         string? Status,
-        float Height);
+        float Height
+    );
 
     private sealed class NoteEdit(string text)
     {

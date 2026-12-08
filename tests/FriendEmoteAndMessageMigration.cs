@@ -12,7 +12,13 @@ using Microsoft.Data.Sqlite;
 
 var pluginPath = Path.GetFullPath("src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll");
 var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
-    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncher", "addon", "Hooks", "dev");
+    ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "XIVLauncher",
+        "addon",
+        "Hooks",
+        "dev"
+    );
 AssemblyLoadContext.Default.Resolving += (context, name) =>
 {
     var path = Path.Combine(Path.GetDirectoryName(pluginPath)!, $"{name.Name}.dll");
@@ -36,7 +42,9 @@ try
     await VerifySystemLogClassificationAndRoutingAsync(directory.FullName);
     VerifyAiSystemHandling();
 
-    Console.WriteLine("Friend emote, system log capture, silent archive, rename notices, MessageStore v1->v2 migration, and AI handling passed.");
+    Console.WriteLine(
+        "Friend emote, system log capture, silent archive, rename notices, MessageStore v1->v2 migration, and AI handling passed."
+    );
 }
 finally
 {
@@ -55,19 +63,46 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
     var chatKind = Enum.ToObject(TypeOf("MessageKind"), 0);
     var systemKind = Enum.ToObject(TypeOf("MessageKind"), 1);
 
-    var id1 = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 1_000L, false, "Hey!", chatKind), true)!;
-    var id2 = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 1_100L, false, "Friend Name pats you.", systemKind), true)!;
-    var id3 = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 1_200L, false, "Friend Name hugs you.", systemKind), true)!;
-    var id4 = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 1_300L, false, "How are you?", chatKind), true)!;
-    var id5 = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, ownerIdentity, 1_350L, true, "You cheer on Friend Name.", systemKind), true)!;
+    var id1 = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 1_000L, false, "Hey!", chatKind),
+            true
+        )!;
+    var id2 = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 1_100L, false, "Friend Name pats you.", systemKind),
+            true
+        )!;
+    var id3 = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 1_200L, false, "Friend Name hugs you.", systemKind),
+            true
+        )!;
+    var id4 = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 1_300L, false, "How are you?", chatKind),
+            true
+        )!;
+    var id5 = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, ownerIdentity, 1_350L, true, "You cheer on Friend Name.", systemKind),
+            true
+        )!;
 
-    Check(id1 < id2 && id2 < id3 && id3 < id4 && id4 < id5,
-        "System emote messages (incoming and outgoing) must never merge with prior or subsequent chat or system messages within 500 ms.");
+    Check(
+        id1 < id2 && id2 < id3 && id3 < id4 && id4 < id5,
+        "System emote messages (incoming and outgoing) must never merge with prior or subsequent chat or system messages within 500 ms."
+    );
 
     var dbPath = Path.Combine(storeRoot, $"{1UL:X16}", "messages.sqlite3");
     using (var verify = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
@@ -75,38 +110,55 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
         verify.Open();
         using var ver = verify.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
-        Check(Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
-            "Fresh MessageStore must initialize at user_version 2.");
+        Check(
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+            "Fresh MessageStore must initialize at user_version 2."
+        );
     }
 
     var convsTask = (Task)Call(store, "ReadConversationsAsync", 1UL)!;
     await convsTask;
     var summaries = ((IEnumerable)Get(convsTask, "Result")!).Cast<object>().ToArray();
-    Check(summaries.Length == 1 && (string)Get(Get(summaries[0], "Latest")!, "Body")! == "You cheer on Friend Name."
-        && (bool)Get(Get(summaries[0], "Latest")!, "IsSystem")!,
-        "Conversation summary should expose outgoing system emote latest message.");
+    Check(
+        summaries.Length == 1
+            && (string)Get(Get(summaries[0], "Latest")!, "Body")! == "You cheer on Friend Name."
+            && (bool)Get(Get(summaries[0], "Latest")!, "IsSystem")!,
+        "Conversation summary should expose outgoing system emote latest message."
+    );
 
-    await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 2_000L, false, "Friend Name dotes on you.", systemKind), true)!;
+    await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 2_000L, false, "Friend Name dotes on you.", systemKind),
+            true
+        )!;
     var convsTask2 = (Task)Call(store, "ReadConversationsAsync", 1UL)!;
     await convsTask2;
     var latestAfterEmote = Get(((IEnumerable)Get(convsTask2, "Result")!).Cast<object>().Single(), "Latest")!;
-    Check((bool)Get(latestAfterEmote, "IsSystem")! && (string)Get(latestAfterEmote, "Body")! == "Friend Name dotes on you.",
-        "Conversation summary should expose incoming system emote latest message.");
+    Check(
+        (bool)Get(latestAfterEmote, "IsSystem")!
+            && (string)Get(latestAfterEmote, "Body")! == "Friend Name dotes on you.",
+        "Conversation summary should expose incoming system emote latest message."
+    );
 
-    var history = Activator.CreateInstance(plugin.GetType("FFXIVMomoTalk.Windows.ConversationHistory", throwOnError: true)!,
-        [store, 1UL, key])!;
+    var history = Activator.CreateInstance(
+        plugin.GetType("FFXIVMomoTalk.Windows.ConversationHistory", throwOnError: true)!,
+        [store, 1UL, key]
+    )!;
     await (Task)Call(store, "ReadPageAsync", 1UL, key, null)!;
     Call(history, "Update");
     var bubbles = ((IEnumerable)Get(history, "Messages")!).Cast<object>().ToArray();
-    Check(bubbles.Length == 6
-        && !(bool)Get(bubbles[0], "IsSystem")!
-        && (bool)Get(bubbles[1], "IsSystem")!
-        && (bool)Get(bubbles[2], "IsSystem")!
-        && !(bool)Get(bubbles[3], "IsSystem")!
-        && (bool)Get(bubbles[4], "IsSystem")!
-        && (bool)Get(bubbles[5], "IsSystem")!,
-        "ConversationHistory should preserve incoming and outgoing system messages as separate unmerged items.");
+    Check(
+        bubbles.Length == 6
+            && !(bool)Get(bubbles[0], "IsSystem")!
+            && (bool)Get(bubbles[1], "IsSystem")!
+            && (bool)Get(bubbles[2], "IsSystem")!
+            && !(bool)Get(bubbles[3], "IsSystem")!
+            && (bool)Get(bubbles[4], "IsSystem")!
+            && (bool)Get(bubbles[5], "IsSystem")!,
+        "ConversationHistory should preserve incoming and outgoing system messages as separate unmerged items."
+    );
 }
 
 async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
@@ -174,29 +226,40 @@ async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
     var pageTask = (Task)Call(store, "ReadPageAsync", owner, key, null)!;
     await pageTask;
     var pageMessages = ((IEnumerable)Get(Get(pageTask, "Result")!, "Messages")!).Cast<object>().ToArray();
-    Check(pageMessages.Length == 2
-        && !(bool)Get(pageMessages[0], "IsSystem")!
-        && (string)Get(pageMessages[0], "Body")! == "Hello v1"
-        && (string?)Get(pageMessages[1], "Rejection") == "TellRecipientBusy",
-        "V1 messages and rejections should migrate cleanly with MessageKind.Chat default.");
+    Check(
+        pageMessages.Length == 2
+            && !(bool)Get(pageMessages[0], "IsSystem")!
+            && (string)Get(pageMessages[0], "Body")! == "Hello v1"
+            && (string?)Get(pageMessages[1], "Rejection") == "TellRecipientBusy",
+        "V1 messages and rejections should migrate cleanly with MessageKind.Chat default."
+    );
 
     var backupPath = dbPath + ".v1.bak";
     Check(File.Exists(backupPath), "Migrating messages.sqlite3 from v1 to v2 must create a .v1.bak backup.");
-    Check(infoLogs.Any(log => log.Contains("v1 backup created", StringComparison.Ordinal) && log.Contains(backupPath, StringComparison.Ordinal)),
-        "Backup log should record the backup path and rollback instructions.");
+    Check(
+        infoLogs.Any(log =>
+            log.Contains("v1 backup created", StringComparison.Ordinal)
+            && log.Contains(backupPath, StringComparison.Ordinal)
+        ),
+        "Backup log should record the backup path and rollback instructions."
+    );
 
     using (var bak = new SqliteConnection($"Data Source={backupPath};Pooling=False"))
     {
         bak.Open();
         using var ver = bak.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
-        Check(Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 1,
-            "Backup file must remain at v1 schema for rollback.");
+        Check(
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 1,
+            "Backup file must remain at v1 schema for rollback."
+        );
 
         using var count = bak.CreateCommand();
         count.CommandText = "SELECT COUNT(*) FROM messages;";
-        Check(Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
-            "Backup file must preserve all original v1 messages.");
+        Check(
+            Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+            "Backup file must preserve all original v1 messages."
+        );
     }
 
     using (var migrated = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
@@ -204,13 +267,20 @@ async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
         migrated.Open();
         using var ver = migrated.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
-        Check(Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
-            "Migrated messages.sqlite3 must be at user_version 2.");
+        Check(
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+            "Migrated messages.sqlite3 must be at user_version 2."
+        );
     }
 
     var systemKind = Enum.ToObject(TypeOf("MessageKind"), 1);
-    var emoteId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, conv, friend, 3000L, false, "Legacy Friend hugs you.", systemKind), true)!;
+    var emoteId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 3000L, false, "Legacy Friend hugs you.", systemKind),
+            true
+        )!;
     Check(emoteId > 2, "Migrated v2 MessageStore should persist new system emote messages.");
 }
 
@@ -226,7 +296,8 @@ async Task VerifyUnknownMessageVersionPreservedAsync(string root)
     {
         seed.Open();
         using var cmd = seed.CreateCommand();
-        cmd.CommandText = "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (99); PRAGMA user_version = 99;";
+        cmd.CommandText =
+            "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (99); PRAGMA user_version = 99;";
         cmd.ExecuteNonQuery();
     }
 
@@ -238,12 +309,16 @@ async Task VerifyUnknownMessageVersionPreservedAsync(string root)
     }
     catch (InvalidDataException)
     {
-        Check((ulong)Get(store, "IncompatibleOwner")! == owner,
-            "IncompatibleOwner must be set for unrecognized messages.sqlite3 version.");
+        Check(
+            (ulong)Get(store, "IncompatibleOwner")! == owner,
+            "IncompatibleOwner must be set for unrecognized messages.sqlite3 version."
+        );
     }
 
-    Check(!File.Exists(dbPath + ".v99.bak") && !File.Exists(dbPath + ".v1.bak"),
-        "Unknown versions must not create backup files.");
+    Check(
+        !File.Exists(dbPath + ".v99.bak") && !File.Exists(dbPath + ".v1.bak"),
+        "Unknown versions must not create backup files."
+    );
 }
 
 void VerifyEmoteCaptureAndResolution()
@@ -256,8 +331,14 @@ void VerifyEmoteCaptureAndResolution()
 
     var seStringType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.SeString", throwOnError: true)!;
     var payloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payload", throwOnError: true)!;
-    var textPayloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload", throwOnError: true)!;
-    var playerPayloadType = dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload", throwOnError: true)!;
+    var textPayloadType = dalamud.GetType(
+        "Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload",
+        throwOnError: true
+    )!;
+    var playerPayloadType = dalamud.GetType(
+        "Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload",
+        throwOnError: true
+    )!;
     var readOnlySeStringType = lumina.GetType("Lumina.Text.ReadOnly.ReadOnlySeString", throwOnError: true)!;
     var encodeMethod = seStringType.GetMethod("Encode", BindingFlags.Instance | BindingFlags.Public)!;
 
@@ -279,23 +360,30 @@ void VerifyEmoteCaptureAndResolution()
     var observedPlayerType = chatCapture.GetNestedType("ObservedPlayer", BindingFlags.NonPublic)!;
     var categoryEnum = chatCapture.GetNestedType("SystemLogCategory", BindingFlags.NonPublic)!;
     var specType = chatCapture.GetNestedType("SystemLogSpec", BindingFlags.NonPublic)!;
-    var observedList = (IList)chatCapture.GetField("recentObservedLogs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(capture)!;
+    var observedList = (IList)
+        chatCapture.GetField("recentObservedLogs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(capture)!;
     var tryResolve = chatCapture.GetMethod("TryResolveObservedEmote", BindingFlags.Instance | BindingFlags.NonPublic)!;
-    var matchesSystemBody = chatCapture.GetMethod("MatchesRenderedSystemBody", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var matchesSystemBody = chatCapture.GetMethod(
+        "MatchesRenderedSystemBody",
+        BindingFlags.Static | BindingFlags.NonPublic
+    )!;
 
     object MakeObservedEmote(string srcName, ushort srcWorld, string dstName, ushort dstWorld) =>
-        Activator.CreateInstance(observedType, [
-            Enum.Parse(categoryEnum, "StandardEmote"),
-            standardEmote,
-            100U,
-            Activator.CreateInstance(observedPlayerType, [srcName, srcWorld]),
-            Activator.CreateInstance(observedPlayerType, [dstName, dstWorld]),
-            null,
-            null,
-            false,
-            Activator.CreateInstance(specType),
-            System.Diagnostics.Stopwatch.GetTimestamp(),
-        ])!;
+        Activator.CreateInstance(
+            observedType,
+            [
+                Enum.Parse(categoryEnum, "StandardEmote"),
+                standardEmote,
+                100U,
+                Activator.CreateInstance(observedPlayerType, [srcName, srcWorld]),
+                Activator.CreateInstance(observedPlayerType, [dstName, dstWorld]),
+                null,
+                null,
+                false,
+                Activator.CreateInstance(specType),
+                System.Diagnostics.Stopwatch.GetTimestamp(),
+            ]
+        )!;
 
     bool ResolveEmote(object senderSe, object messageSe, string body, out object peer, out bool outgoing)
     {
@@ -310,13 +398,22 @@ void VerifyEmoteCaptureAndResolution()
     observedList.Add(MakeObservedEmote("Akatsuki Bridge", 72, "Local Player", 72));
     var sameWorldEmote = MakeReadOnlySeString(
         Activator.CreateInstance(playerPayloadType, ["Akatsuki Bridge", 72U])!,
-        Activator.CreateInstance(textPayloadType, [" pats you gently on the head."])!);
-    Check(ResolveEmote(emptySe, sameWorldEmote, "Akatsuki Bridge pats you gently on the head.", out var peer1, out var out1)
-        && !out1
-        && (string)Get(peer1, "Name")! == "Akatsuki Bridge"
-        && (uint)Get(peer1, "WorldId")! == 72U
-        && observedList.Count == 0,
-        "Incoming StandardEmote with PlayerPayload link should resolve outgoing=false and friend peer.");
+        Activator.CreateInstance(textPayloadType, [" pats you gently on the head."])!
+    );
+    Check(
+        ResolveEmote(
+            emptySe,
+            sameWorldEmote,
+            "Akatsuki Bridge pats you gently on the head.",
+            out var peer1,
+            out var out1
+        )
+            && !out1
+            && (string)Get(peer1, "Name")! == "Akatsuki Bridge"
+            && (uint)Get(peer1, "WorldId")! == 72U
+            && observedList.Count == 0,
+        "Incoming StandardEmote with PlayerPayload link should resolve outgoing=false and friend peer."
+    );
 
     // Cross-world/multi-payload incoming emote excluding LocalPlayer link.
     observedList.Add(MakeObservedEmote("Friend Cross", 63, "Local Player", 72));
@@ -324,51 +421,63 @@ void VerifyEmoteCaptureAndResolution()
         Activator.CreateInstance(playerPayloadType, ["Local Player", 72U])!,
         Activator.CreateInstance(textPayloadType, ["は"])!,
         Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["になでられた。"])!);
-    Check(ResolveEmote(emptySe, crossWorldWithLocalPayload, "Local PlayerはFriend Crossになでられた。", out var peer2, out var out2)
-        && !out2
-        && (string)Get(peer2, "Name")! == "Friend Cross"
-        && (uint)Get(peer2, "WorldId")! == 63U,
-        "LocalPlayer payload should be excluded when resolving multi-payload StandardEmote messages.");
+        Activator.CreateInstance(textPayloadType, ["になでられた。"])!
+    );
+    Check(
+        ResolveEmote(
+            emptySe,
+            crossWorldWithLocalPayload,
+            "Local PlayerはFriend Crossになでられた。",
+            out var peer2,
+            out var out2
+        )
+            && !out2
+            && (string)Get(peer2, "Name")! == "Friend Cross"
+            && (uint)Get(peer2, "WorldId")! == 63U,
+        "LocalPlayer payload should be excluded when resolving multi-payload StandardEmote messages."
+    );
 
     // Outgoing StandardEmote resolved from ObservedLogEntry (LocalPlayer -> Friend) with PlayerPayload link.
     observedList.Add(MakeObservedEmote("Local Player", 72, "Friend Cross", 63));
     var outgoingToFriend = MakeReadOnlySeString(
         Activator.CreateInstance(textPayloadType, ["You pat "])!,
         Activator.CreateInstance(playerPayloadType, ["Friend Cross", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["."])!);
-    Check(ResolveEmote(emptySe, outgoingToFriend, "You pat Friend Cross.", out var peer3, out var out3)
-        && out3
-        && (string)Get(peer3, "Name")! == "Friend Cross"
-        && (uint)Get(peer3, "WorldId")! == 63U,
-        "Outgoing StandardEmote with PlayerPayload link should resolve outgoing=true and target friend peer.");
+        Activator.CreateInstance(textPayloadType, ["."])!
+    );
+    Check(
+        ResolveEmote(emptySe, outgoingToFriend, "You pat Friend Cross.", out var peer3, out var out3)
+            && out3
+            && (string)Get(peer3, "Name")! == "Friend Cross"
+            && (uint)Get(peer3, "WorldId")! == 63U,
+        "Outgoing StandardEmote with PlayerPayload link should resolve outgoing=true and target friend peer."
+    );
 
     // HomeWorldId == 0 in ObservedLogEntry matching PlayerPayload with non-zero WorldId.
     observedList.Add(MakeObservedEmote("Friend ZeroWorld", 0, "Local Player", 72));
     var zeroWorldEmote = MakeReadOnlySeString(
         Activator.CreateInstance(playerPayloadType, ["Friend ZeroWorld", 63U])!,
-        Activator.CreateInstance(textPayloadType, [" waves at you."])!);
-    Check(ResolveEmote(emptySe, zeroWorldEmote, "Friend ZeroWorld waves at you.", out var peer4, out var out4)
-        && !out4
-        && (string)Get(peer4, "Name")! == "Friend ZeroWorld"
-        && (uint)Get(peer4, "WorldId")! == 63U,
-        "ObservedLogEntry with HomeWorldId==0 should preserve non-zero WorldId from PlayerPayload.");
+        Activator.CreateInstance(textPayloadType, [" waves at you."])!
+    );
+    Check(
+        ResolveEmote(emptySe, zeroWorldEmote, "Friend ZeroWorld waves at you.", out var peer4, out var out4)
+            && !out4
+            && (string)Get(peer4, "Name")! == "Friend ZeroWorld"
+            && (uint)Get(peer4, "WorldId")! == 63U,
+        "ObservedLogEntry with HomeWorldId==0 should preserve non-zero WorldId from PlayerPayload."
+    );
 
     // Abbreviated names without PlayerPayload matching ObservedLogEntry via BodyContainsPlayerName.
-    foreach (var body in new[]
-    {
-        "Friend F. waves at you.",
-        "F. Fallback waves at you.",
-        "F. F. waves at you.",
-    })
+    foreach (var body in new[] { "Friend F. waves at you.", "F. Fallback waves at you.", "F. F. waves at you." })
     {
         observedList.Add(MakeObservedEmote("Friend Fallback", 72, "Local Player", 72));
         var plainAbbr = MakeReadOnlySeString(Activator.CreateInstance(textPayloadType, [body])!);
-        Check(ResolveEmote(emptySe, plainAbbr, body, out var abbrPeer, out var abbrOut)
-            && !abbrOut
-            && (string)Get(abbrPeer, "Name")! == "Friend Fallback"
-            && (uint)Get(abbrPeer, "WorldId")! == 72U,
-            $"Abbreviated emote body '{body}' without PlayerPayload should match ObservedLogEntry.");
+        Check(
+            ResolveEmote(emptySe, plainAbbr, body, out var abbrPeer, out var abbrOut)
+                && !abbrOut
+                && (string)Get(abbrPeer, "Name")! == "Friend Fallback"
+                && (uint)Get(abbrPeer, "WorldId")! == 72U,
+            $"Abbreviated emote body '{body}' without PlayerPayload should match ObservedLogEntry."
+        );
     }
 
     // Self-emote (LocalPlayer -> LocalPlayer) must return false.
@@ -376,9 +485,12 @@ void VerifyEmoteCaptureAndResolution()
     observedList.Add(MakeObservedEmote("Local Player", 72, "Local Player", 72));
     var selfEmote = MakeReadOnlySeString(
         Activator.CreateInstance(playerPayloadType, ["Local Player", 72U])!,
-        Activator.CreateInstance(textPayloadType, [" cheers."])!);
-    Check(!ResolveEmote(emptySe, selfEmote, "Local Player cheers.", out _, out _),
-        "Self-emote (LocalPlayer -> LocalPlayer) must be ignored.");
+        Activator.CreateInstance(textPayloadType, [" cheers."])!
+    );
+    Check(
+        !ResolveEmote(emptySe, selfEmote, "Local Player cheers.", out _, out _),
+        "Self-emote (LocalPlayer -> LocalPlayer) must be ignored."
+    );
 
     // Stranger-to-stranger emote (Other -> Other) must return false.
     observedList.Clear();
@@ -387,66 +499,95 @@ void VerifyEmoteCaptureAndResolution()
         Activator.CreateInstance(playerPayloadType, ["Stranger One", 72U])!,
         Activator.CreateInstance(textPayloadType, [" pats "])!,
         Activator.CreateInstance(playerPayloadType, ["Stranger Two", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["."])!);
-    Check(!ResolveEmote(emptySe, strangerEmote, "Stranger One pats Stranger Two.", out _, out _),
-        "Stranger-to-stranger emote (Other -> Other) must be ignored.");
+        Activator.CreateInstance(textPayloadType, ["."])!
+    );
+    Check(
+        !ResolveEmote(emptySe, strangerEmote, "Stranger One pats Stranger Two.", out _, out _),
+        "Stranger-to-stranger emote (Other -> Other) must be ignored."
+    );
 
     // Unrelated player-link emote (Stranger -> NPC) must return false AND not consume queued LocalPlayer -> Friend entry.
     observedList.Clear();
     observedList.Add(MakeObservedEmote("Local Player", 72, "Friend Target", 63));
     var unrelatedNpcEmote = MakeReadOnlySeString(
         Activator.CreateInstance(playerPayloadType, ["Stranger One", 72U])!,
-        Activator.CreateInstance(textPayloadType, [" pokes an NPC."])!);
-    Check(!ResolveEmote(emptySe, unrelatedNpcEmote, "Stranger One pokes an NPC.", out _, out _)
-        && observedList.Count == 1,
-        "Unrelated player-link emote must return false without consuming queued LocalPlayer -> Friend entry.");
+        Activator.CreateInstance(textPayloadType, [" pokes an NPC."])!
+    );
+    Check(
+        !ResolveEmote(emptySe, unrelatedNpcEmote, "Stranger One pokes an NPC.", out _, out _)
+            && observedList.Count == 1,
+        "Unrelated player-link emote must return false without consuming queued LocalPlayer -> Friend entry."
+    );
 
     var queuedFriendEmote = MakeReadOnlySeString(
         Activator.CreateInstance(textPayloadType, ["You wave at "])!,
         Activator.CreateInstance(playerPayloadType, ["Friend Target", 63U])!,
-        Activator.CreateInstance(textPayloadType, ["."])!);
-    Check(ResolveEmote(emptySe, queuedFriendEmote, "You wave at Friend Target.", out var preservedPeer, out var preservedOut)
-        && preservedOut
-        && (string)Get(preservedPeer, "Name")! == "Friend Target"
-        && (uint)Get(preservedPeer, "WorldId")! == 63U
-        && observedList.Count == 0,
-        "Queued LocalPlayer -> Friend entry should still resolve after ignoring an unrelated emote.");
+        Activator.CreateInstance(textPayloadType, ["."])!
+    );
+    Check(
+        ResolveEmote(
+            emptySe,
+            queuedFriendEmote,
+            "You wave at Friend Target.",
+            out var preservedPeer,
+            out var preservedOut
+        )
+            && preservedOut
+            && (string)Get(preservedPeer, "Name")! == "Friend Target"
+            && (uint)Get(preservedPeer, "WorldId")! == 63U
+            && observedList.Count == 0,
+        "Queued LocalPlayer -> Friend entry should still resolve after ignoring an unrelated emote."
+    );
 
     // MatchesRenderedSystemBody: FriendTradeComplete (LM 38) exact body match and rejection.
-    var tradeEntry = Activator.CreateInstance(observedType, [
-        Enum.Parse(categoryEnum, "FriendTradeComplete"),
-        systemMessage,
-        38U,
-        Activator.CreateInstance(observedPlayerType, ["Trade Partner", (ushort)72]),
-        null,
-        null,
-        "Trade complete.",
-        true,
-        Activator.CreateInstance(specType),
-        System.Diagnostics.Stopwatch.GetTimestamp(),
-    ])!;
-    Check((bool)matchesSystemBody.Invoke(null, [tradeEntry, "Trade complete."])!,
-        "FriendTradeComplete MatchesRenderedSystemBody should match exact localized body without partner name.");
-    Check(!(bool)matchesSystemBody.Invoke(null, [tradeEntry, "Something else."])!,
-        "FriendTradeComplete MatchesRenderedSystemBody should reject unrelated SystemMessage bodies.");
+    var tradeEntry = Activator.CreateInstance(
+        observedType,
+        [
+            Enum.Parse(categoryEnum, "FriendTradeComplete"),
+            systemMessage,
+            38U,
+            Activator.CreateInstance(observedPlayerType, ["Trade Partner", (ushort)72]),
+            null,
+            null,
+            "Trade complete.",
+            true,
+            Activator.CreateInstance(specType),
+            System.Diagnostics.Stopwatch.GetTimestamp(),
+        ]
+    )!;
+    Check(
+        (bool)matchesSystemBody.Invoke(null, [tradeEntry, "Trade complete."])!,
+        "FriendTradeComplete MatchesRenderedSystemBody should match exact localized body without partner name."
+    );
+    Check(
+        !(bool)matchesSystemBody.Invoke(null, [tradeEntry, "Something else."])!,
+        "FriendTradeComplete MatchesRenderedSystemBody should reject unrelated SystemMessage bodies."
+    );
 
     // MatchesRenderedSystemBody: abbreviated player names.
-    var duelEntry = Activator.CreateInstance(observedType, [
-        Enum.Parse(categoryEnum, "FriendDuelResult"),
-        systemMessage,
-        7409U,
-        Activator.CreateInstance(observedPlayerType, ["Friend Fighter", (ushort)72]),
-        Activator.CreateInstance(observedPlayerType, ["Local Player", (ushort)72]),
-        null,
-        null,
-        false,
-        Activator.CreateInstance(specType),
-        System.Diagnostics.Stopwatch.GetTimestamp(),
-    ])!;
-    Check((bool)matchesSystemBody.Invoke(null, [duelEntry, "Friend F. won the duel against Local Player!"])!,
-        "MatchesRenderedSystemBody should match abbreviated player names.");
-    Check(!(bool)matchesSystemBody.Invoke(null, [duelEntry, "Someone else won."])!,
-        "MatchesRenderedSystemBody should reject unrelated bodies.");
+    var duelEntry = Activator.CreateInstance(
+        observedType,
+        [
+            Enum.Parse(categoryEnum, "FriendDuelResult"),
+            systemMessage,
+            7409U,
+            Activator.CreateInstance(observedPlayerType, ["Friend Fighter", (ushort)72]),
+            Activator.CreateInstance(observedPlayerType, ["Local Player", (ushort)72]),
+            null,
+            null,
+            false,
+            Activator.CreateInstance(specType),
+            System.Diagnostics.Stopwatch.GetTimestamp(),
+        ]
+    )!;
+    Check(
+        (bool)matchesSystemBody.Invoke(null, [duelEntry, "Friend F. won the duel against Local Player!"])!,
+        "MatchesRenderedSystemBody should match abbreviated player names."
+    );
+    Check(
+        !(bool)matchesSystemBody.Invoke(null, [duelEntry, "Someone else won."])!,
+        "MatchesRenderedSystemBody should reject unrelated bodies."
+    );
 
     var social = New("SocialDirectory", null, null, null, null, null, null, null, null, null);
     var sender = New("ChatSender", null, null, social, capture, null, null);
@@ -455,9 +596,19 @@ void VerifyEmoteCaptureAndResolution()
     var session = New("PlayerSession", 1UL, ownerIdentity);
     var conv = TypeOf("ConversationDescriptor").GetMethod("FromFriend")!.Invoke(null, [friendIdentity])!;
     var systemKind = Enum.ToObject(TypeOf("MessageKind"), 1);
-    var outgoingEmote = New("CapturedMessage", session, conv, ownerIdentity, 1_700_000_000_000L, true, "You pat Friend Target.", systemKind);
+    var outgoingEmote = New(
+        "CapturedMessage",
+        session,
+        conv,
+        ownerIdentity,
+        1_700_000_000_000L,
+        true,
+        "You pat Friend Target.",
+        systemKind
+    );
     Call(sender, "OnCaptured", outgoingEmote, Task.FromResult(1L));
-    var pending = (IList)sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
+    var pending = (IList)
+        sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
     Check(pending.Count == 0, "ChatSender must not track outgoing system emote messages as pending Tells.");
 }
 
@@ -478,37 +629,89 @@ void VerifyAiSystemHandling()
     var session = Activator.CreateInstance(sessionType, 1UL, owner)!;
     var descriptor = descriptorType.GetMethod("FromFriend")!.Invoke(null, [friend])!;
     var messages = Array.CreateInstance(messageType, 4);
-    messages.SetValue(Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, friend, "Hi there", null, chatKind), 0);
-    messages.SetValue(Activator.CreateInstance(messageType, 2L, 1_700_000_001_000L, false, friend, "Friend One pats you.", null, systemKind), 1);
-    messages.SetValue(Activator.CreateInstance(messageType, 3L, 1_700_000_002_000L, true, owner, "Hello!", null, chatKind), 2);
-    messages.SetValue(Activator.CreateInstance(messageType, 4L, 1_700_000_003_000L, true, owner, "You pat Friend One.", null, systemKind), 3);
+    messages.SetValue(
+        Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, friend, "Hi there", null, chatKind),
+        0
+    );
+    messages.SetValue(
+        Activator.CreateInstance(
+            messageType,
+            2L,
+            1_700_000_001_000L,
+            false,
+            friend,
+            "Friend One pats you.",
+            null,
+            systemKind
+        ),
+        1
+    );
+    messages.SetValue(
+        Activator.CreateInstance(messageType, 3L, 1_700_000_002_000L, true, owner, "Hello!", null, chatKind),
+        2
+    );
+    messages.SetValue(
+        Activator.CreateInstance(
+            messageType,
+            4L,
+            1_700_000_003_000L,
+            true,
+            owner,
+            "You pat Friend One.",
+            null,
+            systemKind
+        ),
+        3
+    );
 
     var buildUserPrompt = aiReplyType.GetMethod("BuildUserPrompt", BindingFlags.Static | BindingFlags.NonPublic)!;
-    var prompt = (string)buildUserPrompt.Invoke(null, [session, descriptor, "World", messages, null, 1_700_000_010_000L, null])!;
-    Check(prompt.Contains("[System]: Friend One pats you.", StringComparison.Ordinal)
-        && prompt.Contains("[System]: You pat Friend One.", StringComparison.Ordinal),
-        "AI reply prompt should include both incoming and outgoing system emote messages labeled as [System].");
+    var prompt = (string)
+        buildUserPrompt.Invoke(null, [session, descriptor, "World", messages, null, 1_700_000_010_000L, null])!;
+    Check(
+        prompt.Contains("[System]: Friend One pats you.", StringComparison.Ordinal)
+            && prompt.Contains("[System]: You pat Friend One.", StringComparison.Ordinal),
+        "AI reply prompt should include both incoming and outgoing system emote messages labeled as [System]."
+    );
 
     var selectWindow = aiReplyType.GetMethod("SelectTranslationWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
     var window = ((IEnumerable)selectWindow.Invoke(null, [messages, 1L])!).Cast<object>().ToArray();
-    Check(window.Length == 2 && (long)Get(window[0], "Id")! == 1L && (long)Get(window[1], "Id")! == 3L,
-        "Translation window selection must skip both incoming and outgoing system emote messages.");
+    Check(
+        window.Length == 2 && (long)Get(window[0], "Id")! == 1L && (long)Get(window[1], "Id")! == 3L,
+        "Translation window selection must skip both incoming and outgoing system emote messages."
+    );
 
     var systemAnchorWindow = ((IEnumerable)selectWindow.Invoke(null, [messages, 4L])!).Cast<object>().ToArray();
-    Check(systemAnchorWindow.Length == 0,
-        "Translation window selection must return empty if anchored on a system message.");
+    Check(
+        systemAnchorWindow.Length == 0,
+        "Translation window selection must return empty if anchored on a system message."
+    );
 
     var silentKind = Enum.ToObject(messageKindType, 2);
-    var silentMsg = Activator.CreateInstance(messageType, 5L, 1_700_000_004_000L, false, owner, "Duty clear 10:12", null, silentKind)!;
-    Check((bool)Get(silentMsg, "IsSystem")! && (bool)Get(silentMsg, "IsSilentSystem")! && !(bool)Get(silentMsg, "IncludeInAiContext")!,
-        "SilentSystem messages must render as system rows while staying excluded from AI context.");
+    var silentMsg = Activator.CreateInstance(
+        messageType,
+        5L,
+        1_700_000_004_000L,
+        false,
+        owner,
+        "Duty clear 10:12",
+        null,
+        silentKind
+    )!;
+    Check(
+        (bool)Get(silentMsg, "IsSystem")!
+            && (bool)Get(silentMsg, "IsSilentSystem")!
+            && !(bool)Get(silentMsg, "IncludeInAiContext")!,
+        "SilentSystem messages must render as system rows while staying excluded from AI context."
+    );
 
     var withSilent = Array.CreateInstance(messageType, 2);
     withSilent.SetValue(messages.GetValue(0), 0);
     withSilent.SetValue(silentMsg, 1);
     var silentWindow = ((IEnumerable)selectWindow.Invoke(null, [withSilent, 1L])!).Cast<object>().ToArray();
-    Check(silentWindow.Length == 1 && (long)Get(silentWindow[0], "Id")! == 1L,
-        "Translation window selection must also skip SilentSystem messages.");
+    Check(
+        silentWindow.Length == 1 && (long)Get(silentWindow[0], "Id")! == 1L,
+        "Translation window selection must also skip SilentSystem messages."
+    );
 }
 
 async Task VerifySilentSystemAndAiExclusionAsync(string root)
@@ -532,8 +735,22 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
 
     // SilentSystem on a brand-new conversation must not surface in ReadConversationsAsync,
     // while still being readable from ReadPageAsync and excluded from ReadAiContextAsync.
-    var dutyId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, staticConv, ownerIdentity, 5_000L, false, "The Futures Rewritten (Ultimate) clear time 18:42", silentKind), true)!;
+    var dutyId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New(
+                "CapturedMessage",
+                session,
+                staticConv,
+                ownerIdentity,
+                5_000L,
+                false,
+                "The Futures Rewritten (Ultimate) clear time 18:42",
+                silentKind
+            ),
+            true
+        )!;
     Check(dutyId > 0, "SilentSystem message should persist to messages table.");
 
     var convsEmptyTask = (Task)Call(store, "ReadConversationsAsync", 10UL)!;
@@ -544,39 +761,90 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
     var staticPageTask = (Task)Call(store, "ReadPageAsync", 10UL, staticKey, null)!;
     await staticPageTask;
     var staticPageMsgs = ((IEnumerable)Get(Get(staticPageTask, "Result")!, "Messages")!).Cast<object>().ToArray();
-    Check(staticPageMsgs.Length == 1 && (bool)Get(staticPageMsgs[0], "IsSilentSystem")!,
-        "SilentSystem message must still be visible when opening the conversation timeline.");
+    Check(
+        staticPageMsgs.Length == 1 && (bool)Get(staticPageMsgs[0], "IsSilentSystem")!,
+        "SilentSystem message must still be visible when opening the conversation timeline."
+    );
 
     // Existing conversation: SilentSystem must NOT overwrite last_sent_at/last_message_id,
     // must block 500ms incoming merge across it, and must be excluded from ReadAiContextAsync.
-    var chat1Id = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, friend, 1_000L, false, "First line", chatKind), true)!;
-    var silentBetweenId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, friend, 1_100L, false, "Silent notice", silentKind), true)!;
-    var chat2Id = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, friend, 1_200L, false, "Second line after silent", chatKind), true)!;
-    Check(chat2Id > silentBetweenId && silentBetweenId > chat1Id,
-        "Incoming chat message within 500ms must not merge across an intervening SilentSystem message.");
+    var chat1Id = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, friendConv, friend, 1_000L, false, "First line", chatKind),
+            true
+        )!;
+    var silentBetweenId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, friendConv, friend, 1_100L, false, "Silent notice", silentKind),
+            true
+        )!;
+    var chat2Id = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, friendConv, friend, 1_200L, false, "Second line after silent", chatKind),
+            true
+        )!;
+    Check(
+        chat2Id > silentBetweenId && silentBetweenId > chat1Id,
+        "Incoming chat message within 500ms must not merge across an intervening SilentSystem message."
+    );
 
-    var interactiveId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, ownerIdentity, 2_000L, true, "You defeated Friend One in a duel!", systemKind), true)!;
-    var trailingSilentId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, ownerIdentity, 9_000L, true, "Removed from friends.", silentKind), true)!;
+    var interactiveId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New(
+                "CapturedMessage",
+                session,
+                friendConv,
+                ownerIdentity,
+                2_000L,
+                true,
+                "You defeated Friend One in a duel!",
+                systemKind
+            ),
+            true
+        )!;
+    var trailingSilentId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New(
+                "CapturedMessage",
+                session,
+                friendConv,
+                ownerIdentity,
+                9_000L,
+                true,
+                "Removed from friends.",
+                silentKind
+            ),
+            true
+        )!;
     Check(trailingSilentId > interactiveId, "Trailing SilentSystem message should insert with a newer row id.");
 
     var convsTask = (Task)Call(store, "ReadConversationsAsync", 10UL)!;
     await convsTask;
     var summaries = ((IEnumerable)Get(convsTask, "Result")!).Cast<object>().ToArray();
-    Check(summaries.Length == 1
-        && (long)Get(Get(summaries[0], "Latest")!, "Id")! == interactiveId
-        && (long)Get(summaries[0], "LastSentAt")! == 2_000L,
-        "SilentSystem must not update conversations.last_message_id or last_sent_at.");
+    Check(
+        summaries.Length == 1
+            && (long)Get(Get(summaries[0], "Latest")!, "Id")! == interactiveId
+            && (long)Get(summaries[0], "LastSentAt")! == 2_000L,
+        "SilentSystem must not update conversations.last_message_id or last_sent_at."
+    );
 
     var aiCtxTask = (Task)Call(store, "ReadAiContextAsync", 10UL, Get(friendConv, "Key"), 20)!;
     await aiCtxTask;
     var aiCtx = ((IEnumerable)Get(aiCtxTask, "Result")!).Cast<object>().ToArray();
-    Check(aiCtx.Length == 3 && aiCtx.All(m => !(bool)Get(m, "IsSilentSystem")!),
-        "ReadAiContextAsync must include Chat and interactive System messages while excluding SilentSystem messages.");
+    Check(
+        aiCtx.Length == 3 && aiCtx.All(m => !(bool)Get(m, "IsSilentSystem")!),
+        "ReadAiContextAsync must include Chat and interactive System messages while excluding SilentSystem messages."
+    );
 
     var staticAiTask = (Task)Call(store, "ReadAiContextAsync", 10UL, staticKey, 20)!;
     await staticAiTask;
@@ -584,19 +852,66 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
     Check(staticAi.Length == 0, "Static duty SilentSystem milestones must never be included in AI reply context.");
 
     // RecordExistingOnlyAsync skips untouched friend and appends to existing friend.
-    var skippedId = await (Task<long>)Call(store, "RecordExistingOnlyAsync",
-        New("CapturedMessage", session, untouchedConv, ownerIdentity, 9_500L, true, "Removed untouched.", silentKind), false)!;
+    var skippedId = await (Task<long>)
+        Call(
+            store,
+            "RecordExistingOnlyAsync",
+            New(
+                "CapturedMessage",
+                session,
+                untouchedConv,
+                ownerIdentity,
+                9_500L,
+                true,
+                "Removed untouched.",
+                silentKind
+            ),
+            false
+        )!;
     Check(skippedId == 0L, "RecordExistingOnlyAsync must skip conversations that do not exist.");
 
-    var existingAppendId = await (Task<long>)Call(store, "RecordExistingOnlyAsync",
-        New("CapturedMessage", session, friendConv, ownerIdentity, 9_600L, true, "Removed existing.", silentKind), false)!;
+    var existingAppendId = await (Task<long>)
+        Call(
+            store,
+            "RecordExistingOnlyAsync",
+            New("CapturedMessage", session, friendConv, ownerIdentity, 9_600L, true, "Removed existing.", silentKind),
+            false
+        )!;
     Check(existingAppendId > trailingSilentId, "RecordExistingOnlyAsync must persist to an existing conversation.");
 
     // RecordUniqueSystemAsync deduplicates identical SilentSystem body.
-    var dup1 = await (Task<long>)Call(store, "RecordUniqueSystemAsync",
-        New("CapturedMessage", session, staticConv, ownerIdentity, 10_000L, false, "FC MOTD: Raid at 8pm", silentKind), true)!;
-    var dup2 = await (Task<long>)Call(store, "RecordUniqueSystemAsync",
-        New("CapturedMessage", session, staticConv, ownerIdentity, 10_500L, false, "FC MOTD: Raid at 8pm", silentKind), true)!;
+    var dup1 = await (Task<long>)
+        Call(
+            store,
+            "RecordUniqueSystemAsync",
+            New(
+                "CapturedMessage",
+                session,
+                staticConv,
+                ownerIdentity,
+                10_000L,
+                false,
+                "FC MOTD: Raid at 8pm",
+                silentKind
+            ),
+            true
+        )!;
+    var dup2 = await (Task<long>)
+        Call(
+            store,
+            "RecordUniqueSystemAsync",
+            New(
+                "CapturedMessage",
+                session,
+                staticConv,
+                ownerIdentity,
+                10_500L,
+                false,
+                "FC MOTD: Raid at 8pm",
+                silentKind
+            ),
+            true
+        )!;
     Check(dup1 > 0 && dup2 == 0L, "RecordUniqueSystemAsync must skip duplicate SilentSystem bodies.");
 }
 
@@ -615,8 +930,13 @@ async Task VerifyRenameAndTransferNoticesAsync(string root)
     var chatKind = Enum.ToObject(TypeOf("MessageKind"), 0);
 
     var friendConv = descType.GetMethod("FromFriend")!.Invoke(null, [friendOld])!;
-    var chatId = await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, friendConv, friendOld, 1_000L, false, "Hi", chatKind), true)!;
+    var chatId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, friendConv, friendOld, 1_000L, false, "Hi", chatKind),
+            true
+        )!;
 
     var friendRenamed = New("PlayerIdentity", 40UL, "New Name", 63U, "Kujata");
     var untouchedRenamed = New("PlayerIdentity", 41UL, "Still Never Chatted", 63U, "Kujata");
@@ -629,65 +949,114 @@ async Task VerifyRenameAndTransferNoticesAsync(string root)
     var friendPageTask = (Task)Call(store, "ReadPageAsync", 30UL, Get(friendConv, "Key"), null)!;
     await friendPageTask;
     var friendMsgs = ((IEnumerable)Get(Get(friendPageTask, "Result")!, "Messages")!).Cast<object>().ToArray();
-    Check(friendMsgs.Length == 2
-        && (bool)Get(friendMsgs[1], "IsSilentSystem")!
-        && (string)Get(friendMsgs[1], "Body")! == "Old Name (Tonberry) -> New Name (Kujata)",
-        "Friend rename/transfer should append a SilentSystem notice to existing friend conversations.");
+    Check(
+        friendMsgs.Length == 2
+            && (bool)Get(friendMsgs[1], "IsSilentSystem")!
+            && (string)Get(friendMsgs[1], "Body")! == "Old Name (Tonberry) -> New Name (Kujata)",
+        "Friend rename/transfer should append a SilentSystem notice to existing friend conversations."
+    );
 
-    var untouchedPageTask = (Task)Call(store, "ReadPageAsync", 30UL, keyType.GetMethod("Tell")!.Invoke(null, [41UL]), null)!;
+    var untouchedPageTask = (Task)
+        Call(store, "ReadPageAsync", 30UL, keyType.GetMethod("Tell")!.Invoke(null, [41UL]), null)!;
     await untouchedPageTask;
-    Check(((IEnumerable)Get(Get(untouchedPageTask, "Result")!, "Messages")!).Cast<object>().Count() == 0,
-        "Friend rename/transfer must not create empty conversations for untouched friends.");
+    Check(
+        ((IEnumerable)Get(Get(untouchedPageTask, "Result")!, "Messages")!).Cast<object>().Count() == 0,
+        "Friend rename/transfer must not create empty conversations for untouched friends."
+    );
 
     var convsAfterFriend = (Task)Call(store, "ReadConversationsAsync", 30UL)!;
     await convsAfterFriend;
     var friendSummary = ((IEnumerable)Get(convsAfterFriend, "Result")!).Cast<object>().Single();
-    Check((long)Get(Get(friendSummary, "Latest")!, "Id")! == chatId
-        && (string)Get(Get(friendSummary, "Conversation")!, "DisplayName")! == "New Name",
-        "Friend rename should update descriptor without bumping last_message_id.");
+    Check(
+        (long)Get(Get(friendSummary, "Latest")!, "Id")! == chatId
+            && (string)Get(Get(friendSummary, "Conversation")!, "DisplayName")! == "New Name",
+        "Friend rename should update descriptor without bumping last_message_id."
+    );
 
     // Linkshell placeholder -> real name must NOT create rename notice; real name -> new real name MUST.
     var lsKey = keyType.GetMethod("Linkshell")!.Invoke(null, [9001UL])!;
     var lsPlaceholderConv = Activator.CreateInstance(descType, [lsKey, "Linkshell 1", 0U, string.Empty])!;
-    await (Task<long>)Call(store, "RecordAsync",
-        New("CapturedMessage", session, lsPlaceholderConv, ownerIdentity, 3_000L, true, "Hello LS", chatKind), false)!;
+    await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, lsPlaceholderConv, ownerIdentity, 3_000L, true, "Hello LS", chatKind),
+            false
+        )!;
 
     Func<string, string, string> lsFmt = (o, n) => $"LS {o} -> {n}";
     var lsFirstReal = Array.CreateInstance(channelInfoType, 1);
     lsFirstReal.SetValue(Activator.CreateInstance(channelInfoType, [lsKey, "Hunt Train", 1, true]), 0);
-    await (Task)Call(store, "UpdateChannelNamesAsync", 30UL, Enum.Parse(convKindEnum, "Linkshell"), lsFirstReal, lsFmt, null, 3_500L)!;
+    await (Task)
+        Call(
+            store,
+            "UpdateChannelNamesAsync",
+            30UL,
+            Enum.Parse(convKindEnum, "Linkshell"),
+            lsFirstReal,
+            lsFmt,
+            null,
+            3_500L
+        )!;
 
     var lsAfterFirstTask = (Task)Call(store, "ReadPageAsync", 30UL, lsKey, null)!;
     await lsAfterFirstTask;
-    Check(((IEnumerable)Get(Get(lsAfterFirstTask, "Result")!, "Messages")!).Cast<object>().Count() == 1,
-        "Replacing placeholder Linkshell name with first real name must not emit a rename notice.");
+    Check(
+        ((IEnumerable)Get(Get(lsAfterFirstTask, "Result")!, "Messages")!).Cast<object>().Count() == 1,
+        "Replacing placeholder Linkshell name with first real name must not emit a rename notice."
+    );
 
     var lsSecondReal = Array.CreateInstance(channelInfoType, 1);
     lsSecondReal.SetValue(Activator.CreateInstance(channelInfoType, [lsKey, "S-Rank Hunters", 1, true]), 0);
-    await (Task)Call(store, "UpdateChannelNamesAsync", 30UL, Enum.Parse(convKindEnum, "Linkshell"), lsSecondReal, lsFmt, null, 4_000L)!;
+    await (Task)
+        Call(
+            store,
+            "UpdateChannelNamesAsync",
+            30UL,
+            Enum.Parse(convKindEnum, "Linkshell"),
+            lsSecondReal,
+            lsFmt,
+            null,
+            4_000L
+        )!;
 
     var lsAfterRenameTask = (Task)Call(store, "ReadPageAsync", 30UL, lsKey, null)!;
     await lsAfterRenameTask;
     var lsMsgs = ((IEnumerable)Get(Get(lsAfterRenameTask, "Result")!, "Messages")!).Cast<object>().ToArray();
-    Check(lsMsgs.Length == 2
-        && (bool)Get(lsMsgs[1], "IsSilentSystem")!
-        && (string)Get(lsMsgs[1], "Body")! == "LS Hunt Train -> S-Rank Hunters",
-        "Renaming a Linkshell from one real name to another should record a SilentSystem notice.");
+    Check(
+        lsMsgs.Length == 2
+            && (bool)Get(lsMsgs[1], "IsSilentSystem")!
+            && (string)Get(lsMsgs[1], "Body")! == "LS Hunt Train -> S-Rank Hunters",
+        "Renaming a Linkshell from one real name to another should record a SilentSystem notice."
+    );
 
     // Static rename should record a SilentSystem notice without surfacing in Chats list.
     var staticKey = keyType.GetMethod("Static")!.Invoke(null, ["000000000000001E-0000000000000028"])!;
-    await (Task)Call(store, "RenameConversationAsync", 30UL, staticKey, "New Static", "Static Old -> New Static", ownerIdentity, 5_000L)!;
+    await (Task)
+        Call(
+            store,
+            "RenameConversationAsync",
+            30UL,
+            staticKey,
+            "New Static",
+            "Static Old -> New Static",
+            ownerIdentity,
+            5_000L
+        )!;
     var staticPageTask = (Task)Call(store, "ReadPageAsync", 30UL, staticKey, null)!;
     await staticPageTask;
     var staticMsgs = ((IEnumerable)Get(Get(staticPageTask, "Result")!, "Messages")!).Cast<object>().ToArray();
-    Check(staticMsgs.Length == 1
-        && (bool)Get(staticMsgs[0], "IsSilentSystem")!
-        && (string)Get(staticMsgs[0], "Body")! == "Static Old -> New Static",
-        "Static rename should silently persist a SilentSystem notice.");
+    Check(
+        staticMsgs.Length == 1
+            && (bool)Get(staticMsgs[0], "IsSilentSystem")!
+            && (string)Get(staticMsgs[0], "Body")! == "Static Old -> New Static",
+        "Static rename should silently persist a SilentSystem notice."
+    );
 
     var convsAfterStatic = (Task)Call(store, "ReadConversationsAsync", 30UL)!;
     await convsAfterStatic;
-    var staticInChats = ((IEnumerable)Get(convsAfterStatic, "Result")!).Cast<object>()
+    var staticInChats = ((IEnumerable)Get(convsAfterStatic, "Result")!)
+        .Cast<object>()
         .Any(s => Get(Get(s, "Conversation")!, "Key")!.Equals(staticKey));
     Check(!staticInChats, "Silent static rename on an empty static must not surface it in Chats list.");
 }
@@ -718,17 +1087,82 @@ async Task VerifySystemLogClassificationAndRoutingAsync(string root)
         return ok;
     }
 
-    Check(Classify(1887, "FreeCompanyAnnouncement", out var c1, out var k1, out var m1) && c1 == "FreeCompanyMember" && k1 == "FreeCompany" && m1 == "SilentSystem", "FC member join must classify as SilentSystem.");
-    Check(Classify(3087, "FreeCompanyAnnouncement", out var c2, out _, out var m2) && c2 == "FreeCompanyAnnouncement" && m2 == "SilentSystem", "FC announcement 3087 must classify as SilentSystem.");
-    Check(Classify(6065, "MessageBook", out var c3, out var k3, out var m3) && c3 == "FreeCompanyGovernance" && k3 == "FreeCompany" && m3 == "SilentSystem", "FC message book 6065 must classify as FC SilentSystem.");
-    Check(Classify(75, "SystemMessage", out var c4, out var k4, out var m4) && c4 == "LinkshellEvent" && k4 == "Linkshell" && m4 == "SilentSystem", "LS member join 75 must classify as SilentSystem.");
-    Check(Classify(9284, "SystemMessage", out var c5, out var k5, out var m5) && c5 == "CrossWorldLinkshellEvent" && k5 == "CrossWorldLinkshell" && m5 == "SilentSystem", "CWLS leader promotion 9284 must classify as SilentSystem.");
-    Check(Classify(4679, "Progress", out var c6, out var k6, out var m6) && c6 == "StaticDuty" && k6 == "Static" && m6 == "SilentSystem", "Duty clear time 4679 must classify as Static SilentSystem.");
-    Check(Classify(1531, "SystemMessage", out var c7, out var k7, out var m7) && c7 == "StaticDuty" && k7 == "Static" && m7 == "SilentSystem", "Duty start 1531 must classify as Static SilentSystem.");
-    Check(Classify(932, "SystemMessage", out var c8, out var k8, out var m8) && c8 == "StaticDuty" && k8 == "Static" && m8 == "SilentSystem", "Vote abandon 932 must classify as Static SilentSystem.");
-    Check(Classify(7409, "SystemMessage", out var c9, out var k9, out var m9) && c9 == "FriendDuelResult" && k9 == "Tell" && m9 == "System", "Friend duel 7409 must classify as interactive System.");
-    Check(Classify(78, "SystemMessage", out var c10, out var k10, out var m10) && c10 == "FriendAdded" && k10 == "Tell" && m10 == "System", "Friend added 78 must classify as interactive System.");
-    Check(Classify(12, "SystemMessage", out var c11, out var k11, out var m11) && c11 == "FriendRemoved" && k11 == "Tell" && m11 == "SilentSystem", "Friend removed 12 must classify as SilentSystem.");
+    Check(
+        Classify(1887, "FreeCompanyAnnouncement", out var c1, out var k1, out var m1)
+            && c1 == "FreeCompanyMember"
+            && k1 == "FreeCompany"
+            && m1 == "SilentSystem",
+        "FC member join must classify as SilentSystem."
+    );
+    Check(
+        Classify(3087, "FreeCompanyAnnouncement", out var c2, out _, out var m2)
+            && c2 == "FreeCompanyAnnouncement"
+            && m2 == "SilentSystem",
+        "FC announcement 3087 must classify as SilentSystem."
+    );
+    Check(
+        Classify(6065, "MessageBook", out var c3, out var k3, out var m3)
+            && c3 == "FreeCompanyGovernance"
+            && k3 == "FreeCompany"
+            && m3 == "SilentSystem",
+        "FC message book 6065 must classify as FC SilentSystem."
+    );
+    Check(
+        Classify(75, "SystemMessage", out var c4, out var k4, out var m4)
+            && c4 == "LinkshellEvent"
+            && k4 == "Linkshell"
+            && m4 == "SilentSystem",
+        "LS member join 75 must classify as SilentSystem."
+    );
+    Check(
+        Classify(9284, "SystemMessage", out var c5, out var k5, out var m5)
+            && c5 == "CrossWorldLinkshellEvent"
+            && k5 == "CrossWorldLinkshell"
+            && m5 == "SilentSystem",
+        "CWLS leader promotion 9284 must classify as SilentSystem."
+    );
+    Check(
+        Classify(4679, "Progress", out var c6, out var k6, out var m6)
+            && c6 == "StaticDuty"
+            && k6 == "Static"
+            && m6 == "SilentSystem",
+        "Duty clear time 4679 must classify as Static SilentSystem."
+    );
+    Check(
+        Classify(1531, "SystemMessage", out var c7, out var k7, out var m7)
+            && c7 == "StaticDuty"
+            && k7 == "Static"
+            && m7 == "SilentSystem",
+        "Duty start 1531 must classify as Static SilentSystem."
+    );
+    Check(
+        Classify(932, "SystemMessage", out var c8, out var k8, out var m8)
+            && c8 == "StaticDuty"
+            && k8 == "Static"
+            && m8 == "SilentSystem",
+        "Vote abandon 932 must classify as Static SilentSystem."
+    );
+    Check(
+        Classify(7409, "SystemMessage", out var c9, out var k9, out var m9)
+            && c9 == "FriendDuelResult"
+            && k9 == "Tell"
+            && m9 == "System",
+        "Friend duel 7409 must classify as interactive System."
+    );
+    Check(
+        Classify(78, "SystemMessage", out var c10, out var k10, out var m10)
+            && c10 == "FriendAdded"
+            && k10 == "Tell"
+            && m10 == "System",
+        "Friend added 78 must classify as interactive System."
+    );
+    Check(
+        Classify(12, "SystemMessage", out var c11, out var k11, out var m11)
+            && c11 == "FriendRemoved"
+            && k11 == "Tell"
+            && m11 == "SilentSystem",
+        "Friend removed 12 must classify as SilentSystem."
+    );
     Check(!Classify(3085, "FreeCompanyLoginLogout", out _, out _, out _), "FC login/logout must be excluded.");
     Check(!Classify(5255, "SystemMessage", out _, out _, out _), "Pull countdown must be excluded.");
     Check(!Classify(1291, "Sign", out _, out _, out _), "Target sign must be excluded.");
@@ -737,16 +1171,34 @@ async Task VerifySystemLogClassificationAndRoutingAsync(string root)
     // Unique channel name matching rejects duplicates.
     var channelInfoType = TypeOf("ChannelInfo");
     var keyType = TypeOf("ConversationKey");
-    var ls1 = Activator.CreateInstance(channelInfoType, [keyType.GetMethod("Linkshell")!.Invoke(null, [1UL]), "Alpha", 1, true])!;
-    var ls2 = Activator.CreateInstance(channelInfoType, [keyType.GetMethod("Linkshell")!.Invoke(null, [2UL]), "Alpha", 2, true])!;
-    var ls3 = Activator.CreateInstance(channelInfoType, [keyType.GetMethod("Linkshell")!.Invoke(null, [3UL]), "Beta", 3, true])!;
+    var ls1 = Activator.CreateInstance(
+        channelInfoType,
+        [keyType.GetMethod("Linkshell")!.Invoke(null, [1UL]), "Alpha", 1, true]
+    )!;
+    var ls2 = Activator.CreateInstance(
+        channelInfoType,
+        [keyType.GetMethod("Linkshell")!.Invoke(null, [2UL]), "Alpha", 2, true]
+    )!;
+    var ls3 = Activator.CreateInstance(
+        channelInfoType,
+        [keyType.GetMethod("Linkshell")!.Invoke(null, [3UL]), "Beta", 3, true]
+    )!;
     var lsArr = Array.CreateInstance(channelInfoType, 3);
     lsArr.SetValue(ls1, 0);
     lsArr.SetValue(ls2, 1);
     lsArr.SetValue(ls3, 2);
-    var resolveChannel = chatCapture.GetMethod("TryResolveChannelByUniqueName", BindingFlags.Static | BindingFlags.NonPublic)!;
-    Check(resolveChannel.Invoke(null, [lsArr, "Alpha"]) is null, "Duplicate-named channels must return null to avoid misrouting.");
-    Check(resolveChannel.Invoke(null, [lsArr, "Beta"]) is { } beta && (string)Get(beta, "Name")! == "Beta", "Unique channel name must resolve cleanly.");
+    var resolveChannel = chatCapture.GetMethod(
+        "TryResolveChannelByUniqueName",
+        BindingFlags.Static | BindingFlags.NonPublic
+    )!;
+    Check(
+        resolveChannel.Invoke(null, [lsArr, "Alpha"]) is null,
+        "Duplicate-named channels must return null to avoid misrouting."
+    );
+    Check(
+        resolveChannel.Invoke(null, [lsArr, "Beta"]) is { } beta && (string)Get(beta, "Name")! == "Beta",
+        "Unique channel name must resolve cleanly."
+    );
 
     // Duel peer pair resolution: involves local player vs two other players.
     var observedPlayerType = chatCapture.GetNestedType("ObservedPlayer", BindingFlags.NonPublic)!;
@@ -757,12 +1209,20 @@ async Task VerifySystemLogClassificationAndRoutingAsync(string root)
     var pOther = Activator.CreateInstance(observedPlayerType, ["Random Stranger", (ushort)72])!;
 
     var pairArgs1 = new object?[] { pLocal, pFriend, local, null, false };
-    Check((bool)resolvePair.Invoke(null, pairArgs1)! && (bool)pairArgs1[4]! && (string)Get(pairArgs1[3]!, "Name")! == "Friend Duel",
-        "Local winning duel against peer should resolve peer as outgoing.");
+    Check(
+        (bool)resolvePair.Invoke(null, pairArgs1)!
+            && (bool)pairArgs1[4]!
+            && (string)Get(pairArgs1[3]!, "Name")! == "Friend Duel",
+        "Local winning duel against peer should resolve peer as outgoing."
+    );
 
     var pairArgs2 = new object?[] { pFriend, pLocal, local, null, false };
-    Check((bool)resolvePair.Invoke(null, pairArgs2)! && !(bool)pairArgs2[4]! && (string)Get(pairArgs2[3]!, "Name")! == "Friend Duel",
-        "Peer winning duel against local should resolve peer as incoming.");
+    Check(
+        (bool)resolvePair.Invoke(null, pairArgs2)!
+            && !(bool)pairArgs2[4]!
+            && (string)Get(pairArgs2[3]!, "Name")! == "Friend Duel",
+        "Peer winning duel against local should resolve peer as incoming."
+    );
 
     var pairArgs3 = new object?[] { pFriend, pOther, local, null, false };
     Check(!(bool)resolvePair.Invoke(null, pairArgs3)!, "Duel between two non-local players must be ignored.");
@@ -770,13 +1230,16 @@ async Task VerifySystemLogClassificationAndRoutingAsync(string root)
     // CacheStore FC announcement deduplication persistence.
     var cacheRoot = Path.Combine(root, "fc-motd-cache");
     await using var cacheStore = (IAsyncDisposable)New("CacheStore", cacheRoot);
-    var initialMotdTask = (Task<string?>)Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
+    var initialMotdTask =
+        (Task<string?>)Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
     Check(await initialMotdTask is null, "Missing FC announcement in cache should return null.");
     await (Task)Call(cacheStore, "SaveFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA", "Welcome raiders!")!;
-    var savedMotd = await (Task<string?>)Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
+    var savedMotd = await (Task<string?>)
+        Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
     Check(savedMotd == "Welcome raiders!", "Saved FC announcement should round-trip via CacheStore.");
     await (Task)Call(cacheStore, "SaveFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA", "Raid moved to 9pm!")!;
-    var updatedMotd = await (Task<string?>)Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
+    var updatedMotd = await (Task<string?>)
+        Call(cacheStore, "ReadFreeCompanyAnnouncementAsync", 55UL, "00000000000000AA")!;
     Check(updatedMotd == "Raid moved to 9pm!", "Updated FC announcement should overwrite previous cached MOTD.");
 }
 
@@ -784,8 +1247,10 @@ Type TypeOf(string name) => plugin.GetType($"FFXIVMomoTalk.Chat.{name}", throwOn
 object New(string name, params object?[] arguments) => Activator.CreateInstance(TypeOf(name), arguments)!;
 static object? Get(object instance, string property) => instance.GetType().GetProperty(property)!.GetValue(instance);
 static object? Call(object instance, string name, params object?[] arguments) =>
-    (instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public)
-        ?? instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic))!.Invoke(instance, arguments);
+    (
+        instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public)
+        ?? instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+    )!.Invoke(instance, arguments);
 static void Check(bool condition, string message)
 {
     if (!condition)

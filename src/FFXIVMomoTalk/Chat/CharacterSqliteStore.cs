@@ -9,7 +9,8 @@ internal readonly record struct SqliteMigration(
     int ToVersion,
     string Step,
     Action<SqliteConnection, SqliteTransaction> Apply,
-    bool BackupBeforeMigrate = false);
+    bool BackupBeforeMigrate = false
+);
 
 internal abstract class CharacterSqliteStore : IAsyncDisposable
 {
@@ -22,7 +23,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     private readonly IReadOnlyList<SqliteMigration> migrations;
     private readonly Action<string>? onInfo;
     private readonly Channel<Action> requests = Channel.CreateUnbounded<Action>(
-        new UnboundedChannelOptions { SingleReader = true });
+        new UnboundedChannelOptions { SingleReader = true }
+    );
     private readonly Task worker;
     private SqliteConnection? database;
     private ulong openedCharacter;
@@ -37,7 +39,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         string schemaSql,
         string? indexSql = null,
         IReadOnlyList<SqliteMigration>? migrations = null,
-        Action<string>? onInfo = null)
+        Action<string>? onInfo = null
+    )
     {
         this.charactersDirectory = charactersDirectory;
         this.fileName = fileName;
@@ -65,21 +68,23 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     protected Task<T> Enqueue<T>(ulong owner, Func<SqliteConnection, T> operation)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!requests.Writer.TryWrite(() =>
-        {
-            try
+        if (
+            !requests.Writer.TryWrite(() =>
             {
-                var result = operation(OpenDatabase(owner));
-                if (Volatile.Read(ref failedOwner) == owner)
-                    Volatile.Write(ref failedOwner, 0);
-                completion.SetResult(result);
-            }
-            catch (Exception exception)
-            {
-                Volatile.Write(ref failedOwner, owner);
-                completion.SetException(exception);
-            }
-        }))
+                try
+                {
+                    var result = operation(OpenDatabase(owner));
+                    if (Volatile.Read(ref failedOwner) == owner)
+                        Volatile.Write(ref failedOwner, 0);
+                    completion.SetResult(result);
+                }
+                catch (Exception exception)
+                {
+                    Volatile.Write(ref failedOwner, owner);
+                    completion.SetException(exception);
+                }
+            })
+        )
         {
             completion.SetException(new ObjectDisposedException(GetType().Name));
         }
@@ -123,11 +128,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         Directory.CreateDirectory(characterDir);
         var path = Path.Combine(characterDir, fileName);
         var existed = File.Exists(path) && new FileInfo(path).Length > 0;
-        var options = new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            Pooling = false,
-        };
+        var options = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
         var next = new SqliteConnection(options.ToString());
         try
         {
@@ -147,7 +148,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 {
                     Volatile.Write(ref incompatibleOwner, owner);
                     throw new InvalidDataException(
-                        $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.");
+                        $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved."
+                    );
                 }
 
                 while (version < schemaVersion)
@@ -157,7 +159,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                     {
                         Volatile.Write(ref incompatibleOwner, owner);
                         throw new InvalidDataException(
-                            $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.");
+                            $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved."
+                        );
                     }
 
                     string? backupPath = null;
@@ -180,7 +183,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                         var backupNote = backupPath is not null ? $" Backup path: '{backupPath}'." : string.Empty;
                         throw new InvalidOperationException(
                             $"Failed to migrate {storeName} database at '{path}' from v{migration.FromVersion} to v{migration.ToVersion} during '{migration.Step}'. Existing file was preserved at v{version}.{backupNote}",
-                            exception);
+                            exception
+                        );
                     }
                 }
 
@@ -223,11 +227,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         string? tempPath = $"{backupPath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            var backupOptions = new SqliteConnectionStringBuilder
-            {
-                DataSource = tempPath,
-                Pooling = false,
-            };
+            var backupOptions = new SqliteConnectionStringBuilder { DataSource = tempPath, Pooling = false };
             using (var destination = new SqliteConnection(backupOptions.ToString()))
             {
                 destination.Open();
@@ -237,14 +237,16 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
             File.Move(tempPath, backupPath, overwrite: false);
             tempPath = null;
             onInfo?.Invoke(
-                $"{storeName} v{migration.FromVersion} backup created at '{backupPath}'. To roll back, close the game and replace '{path}' with a copy of this backup.");
+                $"{storeName} v{migration.FromVersion} backup created at '{backupPath}'. To roll back, close the game and replace '{path}' with a copy of this backup."
+            );
             return backupPath;
         }
         catch (Exception exception)
         {
             throw new InvalidOperationException(
                 $"Failed to migrate {storeName} database at '{path}' from v{migration.FromVersion} to v{migration.ToVersion} during 'back up v{migration.FromVersion} database'. Existing file was preserved at v{migration.FromVersion}.",
-                exception);
+                exception
+            );
         }
         finally
         {
@@ -254,9 +256,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 {
                     File.Delete(tempPath);
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
         }
     }

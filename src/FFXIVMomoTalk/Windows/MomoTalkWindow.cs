@@ -47,7 +47,10 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly Dictionary<ConversationKey, uint> groupAvatarIconColors = new();
     private readonly HashSet<string> activeTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ConversationKey> hidden = new();
-    private readonly Dictionary<long, (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)> bubbleMeasurements = new();
+    private readonly Dictionary<
+        long,
+        (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)
+    > bubbleMeasurements = new();
     private nint bubbleFont;
     private float bubbleFontSize;
 
@@ -171,7 +174,9 @@ internal sealed partial class MomoTalkWindow : Window
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
-        IPluginLog log) : base("FFXIV MomoTalk")
+        IPluginLog log
+    )
+        : base("FFXIV MomoTalk")
     {
         this.directory = directory;
         this.messages = messages;
@@ -261,7 +266,8 @@ internal sealed partial class MomoTalkWindow : Window
 
     public override void PreDraw()
     {
-        RespectCloseHotkey = !settingsOpen
+        RespectCloseHotkey =
+            !settingsOpen
             && staticModalMode == StaticModalMode.None
             && editingNoteFor is null
             && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
@@ -368,7 +374,14 @@ internal sealed partial class MomoTalkWindow : Window
                 if (!StringComparer.Ordinal.Equals(unavailableStores, dismissedUnavailableStores))
                 {
                     var storageError = Loc.Format("DatabaseError", unavailableStores);
-                    var barHeight = DrawStorageErrorBar(draw, bodyPos, bodySize.X, storageError, scale, out var dismissed);
+                    var barHeight = DrawStorageErrorBar(
+                        draw,
+                        bodyPos,
+                        bodySize.X,
+                        storageError,
+                        scale,
+                        out var dismissed
+                    );
                     if (dismissed)
                         dismissedUnavailableStores = unavailableStores;
                     bodyPos.Y += barHeight;
@@ -389,7 +402,11 @@ internal sealed partial class MomoTalkWindow : Window
 
         if (playingIntro)
         {
-            var fadeT = Math.Clamp((introElapsed - IntroSolidDuration) / (IntroTotalDuration - IntroSolidDuration), 0f, 1f);
+            var fadeT = Math.Clamp(
+                (introElapsed - IntroSolidDuration) / (IntroTotalDuration - IntroSolidDuration),
+                0f,
+                1f
+            );
             var smoothFade = fadeT * fadeT * (3f - 2f * fadeT);
             DrawIntroOverlay(winPos, winSize, introElapsed, 1f - smoothFade, scale);
             return;
@@ -398,9 +415,10 @@ internal sealed partial class MomoTalkWindow : Window
         var dt = MathF.Max(0.0001f, ImGui.GetIO().DeltaTime);
         var settingsTarget = settingsOpen ? 1f : 0f;
         var settingsStep = dt / SettingsTransitionDuration;
-        settingsAnim = settingsAnim < settingsTarget
-            ? MathF.Min(settingsTarget, settingsAnim + settingsStep)
-            : MathF.Max(settingsTarget, settingsAnim - settingsStep);
+        settingsAnim =
+            settingsAnim < settingsTarget
+                ? MathF.Min(settingsTarget, settingsAnim + settingsStep)
+                : MathF.Max(settingsTarget, settingsAnim - settingsStep);
 
         if (settingsOpen || settingsAnim > 0.001f)
             DrawSettingsOverlay(winPos, winSize, scale);
@@ -411,8 +429,13 @@ internal sealed partial class MomoTalkWindow : Window
     private void DrawHeader(ImDrawListPtr draw, Vector2 winPos, float width, float height, float scale)
     {
         var rounding = 10f * scale;
-        draw.AddRectFilled(winPos, winPos + new Vector2(width, height), ChatVisuals.Color(ChatVisuals.HeaderPink),
-            rounding, ImDrawFlags.RoundCornersTop);
+        draw.AddRectFilled(
+            winPos,
+            winPos + new Vector2(width, height),
+            ChatVisuals.Color(ChatVisuals.HeaderPink),
+            rounding,
+            ImDrawFlags.RoundCornersTop
+        );
 
         var btnSize = 30f * scale;
         var btnY = winPos.Y + (height - btnSize) * 0.5f;
@@ -467,8 +490,13 @@ internal sealed partial class MomoTalkWindow : Window
             draw.AddRectFilled(settingsPos, settingsPos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
         }
 
-        ChatVisuals.DrawSettingsIcon(draw, settingsPos + new Vector2(btnSize * 0.5f), 17f * scale,
-            ChatVisuals.Color(ChatVisuals.White), scale);
+        ChatVisuals.DrawSettingsIcon(
+            draw,
+            settingsPos + new Vector2(btnSize * 0.5f),
+            17f * scale,
+            ChatVisuals.Color(ChatVisuals.White),
+            scale
+        );
         if (settingsHovered)
             ImGui.SetTooltip(Loc.Text("Settings"));
 
@@ -484,16 +512,26 @@ internal sealed partial class MomoTalkWindow : Window
             draw.AddRectFilled(closePos, closePos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
         }
 
-        ChatVisuals.DrawCloseIcon(draw, closePos + new Vector2(btnSize * 0.5f), 14f * scale,
-            ChatVisuals.Color(ChatVisuals.White), MathF.Max(1.6f, 1.8f * scale));
+        ChatVisuals.DrawCloseIcon(
+            draw,
+            closePos + new Vector2(btnSize * 0.5f),
+            14f * scale,
+            ChatVisuals.Color(ChatVisuals.White),
+            MathF.Max(1.6f, 1.8f * scale)
+        );
     }
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
 
     private static void DrawLoggedOut(ImDrawListPtr draw, Vector2 bodyPos, Vector2 bodySize, float scale)
     {
-        draw.AddRectFilled(bodyPos, bodyPos + bodySize, ChatVisuals.Color(ChatVisuals.White), 10f * scale,
-            ImDrawFlags.RoundCornersBottom);
+        draw.AddRectFilled(
+            bodyPos,
+            bodyPos + bodySize,
+            ChatVisuals.Color(ChatVisuals.White),
+            10f * scale,
+            ImDrawFlags.RoundCornersBottom
+        );
         var message = Loc.Text("LoginToViewChats");
         var fontSize = ImGui.GetFontSize();
         var maxTextWidth = MathF.Max(60f * scale, bodySize.X - 48f * scale);
@@ -502,29 +540,39 @@ internal sealed partial class MomoTalkWindow : Window
         ChatVisuals.AddText(draw, pos, fontSize, ChatVisuals.Color(ChatVisuals.Muted), message, maxTextWidth);
     }
 
-    private static ConversationDescriptor LocalizeChannelName(SocialSnapshot snapshot, ConversationDescriptor conversation)
+    private static ConversationDescriptor LocalizeChannelName(
+        SocialSnapshot snapshot,
+        ConversationDescriptor conversation
+    )
     {
         var key = conversation.Key;
         var channel = key.Kind switch
         {
             ConversationKind.FreeCompany => snapshot.FreeCompany,
             ConversationKind.Linkshell => snapshot.Linkshells.Values.FirstOrDefault(item => item.Key == key),
-            ConversationKind.CrossWorldLinkshell => snapshot.CrossWorldLinkshells.Values.FirstOrDefault(item => item.Key == key),
+            ConversationKind.CrossWorldLinkshell => snapshot.CrossWorldLinkshells.Values.FirstOrDefault(item =>
+                item.Key == key
+            ),
             _ => null,
         };
         if (channel is not { HasRealName: false } || channel.Key != key || channel.Name != conversation.DisplayName)
             return conversation;
 
-        var name = Loc.Text(key.Kind switch
-        {
-            ConversationKind.FreeCompany => "FreeCompany",
-            ConversationKind.Linkshell => "Linkshell",
-            _ => "CrossWorldLinkshell",
-        });
+        var name = Loc.Text(
+            key.Kind switch
+            {
+                ConversationKind.FreeCompany => "FreeCompany",
+                ConversationKind.Linkshell => "Linkshell",
+                _ => "CrossWorldLinkshell",
+            }
+        );
         if (channel.Slot is { } slot)
             name = $"{name} {slot}";
 
-        return conversation with { DisplayName = name };
+        return conversation with
+        {
+            DisplayName = name,
+        };
     }
 
     private static string FormatChannelTag(SocialSnapshot snapshot, ConversationDescriptor conversation)

@@ -6,8 +6,14 @@ namespace FFXIVMomoTalk.Windows;
 
 internal static partial class ChatVisuals
 {
-    public static void Avatar(ImDrawListPtr draw, AvatarCache avatars, PlayerIdentity player, Vector2 position, float size,
-        bool dropShadow = false)
+    public static void Avatar(
+        ImDrawListPtr draw,
+        AvatarCache avatars,
+        PlayerIdentity player,
+        Vector2 position,
+        float size,
+        bool dropShadow = false
+    )
     {
         var radius = size / 2f;
         var center = position + new Vector2(radius);
@@ -16,16 +22,27 @@ internal static partial class ChatVisuals
 
         if (avatars.GetTexture(player) is { } texture)
         {
-            draw.AddImageRounded(texture.Handle, position, position + new Vector2(size), Vector2.Zero, Vector2.One,
-                uint.MaxValue, radius);
+            draw.AddImageRounded(
+                texture.Handle,
+                position,
+                position + new Vector2(size),
+                Vector2.Zero,
+                Vector2.One,
+                uint.MaxValue,
+                radius
+            );
             return;
         }
 
         draw.AddCircleFilled(center, radius, Color(AvatarFallbackBg), 32);
         var fg = Color(AvatarFallbackFg);
         draw.AddCircleFilled(center - new Vector2(0, size * 0.14f), size * 0.17f, fg, 24);
-        draw.AddRectFilled(center + new Vector2(-size * 0.28f, size * 0.06f),
-            center + new Vector2(size * 0.28f, size * 0.34f), fg, size * 0.15f);
+        draw.AddRectFilled(
+            center + new Vector2(-size * 0.28f, size * 0.06f),
+            center + new Vector2(size * 0.28f, size * 0.34f),
+            fg,
+            size * 0.15f
+        );
     }
 
     public static void DrawGroupsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
@@ -42,13 +59,19 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - sideOffsetX - sideHalfW, sideBodyTop),
             new Vector2(center.X - sideOffsetX + sideHalfW, sideBodyBottom),
-            col, sideHalfW * 0.7f, ImDrawFlags.RoundCornersTop);
+            col,
+            sideHalfW * 0.7f,
+            ImDrawFlags.RoundCornersTop
+        );
 
         draw.AddCircleFilled(new Vector2(center.X + sideOffsetX, sideHeadY), sideHeadR, col, 18);
         draw.AddRectFilled(
             new Vector2(center.X + sideOffsetX - sideHalfW, sideBodyTop),
             new Vector2(center.X + sideOffsetX + sideHalfW, sideBodyBottom),
-            col, sideHalfW * 0.7f, ImDrawFlags.RoundCornersTop);
+            col,
+            sideHalfW * 0.7f,
+            ImDrawFlags.RoundCornersTop
+        );
 
         // Background cutout around foreground center silhouette so figures separate cleanly
         var gap = MathF.Max(1.2f, size * 0.065f);
@@ -62,14 +85,20 @@ internal static partial class ChatVisuals
         draw.AddRectFilled(
             new Vector2(center.X - mainHalfW - gap, mainBodyTop - gap),
             new Vector2(center.X + mainHalfW + gap, mainBodyBottom),
-            bgCol, (mainHalfW + gap) * 0.7f, ImDrawFlags.RoundCornersTop);
+            bgCol,
+            (mainHalfW + gap) * 0.7f,
+            ImDrawFlags.RoundCornersTop
+        );
 
         // Center foreground silhouette
         draw.AddCircleFilled(mainHeadCenter, mainHeadR, col, 20);
         draw.AddRectFilled(
             new Vector2(center.X - mainHalfW, mainBodyTop),
             new Vector2(center.X + mainHalfW, mainBodyBottom),
-            col, mainHalfW * 0.7f, ImDrawFlags.RoundCornersTop);
+            col,
+            mainHalfW * 0.7f,
+            ImDrawFlags.RoundCornersTop
+        );
     }
 
     public static void DrawContactsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -84,7 +113,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X + halfWidth, bodyBottom),
             col,
             halfWidth * 0.65f,
-            ImDrawFlags.RoundCornersTop);
+            ImDrawFlags.RoundCornersTop
+        );
     }
 
     public static void DrawChatIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint dotCol)
@@ -98,7 +128,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X - halfW * 0.55f, bottomRight.Y - 1f),
             new Vector2(center.X - halfW * 0.10f, bottomRight.Y - 1f),
             new Vector2(center.X - halfW * 0.58f, bottomRight.Y + size * 0.20f),
-            col);
+            col
+        );
 
         var dotR = MathF.Max(1.4f, size * 0.065f);
         var dotY = (topLeft.Y + bottomRight.Y) * 0.5f;
@@ -114,7 +145,12 @@ internal static partial class ChatVisuals
         var circleCenter = center + new Vector2(-size * 0.08f, -size * 0.08f);
         draw.AddCircle(circleCenter, r, col, 20, thickness);
         var dir = Vector2.Normalize(new Vector2(1f, 1f));
-        draw.AddLine(circleCenter + dir * (r * 0.92f), center + new Vector2(size * 0.38f, size * 0.38f), col, thickness);
+        draw.AddLine(
+            circleCenter + dir * (r * 0.92f),
+            center + new Vector2(size * 0.38f, size * 0.38f),
+            col,
+            thickness
+        );
     }
 
     public static void DrawCloseIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, float thickness)
@@ -173,18 +209,46 @@ internal static partial class ChatVisuals
         var thickness = MathF.Max(1.2f, size * 0.11f);
         var rounding = size * 0.12f;
 
-        draw.AddRect(new Vector2(leftX, topY), new Vector2(rightX, bottomY), col, rounding, ImDrawFlags.None, thickness);
-        draw.AddRectFilled(new Vector2(leftX, topY), new Vector2(rightX, topY + headerH), col, rounding, ImDrawFlags.RoundCornersTop);
+        draw.AddRect(
+            new Vector2(leftX, topY),
+            new Vector2(rightX, bottomY),
+            col,
+            rounding,
+            ImDrawFlags.None,
+            thickness
+        );
+        draw.AddRectFilled(
+            new Vector2(leftX, topY),
+            new Vector2(rightX, topY + headerH),
+            col,
+            rounding,
+            ImDrawFlags.RoundCornersTop
+        );
 
         var ringOffsetX = halfW * 0.46f;
         var ringTop = topY - size * 0.12f;
         var ringBottom = topY + size * 0.08f;
-        draw.AddLine(new Vector2(center.X - ringOffsetX, ringTop), new Vector2(center.X - ringOffsetX, ringBottom), col, thickness);
-        draw.AddLine(new Vector2(center.X + ringOffsetX, ringTop), new Vector2(center.X + ringOffsetX, ringBottom), col, thickness);
+        draw.AddLine(
+            new Vector2(center.X - ringOffsetX, ringTop),
+            new Vector2(center.X - ringOffsetX, ringBottom),
+            col,
+            thickness
+        );
+        draw.AddLine(
+            new Vector2(center.X + ringOffsetX, ringTop),
+            new Vector2(center.X + ringOffsetX, ringBottom),
+            col,
+            thickness
+        );
 
         var dotSize = MathF.Max(2f, size * 0.16f);
         var dotCenter = new Vector2(center.X, (topY + headerH + bottomY) * 0.5f);
-        draw.AddRectFilled(dotCenter - new Vector2(dotSize * 0.5f), dotCenter + new Vector2(dotSize * 0.5f), col, dotSize * 0.2f);
+        draw.AddRectFilled(
+            dotCenter - new Vector2(dotSize * 0.5f),
+            dotCenter + new Vector2(dotSize * 0.5f),
+            col,
+            dotSize * 0.2f
+        );
     }
 
     public static void DrawCakeIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -193,23 +257,27 @@ internal static partial class ChatVisuals
             new Vector2(center.X - size * 0.38f, center.Y + size * 0.04f),
             new Vector2(center.X + size * 0.38f, center.Y + size * 0.40f),
             col,
-            size * 0.08f);
+            size * 0.08f
+        );
         draw.AddRectFilled(
             new Vector2(center.X - size * 0.26f, center.Y - size * 0.14f),
             new Vector2(center.X + size * 0.26f, center.Y + size * 0.06f),
             col,
             size * 0.07f,
-            ImDrawFlags.RoundCornersTop);
+            ImDrawFlags.RoundCornersTop
+        );
         draw.AddLine(
             new Vector2(center.X - size * 0.44f, center.Y + size * 0.42f),
             new Vector2(center.X + size * 0.44f, center.Y + size * 0.42f),
             col,
-            MathF.Max(1.2f, size * 0.09f));
+            MathF.Max(1.2f, size * 0.09f)
+        );
         draw.AddLine(
             new Vector2(center.X, center.Y - size * 0.14f),
             new Vector2(center.X, center.Y - size * 0.30f),
             col,
-            MathF.Max(1.3f, size * 0.10f));
+            MathF.Max(1.3f, size * 0.10f)
+        );
 
         var flameRadius = MathF.Max(1.4f, size * 0.09f);
         var flameCenter = new Vector2(center.X, center.Y - size * 0.38f);
@@ -218,7 +286,8 @@ internal static partial class ChatVisuals
             flameCenter + new Vector2(-flameRadius * 0.85f, 0f),
             flameCenter + new Vector2(flameRadius * 0.85f, 0f),
             new Vector2(center.X, center.Y - size * 0.49f),
-            col);
+            col
+        );
     }
 
     public static void DrawAiSparkleIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
@@ -236,7 +305,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X - halfLidW, lidTop),
             new Vector2(center.X + halfLidW, lidBottom),
             col,
-            size * 0.08f);
+            size * 0.08f
+        );
 
         var halfBodyW = size * 0.38f;
         var bodyTop = center.Y - size * 0.08f;
@@ -246,7 +316,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X + halfBodyW, bodyBottom),
             col,
             size * 0.10f,
-            ImDrawFlags.RoundCornersBottom);
+            ImDrawFlags.RoundCornersBottom
+        );
 
         var slotHalfW = size * 0.16f;
         var slotHalfH = MathF.Max(1.4f, size * 0.06f);
@@ -255,7 +326,8 @@ internal static partial class ChatVisuals
             new Vector2(center.X - slotHalfW, slotCenterY - slotHalfH),
             new Vector2(center.X + slotHalfW, slotCenterY + slotHalfH),
             bgCol,
-            slotHalfH);
+            slotHalfH
+        );
     }
 
     public static void DrawRestoreIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, float thickness)
@@ -265,9 +337,24 @@ internal static partial class ChatVisuals
         var trayTop = center.Y + size * 0.08f;
         var trayBottom = center.Y + size * 0.34f;
 
-        draw.AddLine(new Vector2(center.X - trayHalfW, trayTop), new Vector2(center.X - trayHalfW, trayBottom + halfT), col, thickness);
-        draw.AddLine(new Vector2(center.X - trayHalfW - halfT, trayBottom), new Vector2(center.X + trayHalfW + halfT, trayBottom), col, thickness);
-        draw.AddLine(new Vector2(center.X + trayHalfW, trayBottom + halfT), new Vector2(center.X + trayHalfW, trayTop), col, thickness);
+        draw.AddLine(
+            new Vector2(center.X - trayHalfW, trayTop),
+            new Vector2(center.X - trayHalfW, trayBottom + halfT),
+            col,
+            thickness
+        );
+        draw.AddLine(
+            new Vector2(center.X - trayHalfW - halfT, trayBottom),
+            new Vector2(center.X + trayHalfW + halfT, trayBottom),
+            col,
+            thickness
+        );
+        draw.AddLine(
+            new Vector2(center.X + trayHalfW, trayBottom + halfT),
+            new Vector2(center.X + trayHalfW, trayTop),
+            col,
+            thickness
+        );
 
         var arrowTip = new Vector2(center.X, center.Y - size * 0.34f);
         var arrowBottom = center.Y + size * 0.14f;

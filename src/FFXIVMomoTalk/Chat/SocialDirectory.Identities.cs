@@ -15,7 +15,8 @@ internal sealed unsafe partial class SocialDirectory
         XivChatType chatType,
         ConversationKind kind,
         TellPeer? peer,
-        out bool outgoing)
+        out bool outgoing
+    )
     {
         outgoing = false;
         if (snapshot.Session is not { } session)
@@ -46,9 +47,11 @@ internal sealed unsafe partial class SocialDirectory
         }
 
         // The game omits PlayerPayload for the local player's own chat lines and may abbreviate the display name.
-        if (!parsed.HasPlayerPayload
+        if (
+            !parsed.HasPlayerPayload
             && (worldId == 0 || worldId == session.Player.WorldId)
-            && SocialSnapshot.MatchesCharacterName(session.Player.Name, name, allowAbbreviation: true))
+            && SocialSnapshot.MatchesCharacterName(session.Player.Name, name, allowAbbreviation: true)
+        )
         {
             outgoing = true;
             return session.Player;
@@ -62,15 +65,20 @@ internal sealed unsafe partial class SocialDirectory
             return outgoing ? session.Player : partyMember;
         }
 
-        if (worldId == 0 && (kind is ConversationKind.FreeCompany or ConversationKind.Linkshell or ConversationKind.Static))
+        if (
+            worldId == 0
+            && (kind is ConversationKind.FreeCompany or ConversationKind.Linkshell or ConversationKind.Static)
+        )
         {
             worldId = session.Player.WorldId;
             worldName = session.Player.World;
             lookupPeer = new TellPeer(name, worldId, worldName, parsed.HasPlayerPayload);
         }
 
-        if (SocialSnapshot.MatchesCharacterName(session.Player.Name, name, allowAbbreviation: !parsed.HasPlayerPayload)
-            && (worldId == 0 || worldId == session.Player.WorldId))
+        if (
+            SocialSnapshot.MatchesCharacterName(session.Player.Name, name, allowAbbreviation: !parsed.HasPlayerPayload)
+            && (worldId == 0 || worldId == session.Player.WorldId)
+        )
         {
             outgoing = true;
             return session.Player;
@@ -103,7 +111,8 @@ internal sealed unsafe partial class SocialDirectory
         string fallbackName,
         uint worldId,
         string worldName,
-        out bool outgoing)
+        out bool outgoing
+    )
     {
         if (contentId == session.ContentId)
         {
@@ -154,7 +163,8 @@ internal sealed unsafe partial class SocialDirectory
     private static ulong QueryCommonListSpan(
         ReadOnlySpan<InfoProxyCommonList.CharacterData> span,
         string name,
-        ushort worldId)
+        ushort worldId
+    )
     {
         ulong matched = 0;
         foreach (ref readonly var entry in span)
@@ -195,10 +205,12 @@ internal sealed unsafe partial class SocialDirectory
         for (var i = 0; i < length; i++)
         {
             var entry = logModule->MsgSourceArray[i];
-            if (entry.ContentId == 0
+            if (
+                entry.ContentId == 0
                 || entry.LogMessageIndex < minIndex
                 || entry.LogMessageIndex > currentIndex + 1
-                || entry.ChatType != (short)chatType)
+                || entry.ChatType != (short)chatType
+            )
             {
                 continue;
             }
@@ -209,12 +221,24 @@ internal sealed unsafe partial class SocialDirectory
             if (entry.LogMessageIndex < bestIndex)
                 continue;
 
-            if (logModule->GetLogMessageDetail(entry.LogMessageIndex, out var rawSender, out _, out _, out _, out _, out _)
-                && rawSender.Length > 0)
+            if (
+                logModule->GetLogMessageDetail(
+                    entry.LogMessageIndex,
+                    out var rawSender,
+                    out _,
+                    out _,
+                    out _,
+                    out _,
+                    out _
+                )
+                && rawSender.Length > 0
+            )
             {
                 var parsed = ChatCapture.ReadPeer(SeString.Parse(rawSender));
-                if (parsed is null
-                    || !SocialSnapshot.MatchesCharacterName(parsed.Value.Name, senderName, allowAbbreviation: true))
+                if (
+                    parsed is null
+                    || !SocialSnapshot.MatchesCharacterName(parsed.Value.Name, senderName, allowAbbreviation: true)
+                )
                 {
                     continue;
                 }

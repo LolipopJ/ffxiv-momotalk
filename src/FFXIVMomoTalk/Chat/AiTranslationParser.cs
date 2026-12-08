@@ -7,10 +7,12 @@ namespace FFXIVMomoTalk.Chat;
 internal static class AiTranslationParser
 {
     private static readonly string[] TranslationPropertyNames = ["translation", "text", "translated"];
+
     internal static bool TryParse(
         string rawContent,
         IReadOnlyList<ChatMessage> sourceMessages,
-        out Dictionary<long, string?> translations)
+        out Dictionary<long, string?> translations
+    )
     {
         translations = new Dictionary<long, string?>();
         if (string.IsNullOrWhiteSpace(rawContent) || sourceMessages.Count == 0)
@@ -20,14 +22,18 @@ internal static class AiTranslationParser
         if (TryExtractFromJson(cleaned, sourceMessages, translations))
             return true;
 
-        if (AiReplyParser.TrySliceJsonSpan(cleaned, '{', '}', out var objectSlice)
-            && TryExtractFromJson(objectSlice, sourceMessages, translations))
+        if (
+            AiReplyParser.TrySliceJsonSpan(cleaned, '{', '}', out var objectSlice)
+            && TryExtractFromJson(objectSlice, sourceMessages, translations)
+        )
         {
             return true;
         }
 
-        if (AiReplyParser.TrySliceJsonSpan(cleaned, '[', ']', out var arraySlice)
-            && TryExtractFromJson(arraySlice, sourceMessages, translations))
+        if (
+            AiReplyParser.TrySliceJsonSpan(cleaned, '[', ']', out var arraySlice)
+            && TryExtractFromJson(arraySlice, sourceMessages, translations)
+        )
         {
             return true;
         }
@@ -38,7 +44,8 @@ internal static class AiTranslationParser
     private static bool TryExtractFromJson(
         string json,
         IReadOnlyList<ChatMessage> sourceMessages,
-        Dictionary<long, string?> target)
+        Dictionary<long, string?> target
+    )
     {
         target.Clear();
         try
@@ -79,8 +86,10 @@ internal static class AiTranslationParser
                 {
                     var cleanedText = NormalizeMultiline(rawText);
                     var normalizedSource = NormalizeMultiline(source.Body);
-                    if (cleanedText.Length > 0
-                        && !StringComparer.OrdinalIgnoreCase.Equals(cleanedText, normalizedSource))
+                    if (
+                        cleanedText.Length > 0
+                        && !StringComparer.OrdinalIgnoreCase.Equals(cleanedText, normalizedSource)
+                    )
                     {
                         normalized = cleanedText;
                     }
@@ -100,20 +109,23 @@ internal static class AiTranslationParser
 
     private static bool TryFindTranslationArray(JsonElement root, out JsonElement array)
     {
-        if (AiReplyParser.TryGetPropertyIgnoreCase(root, "translations", out array)
-            && array.ValueKind == JsonValueKind.Array)
+        if (
+            AiReplyParser.TryGetPropertyIgnoreCase(root, "translations", out array)
+            && array.ValueKind == JsonValueKind.Array
+        )
         {
             return true;
         }
 
-        if (AiReplyParser.TryGetPropertyIgnoreCase(root, "messages", out array)
-            && array.ValueKind == JsonValueKind.Array)
+        if (
+            AiReplyParser.TryGetPropertyIgnoreCase(root, "messages", out array)
+            && array.ValueKind == JsonValueKind.Array
+        )
         {
             return true;
         }
 
-        if (AiReplyParser.TryGetPropertyIgnoreCase(root, "items", out array)
-            && array.ValueKind == JsonValueKind.Array)
+        if (AiReplyParser.TryGetPropertyIgnoreCase(root, "items", out array) && array.ValueKind == JsonValueKind.Array)
         {
             return true;
         }
@@ -138,8 +150,10 @@ internal static class AiTranslationParser
             if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out id))
                 return true;
 
-            if (element.ValueKind == JsonValueKind.String
-                && int.TryParse(element.GetString()?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+            if (
+                element.ValueKind == JsonValueKind.String
+                && int.TryParse(element.GetString()?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out id)
+            )
             {
                 return true;
             }

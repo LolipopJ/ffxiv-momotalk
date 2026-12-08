@@ -1,0 +1,31 @@
+{
+  "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
+  "tasks": [
+    {
+      "name": "csharpier-check",
+      "group": "pre-commit",
+      "command": "dotnet",
+      "args": ["csharpier", "check", "${staged}"],
+      "include": ["**/*.cs"]
+    },
+    {
+      "name": "build-lint",
+      "group": "pre-commit",
+      "command": "dotnet",
+      "args": ["build", "./FFXIVMomoTalk.slnx", "--no-restore", "-c", "Debug", "-warnaserror", "-v", "minimal"],
+      "include": [
+        "src/**/*.cs",
+        "src/**/*.csproj",
+        "src/**/*.resx",
+        "FFXIVMomoTalk.slnx",
+        "Directory.Build.props",
+        ".editorconfig"
+      ]
+    },
+    {
+      "name": "format",
+      "command": "dotnet",
+      "args": ["csharpier", "format", "."]
+    }
+  ]
+}

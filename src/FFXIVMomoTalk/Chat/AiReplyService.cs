@@ -27,14 +27,13 @@ internal readonly record struct AiReplySnapshot(
     AiReplyStatus Status,
     IReadOnlyList<AiReplyOption> Options,
     AiNotice? ErrorMessage,
-    long GenerationId)
+    long GenerationId
+)
 {
     public static AiReplySnapshot Idle { get; } = new(AiReplyStatus.Idle, [], null, 0);
 }
 
-internal readonly record struct AiConnectionTestSnapshot(
-    AiConnectionTestStatus Status,
-    AiNotice? Message)
+internal readonly record struct AiConnectionTestSnapshot(AiConnectionTestStatus Status, AiNotice? Message)
 {
     public static AiConnectionTestSnapshot Idle { get; } = new(AiConnectionTestStatus.Idle, null);
 }
@@ -54,7 +53,8 @@ internal sealed partial class AiReplyService(
     Configuration config,
     ChatCapture capture,
     MessageStore messageStore,
-    IPluginLog log) : IAsyncDisposable
+    IPluginLog log
+) : IAsyncDisposable
 {
     private const int MaxErrorPreviewLength = 140;
     private static readonly AiNotice InvalidEndpointMessage = new("AiInvalidEndpoint");
@@ -149,7 +149,8 @@ internal sealed partial class AiReplyService(
         string channelTag,
         IReadOnlyList<ChatMessage> messages,
         string? note,
-        string? forcedLanguageCode = null)
+        string? forcedLanguageCode = null
+    )
     {
         lock (gate)
         {
@@ -175,8 +176,10 @@ internal sealed partial class AiReplyService(
                 : Loc.NormalizeLanguageCode(forcedLanguageCode);
             var uiLanguage = Loc.NormalizeLanguageCode(Loc.Culture.Name);
 
-            var fallbackMessages = messages.Where(message => message.Rejection is null && message.IncludeInAiContext)
-                .TakeLast(maxMessages).ToArray();
+            var fallbackMessages = messages
+                .Where(message => message.Rejection is null && message.IncludeInAiContext)
+                .TakeLast(maxMessages)
+                .ToArray();
 
             var generationId = ++nextGenerationId;
             var requestCts = new CancellationTokenSource();
@@ -208,7 +211,8 @@ internal sealed partial class AiReplyService(
                 forcedLanguage,
                 uiLanguage,
                 generationId,
-                requestCts);
+                requestCts
+            );
 
             inFlight[generationId] = Task.Run(() => RunGenerateAsync(request));
             return true;
@@ -297,7 +301,8 @@ internal sealed partial class AiReplyService(
                     request.GenerationId,
                     AiReplyStatus.Error,
                     [],
-                    InvalidEndpointMessage);
+                    InvalidEndpointMessage
+                );
                 return;
             }
 
@@ -316,8 +321,10 @@ internal sealed partial class AiReplyService(
             }
             catch (Exception exception)
             {
-                log.Debug("Failed to read extended AI context from message store ({FailureType}); using visible messages.",
-                    exception.GetType().Name);
+                log.Debug(
+                    "Failed to read extended AI context from message store ({FailureType}); using visible messages.",
+                    exception.GetType().Name
+                );
                 loadedMessages = request.FallbackMessages;
             }
 
@@ -327,14 +334,16 @@ internal sealed partial class AiReplyService(
                 nowMs,
                 request.WindowMinutes,
                 request.MinMessages,
-                request.MaxMessages);
+                request.MaxMessages
+            );
             var allowTranslation = NeedsTranslation(request.ForcedLanguage, request.UiLanguage);
             var systemPrompt = BuildSystemPrompt(
                 request.Prompt,
                 request.Target,
                 request.Examples,
                 request.ForcedLanguage,
-                request.UiLanguage);
+                request.UiLanguage
+            );
             var userPrompt = BuildUserPrompt(
                 request.Session,
                 request.Conversation,
@@ -342,15 +351,18 @@ internal sealed partial class AiReplyService(
                 contextMessages,
                 request.Note,
                 nowMs,
-                request.ForcedLanguage);
+                request.ForcedLanguage
+            );
 
             var rawContent = await RequestCompletionAsync(
-                endpointUri,
-                request.ApiKey,
-                request.Model,
-                systemPrompt,
-                userPrompt,
-                linked.Token).ConfigureAwait(false);
+                    endpointUri,
+                    request.ApiKey,
+                    request.Model,
+                    systemPrompt,
+                    userPrompt,
+                    linked.Token
+                )
+                .ConfigureAwait(false);
 
             var candidates = AiReplyParser.ParseCandidates(rawContent);
             var valid = AiReplyParser.FilterValidReplies(request.Target, candidates, allowTranslation);
@@ -362,7 +374,8 @@ internal sealed partial class AiReplyService(
                     request.GenerationId,
                     AiReplyStatus.Error,
                     [],
-                    new("AiNoReplies"));
+                    new("AiNoReplies")
+                );
                 return;
             }
 
@@ -372,9 +385,11 @@ internal sealed partial class AiReplyService(
                 request.GenerationId,
                 AiReplyStatus.Ready,
                 valid,
-                null);
+                null
+            );
         }
-        catch (OperationCanceledException) when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
         {
             // Superseded, cleared, switched character, or shutting down.
         }
@@ -386,7 +401,8 @@ internal sealed partial class AiReplyService(
                 request.GenerationId,
                 AiReplyStatus.Error,
                 [],
-                new("AiRequestTimedOut"));
+                new("AiRequestTimedOut")
+            );
         }
         catch (AiRequestException exception)
         {
@@ -397,7 +413,8 @@ internal sealed partial class AiReplyService(
                 request.GenerationId,
                 AiReplyStatus.Error,
                 [],
-                exception.DisplayMessage);
+                exception.DisplayMessage
+            );
         }
         catch (HttpRequestException exception)
         {
@@ -408,7 +425,8 @@ internal sealed partial class AiReplyService(
                 request.GenerationId,
                 AiReplyStatus.Error,
                 [],
-                new("AiEndpointUnreachable"));
+                new("AiEndpointUnreachable")
+            );
         }
         catch (Exception exception)
         {
@@ -419,15 +437,18 @@ internal sealed partial class AiReplyService(
                 request.GenerationId,
                 AiReplyStatus.Error,
                 [],
-                new("AiGenerateFailed"));
+                new("AiGenerateFailed")
+            );
         }
         finally
         {
             lock (gate)
             {
                 inFlight.Remove(request.GenerationId);
-                if (states.TryGetValue(request.Conversation.Key, out var state)
-                    && state.GenerationId == request.GenerationId)
+                if (
+                    states.TryGetValue(request.Conversation.Key, out var state)
+                    && state.GenerationId == request.GenerationId
+                )
                 {
                     state.Cts = null;
                 }
@@ -443,7 +464,8 @@ internal sealed partial class AiReplyService(
         long generationId,
         AiReplyStatus status,
         AiReplyOption[] options,
-        AiNotice? errorMessage)
+        AiNotice? errorMessage
+    )
     {
         lock (gate)
         {
@@ -491,5 +513,6 @@ internal sealed partial class AiReplyService(
         string? ForcedLanguage,
         string UiLanguage,
         long GenerationId,
-        CancellationTokenSource Cts);
+        CancellationTokenSource Cts
+    );
 }

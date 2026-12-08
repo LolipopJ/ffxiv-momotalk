@@ -11,6 +11,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Changed
 
+- Adopt CSharpier for C# formatting, expand Roslyn analyzer rules in `.editorconfig` and `Directory.Build.props`, align CI linting, and add Husky.Net `pre-commit` and `commit-msg` hooks.
 - **Breaking:** Upgraded per-character `group_profiles.sqlite3` schema from version 1 to version 2 (`group_styles.avatar_icon`, `group_styles.avatar_icon_color_rgb`). Existing v1 databases are automatically backed up via SQLite backup to `group_profiles.sqlite3.v1.bak` before migrating in place while preserving existing group name and avatar background colors. To downgrade to an earlier plugin version, close the game and replace `group_profiles.sqlite3` with a copy of `group_profiles.sqlite3.v1.bak`.
 
 ### Fixed

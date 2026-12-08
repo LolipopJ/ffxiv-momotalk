@@ -26,9 +26,7 @@ internal sealed partial class MomoTalkWindow
         if (hiddenRows.Length == 0)
         {
             var loading = summaryQuery is not null || (!hiddenLoaded && hiddenQuery is not null);
-            DrawListNotice(loading
-                ? Loc.Text("LoadingConversations")
-                : Loc.Text("HiddenChatsEmpty"), scale);
+            DrawListNotice(loading ? Loc.Text("LoadingConversations") : Loc.Text("HiddenChatsEmpty"), scale);
             return;
         }
 
@@ -50,8 +48,18 @@ internal sealed partial class MomoTalkWindow
             var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
                 ? GetFriendNameColor(tellCid)
                 : GetGroupNameColor(conversationDesc.Key);
-            DrawHiddenChatRow(display, subtitle, tag, isSelected, conversationDesc.Key.StorageId,
-                out var clicked, out var restoreClicked, out var rightClicked, scale, nameColor);
+            DrawHiddenChatRow(
+                display,
+                subtitle,
+                tag,
+                isSelected,
+                conversationDesc.Key.StorageId,
+                out var clicked,
+                out var restoreClicked,
+                out var rightClicked,
+                scale,
+                nameColor
+            );
 
             if (restoreClicked)
             {
@@ -76,10 +84,25 @@ internal sealed partial class MomoTalkWindow
         using var hiddenMenu = ChatVisuals.BeginContextMenu("##hidden-chat-row-menu", scale);
         if (hiddenMenu.IsOpen && contextHiddenConversation is { } menuConv)
         {
-            if (ChatVisuals.ContextMenuItem("##ctx-hidden-restore-open", Loc.Text("RestoreAndOpen"), 156f * scale, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-hidden-restore-open",
+                    Loc.Text("RestoreAndOpen"),
+                    156f * scale,
+                    scale
+                )
+            )
                 RestoreHiddenConversation(snapshot, menuConv, openInChats: true);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-hidden-delete", Loc.Text("PermanentlyDeleteChat"), 156f * scale, scale, danger: true))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-hidden-delete",
+                    Loc.Text("PermanentlyDeleteChat"),
+                    156f * scale,
+                    scale,
+                    danger: true
+                )
+            )
                 OpenDeleteChatModal(menuConv);
         }
     }
@@ -94,7 +117,8 @@ internal sealed partial class MomoTalkWindow
         out bool restoreClicked,
         out bool rightClicked,
         float scale,
-        Vector4? nameColor = null)
+        Vector4? nameColor = null
+    )
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
@@ -109,7 +133,10 @@ internal sealed partial class MomoTalkWindow
         var rowHovered = ImGui.IsItemHovered();
         var rowRightClicked = rowHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
 
-        var restorePos = new Vector2(origin.X + width - padX - restoreSize, origin.Y + (rowHeight - restoreSize) * 0.5f);
+        var restorePos = new Vector2(
+            origin.X + width - padX - restoreSize,
+            origin.Y + (rowHeight - restoreSize) * 0.5f
+        );
         ImGui.SetCursorScreenPos(restorePos);
         restoreClicked = ImGui.InvisibleButton($"##restore-hidden-{storageId}", new Vector2(restoreSize));
         var restoreHovered = ImGui.IsItemHovered();
@@ -131,9 +158,12 @@ internal sealed partial class MomoTalkWindow
         if (isSelected || rowHovered || restoreHovered)
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(ChatVisuals.ListHover));
 
-        draw.AddLine(new Vector2(origin.X, origin.Y + rowHeight - 1f),
+        draw.AddLine(
+            new Vector2(origin.X, origin.Y + rowHeight - 1f),
             new Vector2(origin.X + width, origin.Y + rowHeight - 1f),
-            ChatVisuals.Color(ChatVisuals.Divider), 1f);
+            ChatVisuals.Color(ChatVisuals.Divider),
+            1f
+        );
 
         draw.PushClipRect(origin, origin + size, true);
 
@@ -144,26 +174,42 @@ internal sealed partial class MomoTalkWindow
         else
         {
             var avatarBg = GetGroupAvatarColor(conversationDesc.Key, conversationDesc.DisplayName);
-            ChatVisuals.GroupAvatar(draw, conversationDesc.Key.Kind, avatarPos, avatarSize, avatarBg,
+            ChatVisuals.GroupAvatar(
+                draw,
+                conversationDesc.Key.Kind,
+                avatarPos,
+                avatarSize,
+                avatarBg,
                 icon: GetGroupAvatarIcon(conversationDesc.Key),
-                iconColor: GetGroupAvatarIconColor(conversationDesc.Key));
+                iconColor: GetGroupAvatarIconColor(conversationDesc.Key)
+            );
         }
 
-        var restoreBg = restoreActive
-            ? ChatVisuals.ModalButtonActive
-            : restoreHovered
-                ? ChatVisuals.ModalButtonHover
-                : ChatVisuals.White;
+        var restoreBg =
+            restoreActive ? ChatVisuals.ModalButtonActive
+            : restoreHovered ? ChatVisuals.ModalButtonHover
+            : ChatVisuals.White;
         draw.AddRectFilled(restorePos, restorePos + new Vector2(restoreSize), ChatVisuals.Color(restoreBg), 6f * scale);
         if (restoreHovered || restoreActive)
         {
-            draw.AddRect(restorePos, restorePos + new Vector2(restoreSize), ChatVisuals.Color(ChatVisuals.ModalButtonBorder),
-                6f * scale, ImDrawFlags.None, MathF.Max(1f, scale));
+            draw.AddRect(
+                restorePos,
+                restorePos + new Vector2(restoreSize),
+                ChatVisuals.Color(ChatVisuals.ModalButtonBorder),
+                6f * scale,
+                ImDrawFlags.None,
+                MathF.Max(1f, scale)
+            );
         }
 
         var restoreIconCol = restoreHovered || restoreActive ? ChatVisuals.Ink : ChatVisuals.SystemText;
-        ChatVisuals.DrawRestoreIcon(draw, restorePos + new Vector2(restoreSize * 0.5f), 14f * scale,
-            ChatVisuals.Color(restoreIconCol), MathF.Max(1.4f, 1.5f * scale));
+        ChatVisuals.DrawRestoreIcon(
+            draw,
+            restorePos + new Vector2(restoreSize * 0.5f),
+            14f * scale,
+            ChatVisuals.Color(restoreIconCol),
+            MathF.Max(1.4f, 1.5f * scale)
+        );
 
         var tagFontSize = ImGui.GetFontSize() * 0.84f;
         var maxTagWidth = MathF.Min(78f * scale, width * 0.24f);
@@ -172,7 +218,13 @@ internal sealed partial class MomoTalkWindow
         var tagX = restorePos.X - restoreGap - tagSize.X;
         var tagY = origin.Y + (rowHeight - tagSize.Y) * 0.5f;
         if (tagText.Length > 0)
-            ChatVisuals.AddText(draw, new Vector2(tagX, tagY), tagFontSize, ChatVisuals.Color(ChatVisuals.Muted), tagText);
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(tagX, tagY),
+                tagFontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                tagText
+            );
 
         var textLeft = avatarPos.X + avatarSize + 10f * scale;
         var rightEdge = tagText.Length > 0 ? tagX - 8f * scale : restorePos.X - restoreGap;
@@ -189,16 +241,19 @@ internal sealed partial class MomoTalkWindow
             var subSize = ChatVisuals.CalcTextSize(subText, subFontSize);
             var lineGap = 3f * scale;
             var blockY = origin.Y + (rowHeight - nameSize.Y - subSize.Y - lineGap) * 0.5f;
-            ChatVisuals.AddBoldText(draw, new Vector2(textLeft, blockY), nameFontSize, titleColor,
-                nameText, scale);
-            ChatVisuals.AddText(draw, new Vector2(textLeft, blockY + nameSize.Y + lineGap), subFontSize,
-                ChatVisuals.Color(ChatVisuals.Muted), subText);
+            ChatVisuals.AddBoldText(draw, new Vector2(textLeft, blockY), nameFontSize, titleColor, nameText, scale);
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(textLeft, blockY + nameSize.Y + lineGap),
+                subFontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                subText
+            );
         }
         else
         {
             var nameY = origin.Y + (rowHeight - nameSize.Y) * 0.5f;
-            ChatVisuals.AddBoldText(draw, new Vector2(textLeft, nameY), nameFontSize, titleColor,
-                nameText, scale);
+            ChatVisuals.AddBoldText(draw, new Vector2(textLeft, nameY), nameFontSize, titleColor, nameText, scale);
         }
 
         draw.PopClipRect();
@@ -230,7 +285,11 @@ internal sealed partial class MomoTalkWindow
         drafts.TryAdd(conversationDesc.Key, new Draft());
     }
 
-    private void RestoreHiddenConversation(SocialSnapshot snapshot, ConversationDescriptor conversationDesc, bool openInChats)
+    private void RestoreHiddenConversation(
+        SocialSnapshot snapshot,
+        ConversationDescriptor conversationDesc,
+        bool openInChats
+    )
     {
         if (session is null)
             return;
@@ -238,8 +297,10 @@ internal sealed partial class MomoTalkWindow
         hidden.Remove(conversationDesc.Key);
         if (cache.IncompatibleOwner != session.ContentId)
         {
-            ObserveStoreTask(cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to unhide conversation.");
+            ObserveStoreTask(
+                cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
+                "Failed to unhide conversation."
+            );
         }
 
         if (openInChats)
@@ -324,8 +385,12 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        using var overlay = ImRaii.Child("##static-modal-overlay", winSize, false,
-            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        using var overlay = ImRaii.Child(
+            "##static-modal-overlay",
+            winSize,
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+        );
         if (!overlay)
             return;
 
@@ -355,19 +420,45 @@ internal sealed partial class MomoTalkWindow
 
         var cardSize = new Vector2(cardWidth, cardHeight);
         var cardPos = winPos + (winSize - cardSize) * 0.5f;
-        if (!BeginStaticModalCard(draw, winPos, winSize, cardPos, cardSize, headerHeight, Loc.Text("PermanentlyDeleteChat"), isDeleting, scale))
+        if (
+            !BeginStaticModalCard(
+                draw,
+                winPos,
+                winSize,
+                cardPos,
+                cardSize,
+                headerHeight,
+                Loc.Text("PermanentlyDeleteChat"),
+                isDeleting,
+                scale
+            )
+        )
             return;
 
         var cursorY = cardPos.Y + headerHeight + padTop;
         var leftX = cardPos.X + padX;
-        ChatVisuals.AddText(draw, new Vector2(leftX, cursorY), bodyFontSize, ChatVisuals.Color(ChatVisuals.Ink), bodyText, innerW);
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(leftX, cursorY),
+            bodyFontSize,
+            ChatVisuals.Color(ChatVisuals.Ink),
+            bodyText,
+            innerW
+        );
         cursorY += bodySize.Y;
 
         if (errorText is not null && errorBanner is { } errLayout)
         {
             cursorY += 6f * scale;
-            ChatVisuals.DrawSystemBanner(draw, new Vector2(cardPos.X, cursorY), cardWidth, errorText,
-                isAlert: true, scale, errLayout);
+            ChatVisuals.DrawSystemBanner(
+                draw,
+                new Vector2(cardPos.X, cursorY),
+                cardWidth,
+                errorText,
+                isAlert: true,
+                scale,
+                errLayout
+            );
             cursorY += errLayout.Height;
         }
 
@@ -377,16 +468,36 @@ internal sealed partial class MomoTalkWindow
         var cancelPos = new Vector2(leftX, cursorY);
         var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
 
-        if (ChatVisuals.DrawModalButton(draw, "##static-modal-cancel", Loc.Text("Cancel"), cancelPos,
-            new Vector2(btnWidth, buttonsHeight), primary: false, enabled: !isDeleting, scale))
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##static-modal-cancel",
+                Loc.Text("Cancel"),
+                cancelPos,
+                new Vector2(btnWidth, buttonsHeight),
+                primary: false,
+                enabled: !isDeleting,
+                scale
+            )
+        )
         {
             CloseStaticModal();
             return;
         }
 
-        if (ChatVisuals.DrawModalButton(draw, "##static-modal-confirm",
-            isDeleting ? Loc.Text("Deleting") : Loc.Text("Delete"), confirmPos,
-            new Vector2(btnWidth, buttonsHeight), primary: true, enabled: !isDeleting, scale, danger: true))
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##static-modal-confirm",
+                isDeleting ? Loc.Text("Deleting") : Loc.Text("Delete"),
+                confirmPos,
+                new Vector2(btnWidth, buttonsHeight),
+                primary: true,
+                enabled: !isDeleting,
+                scale,
+                danger: true
+            )
+        )
         {
             staticSaveFailed = false;
             deleteChatTask = messages.DeleteConversationAsync(session!.ContentId, conv.Key);
@@ -395,7 +506,13 @@ internal sealed partial class MomoTalkWindow
         }
 
         var inCard = ImGui.IsMouseHoveringRect(cardPos, cardPos + cardSize);
-        if (!isDeleting && !justOpened && !inCard && ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        if (
+            !isDeleting
+            && !justOpened
+            && !inCard
+            && ImGui.IsWindowHovered()
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
+        )
             CloseStaticModal();
     }
 
@@ -404,8 +521,10 @@ internal sealed partial class MomoTalkWindow
         hidden.Remove(conversationDesc.Key);
         if (cache.IncompatibleOwner != session!.ContentId)
         {
-            ObserveStoreTask(cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to remove deleted conversation from hidden cache.");
+            ObserveStoreTask(
+                cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
+                "Failed to remove deleted conversation from hidden cache."
+            );
         }
 
         aiReply.Clear(conversationDesc.Key);

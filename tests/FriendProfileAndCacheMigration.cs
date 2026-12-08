@@ -23,7 +23,9 @@ try
     await VerifyFailedBackupMigrationRollbackAndRetryAsync(directory.FullName);
     await VerifyFriendProfileStoreAndParsingAsync(directory.FullName);
 
-    Console.WriteLine("CacheStore v1->v2 migration, rollback/retry, version guard, and FriendProfileStore checks passed.");
+    Console.WriteLine(
+        "CacheStore v1->v2 migration, rollback/retry, version guard, and FriendProfileStore checks passed."
+    );
 }
 finally
 {
@@ -99,7 +101,10 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
 
     await using var cache = new CacheStore(storeRoot);
     var friends = await cache.ReadCachedFriendsAsync(owner);
-    if (friends is not [{ Player: { ContentId: 5001, Name: "Legacy Friend", WorldId: 33, World: "Twintania" }, AddedAt: 0L }])
+    if (
+        friends
+        is not [{ Player: { ContentId: 5001, Name: "Legacy Friend", WorldId: 33, World: "Twintania" }, AddedAt: 0L }]
+    )
         throw new InvalidOperationException("V1 cache friends were not preserved after v1->v2 migration.");
 
     var channels = await cache.ReadCachedChannelsAsync(owner);
@@ -120,7 +125,10 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
             throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 2, got {version}.");
     }
 
-    await cache.SyncFriendsAsync(owner, [new CachedFriend(new PlayerIdentity(5001, "Legacy Friend", 33, "Twintania"), 1_710_000_000L)]);
+    await cache.SyncFriendsAsync(
+        owner,
+        [new CachedFriend(new PlayerIdentity(5001, "Legacy Friend", 33, "Twintania"), 1_710_000_000L)]
+    );
     var updated = await cache.ReadCachedFriendsAsync(owner);
     if (updated is not [{ AddedAt: 1_710_000_000L }])
         throw new InvalidOperationException("Migrated CacheStore failed to persist updated AddedAt.");
@@ -138,7 +146,8 @@ static async Task VerifyUnknownVersionPreservedAsync(string root)
     {
         seed.Open();
         using var cmd = seed.CreateCommand();
-        cmd.CommandText = "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (42); PRAGMA user_version = 99;";
+        cmd.CommandText =
+            "CREATE TABLE sentinel (id INTEGER PRIMARY KEY); INSERT INTO sentinel (id) VALUES (42); PRAGMA user_version = 99;";
         cmd.ExecuteNonQuery();
     }
 
@@ -174,7 +183,8 @@ static async Task VerifyFailedMigrationRollbackAndRetryAsync(string root)
     {
         seed.Open();
         using var cmd = seed.CreateCommand();
-        cmd.CommandText = "CREATE TABLE base_data (val TEXT NOT NULL); INSERT INTO base_data (val) VALUES ('keep'); PRAGMA user_version = 1;";
+        cmd.CommandText =
+            "CREATE TABLE base_data (val TEXT NOT NULL); INSERT INTO base_data (val) VALUES ('keep'); PRAGMA user_version = 1;";
         cmd.ExecuteNonQuery();
     }
 
@@ -187,7 +197,9 @@ static async Task VerifyFailedMigrationRollbackAndRetryAsync(string root)
     catch (InvalidOperationException)
     {
         if (store.IncompatibleOwner != 0)
-            throw new InvalidOperationException("Failed migration should allow retry without marking IncompatibleOwner.");
+            throw new InvalidOperationException(
+                "Failed migration should allow retry without marking IncompatibleOwner."
+            );
     }
 
     using (var checkMid = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
@@ -221,12 +233,15 @@ static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
     {
         seed.Open();
         using var cmd = seed.CreateCommand();
-        cmd.CommandText = "CREATE TABLE base_data (val TEXT NOT NULL); INSERT INTO base_data (val) VALUES ('keep-bak'); PRAGMA user_version = 1;";
+        cmd.CommandText =
+            "CREATE TABLE base_data (val TEXT NOT NULL); INSERT INTO base_data (val) VALUES ('keep-bak'); PRAGMA user_version = 1;";
         cmd.ExecuteNonQuery();
     }
 
     var infoLogs = new List<string>();
-    await using var store = FlakyMigrationStore.Create(storeRoot, backupBeforeMigrate: true, onInfo: msg => infoLogs.Add(msg));
+    await using var store = FlakyMigrationStore.Create(storeRoot, backupBeforeMigrate: true, onInfo: msg =>
+        infoLogs.Add(msg)
+    );
     try
     {
         await store.PingAsync(owner);
@@ -234,10 +249,15 @@ static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
     }
     catch (InvalidOperationException ex)
     {
-        if (store.IncompatibleOwner != 0 || !ex.Message.Contains("v1", StringComparison.Ordinal)
-            || !ex.Message.Contains("Backup path:", StringComparison.Ordinal))
+        if (
+            store.IncompatibleOwner != 0
+            || !ex.Message.Contains("v1", StringComparison.Ordinal)
+            || !ex.Message.Contains("Backup path:", StringComparison.Ordinal)
+        )
         {
-            throw new InvalidOperationException("Failed backup-enabled migration should report step and backup path without setting IncompatibleOwner.");
+            throw new InvalidOperationException(
+                "Failed backup-enabled migration should report step and backup path without setting IncompatibleOwner."
+            );
         }
     }
 
@@ -257,7 +277,9 @@ static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
     var kept = await store.PingAsync(owner);
     var secondBak = dbPath + ".v1.bak.1";
     if (kept != "keep-bak" || !File.Exists(secondBak) || !File.Exists(firstBak))
-        throw new InvalidOperationException("Retry after backup migration failure did not preserve original backup or complete.");
+        throw new InvalidOperationException(
+            "Retry after backup migration failure did not preserve original backup or complete."
+        );
 }
 
 static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
@@ -268,10 +290,14 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
     if (FriendProfileStore.NormalizeTag(new string('A', 40)).Length != FriendProfileStore.MaxTagLength)
         throw new InvalidOperationException("Tag length clamping failed.");
 
-    if (!FriendProfileStore.TryParseHexColor("#4a8ac6", allowShortForm: false, out var hex6) || hex6 != 0x4A8AC6
-        || !FriendProfileStore.TryParseHexColor("f90", allowShortForm: true, out var hex3) || hex3 != 0xFF9900
+    if (
+        !FriendProfileStore.TryParseHexColor("#4a8ac6", allowShortForm: false, out var hex6)
+        || hex6 != 0x4A8AC6
+        || !FriendProfileStore.TryParseHexColor("f90", allowShortForm: true, out var hex3)
+        || hex3 != 0xFF9900
         || FriendProfileStore.TryParseHexColor("f90", allowShortForm: false, out _)
-        || FriendProfileStore.TryParseHexColor("#GGGGGG", allowShortForm: true, out _))
+        || FriendProfileStore.TryParseHexColor("#GGGGGG", allowShortForm: true, out _)
+    )
     {
         throw new InvalidOperationException("Hex color parsing checks failed.");
     }
@@ -289,8 +315,7 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
 
     await store.SaveColorAsync(owner, friendId, 0xD9536F);
     var snapshot1 = await store.ReadAllAsync(owner);
-    if (snapshot1.NameColors[friendId] != 0xD9536F
-        || snapshot1.Tags[friendId] is not ["Static Member", "Mentor"])
+    if (snapshot1.NameColors[friendId] != 0xD9536F || snapshot1.Tags[friendId] is not ["Static Member", "Mentor"])
     {
         throw new InvalidOperationException("FriendProfileStore ReadAllAsync did not return saved tags and color.");
     }
@@ -307,35 +332,52 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
 
 internal sealed class FlakyMigrationStore : CharacterSqliteStore
 {
-    private FlakyMigrationStore(string charactersDirectory, IReadOnlyList<SqliteMigration> migrations, Action<string>? onInfo)
-        : base(charactersDirectory, "retry.sqlite3", "retry test", 2, "CREATE TABLE base_data (val TEXT NOT NULL);", migrations: migrations, onInfo: onInfo)
-    {
-    }
+    private FlakyMigrationStore(
+        string charactersDirectory,
+        IReadOnlyList<SqliteMigration> migrations,
+        Action<string>? onInfo
+    )
+        : base(
+            charactersDirectory,
+            "retry.sqlite3",
+            "retry test",
+            2,
+            "CREATE TABLE base_data (val TEXT NOT NULL);",
+            migrations: migrations,
+            onInfo: onInfo
+        ) { }
 
     public static FlakyMigrationStore Create(
         string charactersDirectory,
         bool backupBeforeMigrate = false,
-        Action<string>? onInfo = null)
+        Action<string>? onInfo = null
+    )
     {
         var holder = new AttemptHolder();
         return new FlakyMigrationStore(
             charactersDirectory,
             [
-                new SqliteMigration(1, 2, "create extra_v2", (conn, tx) =>
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-                    cmd.CommandText = "CREATE TABLE extra_v2 (id INTEGER PRIMARY KEY);";
-                    cmd.ExecuteNonQuery();
-                    if (Interlocked.Increment(ref holder.Attempts) == 1)
-                        throw new IOException("Simulated failure mid-migration.");
-                }, backupBeforeMigrate),
+                new SqliteMigration(
+                    1,
+                    2,
+                    "create extra_v2",
+                    (conn, tx) =>
+                    {
+                        using var cmd = conn.CreateCommand();
+                        cmd.Transaction = tx;
+                        cmd.CommandText = "CREATE TABLE extra_v2 (id INTEGER PRIMARY KEY);";
+                        cmd.ExecuteNonQuery();
+                        if (Interlocked.Increment(ref holder.Attempts) == 1)
+                            throw new IOException("Simulated failure mid-migration.");
+                    },
+                    backupBeforeMigrate
+                ),
             ],
-            onInfo);
+            onInfo
+        );
     }
 
-    public Task<string> PingAsync(ulong owner) =>
-        Enqueue(owner, connection =>
+    public Task<string> PingAsync(ulong owner) => Enqueue(owner, connection =>
         {
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "SELECT val FROM base_data LIMIT 1;";

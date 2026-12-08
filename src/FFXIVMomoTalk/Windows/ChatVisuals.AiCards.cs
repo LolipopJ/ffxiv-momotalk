@@ -14,8 +14,13 @@ internal static partial class ChatVisuals
         draw.AddRect(pos, pos + size, Color(ScaleAlpha(InputBorder, alpha)), rounding);
     }
 
-    public static AiExamplePreview MeasureAiExamplePreview(IAiReplyExample example, float width,
-        float labelHeight, float fontSize, float scale)
+    public static AiExamplePreview MeasureAiExamplePreview(
+        IAiReplyExample example,
+        float width,
+        float labelHeight,
+        float fontSize,
+        float scale
+    )
     {
         var padding = 8f * scale;
         var gap = 4f * scale;
@@ -32,8 +37,17 @@ internal static partial class ChatVisuals
         return new AiExamplePreview(height, padding, gap, wrapWidth, rows);
     }
 
-    public static void DrawAiExamplePreview(ImDrawListPtr draw, Vector2 pos, float width, string title,
-        float labelHeight, float fontSize, float scale, float alpha, AiExamplePreview preview)
+    public static void DrawAiExamplePreview(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        string title,
+        float labelHeight,
+        float fontSize,
+        float scale,
+        float alpha,
+        AiExamplePreview preview
+    )
     {
         DrawAiExampleCard(draw, pos, new Vector2(width, preview.Height), scale, alpha);
         var textPos = pos + new Vector2(preview.Padding);
@@ -50,7 +64,12 @@ internal static partial class ChatVisuals
     }
 
     public readonly record struct AiExamplePreview(
-        float Height, float Padding, float Gap, float WrapWidth, (string Text, float Height)[] Rows);
+        float Height,
+        float Padding,
+        float Gap,
+        float WrapWidth,
+        (string Text, float Height)[] Rows
+    );
 
     public static float MeasureReplyCardHeight(float maxCardWidth, IReadOnlyList<AiReplyOption> options, float scale)
     {
@@ -71,7 +90,8 @@ internal static partial class ChatVisuals
                 buttonsHeight += buttonGap;
         }
 
-        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + buttonsHeight + m.PadBottom;
+        var cardHeight =
+            m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + buttonsHeight + m.PadBottom;
         return cardHeight + 14f * scale;
     }
 
@@ -79,7 +99,8 @@ internal static partial class ChatVisuals
     {
         var m = ReplyCardMetrics.Create(maxCardWidth, scale);
         var bodyHeight = 36f * scale;
-        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + bodyHeight + m.PadBottom;
+        var cardHeight =
+            m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + bodyHeight + m.PadBottom;
         return cardHeight + 14f * scale;
     }
 
@@ -91,7 +112,8 @@ internal static partial class ChatVisuals
         IReadOnlyList<AiReplyOption> options,
         bool enabled,
         float scale,
-        out float totalHeight)
+        out float totalHeight
+    )
     {
         var m = ReplyCardMetrics.Create(maxCardWidth, scale);
         var buttonGap = 7f * scale;
@@ -115,7 +137,8 @@ internal static partial class ChatVisuals
                 buttonsHeight += buttonGap;
         }
 
-        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + buttonsHeight + m.PadBottom;
+        var cardHeight =
+            m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + buttonsHeight + m.PadBottom;
         totalHeight = cardHeight + 14f * scale;
 
         var cardPos = new Vector2(origin.X + (availWidth - m.CardWidth) * 0.5f, origin.Y + 8f * scale);
@@ -153,15 +176,18 @@ internal static partial class ChatVisuals
                 clickedIndex = i;
 
             var shadowOffset = new Vector2(0, 1.5f * scale);
-            draw.AddRectFilled(btnPos + shadowOffset, btnPos + btnSize + shadowOffset, Color(ReplyOptionShadow), btnRounding);
+            draw.AddRectFilled(
+                btnPos + shadowOffset,
+                btnPos + btnSize + shadowOffset,
+                Color(ReplyOptionShadow),
+                btnRounding
+            );
 
-            var fill = !enabled
-                ? White
-                : active
-                    ? ReplyOptionActive
-                    : hovered
-                        ? ReplyOptionHover
-                        : White;
+            var fill =
+                !enabled ? White
+                : active ? ReplyOptionActive
+                : hovered ? ReplyOptionHover
+                : White;
             draw.AddRectFilled(btnPos, btnPos + btnSize, Color(fill), btnRounding);
 
             var borderCol = enabled && hovered ? ReplyCardAccent : ReplyOptionBorder;
@@ -197,11 +223,13 @@ internal static partial class ChatVisuals
         float availWidth,
         float maxCardWidth,
         float timeSeconds,
-        float scale)
+        float scale
+    )
     {
         var m = ReplyCardMetrics.Create(maxCardWidth, scale);
         var bodyHeight = 36f * scale;
-        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + bodyHeight + m.PadBottom;
+        var cardHeight =
+            m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + bodyHeight + m.PadBottom;
         var totalHeight = cardHeight + 14f * scale;
         if (!ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, totalHeight)))
             return totalHeight;
@@ -213,9 +241,21 @@ internal static partial class ChatVisuals
         var pillSize = new Vector2(MathF.Max(40f * scale, m.CardWidth - m.PadX * 2f), bodyHeight);
         var rounding = 7f * scale;
         var shadowOffset = new Vector2(0, 1.5f * scale);
-        draw.AddRectFilled(pillPos + shadowOffset, pillPos + pillSize + shadowOffset, Color(ReplyOptionShadow), rounding);
+        draw.AddRectFilled(
+            pillPos + shadowOffset,
+            pillPos + pillSize + shadowOffset,
+            Color(ReplyOptionShadow),
+            rounding
+        );
         draw.AddRectFilled(pillPos, pillPos + pillSize, Color(White), rounding);
-        draw.AddRect(pillPos, pillPos + pillSize, Color(ReplyOptionBorder), rounding, ImDrawFlags.None, MathF.Max(1f, scale));
+        draw.AddRect(
+            pillPos,
+            pillPos + pillSize,
+            Color(ReplyOptionBorder),
+            rounding,
+            ImDrawFlags.None,
+            MathF.Max(1f, scale)
+        );
 
         var loadingLabel = Loc.Text("GeneratingReplies");
         var labelFontSize = ImGui.GetFontSize() * 0.92f;
@@ -249,7 +289,8 @@ internal static partial class ChatVisuals
         Vector2 cardPos,
         Vector2 cardSize,
         ReplyCardMetrics m,
-        float scale)
+        float scale
+    )
     {
         var cardMax = cardPos + cardSize;
         var rounding = 8f * scale;
@@ -297,7 +338,8 @@ internal static partial class ChatVisuals
             new Vector2(cardPos.X + m.PadX, dividerY),
             new Vector2(cardMax.X - m.PadX, dividerY),
             Color(ReplyCardDivider),
-            MathF.Max(1f, scale));
+            MathF.Max(1f, scale)
+        );
         return dividerY;
     }
 
@@ -309,7 +351,8 @@ internal static partial class ChatVisuals
         float TitleFontSize,
         float HeaderRowH,
         float HeaderToDividerGap,
-        float DividerToBodyGap)
+        float DividerToBodyGap
+    )
     {
         public static ReplyCardMetrics Create(float maxCardWidth, float scale)
         {
@@ -322,7 +365,8 @@ internal static partial class ChatVisuals
                 titleFontSize,
                 MathF.Max(18f * scale, titleFontSize),
                 7f * scale,
-                10f * scale);
+                10f * scale
+            );
         }
     }
 }

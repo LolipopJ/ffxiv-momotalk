@@ -7,7 +7,11 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private void DrawFriendAnniversariesSection(SocialSnapshot snapshot, IReadOnlyList<PlayerIdentity> filtered, float scale)
+    private void DrawFriendAnniversariesSection(
+        SocialSnapshot snapshot,
+        IReadOnlyList<PlayerIdentity> filtered,
+        float scale
+    )
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         var items = CollectUpcomingAnniversaries(snapshot, filtered, today);
@@ -23,14 +27,22 @@ internal sealed partial class MomoTalkWindow
 
         if (ImGui.IsRectVisible(headerOrigin, headerOrigin + headerSize))
         {
-            draw.AddRectFilled(headerOrigin, headerOrigin + headerSize, ChatVisuals.Color(ChatVisuals.AnniversaryHeaderBg));
-            draw.AddRectFilled(headerOrigin, new Vector2(headerOrigin.X + 3f * scale, headerOrigin.Y + headerHeight),
-                ChatVisuals.Color(ChatVisuals.HeaderPink));
+            draw.AddRectFilled(
+                headerOrigin,
+                headerOrigin + headerSize,
+                ChatVisuals.Color(ChatVisuals.AnniversaryHeaderBg)
+            );
+            draw.AddRectFilled(
+                headerOrigin,
+                new Vector2(headerOrigin.X + 3f * scale, headerOrigin.Y + headerHeight),
+                ChatVisuals.Color(ChatVisuals.HeaderPink)
+            );
             draw.AddLine(
                 new Vector2(headerOrigin.X, headerOrigin.Y + headerHeight - 1f),
                 new Vector2(headerOrigin.X + width, headerOrigin.Y + headerHeight - 1f),
                 ChatVisuals.Color(ChatVisuals.AnniversaryDivider),
-                1f);
+                1f
+            );
 
             var padX = 12f * scale;
             var countText = items.Count.ToString(CultureInfo.InvariantCulture);
@@ -38,10 +50,24 @@ internal sealed partial class MomoTalkWindow
             var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
             var pillH = 17f * scale;
             var pillW = MathF.Max(pillH, countSize.X + 10f * scale);
-            var pillPos = new Vector2(headerOrigin.X + width - padX - pillW, headerOrigin.Y + (headerHeight - pillH) * 0.5f);
-            draw.AddRectFilled(pillPos, pillPos + new Vector2(pillW, pillH), ChatVisuals.Color(ChatVisuals.HeaderPink), pillH * 0.5f);
-            ChatVisuals.AddBoldText(draw, pillPos + (new Vector2(pillW, pillH) - countSize) * 0.5f,
-                countFontSize, ChatVisuals.Color(ChatVisuals.White), countText, scale);
+            var pillPos = new Vector2(
+                headerOrigin.X + width - padX - pillW,
+                headerOrigin.Y + (headerHeight - pillH) * 0.5f
+            );
+            draw.AddRectFilled(
+                pillPos,
+                pillPos + new Vector2(pillW, pillH),
+                ChatVisuals.Color(ChatVisuals.HeaderPink),
+                pillH * 0.5f
+            );
+            ChatVisuals.AddBoldText(
+                draw,
+                pillPos + (new Vector2(pillW, pillH) - countSize) * 0.5f,
+                countFontSize,
+                ChatVisuals.Color(ChatVisuals.White),
+                countText,
+                scale
+            );
 
             var iconSize = 14f * scale;
             var iconCenter = new Vector2(headerOrigin.X + padX + iconSize * 0.5f, headerOrigin.Y + headerHeight * 0.5f);
@@ -52,8 +78,14 @@ internal sealed partial class MomoTalkWindow
             var titleFontSize = ImGui.GetFontSize() * 0.88f;
             var titleText = ChatVisuals.TruncateSingleLine(Loc.Text("FriendAnniversaries"), titleFontSize, titleMaxW);
             var titleSize = ChatVisuals.CalcTextSize(titleText, titleFontSize);
-            ChatVisuals.AddBoldText(draw, new Vector2(titleLeft, headerOrigin.Y + (headerHeight - titleSize.Y) * 0.5f),
-                titleFontSize, ChatVisuals.Color(ChatVisuals.AnniversaryAccent), titleText, scale);
+            ChatVisuals.AddBoldText(
+                draw,
+                new Vector2(titleLeft, headerOrigin.Y + (headerHeight - titleSize.Y) * 0.5f),
+                titleFontSize,
+                ChatVisuals.Color(ChatVisuals.AnniversaryAccent),
+                titleText,
+                scale
+            );
         }
 
         for (var i = 0; i < items.Count; i++)
@@ -69,7 +101,8 @@ internal sealed partial class MomoTalkWindow
                 scale,
                 out var clicked,
                 out var doubleClicked,
-                out var rightClicked);
+                out var rightClicked
+            );
 
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
@@ -83,7 +116,8 @@ internal sealed partial class MomoTalkWindow
         float scale,
         out bool clicked,
         out bool doubleClicked,
-        out bool rightClicked)
+        out bool rightClicked
+    )
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
@@ -106,14 +140,16 @@ internal sealed partial class MomoTalkWindow
         draw.AddRectFilled(
             origin,
             new Vector2(origin.X + 3f * scale, origin.Y + rowHeight),
-            ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.HeaderPink : ChatVisuals.AnniversaryDivider));
+            ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.HeaderPink : ChatVisuals.AnniversaryDivider)
+        );
 
         var borderThickness = isLast ? MathF.Max(1.5f, 1.8f * scale) : 1f;
         draw.AddLine(
             new Vector2(origin.X, origin.Y + rowHeight - 1f),
             new Vector2(origin.X + width, origin.Y + rowHeight - 1f),
             ChatVisuals.Color(ChatVisuals.AnniversaryDivider),
-            borderThickness);
+            borderThickness
+        );
 
         draw.PushClipRect(origin, origin + size, true);
 
@@ -129,7 +165,8 @@ internal sealed partial class MomoTalkWindow
                 radius + 1.5f * scale,
                 ChatVisuals.Color(ChatVisuals.HeaderPink),
                 36,
-                MathF.Max(1.6f, 2f * scale));
+                MathF.Max(1.6f, 2f * scale)
+            );
         }
 
         var badgeSize = 24f * scale;
@@ -139,12 +176,14 @@ internal sealed partial class MomoTalkWindow
             badgeCenter,
             badgeSize * 0.5f,
             ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.HeaderPink : ChatVisuals.AnniversaryBadgeBg),
-            24);
+            24
+        );
         ChatVisuals.DrawCakeIcon(
             draw,
             badgeCenter,
             13.5f * scale,
-            ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.White : ChatVisuals.AnniversaryAccent));
+            ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.White : ChatVisuals.AnniversaryAccent)
+        );
 
         var textLeft = avatarPos.X + avatarSize + 10f * scale;
         var textWidth = MathF.Max(20f * scale, badgePos.X - 8f * scale - textLeft);
@@ -178,7 +217,8 @@ internal sealed partial class MomoTalkWindow
     private static List<FriendAnniversaryEntry> CollectUpcomingAnniversaries(
         SocialSnapshot snapshot,
         IReadOnlyList<PlayerIdentity> filtered,
-        DateOnly today)
+        DateOnly today
+    )
     {
         var items = new List<FriendAnniversaryEntry>();
         if (snapshot.FriendAddedAt is null or { Count: 0 })
@@ -194,23 +234,25 @@ internal sealed partial class MomoTalkWindow
                 items.Add(new FriendAnniversaryEntry(friend, anniversary));
         }
 
-        items.Sort((a, b) =>
-        {
-            var cmp = a.Anniversary.DaysRemaining.CompareTo(b.Anniversary.DaysRemaining);
-            if (cmp != 0)
-                return cmp;
+        items.Sort(
+            (a, b) =>
+            {
+                var cmp = a.Anniversary.DaysRemaining.CompareTo(b.Anniversary.DaysRemaining);
+                if (cmp != 0)
+                    return cmp;
 
-            cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Friend.Name, b.Friend.Name);
-            if (cmp != 0)
-                return cmp;
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Friend.Name, b.Friend.Name);
+                if (cmp != 0)
+                    return cmp;
 
-            cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Friend.World, b.Friend.World);
-            if (cmp != 0)
-                return cmp;
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Friend.World, b.Friend.World);
+                if (cmp != 0)
+                    return cmp;
 
-            cmp = a.Friend.WorldId.CompareTo(b.Friend.WorldId);
-            return cmp != 0 ? cmp : a.Friend.ContentId.CompareTo(b.Friend.ContentId);
-        });
+                cmp = a.Friend.WorldId.CompareTo(b.Friend.WorldId);
+                return cmp != 0 ? cmp : a.Friend.ContentId.CompareTo(b.Friend.ContentId);
+            }
+        );
 
         return items;
     }

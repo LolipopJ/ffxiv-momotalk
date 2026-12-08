@@ -31,7 +31,8 @@ internal sealed class FloatingEntryWindow : Window
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
-        Action onToggleMain)
+        Action onToggleMain
+    )
         : base("##FFXIVMomoTalkEntry")
     {
         this.directory = directory;
@@ -43,7 +44,8 @@ internal sealed class FloatingEntryWindow : Window
         IsOpen = true;
         RespectCloseHotkey = false;
         ForceMainWindow = true;
-        Flags = ImGuiWindowFlags.NoDecoration
+        Flags =
+            ImGuiWindowFlags.NoDecoration
             | ImGuiWindowFlags.NoBackground
             | ImGuiWindowFlags.NoScrollbar
             | ImGuiWindowFlags.NoScrollWithMouse
@@ -141,7 +143,11 @@ internal sealed class FloatingEntryWindow : Window
         if (entryTexture.GetWrapOrDefault() is not { } wrap)
             return;
 
-        var zoom = dragging ? 1.04f : active ? 0.96f : hovered ? 1.06f : 1f;
+        var zoom =
+            dragging ? 1.04f
+            : active ? 0.96f
+            : hovered ? 1.06f
+            : 1f;
         var center = winPos + windowSize * 0.5f;
         var half = imageSize * (0.5f * zoom);
         ImGui.GetWindowDrawList().AddImage(wrap.Handle, center - half, center + half);
@@ -160,8 +166,6 @@ internal sealed class FloatingEntryWindow : Window
     {
         var maxX = MathF.Max(viewport.Pos.X, viewport.Pos.X + viewport.Size.X - size.X);
         var maxY = MathF.Max(viewport.Pos.Y, viewport.Pos.Y + viewport.Size.Y - size.Y);
-        return new Vector2(
-            Math.Clamp(pos.X, viewport.Pos.X, maxX),
-            Math.Clamp(pos.Y, viewport.Pos.Y, maxY));
+        return new Vector2(Math.Clamp(pos.X, viewport.Pos.X, maxX), Math.Clamp(pos.Y, viewport.Pos.Y, maxY));
     }
 }

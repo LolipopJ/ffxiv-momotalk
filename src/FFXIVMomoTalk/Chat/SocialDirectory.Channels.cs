@@ -41,7 +41,11 @@ internal sealed unsafe partial class SocialDirectory
 
             var nextSnapshot = snapshot;
             var changed = false;
-            List<(ConversationKind Kind, IReadOnlyList<ChannelInfo> Channels, IReadOnlyDictionary<ConversationKey, string>? PreviousNames)>? toPersist = null;
+            List<(
+                ConversationKind Kind,
+                IReadOnlyList<ChannelInfo> Channels,
+                IReadOnlyDictionary<ConversationKey, string>? PreviousNames
+            )>? toPersist = null;
 
             foreach (var channel in channels)
             {
@@ -49,9 +53,7 @@ internal sealed unsafe partial class SocialDirectory
                 channel.CachedInStore = hasCached;
 
                 var currentMap = GetSnapshotChannels(snapshot, channel.Kind);
-                var nextMap = channel.LoadedLive
-                    ? ChannelReconciliation.MergeNames(currentMap, cachedMap)
-                    : cachedMap;
+                var nextMap = channel.LoadedLive ? ChannelReconciliation.MergeNames(currentMap, cachedMap) : cachedMap;
 
                 if (ChannelReconciliation.ChannelsChanged(currentMap, nextMap))
                 {
@@ -59,7 +61,10 @@ internal sealed unsafe partial class SocialDirectory
                     changed = true;
                 }
 
-                if (channel.LoadedLive && (!channel.CachedInStore || ChannelReconciliation.ChannelsChanged(cachedMap, nextMap)))
+                if (
+                    channel.LoadedLive
+                    && (!channel.CachedInStore || ChannelReconciliation.ChannelsChanged(cachedMap, nextMap))
+                )
                 {
                     channel.CachedInStore = true;
                     toPersist ??= [];
@@ -116,7 +121,11 @@ internal sealed unsafe partial class SocialDirectory
         var liveChannels = ChannelAvailability.None;
         var nextSnapshot = snapshot;
         var changed = false;
-        List<(ConversationKind Kind, IReadOnlyList<ChannelInfo> Channels, IReadOnlyDictionary<ConversationKey, string>? PreviousNames)>? toPersist = null;
+        List<(
+            ConversationKind Kind,
+            IReadOnlyList<ChannelInfo> Channels,
+            IReadOnlyDictionary<ConversationKey, string>? PreviousNames
+        )>? toPersist = null;
 
         foreach (var channel in channels)
         {
@@ -140,7 +149,8 @@ internal sealed unsafe partial class SocialDirectory
                 live,
                 forceConfirm: confirmedChannel == channel.Kind,
                 emptyConfirmed: ReferenceEquals(channel.ConfirmedEmptyFor, owner),
-                channel.CachedInStore);
+                channel.CachedInStore
+            );
 
             if (!reconciled.IsLive)
                 continue;
@@ -159,7 +169,9 @@ internal sealed unsafe partial class SocialDirectory
             {
                 channel.CachedInStore = true;
                 toPersist ??= [];
-                toPersist.Add((channel.Kind, reconciled.Channels.Values.ToArray(), CollectRealChannelNames(currentMap)));
+                toPersist.Add(
+                    (channel.Kind, reconciled.Channels.Values.ToArray(), CollectRealChannelNames(currentMap))
+                );
             }
         }
 
@@ -176,13 +188,14 @@ internal sealed unsafe partial class SocialDirectory
             SyncPartyMembers(owner, party);
     }
 
-    private static Dictionary<int, ChannelInfo>? ReadChannels(ConversationKind kind) => kind switch
-    {
-        ConversationKind.FreeCompany => ReadFreeCompany(),
-        ConversationKind.Linkshell => ReadLinkshells(),
-        ConversationKind.CrossWorldLinkshell => ReadCrossWorldLinkshells(),
-        _ => null,
-    };
+    private static Dictionary<int, ChannelInfo>? ReadChannels(ConversationKind kind) =>
+        kind switch
+        {
+            ConversationKind.FreeCompany => ReadFreeCompany(),
+            ConversationKind.Linkshell => ReadLinkshells(),
+            ConversationKind.CrossWorldLinkshell => ReadCrossWorldLinkshells(),
+            _ => null,
+        };
 
     private static Dictionary<int, ChannelInfo>? ReadFreeCompany()
     {
@@ -195,11 +208,14 @@ internal sealed unsafe partial class SocialDirectory
 
         var name = fc->NameString.Trim();
         var hasRealName = name.Length > 0;
-        return SingleChannel(new ChannelInfo(
-            ConversationKey.FreeCompany(fc->Id),
-            hasRealName ? name : "Free Company",
-            Slot: null,
-            HasRealName: hasRealName));
+        return SingleChannel(
+            new ChannelInfo(
+                ConversationKey.FreeCompany(fc->Id),
+                hasRealName ? name : "Free Company",
+                Slot: null,
+                HasRealName: hasRealName
+            )
+        );
     }
 
     private static Dictionary<int, ChannelInfo>? ReadLinkshells()
@@ -232,7 +248,8 @@ internal sealed unsafe partial class SocialDirectory
                 ConversationKey.Linkshell(entry.Id),
                 hasRealName ? name : $"Linkshell {slot}",
                 slot,
-                hasRealName);
+                hasRealName
+            );
         }
 
         return result;
@@ -266,25 +283,35 @@ internal sealed unsafe partial class SocialDirectory
                 ConversationKey.CrossWorldLinkshell(entry.FoundationTime),
                 hasRealName ? name : $"CWLS {slot}",
                 slot,
-                hasRealName);
+                hasRealName
+            );
         }
 
         return result;
     }
 
-    private static IReadOnlyDictionary<int, ChannelInfo> GetSnapshotChannels(SocialSnapshot snapshot, ConversationKind kind) => kind switch
-    {
-        ConversationKind.FreeCompany => snapshot.FreeCompany is { } fc ? SingleChannel(fc) : EmptyChannels,
-        ConversationKind.Linkshell => snapshot.Linkshells,
-        ConversationKind.CrossWorldLinkshell => snapshot.CrossWorldLinkshells,
-        _ => EmptyChannels,
-    };
+    private static IReadOnlyDictionary<int, ChannelInfo> GetSnapshotChannels(
+        SocialSnapshot snapshot,
+        ConversationKind kind
+    ) =>
+        kind switch
+        {
+            ConversationKind.FreeCompany => snapshot.FreeCompany is { } fc ? SingleChannel(fc) : EmptyChannels,
+            ConversationKind.Linkshell => snapshot.Linkshells,
+            ConversationKind.CrossWorldLinkshell => snapshot.CrossWorldLinkshells,
+            _ => EmptyChannels,
+        };
 
     private static (bool HasCached, IReadOnlyDictionary<int, ChannelInfo> Channels) GetCachedChannels(
         CachedChannels cached,
-        ConversationKind kind) => kind switch
+        ConversationKind kind
+    ) =>
+        kind switch
         {
-            ConversationKind.FreeCompany => (cached.HasFreeCompany, cached.FreeCompany is { } fc ? SingleChannel(fc) : EmptyChannels),
+            ConversationKind.FreeCompany => (
+                cached.HasFreeCompany,
+                cached.FreeCompany is { } fc ? SingleChannel(fc) : EmptyChannels
+            ),
             ConversationKind.Linkshell => (cached.HasLinkshells, cached.Linkshells),
             ConversationKind.CrossWorldLinkshell => (cached.HasCrossWorldLinkshells, cached.CrossWorldLinkshells),
             _ => (false, EmptyChannels),
@@ -293,7 +320,9 @@ internal sealed unsafe partial class SocialDirectory
     private static SocialSnapshot WithChannels(
         SocialSnapshot snapshot,
         ConversationKind kind,
-        IReadOnlyDictionary<int, ChannelInfo> next) => kind switch
+        IReadOnlyDictionary<int, ChannelInfo> next
+    ) =>
+        kind switch
         {
             ConversationKind.FreeCompany => snapshot with { FreeCompany = next.Values.FirstOrDefault() },
             ConversationKind.Linkshell => snapshot with { Linkshells = next },
@@ -307,10 +336,14 @@ internal sealed unsafe partial class SocialDirectory
         ulong owner,
         ConversationKind kind,
         IReadOnlyList<ChannelInfo> channels,
-        IReadOnlyDictionary<ConversationKey, string>? previousNames = null)
+        IReadOnlyDictionary<ConversationKey, string>? previousNames = null
+    )
     {
         if (cache.IncompatibleOwner != owner)
-            ObserveTask(cache.SyncCachedChannelsAsync(owner, kind, channels), "Failed to update cached group channels.");
+            ObserveTask(
+                cache.SyncCachedChannelsAsync(owner, kind, channels),
+                "Failed to update cached group channels."
+            );
 
         UpdateMessageChannelNames(owner, kind, channels, previousNames);
     }
@@ -319,7 +352,8 @@ internal sealed unsafe partial class SocialDirectory
         ulong owner,
         ConversationKind kind,
         IReadOnlyList<ChannelInfo> channels,
-        IReadOnlyDictionary<ConversationKey, string>? previousNames = null)
+        IReadOnlyDictionary<ConversationKey, string>? previousNames = null
+    )
     {
         if (!channels.Any(channel => channel.HasRealName))
             return;
@@ -338,10 +372,13 @@ internal sealed unsafe partial class SocialDirectory
 
         ObserveTask(
             messages.UpdateChannelNamesAsync(owner, kind, channels, formatRename, previousNames),
-            "Failed to update group conversation names.");
+            "Failed to update group conversation names."
+        );
     }
 
-    private static Dictionary<ConversationKey, string>? CollectRealChannelNames(IReadOnlyDictionary<int, ChannelInfo> channels)
+    private static Dictionary<ConversationKey, string>? CollectRealChannelNames(
+        IReadOnlyDictionary<int, ChannelInfo> channels
+    )
     {
         if (channels.Count == 0)
             return null;
@@ -378,7 +415,8 @@ internal sealed unsafe partial class SocialDirectory
         ChannelAvailability availability,
         InfoProxyId proxyId,
         bool requiresHomeWorld,
-        string description)
+        string description
+    )
     {
         public ConversationKind Kind { get; } = kind;
 

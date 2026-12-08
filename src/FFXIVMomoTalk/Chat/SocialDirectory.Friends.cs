@@ -73,10 +73,13 @@ internal sealed unsafe partial class SocialDirectory
         var previousAddedAt = Current.FriendAddedAt;
         foreach (ref readonly var entry in list->CharDataSpan)
         {
-            if (entry.ContentId == 0
+            if (
+                entry.ContentId == 0
                 || entry.WaitingForFriendListApproval
                 || (entry.State & InfoProxyCommonList.CharacterData.OnlineStatus.WaitingForFriendListApproval) != 0
-                || !worlds.TryGetRow(entry.HomeWorld, out var world) || !world.IsPublic)
+                || !worlds.TryGetRow(entry.HomeWorld, out var world)
+                || !world.IsPublic
+            )
                 continue;
 
             var name = entry.NameString;
@@ -90,8 +93,12 @@ internal sealed unsafe partial class SocialDirectory
             long addedAt = 0;
             if (entry.Sort < timestamps.Length && timestamps[entry.Sort] >= minValidAddedAt)
                 addedAt = timestamps[entry.Sort];
-            else if (!forcePersist && previousAddedAt is not null && previousAddedAt.TryGetValue(entry.ContentId, out var prevTs)
-                && prevTs >= minValidAddedAt)
+            else if (
+                !forcePersist
+                && previousAddedAt is not null
+                && previousAddedAt.TryGetValue(entry.ContentId, out var prevTs)
+                && prevTs >= minValidAddedAt
+            )
                 addedAt = prevTs;
 
             if (addedAt > 0)
@@ -114,12 +121,13 @@ internal sealed unsafe partial class SocialDirectory
     private void PersistFriends(
         ulong owner,
         Dictionary<ulong, PlayerIdentity> friends,
-        Dictionary<ulong, long> friendAddedAt)
+        Dictionary<ulong, long> friendAddedAt
+    )
     {
         if (cache.IncompatibleOwner != owner)
         {
-            var cachedFriends = friends.Values
-                .Select(friend => new CachedFriend(friend, friendAddedAt.GetValueOrDefault(friend.ContentId)))
+            var cachedFriends = friends
+                .Values.Select(friend => new CachedFriend(friend, friendAddedAt.GetValueOrDefault(friend.ContentId)))
                 .ToArray();
             ObserveTask(cache.SyncFriendsAsync(owner, cachedFriends), "Failed to update cached friends list.");
         }
@@ -128,15 +136,18 @@ internal sealed unsafe partial class SocialDirectory
         {
             var identities = friends.Values.ToArray();
             if (statics.IncompatibleOwner != owner)
-                ObserveTask(statics.SyncMemberIdentitiesAsync(owner, identities), "Failed to update static member names.");
+                ObserveTask(
+                    statics.SyncMemberIdentitiesAsync(owner, identities),
+                    "Failed to update static member names."
+                );
 
             var culture = Loc.Culture;
             ObserveTask(
-                messages.UpdateFriendDescriptorsAsync(
-                    owner,
-                    identities,
-                    (oldName, oldWorld, newName, newWorld) => FormatFriendChangeNotice(culture, oldName, oldWorld, newName, newWorld)),
-                "Failed to update friend conversation names.");
+                messages.UpdateFriendDescriptorsAsync(owner, identities, (oldName, oldWorld, newName, newWorld) =>
+                    FormatFriendChangeNotice(culture, oldName, oldWorld, newName, newWorld)
+                ),
+                "Failed to update friend conversation names."
+            );
         }
     }
 
@@ -145,16 +156,24 @@ internal sealed unsafe partial class SocialDirectory
         string oldName,
         string oldWorld,
         string newName,
-        string newWorld)
+        string newWorld
+    )
     {
-        var nameChanged = !string.IsNullOrWhiteSpace(oldName)
-            && !StringComparer.Ordinal.Equals(oldName, newName);
-        var worldChanged = !string.IsNullOrWhiteSpace(oldWorld)
+        var nameChanged = !string.IsNullOrWhiteSpace(oldName) && !StringComparer.Ordinal.Equals(oldName, newName);
+        var worldChanged =
+            !string.IsNullOrWhiteSpace(oldWorld)
             && !string.IsNullOrWhiteSpace(newWorld)
             && !StringComparer.OrdinalIgnoreCase.Equals(oldWorld, newWorld);
 
         if (nameChanged && worldChanged)
-            return string.Format(culture, Loc.TextFor(culture, "FriendRenamedAndTransferred"), oldName, oldWorld, newName, newWorld);
+            return string.Format(
+                culture,
+                Loc.TextFor(culture, "FriendRenamedAndTransferred"),
+                oldName,
+                oldWorld,
+                newName,
+                newWorld
+            );
         if (nameChanged)
             return string.Format(culture, Loc.TextFor(culture, "FriendRenamed"), oldName, newName);
         if (worldChanged)
@@ -167,7 +186,8 @@ internal sealed unsafe partial class SocialDirectory
         IReadOnlyDictionary<ulong, PlayerIdentity>? previous,
         IReadOnlyDictionary<ulong, long>? previousAddedAt,
         Dictionary<ulong, PlayerIdentity> next,
-        Dictionary<ulong, long> nextAddedAt)
+        Dictionary<ulong, long> nextAddedAt
+    )
     {
         if (previous is null || previous.Count != next.Count)
             return true;

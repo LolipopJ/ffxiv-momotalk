@@ -49,25 +49,31 @@ internal sealed class StaticStore(string charactersDirectory)
                         membersByStatic.Add(key, list);
                     }
 
-                    list.Add(new PlayerIdentity(
-                        ReadContentId(reader, 1),
-                        reader.GetString(2),
-                        (uint)reader.GetInt64(3),
-                        reader.GetString(4)));
+                    list.Add(
+                        new PlayerIdentity(
+                            ReadContentId(reader, 1),
+                            reader.GetString(2),
+                            (uint)reader.GetInt64(3),
+                            reader.GetString(4)
+                        )
+                    );
                 }
             }
 
             var groups = new List<StaticGroup>();
             using (var groupCmd = connection.CreateCommand())
             {
-                groupCmd.CommandText = "SELECT stable_key, display_name, created_at FROM static_groups ORDER BY created_at";
+                groupCmd.CommandText =
+                    "SELECT stable_key, display_name, created_at FROM static_groups ORDER BY created_at";
                 using var reader = groupCmd.ExecuteReader();
                 while (reader.Read())
                 {
                     var key = reader.GetString(0);
                     var name = reader.GetString(1);
                     var createdAt = reader.GetInt64(2);
-                    var members = membersByStatic.TryGetValue(key, out var list) ? (IReadOnlyList<PlayerIdentity>)list : [];
+                    var members = membersByStatic.TryGetValue(key, out var list)
+                        ? (IReadOnlyList<PlayerIdentity>)list
+                        : [];
                     groups.Add(new StaticGroup(key, name, createdAt, members));
                 }
             }
@@ -75,8 +81,7 @@ internal sealed class StaticStore(string charactersDirectory)
             return groups;
         });
 
-    public Task<StaticGroup> CreateStaticAsync(ulong owner, StaticGroup group) =>
-        Enqueue(owner, connection =>
+    public Task<StaticGroup> CreateStaticAsync(ulong owner, StaticGroup group) => Enqueue(owner, connection =>
         {
             using var transaction = connection.BeginTransaction();
 
@@ -137,8 +142,7 @@ internal sealed class StaticStore(string charactersDirectory)
             return group;
         });
 
-    public Task<bool> RenameStaticAsync(ulong owner, string stableKey, string name) =>
-        Enqueue(owner, connection =>
+    public Task<bool> RenameStaticAsync(ulong owner, string stableKey, string name) => Enqueue(owner, connection =>
         {
             using var updateGroup = connection.CreateCommand();
             updateGroup.CommandText = """
@@ -198,8 +202,7 @@ internal sealed class StaticStore(string charactersDirectory)
         });
     }
 
-    public Task<bool> DeleteStaticAsync(ulong owner, string stableKey) =>
-        Enqueue(owner, connection =>
+    public Task<bool> DeleteStaticAsync(ulong owner, string stableKey) => Enqueue(owner, connection =>
         {
             using var transaction = connection.BeginTransaction();
             using (var deleteMembers = connection.CreateCommand())

@@ -87,44 +87,72 @@ public sealed class Plugin : IAsyncDalamudPlugin
         cache = new CacheStore(charactersRoot);
         friendProfiles = new FriendProfileStore(charactersRoot);
         groupProfiles = new GroupProfileStore(charactersRoot, info => Log.Information("{Message}", info));
-        directory = new SocialDirectory(ClientState, PlayerState, Condition, Data, Interop, cache, statics, messages, Log);
+        directory = new SocialDirectory(
+            ClientState,
+            PlayerState,
+            Condition,
+            Data,
+            Interop,
+            cache,
+            statics,
+            messages,
+            Log
+        );
         capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
         sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
-        mainWindow = new MomoTalkWindow(directory, messages, notes, statics, cache, friendProfiles, groupProfiles, capture, sender, avatars, aiReply, config, SaveConfig, Textures, Log);
+        mainWindow = new MomoTalkWindow(
+            directory,
+            messages,
+            notes,
+            statics,
+            cache,
+            friendProfiles,
+            groupProfiles,
+            capture,
+            sender,
+            avatars,
+            aiReply,
+            config,
+            SaveConfig,
+            Textures,
+            Log
+        );
         gameContextMenu = new GameContextMenu(
             ContextMenu,
             Data,
             directory,
             mainWindow.OpenFriendConversation,
             mainWindow.OpenCreateStaticModal,
-            mainWindow.OpenStaticConversation);
+            mainWindow.OpenStaticConversation
+        );
         entryWindow = new FloatingEntryWindow(directory, config, SaveConfig, Textures, ToggleMainWindow);
     }
 
-    public Task LoadAsync(CancellationToken cancellationToken) => Framework.RunOnFrameworkThread(() =>
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        attached = true;
-        clientLanguage = ClientState.ClientLanguage.ToCode();
-        ApplyLanguage();
-        uiFont = CreateUiFont();
-        directory.Attach();
-        capture.Attach();
-        aiReply.Attach();
-        sender.Attach();
-        gameContextMenu.Attach();
-        Framework.Update += Update;
+    public Task LoadAsync(CancellationToken cancellationToken) =>
+        Framework.RunOnFrameworkThread(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            attached = true;
+            clientLanguage = ClientState.ClientLanguage.ToCode();
+            ApplyLanguage();
+            uiFont = CreateUiFont();
+            directory.Attach();
+            capture.Attach();
+            aiReply.Attach();
+            sender.Attach();
+            gameContextMenu.Attach();
+            Framework.Update += Update;
 
-        windows.AddWindow(entryWindow);
-        windows.AddWindow(mainWindow);
-        mainWindow.PreloadAssets();
-        CommandManager.AddHandler(CommandName, commandInfo);
-        PluginInterface.UiBuilder.Draw += Draw;
-        PluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
-        PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
-    });
+            windows.AddWindow(entryWindow);
+            windows.AddWindow(mainWindow);
+            mainWindow.PreloadAssets();
+            CommandManager.AddHandler(CommandName, commandInfo);
+            PluginInterface.UiBuilder.Draw += Draw;
+            PluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
+            PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
+        });
 
     public async ValueTask DisposeAsync()
     {
@@ -138,14 +166,16 @@ public sealed class Plugin : IAsyncDalamudPlugin
         finally
         {
             await Task.WhenAll(
-                messages.DisposeAsync().AsTask(),
-                notes.DisposeAsync().AsTask(),
-                statics.DisposeAsync().AsTask(),
-                cache.DisposeAsync().AsTask(),
-                friendProfiles.DisposeAsync().AsTask(),
-                groupProfiles.DisposeAsync().AsTask(),
-                avatars.DisposeAsync().AsTask(),
-                aiReply.DisposeAsync().AsTask()).ConfigureAwait(false);
+                    messages.DisposeAsync().AsTask(),
+                    notes.DisposeAsync().AsTask(),
+                    statics.DisposeAsync().AsTask(),
+                    cache.DisposeAsync().AsTask(),
+                    friendProfiles.DisposeAsync().AsTask(),
+                    groupProfiles.DisposeAsync().AsTask(),
+                    avatars.DisposeAsync().AsTask(),
+                    aiReply.DisposeAsync().AsTask()
+                )
+                .ConfigureAwait(false);
         }
     }
 
@@ -199,17 +229,19 @@ public sealed class Plugin : IAsyncDalamudPlugin
             .BuildExact();
 
         var uiBuilder = PluginInterface.UiBuilder;
-        return uiBuilder.FontAtlas.NewDelegateFontHandle(toolkit => toolkit.OnPreBuild(preBuild =>
-        {
-            var fontConfig = new SafeFontConfig
+        return uiBuilder.FontAtlas.NewDelegateFontHandle(toolkit =>
+            toolkit.OnPreBuild(preBuild =>
             {
-                MergeFont = preBuild.AddDalamudDefaultFont(-1),
-                SizePx = uiBuilder.DefaultFontSpec.SizePx,
-                FontNo = 2, // Simplified Chinese face of the Noto Sans CJK collection.
-                GlyphRanges = glyphs,
-            };
-            preBuild.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, fontConfig);
-        }));
+                var fontConfig = new SafeFontConfig
+                {
+                    MergeFont = preBuild.AddDalamudDefaultFont(-1),
+                    SizePx = uiBuilder.DefaultFontSpec.SizePx,
+                    FontNo = 2, // Simplified Chinese face of the Noto Sans CJK collection.
+                    GlyphRanges = glyphs,
+                };
+                preBuild.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, fontConfig);
+            })
+        );
     }
 
     private void Draw()

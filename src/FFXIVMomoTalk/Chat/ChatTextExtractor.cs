@@ -34,7 +34,8 @@ internal static class ChatTextExtractor
         ReadOnlySeStringSpan seString,
         FixedMacroEvaluator? evaluateFixed,
         int depth,
-        bool emitAutoTranslateIcons)
+        bool emitAutoTranslateIcons
+    )
     {
         foreach (var entry in seString.GetOffsetEnumerator())
         {
@@ -63,62 +64,70 @@ internal static class ChatTextExtractor
                         break;
 
                     case MacroCode.Icon:
+                    {
+                        var exprEnum = payload.GetEnumerator();
+                        if (exprEnum.MoveNext() && exprEnum.Current.TryGetUInt(out var iconId))
                         {
-                            var exprEnum = payload.GetEnumerator();
-                            if (exprEnum.MoveNext() && exprEnum.Current.TryGetUInt(out var iconId))
-                            {
-                                if (iconId == (uint)BitmapFontIcon.CrossWorld)
-                                    sb.Append((char)SeIconChar.CrossWorld);
-                                else if (emitAutoTranslateIcons && iconId == (uint)BitmapFontIcon.AutoTranslateBegin)
-                                    sb.Append((char)SeIconChar.AutoTranslateOpen);
-                                else if (emitAutoTranslateIcons && iconId == (uint)BitmapFontIcon.AutoTranslateEnd)
-                                    sb.Append((char)SeIconChar.AutoTranslateClose);
-                            }
-
-                            break;
+                            if (iconId == (uint)BitmapFontIcon.CrossWorld)
+                                sb.Append((char)SeIconChar.CrossWorld);
+                            else if (emitAutoTranslateIcons && iconId == (uint)BitmapFontIcon.AutoTranslateBegin)
+                                sb.Append((char)SeIconChar.AutoTranslateOpen);
+                            else if (emitAutoTranslateIcons && iconId == (uint)BitmapFontIcon.AutoTranslateEnd)
+                                sb.Append((char)SeIconChar.AutoTranslateClose);
                         }
+
+                        break;
+                    }
 
                     case MacroCode.Fixed:
-                        {
-                            if (depth != 0 || evaluateFixed is null)
-                                break;
-
-                            var exprEnum = payload.GetEnumerator();
-                            uint group = 0;
-                            var hasGroup = exprEnum.MoveNext() && exprEnum.Current.TryGetUInt(out group);
-                            var slice = new ReadOnlySeStringSpan(seString.Data.Slice(entry.Offset, payload.EnvelopeByteLength));
-
-                            ReadOnlySeString evaluated;
-                            try
-                            {
-                                evaluated = evaluateFixed(slice);
-                            }
-                            catch
-                            {
-                                continue;
-                            }
-
-                            if (evaluated.IsEmpty)
-                                break;
-
-                            var inner = new StringBuilder();
-                            AppendText(inner, evaluated.AsSpan(), evaluateFixed: null, depth: depth + 1, emitAutoTranslateIcons: false);
-                            if (inner.Length > 0)
-                            {
-                                if (!hasGroup || group is not (100 or 200))
-                                {
-                                    sb.Append((char)SeIconChar.AutoTranslateOpen);
-                                    sb.Append(inner);
-                                    sb.Append((char)SeIconChar.AutoTranslateClose);
-                                }
-                                else
-                                {
-                                    sb.Append(inner);
-                                }
-                            }
-
+                    {
+                        if (depth != 0 || evaluateFixed is null)
                             break;
+
+                        var exprEnum = payload.GetEnumerator();
+                        uint group = 0;
+                        var hasGroup = exprEnum.MoveNext() && exprEnum.Current.TryGetUInt(out group);
+                        var slice = new ReadOnlySeStringSpan(
+                            seString.Data.Slice(entry.Offset, payload.EnvelopeByteLength)
+                        );
+
+                        ReadOnlySeString evaluated;
+                        try
+                        {
+                            evaluated = evaluateFixed(slice);
                         }
+                        catch
+                        {
+                            continue;
+                        }
+
+                        if (evaluated.IsEmpty)
+                            break;
+
+                        var inner = new StringBuilder();
+                        AppendText(
+                            inner,
+                            evaluated.AsSpan(),
+                            evaluateFixed: null,
+                            depth: depth + 1,
+                            emitAutoTranslateIcons: false
+                        );
+                        if (inner.Length > 0)
+                        {
+                            if (!hasGroup || group is not (100 or 200))
+                            {
+                                sb.Append((char)SeIconChar.AutoTranslateOpen);
+                                sb.Append(inner);
+                                sb.Append((char)SeIconChar.AutoTranslateClose);
+                            }
+                            else
+                            {
+                                sb.Append(inner);
+                            }
+                        }
+
+                        break;
+                    }
                 }
             }
         }

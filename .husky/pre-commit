@@ -1,0 +1,10 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# Reject unresolved merge conflict markers in staged files.
+if git grep --cached -nI -E '^(<<<<<<< |>>>>>>> )' -- >/dev/null 2>&1; then
+  echo "ERROR: Unresolved merge conflict markers found in staged files."
+  exit 1
+fi
+
+dotnet husky run --group pre-commit

@@ -20,7 +20,8 @@ internal static class V1ToV2
         string path,
         JObject json,
         IPluginLog log,
-        Action<string, string>? replaceFile = null)
+        Action<string, string>? replaceFile = null
+    )
     {
         var step = "back up v1 settings";
         var backupBase = path + ".v1.bak";
@@ -32,8 +33,11 @@ internal static class V1ToV2
                 backupPath = $"{backupBase}.{copy}";
 
             File.Copy(path, backupPath, overwrite: false);
-            log.Information("Configuration v1 backup created at {BackupPath}. To roll back, close the game and replace {ConfigPath} with a copy of this backup.",
-                backupPath, path);
+            log.Information(
+                "Configuration v1 backup created at {BackupPath}. To roll back, close the game and replace {ConfigPath} with a copy of this backup.",
+                backupPath,
+                path
+            );
 
             step = "convert v1 settings";
             var promptToken = json["LlmPrompt"];
@@ -73,8 +77,12 @@ internal static class V1ToV2
         }
         catch (Exception exception)
         {
-            log.Error("Configuration migration v1 to v2 failed at {Step} ({ErrorType}). The existing file was preserved. Backup path: {BackupPath}.",
-                step, exception.GetType().Name, backupPath);
+            log.Error(
+                "Configuration migration v1 to v2 failed at {Step} ({ErrorType}). The existing file was preserved. Backup path: {BackupPath}.",
+                step,
+                exception.GetType().Name,
+                backupPath
+            );
             return null;
         }
         finally
@@ -87,8 +95,11 @@ internal static class V1ToV2
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    log.Warning("Configuration migration v1 to v2 could not delete the temporary file at {Path} ({ErrorType}).",
-                        tempPath, exception.GetType().Name);
+                    log.Warning(
+                        "Configuration migration v1 to v2 could not delete the temporary file at {Path} ({ErrorType}).",
+                        tempPath,
+                        exception.GetType().Name
+                    );
                 }
             }
         }

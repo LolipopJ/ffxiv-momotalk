@@ -16,7 +16,8 @@ internal static partial class ChatVisuals
         bool enabled,
         float scale,
         float alpha = 1f,
-        bool danger = false)
+        bool danger = false
+    )
     {
         var clicked = false;
         var hovered = false;
@@ -36,61 +37,59 @@ internal static partial class ChatVisuals
         Vector4? borderCol = null;
         if (danger && primary)
         {
-            fill = !enabled
-                ? SwitchOffBg
-                : active
-                    ? DangerButtonActive
-                    : hovered
-                        ? DangerButtonHover
-                        : DangerButton;
+            fill =
+                !enabled ? SwitchOffBg
+                : active ? DangerButtonActive
+                : hovered ? DangerButtonHover
+                : DangerButton;
             textCol = enabled ? White : Muted;
         }
         else if (danger)
         {
-            fill = !enabled
-                ? ListBg
-                : active || hovered
-                    ? DangerHoverBg
-                    : White;
-            borderCol = !enabled
-                ? ModalDivider
-                : hovered || active
-                    ? AlertText
-                    : WithAlpha(AlertText, 0.45f);
+            fill =
+                !enabled ? ListBg
+                : active || hovered ? DangerHoverBg
+                : White;
+            borderCol =
+                !enabled ? ModalDivider
+                : hovered || active ? AlertText
+                : WithAlpha(AlertText, 0.45f);
             textCol = enabled ? AlertText : Muted;
         }
         else if (primary)
         {
-            fill = !enabled
-                ? SwitchOffBg
-                : active
-                    ? HeaderPinkActive
-                    : hovered
-                        ? HeaderPinkHover
-                        : HeaderPink;
+            fill =
+                !enabled ? SwitchOffBg
+                : active ? HeaderPinkActive
+                : hovered ? HeaderPinkHover
+                : HeaderPink;
             textCol = enabled ? White : Muted;
         }
         else
         {
-            fill = !enabled
-                ? ListBg
-                : active
-                    ? ModalButtonActive
-                    : hovered
-                        ? ModalButtonHover
-                        : ModalButtonBg;
-            borderCol = !enabled
-                ? ModalDivider
-                : hovered || active
-                    ? ModalButtonHoverBorder
-                    : ModalButtonBorder;
+            fill =
+                !enabled ? ListBg
+                : active ? ModalButtonActive
+                : hovered ? ModalButtonHover
+                : ModalButtonBg;
+            borderCol =
+                !enabled ? ModalDivider
+                : hovered || active ? ModalButtonHoverBorder
+                : ModalButtonBorder;
             textCol = enabled ? Ink : Muted;
         }
 
         var rounding = 7f * scale;
         draw.AddRectFilled(pos, pos + size, Color(ScaleAlpha(fill, alpha)), rounding);
         if (borderCol is { } border)
-            draw.AddRect(pos, pos + size, Color(ScaleAlpha(border, alpha)), rounding, ImDrawFlags.None, MathF.Max(1f, scale));
+            draw.AddRect(
+                pos,
+                pos + size,
+                Color(ScaleAlpha(border, alpha)),
+                rounding,
+                ImDrawFlags.None,
+                MathF.Max(1f, scale)
+            );
 
         var pressOffsetY = enabled && active ? 1f * scale : 0f;
         var fontSize = ImGui.GetFontSize() * 0.96f;
@@ -104,22 +103,25 @@ internal static partial class ChatVisuals
         return clicked;
     }
 
-    public static ImRaii.ColorDisposable PushSettingsComboColors() => ImRaii.PushColor(ImGuiCol.Text, Ink)
-        .Push(ImGuiCol.FrameBg, ModalButtonBg)
-        .Push(ImGuiCol.FrameBgHovered, ModalButtonHover)
-        .Push(ImGuiCol.Button, ModalButtonBg)
-        .Push(ImGuiCol.ButtonHovered, ModalButtonHover)
-        .Push(ImGuiCol.ButtonActive, ModalButtonActive)
-        .Push(ImGuiCol.Border, ModalButtonBorder)
-        .Push(ImGuiCol.PopupBg, White)
-        .Push(ImGuiCol.Header, ModalButtonBg)
-        .Push(ImGuiCol.HeaderHovered, ModalButtonHover)
-        .Push(ImGuiCol.HeaderActive, ModalButtonActive);
+    public static ImRaii.ColorDisposable PushSettingsComboColors() =>
+        ImRaii
+            .PushColor(ImGuiCol.Text, Ink)
+            .Push(ImGuiCol.FrameBg, ModalButtonBg)
+            .Push(ImGuiCol.FrameBgHovered, ModalButtonHover)
+            .Push(ImGuiCol.Button, ModalButtonBg)
+            .Push(ImGuiCol.ButtonHovered, ModalButtonHover)
+            .Push(ImGuiCol.ButtonActive, ModalButtonActive)
+            .Push(ImGuiCol.Border, ModalButtonBorder)
+            .Push(ImGuiCol.PopupBg, White)
+            .Push(ImGuiCol.Header, ModalButtonBg)
+            .Push(ImGuiCol.HeaderHovered, ModalButtonHover)
+            .Push(ImGuiCol.HeaderActive, ModalButtonActive);
 
     public static ImRaii.StyleDisposable PushSettingsComboStyle(float height, float scale)
     {
         var paddingY = MathF.Max(0f, (height - ImGui.GetFontSize()) * 0.5f);
-        return ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(10f * scale, paddingY))
+        return ImRaii
+            .PushStyle(ImGuiStyleVar.FramePadding, new Vector2(10f * scale, paddingY))
             .Push(ImGuiStyleVar.FrameRounding, 7f * scale)
             .Push(ImGuiStyleVar.FrameBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(8f * scale))
@@ -150,7 +152,12 @@ internal static partial class ChatVisuals
     public static bool SelectSettingsOption(string label, string id, bool selected, float height)
     {
         var visibleLabel = TruncateSingleLine(label, ImGui.GetFontSize(), ImGui.GetContentRegionAvail().X);
-        var clicked = ImGui.Selectable($"{visibleLabel}###{id}", selected, ImGuiSelectableFlags.None, new Vector2(0f, height));
+        var clicked = ImGui.Selectable(
+            $"{visibleLabel}###{id}",
+            selected,
+            ImGuiSelectableFlags.None,
+            new Vector2(0f, height)
+        );
         if (ImGui.IsItemHovered())
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
@@ -167,8 +174,16 @@ internal static partial class ChatVisuals
     public static float MeasureCompactModalButton(string label, float scale, float maxWidth) =>
         MathF.Min(maxWidth, CalcTextSize(label, ImGui.GetFontSize() * 0.96f).X + 20f * scale);
 
-    public static bool DrawCompactModalButton(ImDrawListPtr draw, string id, string label, Vector2 pos,
-        Vector2 size, bool enabled, float scale, float alpha)
+    public static bool DrawCompactModalButton(
+        ImDrawListPtr draw,
+        string id,
+        string label,
+        Vector2 pos,
+        Vector2 size,
+        bool enabled,
+        float scale,
+        float alpha
+    )
     {
         var visibleLabel = TruncateSingleLine(label, ImGui.GetFontSize() * 0.96f, size.X - 12f * scale);
         var clicked = DrawModalButton(draw, id, visibleLabel, pos, size, primary: false, enabled, scale, alpha);
@@ -178,8 +193,16 @@ internal static partial class ChatVisuals
         return clicked;
     }
 
-    public static bool DrawToggleSwitch(ImDrawListPtr draw, string id, Vector2 pos, bool value, ref float anim, float scale,
-        float alpha = 1f, bool interactive = true)
+    public static bool DrawToggleSwitch(
+        ImDrawListPtr draw,
+        string id,
+        Vector2 pos,
+        bool value,
+        ref float anim,
+        float scale,
+        float alpha = 1f,
+        bool interactive = true
+    )
     {
         var width = 44f * scale;
         var height = 24f * scale;
@@ -208,8 +231,12 @@ internal static partial class ChatVisuals
         var inset = 3f * scale + thumbRadius;
         var thumbX = pos.X + inset + (width - inset * 2f) * anim;
         var thumbCenter = new Vector2(thumbX, pos.Y + height * 0.5f);
-        draw.AddCircleFilled(thumbCenter + new Vector2(0, 1.5f * scale), thumbRadius,
-            Color(ScaleAlpha(Hex(0x000000, 0.18f), alpha)), 24);
+        draw.AddCircleFilled(
+            thumbCenter + new Vector2(0, 1.5f * scale),
+            thumbRadius,
+            Color(ScaleAlpha(Hex(0x000000, 0.18f), alpha)),
+            24
+        );
         draw.AddCircleFilled(thumbCenter, thumbRadius, Color(ScaleAlpha(White, alpha)), 24);
         return clicked;
     }
@@ -226,17 +253,34 @@ internal static partial class ChatVisuals
         return clicked;
     }
 
-    public static void DrawProfileChatButtonVisuals(ImDrawListPtr draw, Vector2 center, float radius, bool hovered,
-        bool active, float scale)
+    public static void DrawProfileChatButtonVisuals(
+        ImDrawListPtr draw,
+        Vector2 center,
+        float radius,
+        bool hovered,
+        bool active,
+        float scale
+    )
     {
         draw.AddCircleFilled(center + new Vector2(0, 2f * scale), radius, Color(Shadow), 32);
-        var fill = active ? RailBg : hovered ? RailActive : RailBg;
+        var fill =
+            active ? RailBg
+            : hovered ? RailActive
+            : RailBg;
         draw.AddCircleFilled(center, radius, Color(fill), 32);
         DrawChatIcon(draw, center + new Vector2(0, 0.5f * scale), radius * 1.15f, Color(White), Color(fill));
     }
 
-    public static bool SkewButton(ImDrawListPtr draw, string id, string label, Vector2 position, Vector2 size, float scale,
-        bool cornerIndicator = true, Vector4? indicatorColor = null)
+    public static bool SkewButton(
+        ImDrawListPtr draw,
+        string id,
+        string label,
+        Vector2 position,
+        Vector2 size,
+        float scale,
+        bool cornerIndicator = true,
+        Vector4? indicatorColor = null
+    )
     {
         ImGui.SetCursorScreenPos(position);
         var clicked = ImGui.InvisibleButton(id, size);
@@ -253,7 +297,10 @@ internal static partial class ChatVisuals
         var shadowOffset = new Vector2(0, 2f * scale);
         draw.AddQuadFilled(p1 + shadowOffset, p2 + shadowOffset, p3 + shadowOffset, p4 + shadowOffset, Color(Shadow));
 
-        var fill = active ? Divider : hovered ? ListHover : White;
+        var fill =
+            active ? Divider
+            : hovered ? ListHover
+            : White;
         draw.AddQuadFilled(p1, p2, p3, p4, Color(fill));
         draw.AddQuad(p1, p2, p3, p4, Color(InputBorder), MathF.Max(1f, scale));
 
@@ -264,7 +311,8 @@ internal static partial class ChatVisuals
                 p2 + new Vector2(-tri, 0),
                 p2,
                 p2 + new Vector2(-tri * 0.24f, tri),
-                Color(indicatorColor ?? RailBg));
+                Color(indicatorColor ?? RailBg)
+            );
         }
 
         var fontSize = ImGui.GetFontSize() * 0.94f;
@@ -275,8 +323,14 @@ internal static partial class ChatVisuals
         return clicked;
     }
 
-    public static bool SkewSortOrderButton(ImDrawListPtr draw, string id, bool ascending, Vector2 position, Vector2 size,
-        float scale)
+    public static bool SkewSortOrderButton(
+        ImDrawListPtr draw,
+        string id,
+        bool ascending,
+        Vector2 position,
+        Vector2 size,
+        float scale
+    )
     {
         ImGui.SetCursorScreenPos(position);
         var clicked = ImGui.InvisibleButton(id, size);
@@ -292,7 +346,10 @@ internal static partial class ChatVisuals
         var shadowOffset = new Vector2(0, 2f * scale);
         draw.AddQuadFilled(p1 + shadowOffset, p2 + shadowOffset, p3 + shadowOffset, p4 + shadowOffset, Color(Shadow));
 
-        var fill = active ? Divider : hovered ? ListHover : White;
+        var fill =
+            active ? Divider
+            : hovered ? ListHover
+            : White;
         draw.AddQuadFilled(p1, p2, p3, p4, Color(fill));
         draw.AddQuad(p1, p2, p3, p4, Color(InputBorder), MathF.Max(1f, scale));
 
@@ -305,7 +362,11 @@ internal static partial class ChatVisuals
         var barH = MathF.Max(1.8f, 2f * scale);
 
         draw.AddRectFilled(new Vector2(barX, topY), new Vector2(barX + barW, topY + barH), col);
-        draw.AddRectFilled(new Vector2(barX, center.Y - barH * 0.5f), new Vector2(barX + barW, center.Y + barH * 0.5f), col);
+        draw.AddRectFilled(
+            new Vector2(barX, center.Y - barH * 0.5f),
+            new Vector2(barX + barW, center.Y + barH * 0.5f),
+            col
+        );
         draw.AddRectFilled(new Vector2(barX, topY + iconH - barH), new Vector2(barX + barW, topY + iconH), col);
 
         var arrowX = center.X + 4.8f * scale;
@@ -318,11 +379,13 @@ internal static partial class ChatVisuals
                 new Vector2(arrowX, topY),
                 new Vector2(arrowX - headW, topY + headH),
                 new Vector2(arrowX + headW, topY + headH),
-                col);
+                col
+            );
             draw.AddRectFilled(
                 new Vector2(arrowX - shaftHalf, topY + headH - 0.5f),
                 new Vector2(arrowX + shaftHalf, topY + iconH),
-                col);
+                col
+            );
         }
         else
         {
@@ -330,12 +393,14 @@ internal static partial class ChatVisuals
             draw.AddRectFilled(
                 new Vector2(arrowX - shaftHalf, topY),
                 new Vector2(arrowX + shaftHalf, bottomY - headH + 0.5f),
-                col);
+                col
+            );
             draw.AddTriangleFilled(
                 new Vector2(arrowX, bottomY),
                 new Vector2(arrowX - headW, bottomY - headH),
                 new Vector2(arrowX + headW, bottomY - headH),
-                col);
+                col
+            );
         }
 
         return clicked;
@@ -352,7 +417,14 @@ internal static partial class ChatVisuals
         return new ContextMenuScope(ImGui.BeginPopup(id));
     }
 
-    public static bool ContextMenuItem(string id, string label, float width, float scale, bool danger = false, bool enabled = true)
+    public static bool ContextMenuItem(
+        string id,
+        string label,
+        float width,
+        float scale,
+        bool danger = false,
+        bool enabled = true
+    )
     {
         var height = 30f * scale;
         var fontSize = ImGui.GetFontSize() * 0.96f;
@@ -372,7 +444,11 @@ internal static partial class ChatVisuals
         }
 
         var textPos = new Vector2(origin.X + 12f * scale, origin.Y + (height - textSize.Y) * 0.5f);
-        var textCol = Color(!enabled ? Muted : danger ? AlertText : Ink);
+        var textCol = Color(
+            !enabled ? Muted
+            : danger ? AlertText
+            : Ink
+        );
         AddText(draw, textPos, fontSize, textCol, label);
 
         if (clicked && enabled)

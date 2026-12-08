@@ -27,7 +27,10 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
     public IDalamudTextureWrap? GetTexture(PlayerIdentity player)
     {
-        if (player.ContentId == 0 && (string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World)))
+        if (
+            player.ContentId == 0
+            && (string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World))
+        )
             return null;
 
         var key = AvatarKey.FromPlayer(player);
@@ -81,7 +84,12 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             && StringComparer.OrdinalIgnoreCase.Equals(homeWorld.Trim(), player.World);
     }
 
-    private async Task<CacheResult> LoadAsync(AvatarKey key, PlayerIdentity player, Lookup lookup, CancellationToken stopping)
+    private async Task<CacheResult> LoadAsync(
+        AvatarKey key,
+        PlayerIdentity player,
+        Lookup lookup,
+        CancellationToken stopping
+    )
     {
         var prefix = key.ToFilePrefix();
         var metadataPath = Path.Combine(directory, $"{prefix}.json");
@@ -106,9 +114,17 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                     client = LodestoneClient.GetClientAsync();
 
                 var api = await client.WaitAsync(timeout.Token).ConfigureAwait(false);
-                var avatar = await ResolveAvatarAsync(api, player, current?.LodestoneId, timeout.Token).ConfigureAwait(false);
+                var avatar = await ResolveAvatarAsync(api, player, current?.LodestoneId, timeout.Token)
+                    .ConfigureAwait(false);
                 if (avatar is not null)
-                    return await FetchAndStoreAsync(prefix, metadataPath, current, currentImagePath, avatar, timeout.Token)
+                    return await FetchAndStoreAsync(
+                            prefix,
+                            metadataPath,
+                            current,
+                            currentImagePath,
+                            avatar,
+                            timeout.Token
+                        )
                         .ConfigureAwait(false);
             }
             finally
@@ -116,9 +132,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                 requests.Release();
             }
         }
-        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
         catch (Exception exception)
         {
             log.Debug("Lodestone avatar lookup failed ({FailureType}).", exception.GetType().Name);
@@ -133,7 +147,8 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         CacheEntry? current,
         string? currentImagePath,
         AvatarMatch avatar,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, avatar.Url);
         var sameUrl = current is not null && StringComparer.Ordinal.Equals(current.AvatarUrl, avatar.Url.AbsoluteUri);
@@ -146,7 +161,8 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                 request.Headers.IfModifiedSince = lastModified;
         }
 
-        using var response = await images.SendAsync(request, HttpCompletionOption.ResponseContentRead, token)
+        using var response = await images
+            .SendAsync(request, HttpCompletionOption.ResponseContentRead, token)
             .ConfigureAwait(false);
 
         var fetchedAt = DateTimeOffset.UtcNow;
@@ -181,7 +197,14 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             File.Move(tempPath, nextImagePath, overwrite: true);
         }
 
-        var metadata = new CacheEntry(avatar.Id, fetchedAt, nextFileName, avatar.Url.AbsoluteUri, nextETag, nextLastModified);
+        var metadata = new CacheEntry(
+            avatar.Id,
+            fetchedAt,
+            nextFileName,
+            avatar.Url.AbsoluteUri,
+            nextETag,
+            nextLastModified
+        );
         await WriteMetadataAsync(metadataPath, metadata, token).ConfigureAwait(false);
 
         if (currentImagePath is not null && !StringComparer.OrdinalIgnoreCase.Equals(currentImagePath, nextImagePath))
@@ -230,7 +253,8 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         LodestoneClient api,
         PlayerIdentity player,
         string? cachedLodestoneId,
-        CancellationToken token)
+        CancellationToken token
+    )
     {
         if (!string.IsNullOrEmpty(cachedLodestoneId))
         {
@@ -242,7 +266,11 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         return await FindAvatarAsync(api, player, token).ConfigureAwait(false);
     }
 
-    private static async Task<AvatarMatch?> FindAvatarAsync(LodestoneClient api, PlayerIdentity player, CancellationToken token)
+    private static async Task<AvatarMatch?> FindAvatarAsync(
+        LodestoneClient api,
+        PlayerIdentity player,
+        CancellationToken token
+    )
     {
         var query = new CharacterSearchQuery { CharacterName = player.Name, World = player.World };
         var page = await api.SearchCharacter(query).WaitAsync(token).ConfigureAwait(false);
@@ -254,8 +282,11 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         {
             foreach (var entry in page.Results)
             {
-                if (!StringComparer.OrdinalIgnoreCase.Equals(player.Name, entry.Name.Trim())
-                    || entry.Id is not { } id || !checkedIds.Add(id))
+                if (
+                    !StringComparer.OrdinalIgnoreCase.Equals(player.Name, entry.Name.Trim())
+                    || entry.Id is not { } id
+                    || !checkedIds.Add(id)
+                )
                     continue;
 
                 var profile = await api.GetCharacter(id).WaitAsync(token).ConfigureAwait(false);
@@ -270,7 +301,9 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             }
 
             if (page.CurrentPage >= page.NumPages)
-                return matchedId is not null && matchedAvatar is not null ? new AvatarMatch(matchedId, matchedAvatar) : null;
+                return matchedId is not null && matchedAvatar is not null
+                    ? new AvatarMatch(matchedId, matchedAvatar)
+                    : null;
 
             page = await page.GetNextPage().WaitAsync(token).ConfigureAwait(false);
         }
@@ -291,12 +324,8 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             if (File.Exists(path))
                 File.Delete(path);
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static async Task DisposeClientAsync(Task<LodestoneClient> initialization)
@@ -334,7 +363,8 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         string Image,
         string? AvatarUrl,
         string? ETag,
-        DateTimeOffset? LastModified);
+        DateTimeOffset? LastModified
+    );
 
     private sealed record AvatarMatch(string Id, Uri Url);
 

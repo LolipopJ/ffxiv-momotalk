@@ -35,8 +35,8 @@ internal sealed class ConversationHistory
 
     public bool IsLoading => page is not null;
 
-    public bool ShowLoadingPlaceholder => IsLoading && !initialized
-        && Environment.TickCount64 - initialLoadStartedAt >= LoadingPlaceholderDelayMs;
+    public bool ShowLoadingPlaceholder =>
+        IsLoading && !initialized && Environment.TickCount64 - initialLoadStartedAt >= LoadingPlaceholderDelayMs;
 
     public bool ReadFailed { get; private set; }
 
@@ -112,8 +112,13 @@ internal sealed class ConversationHistory
             historyRevision = store.Revision;
             var currentRejectionRevision = store.RejectionRevision;
             var latestDisplayedId = bubbles.Count == 0 ? 0 : bubbles[^1].Id;
-            updates = store.ReadUpdatesAsync(owner, conversation, latestId, latestDisplayedId,
-                currentRejectionRevision != rejectionRevision);
+            updates = store.ReadUpdatesAsync(
+                owner,
+                conversation,
+                latestId,
+                latestDisplayedId,
+                currentRejectionRevision != rejectionRevision
+            );
             rejectionRevision = currentRejectionRevision;
         }
     }
@@ -184,9 +189,11 @@ internal sealed class ConversationHistory
             StringBuilder? mergedBody = null;
             if (first is { Outgoing: true, Rejection: null, Kind: MessageKind.Chat })
             {
-                while (index + 1 < messages.Count
-                       && messages[index + 1] is { Outgoing: true, Rejection: null, Kind: MessageKind.Chat } next
-                       && MessageStore.ShouldMergeInterval(messages[index].SentAt, next.SentAt))
+                while (
+                    index + 1 < messages.Count
+                    && messages[index + 1] is { Outgoing: true, Rejection: null, Kind: MessageKind.Chat } next
+                    && MessageStore.ShouldMergeInterval(messages[index].SentAt, next.SentAt)
+                )
                 {
                     mergedBody ??= new StringBuilder(first.Body);
                     mergedBody.Append('\n').Append(next.Body);

@@ -16,7 +16,8 @@ internal readonly record struct AiTranslationSnapshot(
     AiTranslationStatus Status,
     long? AnchorMessageId,
     AiNotice? ErrorMessage,
-    long GenerationId)
+    long GenerationId
+)
 {
     public static AiTranslationSnapshot Idle { get; } = new(AiTranslationStatus.Idle, null, null, 0);
 }
@@ -58,7 +59,8 @@ internal sealed partial class AiReplyService
         ConversationDescriptor conversation,
         string channelTag,
         IReadOnlyList<ChatMessage> visibleMessages,
-        long anchorMessageId)
+        long anchorMessageId
+    )
     {
         var window = SelectTranslationWindow(visibleMessages, anchorMessageId);
         if (window.Length == 0)
@@ -72,8 +74,10 @@ internal sealed partial class AiReplyService
             if (!ReferenceEquals(activeSession, session))
                 SyncSessionLocked(session);
 
-            if (translationStates.TryGetValue(conversation.Key, out var existing)
-                && existing.Status == AiTranslationStatus.Loading)
+            if (
+                translationStates.TryGetValue(conversation.Key, out var existing)
+                && existing.Status == AiTranslationStatus.Loading
+            )
             {
                 return false;
             }
@@ -104,7 +108,8 @@ internal sealed partial class AiReplyService
                 targetLanguage,
                 window,
                 generationId,
-                requestCts);
+                requestCts
+            );
 
             inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
             return true;
@@ -160,7 +165,8 @@ internal sealed partial class AiReplyService
         ConversationDescriptor conversation,
         string channelTag,
         IReadOnlyList<ChatMessage> messages,
-        string? targetLanguageCode)
+        string? targetLanguageCode
+    )
     {
         var targetLanguageName = Loc.PromptLanguageName(targetLanguageCode);
         var channelType = conversation.Key.Kind switch
@@ -173,21 +179,20 @@ internal sealed partial class AiReplyService
             _ => "Chat",
         };
 
-        var targetName = conversation.Key.Kind == ConversationKind.Tell && !string.IsNullOrWhiteSpace(conversation.WorldName)
-            ? $"{conversation.DisplayName} ({conversation.WorldName})"
-            : string.IsNullOrWhiteSpace(channelTag)
-                ? conversation.DisplayName
-                : $"{conversation.DisplayName} [{channelTag}]";
+        var targetName =
+            conversation.Key.Kind == ConversationKind.Tell && !string.IsNullOrWhiteSpace(conversation.WorldName)
+                ? $"{conversation.DisplayName} ({conversation.WorldName})"
+            : string.IsNullOrWhiteSpace(channelTag) ? conversation.DisplayName
+            : $"{conversation.DisplayName} [{channelTag}]";
 
         var payload = new TranslationPromptItem[messages.Count];
         for (var i = 0; i < messages.Count; i++)
         {
             var message = messages[i];
-            var speaker = message.Outgoing
-                ? "You"
-                : !string.IsNullOrWhiteSpace(message.Sender.Name)
-                    ? message.Sender.Name
-                    : conversation.DisplayName;
+            var speaker =
+                message.Outgoing ? "You"
+                : !string.IsNullOrWhiteSpace(message.Sender.Name) ? message.Sender.Name
+                : conversation.DisplayName;
             payload[i] = new TranslationPromptItem(i + 1, speaker, message.Body);
         }
 
@@ -218,7 +223,12 @@ internal sealed partial class AiReplyService
         {
             if (!TryBuildCompletionsUri(request.Endpoint, out var endpointUri) || endpointUri is null)
             {
-                CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, InvalidEndpointMessage);
+                CommitTranslationError(
+                    request.Session,
+                    request.Conversation.Key,
+                    request.GenerationId,
+                    InvalidEndpointMessage
+                );
                 return;
             }
 
@@ -228,54 +238,85 @@ internal sealed partial class AiReplyService
                 request.Conversation,
                 request.ChannelTag,
                 request.Messages,
-                request.TargetLanguage);
+                request.TargetLanguage
+            );
 
             var rawContent = await RequestCompletionAsync(
-                endpointUri,
-                request.ApiKey,
-                request.Model,
-                systemPrompt,
-                userPrompt,
-                linked.Token).ConfigureAwait(false);
+                    endpointUri,
+                    request.ApiKey,
+                    request.Model,
+                    systemPrompt,
+                    userPrompt,
+                    linked.Token
+                )
+                .ConfigureAwait(false);
 
             if (!AiTranslationParser.TryParse(rawContent, request.Messages, out var parsed))
             {
-                CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, new("AiNoTranslations"));
+                CommitTranslationError(
+                    request.Session,
+                    request.Conversation.Key,
+                    request.GenerationId,
+                    new("AiNoTranslations")
+                );
                 return;
             }
 
             CommitTranslationSuccess(request, parsed);
         }
-        catch (OperationCanceledException) when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
         {
             // Superseded, cleared, switched character, or shutting down.
         }
         catch (OperationCanceledException)
         {
-            CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, new("AiRequestTimedOut"));
+            CommitTranslationError(
+                request.Session,
+                request.Conversation.Key,
+                request.GenerationId,
+                new("AiRequestTimedOut")
+            );
         }
         catch (AiRequestException exception)
         {
             log.Warning("AI translation request failed: {Reason}", exception.Message);
-            CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, exception.DisplayMessage);
+            CommitTranslationError(
+                request.Session,
+                request.Conversation.Key,
+                request.GenerationId,
+                exception.DisplayMessage
+            );
         }
         catch (HttpRequestException exception)
         {
             log.Warning("AI translation HTTP request failed ({FailureType}).", exception.GetType().Name);
-            CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, new("AiEndpointUnreachable"));
+            CommitTranslationError(
+                request.Session,
+                request.Conversation.Key,
+                request.GenerationId,
+                new("AiEndpointUnreachable")
+            );
         }
         catch (Exception exception)
         {
             log.Error("Unexpected AI translation failure ({FailureType}).", exception.GetType().Name);
-            CommitTranslationError(request.Session, request.Conversation.Key, request.GenerationId, new("AiTranslateFailed"));
+            CommitTranslationError(
+                request.Session,
+                request.Conversation.Key,
+                request.GenerationId,
+                new("AiTranslateFailed")
+            );
         }
         finally
         {
             lock (gate)
             {
                 inFlight.Remove(request.GenerationId);
-                if (translationStates.TryGetValue(request.Conversation.Key, out var state)
-                    && state.GenerationId == request.GenerationId)
+                if (
+                    translationStates.TryGetValue(request.Conversation.Key, out var state)
+                    && state.GenerationId == request.GenerationId
+                )
                 {
                     state.Cts = null;
                 }
@@ -292,8 +333,10 @@ internal sealed partial class AiReplyService
             if (disposed || !ReferenceEquals(activeSession, request.Session))
                 return;
 
-            if (!translationStates.TryGetValue(request.Conversation.Key, out var state)
-                || state.GenerationId != request.GenerationId)
+            if (
+                !translationStates.TryGetValue(request.Conversation.Key, out var state)
+                || state.GenerationId != request.GenerationId
+            )
             {
                 return;
             }
@@ -318,7 +361,8 @@ internal sealed partial class AiReplyService
         PlayerSession capturedSession,
         ConversationKey key,
         long generationId,
-        AiNotice errorMessage)
+        AiNotice errorMessage
+    )
     {
         lock (gate)
         {
@@ -357,10 +401,12 @@ internal sealed partial class AiReplyService
         string TargetLanguage,
         ChatMessage[] Messages,
         long GenerationId,
-        CancellationTokenSource Cts);
+        CancellationTokenSource Cts
+    );
 
     private sealed record TranslationPromptItem(
         [property: JsonPropertyName("id")] int Id,
         [property: JsonPropertyName("speaker")] string Speaker,
-        [property: JsonPropertyName("text")] string Text);
+        [property: JsonPropertyName("text")] string Text
+    );
 }

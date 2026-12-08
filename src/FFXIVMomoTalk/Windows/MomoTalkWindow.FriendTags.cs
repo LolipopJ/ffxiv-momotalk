@@ -62,16 +62,19 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        if (friendProfilesQuery is null && tagSaveTask is null && friendColorSaveTask is null
-            && friendProfilesRevision != friendProfileStore.Revision)
+        if (
+            friendProfilesQuery is null
+            && tagSaveTask is null
+            && friendColorSaveTask is null
+            && friendProfilesRevision != friendProfileStore.Revision
+        )
         {
             friendProfilesRevision = friendProfileStore.Revision;
             friendProfilesQuery = friendProfileStore.ReadAllAsync(session!.ContentId);
         }
     }
 
-    private List<string>? GetFriendTags(ulong contentId) =>
-        friendTags.GetValueOrDefault(contentId);
+    private List<string>? GetFriendTags(ulong contentId) => friendTags.GetValueOrDefault(contentId);
 
     private bool MatchesFriendTagFilter(ulong contentId)
     {
@@ -90,7 +93,12 @@ internal sealed partial class MomoTalkWindow
         return true;
     }
 
-    private FriendBadgeFlowLayout MeasureFriendBadgeFlow(ulong friendContentId, long? addedAt, float maxCardTextWidth, float scale)
+    private FriendBadgeFlowLayout MeasureFriendBadgeFlow(
+        ulong friendContentId,
+        long? addedAt,
+        float maxCardTextWidth,
+        float scale
+    )
     {
         var maxRowWidth = MathF.Min(360f * scale, maxCardTextWidth);
         var fontSize = ImGui.GetFontSize() * 0.90f;
@@ -111,7 +119,9 @@ internal sealed partial class MomoTalkWindow
             var label = ChatVisuals.TruncateSingleLine(dateStr, fontSize, textMaxW);
             var textSize = ChatVisuals.CalcTextSize(label, fontSize);
             var width = MathF.Min(maxRowWidth, padX * 2f + iconSize + iconGap + textSize.X);
-            items.Add(new FriendBadgeItem(FriendBadgeKind.AddedDate, label, durationTooltip, new Vector2(width, itemHeight)));
+            items.Add(
+                new FriendBadgeItem(FriendBadgeKind.AddedDate, label, durationTooltip, new Vector2(width, itemHeight))
+            );
         }
 
         var tags = friendTags.GetValueOrDefault(friendContentId);
@@ -131,12 +141,23 @@ internal sealed partial class MomoTalkWindow
 
         var hasTags = tags is { Count: > 0 };
         var addLabel = hasTags ? "+" : $"+ {Loc.Text("AddTag")}";
-        var addText = ChatVisuals.TruncateSingleLine(addLabel, fontSize, MathF.Max(20f * scale, maxRowWidth - padX * 2f));
+        var addText = ChatVisuals.TruncateSingleLine(
+            addLabel,
+            fontSize,
+            MathF.Max(20f * scale, maxRowWidth - padX * 2f)
+        );
         var addTextSize = ChatVisuals.CalcTextSize(addText, fontSize);
         var addWidth = hasTags
             ? MathF.Max(itemHeight, addTextSize.X + 16f * scale)
             : MathF.Min(maxRowWidth, addTextSize.X + padX * 2f);
-        items.Add(new FriendBadgeItem(FriendBadgeKind.AddButton, addText, Loc.Text("AddTag"), new Vector2(addWidth, itemHeight)));
+        items.Add(
+            new FriendBadgeItem(
+                FriendBadgeKind.AddButton,
+                addText,
+                Loc.Text("AddTag"),
+                new Vector2(addWidth, itemHeight)
+            )
+        );
 
         var rowsList = new List<FriendBadgeRow>();
         var currentRow = new List<FriendBadgeItem>();
@@ -171,7 +192,8 @@ internal sealed partial class MomoTalkWindow
         float centerX,
         float topY,
         FriendBadgeFlowLayout layout,
-        float scale)
+        float scale
+    )
     {
         var y = topY;
         var borderThickness = MathF.Max(1.4f, 1.5f * scale);
@@ -193,16 +215,36 @@ internal sealed partial class MomoTalkWindow
                 {
                     case FriendBadgeKind.AddedDate:
                         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.White), rounding);
-                        draw.AddRect(pos, pos + size, ChatVisuals.Color(ChatVisuals.BadgeBorder),
-                            rounding, ImDrawFlags.None, borderThickness);
+                        draw.AddRect(
+                            pos,
+                            pos + size,
+                            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+                            rounding,
+                            ImDrawFlags.None,
+                            borderThickness
+                        );
 
                         var iconSize = 13f * scale;
                         var iconCenter = new Vector2(pos.X + layout.PadX + iconSize * 0.5f, pos.Y + size.Y * 0.5f);
-                        ChatVisuals.DrawCalendarIcon(draw, iconCenter, iconSize, ChatVisuals.Color(ChatVisuals.BadgeText));
+                        ChatVisuals.DrawCalendarIcon(
+                            draw,
+                            iconCenter,
+                            iconSize,
+                            ChatVisuals.Color(ChatVisuals.BadgeText)
+                        );
 
                         var dateTextSize = ChatVisuals.CalcTextSize(item.Label, layout.FontSize);
-                        var dateTextPos = new Vector2(pos.X + layout.PadX + iconSize + 6f * scale, pos.Y + (size.Y - dateTextSize.Y) * 0.5f);
-                        ChatVisuals.AddText(draw, dateTextPos, layout.FontSize, ChatVisuals.Color(ChatVisuals.BadgeText), item.Label);
+                        var dateTextPos = new Vector2(
+                            pos.X + layout.PadX + iconSize + 6f * scale,
+                            pos.Y + (size.Y - dateTextSize.Y) * 0.5f
+                        );
+                        ChatVisuals.AddText(
+                            draw,
+                            dateTextPos,
+                            layout.FontSize,
+                            ChatVisuals.Color(ChatVisuals.BadgeText),
+                            item.Label
+                        );
 
                         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(pos, pos + size))
                             ImGui.SetTooltip(item.FullValue);
@@ -210,36 +252,66 @@ internal sealed partial class MomoTalkWindow
 
                     case FriendBadgeKind.Tag:
                         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.ReplyCardBg), rounding);
-                        draw.AddRect(pos, pos + size, ChatVisuals.Color(ChatVisuals.BadgeBorder),
-                            rounding, ImDrawFlags.None, MathF.Max(1f, 1.2f * scale));
+                        draw.AddRect(
+                            pos,
+                            pos + size,
+                            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+                            rounding,
+                            ImDrawFlags.None,
+                            MathF.Max(1f, 1.2f * scale)
+                        );
 
                         var tagTextSize = ChatVisuals.CalcTextSize(item.Label, layout.FontSize);
                         var tagTextPos = new Vector2(pos.X + layout.PadX, pos.Y + (size.Y - tagTextSize.Y) * 0.5f);
-                        ChatVisuals.AddText(draw, tagTextPos, layout.FontSize, ChatVisuals.Color(ChatVisuals.BadgeText), item.Label);
+                        ChatVisuals.AddText(
+                            draw,
+                            tagTextPos,
+                            layout.FontSize,
+                            ChatVisuals.Color(ChatVisuals.BadgeText),
+                            item.Label
+                        );
 
                         var removeSize = 14f * scale;
-                        var removePos = new Vector2(pos.X + size.X - 7f * scale - removeSize, pos.Y + (size.Y - removeSize) * 0.5f);
+                        var removePos = new Vector2(
+                            pos.X + size.X - 7f * scale - removeSize,
+                            pos.Y + (size.Y - removeSize) * 0.5f
+                        );
                         ImGui.SetCursorScreenPos(removePos);
                         var removeClicked = false;
                         using (ImRaii.Disabled(tagSaveTask is not null))
-                            removeClicked = ImGui.InvisibleButton($"##remove-friend-tag-{tagIndex}", new Vector2(removeSize));
+                            removeClicked = ImGui.InvisibleButton(
+                                $"##remove-friend-tag-{tagIndex}",
+                                new Vector2(removeSize)
+                            );
 
                         var removeHovered = ImGui.IsItemHovered();
                         if (removeHovered)
                         {
                             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                            draw.AddCircleFilled(removePos + new Vector2(removeSize * 0.5f), removeSize * 0.5f,
-                                ChatVisuals.Color(ChatVisuals.ListHover), 16);
+                            draw.AddCircleFilled(
+                                removePos + new Vector2(removeSize * 0.5f),
+                                removeSize * 0.5f,
+                                ChatVisuals.Color(ChatVisuals.ListHover),
+                                16
+                            );
                             ImGui.SetTooltip(Loc.Text("RemoveTag"));
                         }
-                        else if (item.Label != item.FullValue && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(pos, pos + size))
+                        else if (
+                            item.Label != item.FullValue
+                            && ImGui.IsWindowHovered()
+                            && ImGui.IsMouseHoveringRect(pos, pos + size)
+                        )
                         {
                             ImGui.SetTooltip(item.FullValue);
                         }
 
-                        ChatVisuals.DrawCloseIcon(draw, removePos + new Vector2(removeSize * 0.5f), 8.5f * scale,
+                        ChatVisuals.DrawCloseIcon(
+                            draw,
+                            removePos + new Vector2(removeSize * 0.5f),
+                            8.5f * scale,
                             ChatVisuals.Color(removeHovered ? ChatVisuals.AlertText : ChatVisuals.BadgeText),
-                            MathF.Max(1.2f, 1.3f * scale));
+                            MathF.Max(1.2f, 1.3f * scale)
+                        );
 
                         if (removeClicked)
                             RemoveFriendTag(friendContentId, item.FullValue);
@@ -258,15 +330,30 @@ internal sealed partial class MomoTalkWindow
                             ImGui.SetTooltip(Loc.Text("AddTag"));
                         }
 
-                        var btnFill = addActive ? ChatVisuals.ListHover : addHovered ? ChatVisuals.ListBg : ChatVisuals.White;
-                        var btnBorder = addHovered || addActive ? ChatVisuals.ModalButtonHoverBorder : ChatVisuals.BadgeBorder;
+                        var btnFill =
+                            addActive ? ChatVisuals.ListHover
+                            : addHovered ? ChatVisuals.ListBg
+                            : ChatVisuals.White;
+                        var btnBorder =
+                            addHovered || addActive ? ChatVisuals.ModalButtonHoverBorder : ChatVisuals.BadgeBorder;
                         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(btnFill), rounding);
-                        draw.AddRect(pos, pos + size, ChatVisuals.Color(btnBorder),
-                            rounding, ImDrawFlags.None, MathF.Max(1.2f, 1.3f * scale));
+                        draw.AddRect(
+                            pos,
+                            pos + size,
+                            ChatVisuals.Color(btnBorder),
+                            rounding,
+                            ImDrawFlags.None,
+                            MathF.Max(1.2f, 1.3f * scale)
+                        );
 
                         var addTextSize = ChatVisuals.CalcTextSize(item.Label, layout.FontSize);
-                        ChatVisuals.AddText(draw, pos + (size - addTextSize) * 0.5f, layout.FontSize,
-                            ChatVisuals.Color(ChatVisuals.BadgeText), item.Label);
+                        ChatVisuals.AddText(
+                            draw,
+                            pos + (size - addTextSize) * 0.5f,
+                            layout.FontSize,
+                            ChatVisuals.Color(ChatVisuals.BadgeText),
+                            item.Label
+                        );
 
                         if (addClicked)
                         {
@@ -290,8 +377,13 @@ internal sealed partial class MomoTalkWindow
         {
             var err = Loc.Text("SaveFailed");
             var errSize = ChatVisuals.CalcTextSize(err, layout.FontSize);
-            ChatVisuals.AddText(draw, new Vector2(centerX - errSize.X * 0.5f, y), layout.FontSize,
-                ChatVisuals.Color(ChatVisuals.AlertText), err);
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(centerX - errSize.X * 0.5f, y),
+                layout.FontSize,
+                ChatVisuals.Color(ChatVisuals.AlertText),
+                err
+            );
         }
     }
 
@@ -304,9 +396,11 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetNextWindowPos(tagPopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
-        using var colors = ImRaii.PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
+        using var colors = ImRaii
+            .PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
             .Push(ImGuiCol.Border, ChatVisuals.InputBorder);
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
+        using var style = ImRaii
+            .PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
             .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
         using var popup = ImRaii.Popup("##friend-add-tag-popup");
@@ -321,7 +415,12 @@ internal sealed partial class MomoTalkWindow
         var gap = 6f * scale;
         var inputW = MathF.Max(60f * scale, innerW - addBtnW - gap);
 
-        draw.AddRectFilled(origin, origin + new Vector2(inputW, inputH), ChatVisuals.Color(ChatVisuals.White), 7f * scale);
+        draw.AddRectFilled(
+            origin,
+            origin + new Vector2(inputW, inputH),
+            ChatVisuals.Color(ChatVisuals.White),
+            7f * scale
+        );
         var padY = MathF.Max(2f, (inputH - ImGui.GetFontSize()) * 0.5f);
         ImGui.SetCursorScreenPos(new Vector2(origin.X + 8f * scale, origin.Y));
         bool enter;
@@ -339,20 +438,37 @@ internal sealed partial class MomoTalkWindow
             }
 
             ImGui.SetNextItemWidth(MathF.Max(30f * scale, inputW - 14f * scale));
-            enter = ImGui.InputTextWithHint("##add-tag-input", Loc.Text("EnterTagName"), ref tagDraft,
-                FriendProfileStore.MaxTagLength * 2, ImGuiInputTextFlags.EnterReturnsTrue);
+            enter = ImGui.InputTextWithHint(
+                "##add-tag-input",
+                Loc.Text("EnterTagName"),
+                ref tagDraft,
+                FriendProfileStore.MaxTagLength * 2,
+                ImGuiInputTextFlags.EnterReturnsTrue
+            );
         }
 
         var inputActive = ImGui.IsItemActive();
-        draw.AddRect(origin, origin + new Vector2(inputW, inputH),
+        draw.AddRect(
+            origin,
+            origin + new Vector2(inputW, inputH),
             ChatVisuals.Color(inputActive ? ChatVisuals.InputFocus : ChatVisuals.InputBorder),
-            7f * scale, ImDrawFlags.None, MathF.Max(1.3f, 1.5f * scale));
+            7f * scale,
+            ImDrawFlags.None,
+            MathF.Max(1.3f, 1.5f * scale)
+        );
 
         var normalized = FriendProfileStore.NormalizeTag(tagDraft);
         var canAdd = tagSaveTask is null && normalized.Length > 0;
-        var addClicked = ChatVisuals.DrawModalButton(draw, "##confirm-add-tag", Loc.Text("AddTag"),
-            new Vector2(origin.X + inputW + gap, origin.Y), new Vector2(addBtnW, inputH),
-            primary: true, enabled: canAdd, scale);
+        var addClicked = ChatVisuals.DrawModalButton(
+            draw,
+            "##confirm-add-tag",
+            Loc.Text("AddTag"),
+            new Vector2(origin.X + inputW + gap, origin.Y),
+            new Vector2(addBtnW, inputH),
+            primary: true,
+            enabled: canAdd,
+            scale
+        );
 
         if (canAdd && (enter || addClicked))
         {
@@ -366,13 +482,22 @@ internal sealed partial class MomoTalkWindow
         if (allTags.Count > 0)
         {
             cursorY += 8f * scale;
-            draw.AddLine(new Vector2(origin.X, cursorY), new Vector2(origin.X + innerW, cursorY),
-                ChatVisuals.Color(ChatVisuals.ModalDivider), 1f);
+            draw.AddLine(
+                new Vector2(origin.X, cursorY),
+                new Vector2(origin.X + innerW, cursorY),
+                ChatVisuals.Color(ChatVisuals.ModalDivider),
+                1f
+            );
             cursorY += 8f * scale;
 
             var headerFontSize = ImGui.GetFontSize() * 0.84f;
-            ChatVisuals.AddText(draw, new Vector2(origin.X, cursorY), headerFontSize,
-                ChatVisuals.Color(ChatVisuals.Muted), Loc.Text("ExistingTags"));
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(origin.X, cursorY),
+                headerFontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                Loc.Text("ExistingTags")
+            );
             cursorY += headerFontSize + 6f * scale;
 
             var currentTags = friendTags.GetValueOrDefault(friendContentId);
@@ -383,9 +508,14 @@ internal sealed partial class MomoTalkWindow
 
             foreach (var tag in allTags)
             {
-                var assigned = currentTags is not null
+                var assigned =
+                    currentTags is not null
                     && currentTags.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
-                var display = ChatVisuals.TruncateSingleLine(assigned ? $"✓ {tag}" : tag, chipFontSize, innerW - 16f * scale);
+                var display = ChatVisuals.TruncateSingleLine(
+                    assigned ? $"✓ {tag}" : tag,
+                    chipFontSize,
+                    innerW - 16f * scale
+                );
                 var chipW = MathF.Min(innerW, ChatVisuals.CalcTextSize(display, chipFontSize).X + 16f * scale);
                 if (chipX > origin.X && chipX + chipW > origin.X + innerW)
                 {
@@ -404,17 +534,29 @@ internal sealed partial class MomoTalkWindow
                 if (hovered)
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-                var bg = assigned
-                    ? ChatVisuals.MatchSuccessBg
-                    : hovered
-                        ? ChatVisuals.ListHover
-                        : ChatVisuals.ListBg;
+                var bg =
+                    assigned ? ChatVisuals.MatchSuccessBg
+                    : hovered ? ChatVisuals.ListHover
+                    : ChatVisuals.ListBg;
                 var border = assigned ? ChatVisuals.MatchSuccessText : ChatVisuals.BadgeBorder;
                 var textCol = assigned ? ChatVisuals.MatchSuccessText : ChatVisuals.BadgeText;
                 draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), chipH * 0.5f);
-                draw.AddRect(chipPos, chipPos + chipSize, ChatVisuals.Color(border), chipH * 0.5f, ImDrawFlags.None, 1f);
+                draw.AddRect(
+                    chipPos,
+                    chipPos + chipSize,
+                    ChatVisuals.Color(border),
+                    chipH * 0.5f,
+                    ImDrawFlags.None,
+                    1f
+                );
                 var textSize = ChatVisuals.CalcTextSize(display, chipFontSize);
-                ChatVisuals.AddText(draw, chipPos + (chipSize - textSize) * 0.5f, chipFontSize, ChatVisuals.Color(textCol), display);
+                ChatVisuals.AddText(
+                    draw,
+                    chipPos + (chipSize - textSize) * 0.5f,
+                    chipFontSize,
+                    ChatVisuals.Color(textCol),
+                    display
+                );
 
                 if (clicked)
                 {
@@ -440,9 +582,11 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetNextWindowPos(filterPopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
-        using var colors = ImRaii.PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
+        using var colors = ImRaii
+            .PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
             .Push(ImGuiCol.Border, ChatVisuals.InputBorder);
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
+        using var style = ImRaii
+            .PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
             .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
         using var popup = ImRaii.Popup("##contacts-tag-filter-popup");
@@ -461,11 +605,20 @@ internal sealed partial class MomoTalkWindow
         var clearBtnSize = new Vector2(clearSize.X + 12f * scale, headerH);
         var clearPos = new Vector2(origin.X + innerW - clearBtnSize.X, origin.Y);
 
-        var titleText = ChatVisuals.TruncateSingleLine(Loc.Text("FilterByTags"), titleFontSize,
-            MathF.Max(40f * scale, innerW - clearBtnSize.X - 6f * scale));
+        var titleText = ChatVisuals.TruncateSingleLine(
+            Loc.Text("FilterByTags"),
+            titleFontSize,
+            MathF.Max(40f * scale, innerW - clearBtnSize.X - 6f * scale)
+        );
         var titleSize = ChatVisuals.CalcTextSize(titleText, titleFontSize);
-        ChatVisuals.AddBoldText(draw, new Vector2(origin.X, origin.Y + (headerH - titleSize.Y) * 0.5f),
-            titleFontSize, ChatVisuals.Color(ChatVisuals.Ink), titleText, scale);
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(origin.X, origin.Y + (headerH - titleSize.Y) * 0.5f),
+            titleFontSize,
+            ChatVisuals.Color(ChatVisuals.Ink),
+            titleText,
+            scale
+        );
 
         var hasFilters = activeTagFilters.Count > 0;
         ImGui.SetCursorScreenPos(clearPos);
@@ -480,14 +633,23 @@ internal sealed partial class MomoTalkWindow
             draw.AddRectFilled(clearPos, clearPos + clearBtnSize, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
         }
 
-        ChatVisuals.AddText(draw, clearPos + (clearBtnSize - clearSize) * 0.5f, clearFontSize,
-            ChatVisuals.Color(hasFilters ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder), clearLabel);
+        ChatVisuals.AddText(
+            draw,
+            clearPos + (clearBtnSize - clearSize) * 0.5f,
+            clearFontSize,
+            ChatVisuals.Color(hasFilters ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
+            clearLabel
+        );
         if (clearClicked)
             activeTagFilters.Clear();
 
         var dividerY = origin.Y + headerH + 6f * scale;
-        draw.AddLine(new Vector2(origin.X, dividerY), new Vector2(origin.X + innerW, dividerY),
-            ChatVisuals.Color(ChatVisuals.ModalDivider), 1f);
+        draw.AddLine(
+            new Vector2(origin.X, dividerY),
+            new Vector2(origin.X + innerW, dividerY),
+            ChatVisuals.Color(ChatVisuals.ModalDivider),
+            1f
+        );
 
         var tagCounts = CollectFriendTagCounts(snapshot);
         var bodyY = dividerY + 6f * scale;
@@ -498,8 +660,14 @@ internal sealed partial class MomoTalkWindow
             var emptyText = Loc.Text("NoTagsYet");
             var emptyFont = ImGui.GetFontSize() * 0.90f;
             var emptySize = ChatVisuals.CalcTextSize(emptyText, emptyFont, innerW);
-            ChatVisuals.AddText(draw, new Vector2(origin.X, bodyY + 4f * scale), emptyFont,
-                ChatVisuals.Color(ChatVisuals.Muted), emptyText, innerW);
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(origin.X, bodyY + 4f * scale),
+                emptyFont,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                emptyText,
+                innerW
+            );
             ImGui.Dummy(new Vector2(innerW, emptySize.Y + 10f * scale));
             return;
         }
@@ -527,15 +695,30 @@ internal sealed partial class MomoTalkWindow
             if (hovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                listDraw.AddRectFilled(rowOrigin, rowOrigin + rowSize, ChatVisuals.Color(ChatVisuals.ListHover), 6f * scale);
+                listDraw.AddRectFilled(
+                    rowOrigin,
+                    rowOrigin + rowSize,
+                    ChatVisuals.Color(ChatVisuals.ListHover),
+                    6f * scale
+                );
             }
 
             var boxSize = 14f * scale;
             var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-            listDraw.AddRectFilled(boxPos, boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.White), 3.5f * scale);
-            listDraw.AddRect(boxPos, boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.BadgeBorder), 3.5f * scale, ImDrawFlags.None, 1.3f);
+            listDraw.AddRectFilled(
+                boxPos,
+                boxPos + new Vector2(boxSize),
+                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.White),
+                3.5f * scale
+            );
+            listDraw.AddRect(
+                boxPos,
+                boxPos + new Vector2(boxSize),
+                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.BadgeBorder),
+                3.5f * scale,
+                ImDrawFlags.None,
+                1.3f
+            );
 
             if (isChecked)
             {
@@ -551,15 +734,25 @@ internal sealed partial class MomoTalkWindow
             var countText = count.ToString(CultureInfo.InvariantCulture);
             var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
             var countX = rowOrigin.X + itemW - 8f * scale - countSize.X;
-            listDraw.AddText(ImGui.GetFont(), countFontSize, new Vector2(countX, rowOrigin.Y + (rowH - countSize.Y) * 0.5f),
-                ChatVisuals.Color(ChatVisuals.Muted), countText);
+            listDraw.AddText(
+                ImGui.GetFont(),
+                countFontSize,
+                new Vector2(countX, rowOrigin.Y + (rowH - countSize.Y) * 0.5f),
+                ChatVisuals.Color(ChatVisuals.Muted),
+                countText
+            );
 
             var textX = boxPos.X + boxSize + 8f * scale;
             var textMaxW = MathF.Max(20f * scale, countX - 6f * scale - textX);
             var label = ChatVisuals.TruncateSingleLine(tag, itemFontSize, textMaxW);
             var labelSize = ChatVisuals.CalcTextSize(label, itemFontSize);
-            ChatVisuals.AddText(listDraw, new Vector2(textX, rowOrigin.Y + (rowH - labelSize.Y) * 0.5f),
-                itemFontSize, ChatVisuals.Color(ChatVisuals.Ink), label);
+            ChatVisuals.AddText(
+                listDraw,
+                new Vector2(textX, rowOrigin.Y + (rowH - labelSize.Y) * 0.5f),
+                itemFontSize,
+                ChatVisuals.Color(ChatVisuals.Ink),
+                label
+            );
 
             if (clicked)
             {
@@ -579,7 +772,8 @@ internal sealed partial class MomoTalkWindow
     private void DrawContactsTagFilterBar(ImDrawListPtr draw, Vector2 pos, float width, float scale)
     {
         var chips = BuildActiveFilterChips(width, scale, out var rowsCount, out var chipHeight, out var gapY);
-        var totalHeight = 6f * scale * 2f + rowsCount * chipHeight + Math.Max(0, rowsCount - 1) * gapY + MathF.Max(1f, scale);
+        var totalHeight =
+            6f * scale * 2f + rowsCount * chipHeight + Math.Max(0, rowsCount - 1) * gapY + MathF.Max(1f, scale);
         draw.AddRectFilled(pos, pos + new Vector2(width, totalHeight), ChatVisuals.Color(ChatVisuals.ListBg));
 
         var padX = 10f * scale;
@@ -611,11 +805,21 @@ internal sealed partial class MomoTalkWindow
             if (isClear)
             {
                 if (hovered)
-                    draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(ChatVisuals.ListHover), chipHeight * 0.5f);
+                    draw.AddRectFilled(
+                        chipPos,
+                        chipPos + chipSize,
+                        ChatVisuals.Color(ChatVisuals.ListHover),
+                        chipHeight * 0.5f
+                    );
 
                 var clearSize = ChatVisuals.CalcTextSize(label, chipFontSize);
-                ChatVisuals.AddText(draw, chipPos + (chipSize - clearSize) * 0.5f, chipFontSize,
-                    ChatVisuals.Color(ChatVisuals.HeaderPinkActive), label);
+                ChatVisuals.AddText(
+                    draw,
+                    chipPos + (chipSize - clearSize) * 0.5f,
+                    chipFontSize,
+                    ChatVisuals.Color(ChatVisuals.HeaderPinkActive),
+                    label
+                );
                 if (clicked)
                     clearAll = true;
             }
@@ -623,17 +827,31 @@ internal sealed partial class MomoTalkWindow
             {
                 var bg = hovered ? ChatVisuals.ListHover : ChatVisuals.White;
                 draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), chipHeight * 0.5f);
-                draw.AddRect(chipPos, chipPos + chipSize, ChatVisuals.Color(ChatVisuals.HeaderPink),
-                    chipHeight * 0.5f, ImDrawFlags.None, 1.2f);
+                draw.AddRect(
+                    chipPos,
+                    chipPos + chipSize,
+                    ChatVisuals.Color(ChatVisuals.HeaderPink),
+                    chipHeight * 0.5f,
+                    ImDrawFlags.None,
+                    1.2f
+                );
 
                 var labelSize = ChatVisuals.CalcTextSize(label, chipFontSize);
                 var textPos = new Vector2(chipPos.X + 8f * scale, chipPos.Y + (chipHeight - labelSize.Y) * 0.5f);
                 ChatVisuals.AddText(draw, textPos, chipFontSize, ChatVisuals.Color(ChatVisuals.Ink), label);
 
                 var closeSize = 10f * scale;
-                var closeCenter = new Vector2(chipPos.X + chipWidth - 7f * scale - closeSize * 0.5f, chipPos.Y + chipHeight * 0.5f);
-                ChatVisuals.DrawCloseIcon(draw, closeCenter, closeSize * 0.75f,
-                    ChatVisuals.Color(hovered ? ChatVisuals.AlertText : ChatVisuals.Muted), MathF.Max(1.1f, 1.2f * scale));
+                var closeCenter = new Vector2(
+                    chipPos.X + chipWidth - 7f * scale - closeSize * 0.5f,
+                    chipPos.Y + chipHeight * 0.5f
+                );
+                ChatVisuals.DrawCloseIcon(
+                    draw,
+                    closeCenter,
+                    closeSize * 0.75f,
+                    ChatVisuals.Color(hovered ? ChatVisuals.AlertText : ChatVisuals.Muted),
+                    MathF.Max(1.1f, 1.2f * scale)
+                );
 
                 if (hovered && label != fullTag)
                     ImGui.SetTooltip(fullTag);
@@ -651,8 +869,12 @@ internal sealed partial class MomoTalkWindow
             activeTagFilters.Remove(removeFilter);
 
         var lineY = pos.Y + totalHeight - MathF.Max(1f, scale);
-        draw.AddLine(new Vector2(pos.X, lineY), new Vector2(pos.X + width, lineY),
-            ChatVisuals.Color(ChatVisuals.Divider), MathF.Max(1f, scale));
+        draw.AddLine(
+            new Vector2(pos.X, lineY),
+            new Vector2(pos.X + width, lineY),
+            ChatVisuals.Color(ChatVisuals.Divider),
+            MathF.Max(1f, scale)
+        );
     }
 
     private List<(string Label, string FullTag, bool IsClear, float Width)> BuildActiveFilterChips(
@@ -660,7 +882,8 @@ internal sealed partial class MomoTalkWindow
         float scale,
         out int rowsCount,
         out float chipHeight,
-        out float gapY)
+        out float gapY
+    )
     {
         var padX = 10f * scale;
         var innerW = MathF.Max(40f * scale, width - padX * 2f);
@@ -673,7 +896,11 @@ internal sealed partial class MomoTalkWindow
         var chips = new List<(string Label, string FullTag, bool IsClear, float Width)>(activeTagFilters.Count + 1);
         foreach (var tag in activeTagFilters.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))
         {
-            var label = ChatVisuals.TruncateSingleLine(tag, chipFontSize, MathF.Max(20f * scale, innerW - 14f * scale - closeReserve));
+            var label = ChatVisuals.TruncateSingleLine(
+                tag,
+                chipFontSize,
+                MathF.Max(20f * scale, innerW - 14f * scale - closeReserve)
+            );
             var chipW = MathF.Min(innerW, ChatVisuals.CalcTextSize(label, chipFontSize).X + 14f * scale + closeReserve);
             chips.Add((label, tag, false, chipW));
         }
@@ -740,9 +967,7 @@ internal sealed partial class MomoTalkWindow
         foreach (var active in activeTagFilters)
             counts.TryAdd(active, (active, 0));
 
-        return counts.Values
-            .OrderBy(entry => entry.Display, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return counts.Values.OrderBy(entry => entry.Display, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private void AddFriendTag(ulong friendContentId, string rawTag)
@@ -778,11 +1003,7 @@ internal sealed partial class MomoTalkWindow
         AddButton,
     }
 
-    private readonly record struct FriendBadgeItem(
-        FriendBadgeKind Kind,
-        string Label,
-        string FullValue,
-        Vector2 Size);
+    private readonly record struct FriendBadgeItem(FriendBadgeKind Kind, string Label, string FullValue, Vector2 Size);
 
     private readonly record struct FriendBadgeRow(List<FriendBadgeItem> Items, float Width);
 
@@ -791,5 +1012,6 @@ internal sealed partial class MomoTalkWindow
         float FontSize,
         float PadX,
         float Gap,
-        float TotalHeight);
+        float TotalHeight
+    );
 }

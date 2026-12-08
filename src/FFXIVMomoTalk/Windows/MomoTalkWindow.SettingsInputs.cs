@@ -17,7 +17,8 @@ internal sealed partial class MomoTalkWindow
         ImGuiInputTextFlags flags,
         float uiScale,
         float alpha,
-        bool interactive)
+        bool interactive
+    )
     {
         var size = PrepareSettingField(draw, pos, width, height, uiScale, alpha, out var rounding);
         bool changed;
@@ -42,7 +43,8 @@ internal sealed partial class MomoTalkWindow
         float uiScale,
         float alpha,
         bool interactive,
-        out bool deactivatedAfterEdit)
+        out bool deactivatedAfterEdit
+    )
     {
         var size = PrepareSettingField(draw, pos, width, height, uiScale, alpha, out var rounding);
         bool changed;
@@ -64,17 +66,27 @@ internal sealed partial class MomoTalkWindow
         float height,
         float uiScale,
         float alpha,
-        out float rounding)
+        out float rounding
+    )
     {
         var size = new Vector2(width, height);
         rounding = 7f * uiScale;
-        draw.AddRectFilled(pos, pos + size,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)), rounding);
+        draw.AddRectFilled(
+            pos,
+            pos + size,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+            rounding
+        );
         ImGui.SetCursorScreenPos(new Vector2(pos.X + 8f * uiScale, pos.Y));
         return size;
     }
 
-    private static SettingInputScope PushSettingFieldInputScope(float width, float height, float minInnerWidth, float uiScale)
+    private static SettingInputScope PushSettingFieldInputScope(
+        float width,
+        float height,
+        float minInnerWidth,
+        float uiScale
+    )
     {
         var inputPadY = MathF.Max(2f, (height - ImGui.GetFontSize()) * 0.5f);
         ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
@@ -94,21 +106,26 @@ internal sealed partial class MomoTalkWindow
         float uiScale,
         float alpha,
         bool interactive,
-        string? tooltip = null)
+        string? tooltip = null
+    )
     {
         var active = interactive && ImGui.IsItemActive();
         var hovered = interactive && ImGui.IsItemHovered();
         if (hovered && !string.IsNullOrEmpty(tooltip))
             ImGui.SetTooltip(tooltip);
 
-        var borderCol = active
-            ? ChatVisuals.InputFocus
-            : hovered
-                ? ChatVisuals.ModalButtonHoverBorder
-                : ChatVisuals.InputBorder;
-        draw.AddRect(pos, pos + size,
+        var borderCol =
+            active ? ChatVisuals.InputFocus
+            : hovered ? ChatVisuals.ModalButtonHoverBorder
+            : ChatVisuals.InputBorder;
+        draw.AddRect(
+            pos,
+            pos + size,
             ChatVisuals.Color(ChatVisuals.ScaleAlpha(borderCol, alpha)),
-            rounding, ImDrawFlags.None, MathF.Max(1.3f, 1.5f * uiScale));
+            rounding,
+            ImDrawFlags.None,
+            MathF.Max(1.3f, 1.5f * uiScale)
+        );
     }
 
     private readonly struct SettingInputScope : IDisposable
