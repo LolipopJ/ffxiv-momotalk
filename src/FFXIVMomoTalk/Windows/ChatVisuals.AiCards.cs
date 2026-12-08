@@ -52,6 +52,37 @@ internal static partial class ChatVisuals
     public readonly record struct AiExamplePreview(
         float Height, float Padding, float Gap, float WrapWidth, (string Text, float Height)[] Rows);
 
+    public static float MeasureReplyCardHeight(float maxCardWidth, IReadOnlyList<AiReplyOption> options, float scale)
+    {
+        var m = ReplyCardMetrics.Create(maxCardWidth, scale);
+        var buttonGap = 7f * scale;
+        var buttonWidth = MathF.Max(40f * scale, m.CardWidth - m.PadX * 2f);
+        var buttonPadX = 12f * scale;
+        var buttonPadY = 7f * scale;
+        var optionFontSize = ImGui.GetFontSize() * 0.95f;
+        var textWrapWidth = MathF.Max(20f * scale, buttonWidth - buttonPadX * 2f);
+
+        var buttonsHeight = 0f;
+        for (var i = 0; i < options.Count; i++)
+        {
+            var textSize = CalcTextSize(options[i].Text, optionFontSize, textWrapWidth);
+            buttonsHeight += MathF.Max(34f * scale, textSize.Y + buttonPadY * 2f);
+            if (i > 0)
+                buttonsHeight += buttonGap;
+        }
+
+        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + buttonsHeight + m.PadBottom;
+        return cardHeight + 14f * scale;
+    }
+
+    public static float MeasureReplyLoadingCardHeight(float maxCardWidth, float scale)
+    {
+        var m = ReplyCardMetrics.Create(maxCardWidth, scale);
+        var bodyHeight = 36f * scale;
+        var cardHeight = m.PadTop + m.HeaderRowH + m.HeaderToDividerGap + 1f + m.DividerToBodyGap + bodyHeight + m.PadBottom;
+        return cardHeight + 14f * scale;
+    }
+
     public static int DrawReplyCard(
         ImDrawListPtr draw,
         Vector2 origin,

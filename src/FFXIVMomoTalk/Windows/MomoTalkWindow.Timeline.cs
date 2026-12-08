@@ -7,28 +7,129 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private unsafe string? DrawTimeline(SocialSnapshot snapshot, ConversationHistory view, ConversationDescriptor currentConv,
-        float contentWidth, bool showTyping, AiReplySnapshot replyState, AiTranslationSnapshot translateState,
-        bool canSend, float scale)
+    private static float SnapHeight(float height) => MathF.Ceiling(height);
+
+    private unsafe float MeasureTimelineHeight(SocialSnapshot snapshot, ConversationHistory view, ConversationDescriptor currentConv,
+        float availWidth, bool showTyping, AiReplySnapshot replyState, AiTranslationSnapshot translateState, float scale)
     {
         var hasReplyCard = replyState.Status == AiReplyStatus.Loading
             || (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0);
-        var replyCardAppeared = hasReplyCard
-            && (lastReplyStateConv != currentConv.Key
-                || lastReplyStatus != replyState.Status
-                || lastReplyGenerationId != replyState.GenerationId);
-        var currentTranslationRevision = aiReply.TranslationRevision;
-        var translationsUpdated = currentTranslationRevision != lastTranslationRevision;
-        lastTranslationRevision = currentTranslationRevision;
+        var totalHeight = SnapHeight(6f * scale);
 
-        var atBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2f * scale;
-        var followLatest = view.RevealLatest
-            || (view.AddedMessages && view.PrependAnchor is null && atBottom)
-            || (showTyping && !wasShowingTyping && atBottom)
-            || (replyCardAppeared && atBottom)
-            || (translationsUpdated && atBottom);
+        if (view.ReadFailed)
+        {
+            var maxWidth = MathF.Max(80f * scale, availWidth - 44f * scale);
+            totalHeight += SnapHeight(ChatVisuals.MeasureSystemBanner(Loc.Text("ReadHistoryFailed"), maxWidth, scale).Height);
+            totalHeight += MeasureCenteredPillButtonHeight(Loc.Text("Retry"), scale);
+        }
+        else if (view.HasOlder)
+        {
+            totalHeight += MeasureCenteredPillButtonHeight(
+                view.IsLoading ? Loc.Text("LoadingEarlierMessages") : Loc.Text("LoadEarlierMessages"), scale);
+        }
+        else if (view.Messages.Count == 0 && !showTyping && !hasReplyCard && (!view.IsLoading || view.ShowLoadingPlaceholder))
+        {
+            var label = view.IsLoading ? Loc.Text("LoadingHistory") : Loc.Text("NoMessages");
+            var textSize = ChatVisuals.CalcTextSize(label, ImGui.GetFontSize());
+            totalHeight += SnapHeight(textSize.Y + 24f * scale);
+        }
 
-        ImGui.Dummy(new Vector2(0, 6f * scale));
+        long? previousSentAt = null;
+        SenderGroupKey? previousSpeaker = null;
+        var previousHadRejection = false;
+        var tellPeer = currentConv.ToTellPeer();
+        var staticGroup = currentConv.Key.Kind == ConversationKind.Static && snapshot.Statics is not null
+            && snapshot.Statics.TryGetValue(currentConv.Key.StableKey, out var foundStatic)
+                ? foundStatic
+                : null;
+        var font = (nint)ImGui.GetFont().Handle;
+        var fontSize = ImGui.GetFontSize();
+        if (font != bubbleFont || fontSize != bubbleFontSize)
+        {
+            bubbleFont = font;
+            bubbleFontSize = fontSize;
+            bubbleMeasurements.Clear();
+        }
+
+        foreach (var message in view.Messages)
+        {
+            var showTimeDivider = ChatVisuals.ShouldInsertTimeDivider(previousSentAt, message.SentAt);
+            if (showTimeDivider)
+            {
+                var label = ChatVisuals.FormatTimeDivider(message.SentAt);
+                totalHeight += SnapHeight(ChatVisuals.MeasureTimeDivider(label, scale).Height);
+            }
+
+            if (message.IsSystem)
+            {
+                var maxWidth = MathF.Max(80f * scale, availWidth - 44f * scale);
+                totalHeight += SnapHeight(ChatVisuals.MeasureSystemMessage(message.Body, maxWidth, scale).Height);
+                previousSentAt = message.SentAt;
+                previousSpeaker = null;
+                previousHadRejection = false;
+                continue;
+            }
+
+            var author = message.Outgoing
+                ? session!.Player
+                : tellPeer
+                    ?? (staticGroup is not null && message.Sender.ContentId != 0
+                        ? staticGroup.Members.FirstOrDefault(member => member.ContentId == message.Sender.ContentId) ?? message.Sender
+                        : message.Sender);
+            var speaker = SenderGroupKey.From(message.Outgoing, author);
+            var isGroupStart = previousSpeaker is null
+                || !previousSpeaker.Value.Equals(speaker)
+                || showTimeDivider
+                || previousHadRejection;
+
+            if (!showTimeDivider && isGroupStart)
+                totalHeight += SnapHeight(6f * scale);
+
+            totalHeight += MeasureMessageBubbleHeight(message, isGroupStart, translateState, availWidth, fontSize, scale);
+
+            if (message.Rejection is { } rejection)
+            {
+                var maxWidth = MathF.Max(80f * scale, availWidth - 44f * scale);
+                totalHeight += SnapHeight(ChatVisuals.MeasureSystemBanner(Loc.Reason(rejection), maxWidth, scale).Height);
+            }
+
+            previousSentAt = message.SentAt;
+            previousSpeaker = speaker;
+            previousHadRejection = message.Rejection is not null;
+        }
+
+        if (replyState.Status == AiReplyStatus.Loading)
+        {
+            var maxCardWidth = MathF.Max(120f * scale, availWidth - 32f * scale);
+            totalHeight += SnapHeight(ChatVisuals.MeasureReplyLoadingCardHeight(maxCardWidth, scale));
+        }
+        else if (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0)
+        {
+            var maxCardWidth = MathF.Max(120f * scale, availWidth - 32f * scale);
+            totalHeight += SnapHeight(ChatVisuals.MeasureReplyCardHeight(maxCardWidth, replyState.Options, scale));
+        }
+
+        if (showTyping)
+        {
+            var typingGroupStart = previousSpeaker is null || !previousSpeaker.Value.Outgoing || previousHadRejection || hasReplyCard;
+            if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
+                totalHeight += SnapHeight(6f * scale);
+
+            totalHeight += MeasureTypingBubbleRowHeight(typingGroupStart, fontSize, scale);
+        }
+
+        totalHeight += SnapHeight(8f * scale);
+        return totalHeight;
+    }
+
+    private unsafe string? DrawTimeline(SocialSnapshot snapshot, ConversationHistory view, ConversationDescriptor currentConv,
+        float contentWidth, float timelineHeight, bool followLatest, bool showTyping, AiReplySnapshot replyState,
+        AiTranslationSnapshot translateState, bool canSend, float scale)
+    {
+        var hasReplyCard = replyState.Status == AiReplyStatus.Loading
+            || (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0);
+
+        ImGui.Dummy(new Vector2(0, SnapHeight(6f * scale)));
         var availWidth = MathF.Min(ImGui.GetContentRegionAvail().X, contentWidth);
 
         if (view.ReadFailed)
@@ -42,7 +143,7 @@ internal sealed partial class MomoTalkWindow
             DrawCenteredPillButton(view.IsLoading ? Loc.Text("LoadingEarlierMessages") : Loc.Text("LoadEarlierMessages"),
                 "##load-older", availWidth, scale, view.LoadPage);
         }
-        else if (view.Messages.Count == 0 && !showTyping && !hasReplyCard)
+        else if (view.Messages.Count == 0 && !showTyping && !hasReplyCard && (!view.IsLoading || view.ShowLoadingPlaceholder))
         {
             var label = view.IsLoading ? Loc.Text("LoadingHistory") : Loc.Text("NoMessages");
             var placeholderFontSize = ImGui.GetFontSize();
@@ -50,7 +151,7 @@ internal sealed partial class MomoTalkWindow
             var origin = ImGui.GetCursorScreenPos();
             ChatVisuals.AddText(ImGui.GetWindowDrawList(), origin + new Vector2((availWidth - textSize.X) * 0.5f, 12f * scale),
                 placeholderFontSize, ChatVisuals.Color(ChatVisuals.Muted), label);
-            ImGui.Dummy(new Vector2(availWidth, textSize.Y + 24f * scale));
+            ImGui.Dummy(new Vector2(availWidth, SnapHeight(textSize.Y + 24f * scale)));
         }
 
         var previousFirstY = firstMessageY;
@@ -83,7 +184,7 @@ internal sealed partial class MomoTalkWindow
                 if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, divider.Height)))
                     ChatVisuals.DrawTimeDivider(ImGui.GetWindowDrawList(), origin, availWidth, label, scale, divider);
 
-                ImGui.Dummy(new Vector2(availWidth, divider.Height));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(divider.Height)));
             }
 
             if (message.IsSystem)
@@ -118,7 +219,7 @@ internal sealed partial class MomoTalkWindow
                 || previousHadRejection;
 
             if (!showTimeDivider && isGroupStart)
-                ImGui.Dummy(new Vector2(availWidth, 6f * scale));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
 
             var y = ImGui.GetCursorPosY();
             if (first)
@@ -147,7 +248,7 @@ internal sealed partial class MomoTalkWindow
             var maxCardWidth = MathF.Max(120f * scale, availWidth - 32f * scale);
             var loadingHeight = ChatVisuals.DrawReplyLoadingCard(ImGui.GetWindowDrawList(),
                 ImGui.GetCursorScreenPos(), availWidth, maxCardWidth, (float)ImGui.GetTime(), scale);
-            ImGui.Dummy(new Vector2(availWidth, loadingHeight));
+            ImGui.Dummy(new Vector2(availWidth, SnapHeight(loadingHeight)));
         }
         else if (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0)
         {
@@ -157,22 +258,28 @@ internal sealed partial class MomoTalkWindow
             if (clickedIndex >= 0 && clickedIndex < replyState.Options.Count)
                 selectedReplyOption = replyState.Options[clickedIndex].Text;
 
-            ImGui.Dummy(new Vector2(availWidth, cardHeight));
+            ImGui.Dummy(new Vector2(availWidth, SnapHeight(cardHeight)));
         }
 
         if (showTyping)
         {
             var typingGroupStart = previousSpeaker is null || !previousSpeaker.Value.Outgoing || previousHadRejection || hasReplyCard;
             if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
-                ImGui.Dummy(new Vector2(availWidth, 6f * scale));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
 
             DrawTypingBubbleRow(session!.Player, typingGroupStart, availWidth, scale);
         }
 
-        ImGui.Dummy(new Vector2(0, 8f * scale));
+        ImGui.Dummy(new Vector2(0, SnapHeight(8f * scale)));
         if (followLatest && (view.Messages.Count > 0 || showTyping || hasReplyCard))
-            ImGui.SetScrollHereY(1f);
+        {
+            var expectedBottom = MathF.Max(0f, ImGui.GetCursorPosY() - timelineHeight);
+            if (ImGui.GetScrollY() < expectedBottom - 0.5f)
+                ImGui.SetScrollHereY(1f);
+        }
 
+        lastTimelineConv = currentConv.Key;
+        wasTimelineAtBottom = followLatest || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2f * scale;
         view.ClearScrollRequests();
 
         using var msgMenu = ChatVisuals.BeginContextMenu("##message-context-menu", scale);
@@ -214,6 +321,13 @@ internal sealed partial class MomoTalkWindow
         return selectedReplyOption;
     }
 
+    private static float MeasureCenteredPillButtonHeight(string label, float scale)
+    {
+        var fontSize = ImGui.GetFontSize() * 0.88f;
+        var textSize = ChatVisuals.CalcTextSize(label, fontSize);
+        return SnapHeight(textSize.Y + 20f * scale);
+    }
+
     private static void DrawCenteredPillButton(string label, string id, float availWidth, float scale, Action onClick)
     {
         var fontSize = ImGui.GetFontSize() * 0.88f;
@@ -234,7 +348,7 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.Color(ChatVisuals.SystemText), label);
 
         ImGui.SetCursorScreenPos(origin);
-        ImGui.Dummy(new Vector2(availWidth, btnSize.Y + 10f * scale));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(btnSize.Y + 10f * scale)));
     }
 
     private void DrawSystemMessageRow(ChatMessage message, float availWidth, float scale)
@@ -262,7 +376,7 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        ImGui.Dummy(new Vector2(availWidth, layout.Height));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.Height)));
     }
 
     private static void DrawTimelineBanner(string text, bool isAlert, float availWidth, float scale)
@@ -273,7 +387,57 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.Height)))
             ChatVisuals.DrawSystemBanner(ImGui.GetWindowDrawList(), origin, availWidth, text, isAlert, scale, layout);
 
-        ImGui.Dummy(new Vector2(availWidth, layout.Height));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.Height)));
+    }
+
+    private float MeasureMessageBubbleHeight(ChatMessage message, bool isGroupStart, AiTranslationSnapshot translateState,
+        float availWidth, float fontSize, float scale)
+    {
+        var sideMargin = 16f * scale;
+        var padding = new Vector2(11f, 7f) * scale;
+        var nameFontSize = fontSize * 0.88f;
+        var nameTopInset = MathF.Round(nameFontSize * 0.14f);
+        var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
+        var singleLineBubbleHeight = fontSize + padding.Y * 2f;
+        var avatarSize = groupNameOffset + singleLineBubbleHeight;
+        var avatarGap = 11f * scale;
+        var showAvatarSlot = !message.Outgoing || config.ShowSelfAvatar;
+        var avatarOffset = showAvatarSlot ? avatarSize + avatarGap : 0f;
+        var innerWidth = MathF.Max(80f * scale, availWidth - sideMargin * 2f);
+        var maxBody = MathF.Max(36f * scale,
+            MathF.Min(420f * scale, innerWidth * 0.78f - avatarOffset - padding.X * 2f));
+        var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message.Id, message.Body);
+        var translationPending = translateState.Status == AiTranslationStatus.Loading
+            && translateState.AnchorMessageId == message.Id;
+        var footerText = translationPending ? Loc.Text("Translating") : cachedTranslation;
+        if (!bubbleMeasurements.TryGetValue(message.Id, out var measured)
+            || measured.WrapWidth != maxBody
+            || measured.Body != message.Body
+            || measured.Footer != footerText)
+        {
+            var bodyMeasured = ChatVisuals.CalcTextSize(message.Body, fontSize, maxBody);
+            var footerMeasured = string.IsNullOrEmpty(footerText)
+                ? Vector2.Zero
+                : ChatVisuals.CalcTextSize(footerText, ChatVisuals.TranslationFontSize(fontSize), maxBody);
+            measured = (message.Body, footerText, maxBody, bodyMeasured, footerMeasured);
+            bubbleMeasurements[message.Id] = measured;
+        }
+
+        var textSize = measured.TextSize;
+        var hasFooter = !string.IsNullOrEmpty(footerText);
+        var bubbleContentHeight = hasFooter
+            ? textSize.Y
+                + ChatVisuals.TranslationDividerGap(scale) * 2f
+                + ChatVisuals.TranslationDividerThickness(scale)
+                + measured.FooterSize.Y
+            : textSize.Y;
+        var bubbleHeight = bubbleContentHeight + padding.Y * 2f;
+        var showName = isGroupStart && showAvatarSlot;
+        var nameOffset = showName ? groupNameOffset : 0f;
+        var contentHeight = isGroupStart && showAvatarSlot
+            ? MathF.Max(avatarSize, nameOffset + bubbleHeight)
+            : nameOffset + bubbleHeight;
+        return SnapHeight(contentHeight + 4f * scale);
     }
 
     private void DrawMessageBubble(SocialSnapshot snapshot, ChatMessage message, PlayerIdentity author, bool isGroup,
@@ -390,7 +554,23 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        ImGui.Dummy(new Vector2(availWidth, totalHeight));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(totalHeight)));
+    }
+
+    private float MeasureTypingBubbleRowHeight(bool isGroupStart, float fontSize, float scale)
+    {
+        var nameFontSize = fontSize * 0.88f;
+        var nameTopInset = MathF.Round(nameFontSize * 0.14f);
+        var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
+        var singleLineBubbleHeight = fontSize + 14f * scale;
+        var avatarSize = groupNameOffset + singleLineBubbleHeight;
+        var showAvatarSlot = config.ShowSelfAvatar;
+        var showName = isGroupStart && showAvatarSlot;
+        var nameOffset = showName ? groupNameOffset : 0f;
+        var contentHeight = isGroupStart && showAvatarSlot
+            ? MathF.Max(avatarSize, nameOffset + singleLineBubbleHeight)
+            : nameOffset + singleLineBubbleHeight;
+        return SnapHeight(contentHeight + 4f * scale);
     }
 
     private void DrawTypingBubbleRow(PlayerIdentity self, bool isGroupStart, float availWidth, float scale)
@@ -436,7 +616,7 @@ internal sealed partial class MomoTalkWindow
                 (float)ImGui.GetTime(), isGroupStart, scale);
         }
 
-        ImGui.Dummy(new Vector2(availWidth, totalHeight));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(totalHeight)));
     }
 
     private readonly record struct SenderGroupKey(bool Outgoing, ulong ContentId, uint WorldId, string Name)

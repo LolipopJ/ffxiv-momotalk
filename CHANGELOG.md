@@ -4,6 +4,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Eliminate timeline jitter and bottom scroll shortfall when switching conversations by snapping timeline item heights to whole pixels, pre-sizing and scrolling the message pane before rendering, and delaying the loading placeholder on fast local history reads.
+
 ## [v1.4.2.0] - 2026-12-06
 
 ### Added

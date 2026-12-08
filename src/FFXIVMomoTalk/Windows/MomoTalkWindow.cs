@@ -145,6 +145,8 @@ internal sealed partial class MomoTalkWindow : Window
     private ConversationKey? inputFocusedConversation;
     private bool inputFocused;
     private bool wasShowingTyping;
+    private ConversationKey? lastTimelineConv;
+    private bool wasTimelineAtBottom;
     private ConversationKey? lastReplyStateConv;
     private AiReplyStatus lastReplyStatus;
     private long lastReplyGenerationId;

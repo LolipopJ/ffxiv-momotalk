@@ -13,6 +13,8 @@ internal sealed partial class MomoTalkWindow
 
         session = active;
         aiReply.SyncSession(active);
+        lastTimelineConv = null;
+        wasTimelineAtBottom = false;
         lastReplyStateConv = null;
         lastReplyStatus = AiReplyStatus.Idle;
         lastReplyGenerationId = 0;
@@ -265,6 +267,8 @@ internal sealed partial class MomoTalkWindow
             inputFocused = false;
             inputFocusedConversation = null;
             wasShowingTyping = false;
+            lastTimelineConv = null;
+            wasTimelineAtBottom = false;
         }
 
         Reorder(snapshot);

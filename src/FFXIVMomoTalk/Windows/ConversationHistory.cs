@@ -16,6 +16,8 @@ internal sealed class ConversationHistory
     private bool initialized;
     private bool updateFailed;
     private long historyRevision;
+    private const long LoadingPlaceholderDelayMs = 150;
+    private long initialLoadStartedAt;
     private long latestId;
     private long rejectionRevision;
 
@@ -33,6 +35,9 @@ internal sealed class ConversationHistory
 
     public bool IsLoading => page is not null;
 
+    public bool ShowLoadingPlaceholder => IsLoading && !initialized
+        && Environment.TickCount64 - initialLoadStartedAt >= LoadingPlaceholderDelayMs;
+
     public bool ReadFailed { get; private set; }
 
     public bool RevealLatest { get; private set; }
@@ -49,6 +54,7 @@ internal sealed class ConversationHistory
         ReadFailed = false;
         if (!initialized)
         {
+            initialLoadStartedAt = Environment.TickCount64;
             historyRevision = store.Revision;
             rejectionRevision = store.RejectionRevision;
         }

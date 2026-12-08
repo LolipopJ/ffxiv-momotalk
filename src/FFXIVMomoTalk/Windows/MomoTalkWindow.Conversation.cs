@@ -95,16 +95,48 @@ internal sealed partial class MomoTalkWindow
         var timelineHeight = MathF.Max(1f, size.Y - subHeaderH - composerHeight);
 
         var timelineContentWidth = MathF.Max(1f, size.X - ImGui.GetStyle().ScrollbarSize);
+        var hasReplyCard = replyState.Status == AiReplyStatus.Loading
+            || (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0);
+        var replyCardAppeared = hasReplyCard
+            && (lastReplyStateConv != currentConv.Key
+                || lastReplyStatus != replyState.Status
+                || lastReplyGenerationId != replyState.GenerationId);
+        var currentTranslationRevision = aiReply.TranslationRevision;
+        var translationsUpdated = currentTranslationRevision != lastTranslationRevision;
+        lastTranslationRevision = currentTranslationRevision;
+
+        var atBottomBefore = lastTimelineConv == currentConv.Key && wasTimelineAtBottom;
+        var followLatest = view.RevealLatest
+            || (atBottomBefore && ((view.AddedMessages && view.PrependAnchor is null)
+                || (showTyping && !wasShowingTyping)
+                || replyCardAppeared
+                || translationsUpdated));
+        var hasTimelineItems = view.Messages.Count > 0 || showTyping || hasReplyCard;
 
         using var convId = ImRaii.PushId(currentConv.Key.StorageId);
         ImGui.SetCursorScreenPos(timelinePos);
+        if (followLatest)
+        {
+            if (hasTimelineItems)
+            {
+                var contentHeight = MeasureTimelineHeight(snapshot, view, currentConv, timelineContentWidth,
+                    showTyping, replyState, translateState, scale);
+                ImGui.SetNextWindowContentSize(new Vector2(0f, contentHeight));
+                ImGuiP.SetNextWindowScroll(new Vector2(0f, MathF.Max(0f, contentHeight - timelineHeight)));
+            }
+            else if (view.RevealLatest)
+            {
+                ImGuiP.SetNextWindowScroll(Vector2.Zero);
+            }
+        }
+
         string? selectedReplyOption = null;
         using (var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
         using (var timeline = ImRaii.Child("##messages", new Vector2(size.X, timelineHeight), false))
         {
             if (timeline)
-                selectedReplyOption = DrawTimeline(snapshot, view, currentConv, timelineContentWidth, showTyping, replyState,
-                    translateState, sendTarget is not null && draft.Pending is null, scale);
+                selectedReplyOption = DrawTimeline(snapshot, view, currentConv, timelineContentWidth, timelineHeight,
+                    followLatest, showTyping, replyState, translateState, sendTarget is not null && draft.Pending is null, scale);
         }
 
         wasShowingTyping = showTyping;
@@ -430,6 +462,8 @@ internal sealed partial class MomoTalkWindow
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
+        lastTimelineConv = null;
+        wasTimelineAtBottom = false;
         drafts.TryAdd(conversationDesc.Key, new Draft());
         Reorder(directory.Current);
     }

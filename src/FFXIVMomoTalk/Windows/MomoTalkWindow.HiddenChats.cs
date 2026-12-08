@@ -221,6 +221,8 @@ internal sealed partial class MomoTalkWindow
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
+        lastTimelineConv = null;
+        wasTimelineAtBottom = false;
         drafts.TryAdd(conversationDesc.Key, new Draft());
     }
 
