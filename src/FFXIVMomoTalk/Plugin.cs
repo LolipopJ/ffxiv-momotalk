@@ -95,6 +95,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         mainWindow = new MomoTalkWindow(directory, messages, notes, statics, cache, friendProfiles, groupProfiles, capture, sender, avatars, aiReply, config, SaveConfig, Textures, Log);
         gameContextMenu = new GameContextMenu(
             ContextMenu,
+            Data,
             directory,
             mainWindow.OpenFriendConversation,
             mainWindow.OpenCreateStaticModal,

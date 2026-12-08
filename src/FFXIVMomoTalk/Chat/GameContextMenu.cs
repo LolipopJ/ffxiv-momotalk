@@ -1,17 +1,29 @@
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Plugin.Services;
+using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
 
 internal sealed class GameContextMenu(
     IContextMenu contextMenu,
+    IDataManager data,
     SocialDirectory directory,
     Action<PlayerIdentity> onOpenFriend,
     Action<ActiveParty> onCreateStatic,
     Action<StaticGroup> onOpenStatic) : IDisposable
 {
-    public void Attach() => contextMenu.OnMenuOpened += OnMenuOpened;
+    private const byte PinkR = 0xFC;
+    private const byte PinkG = 0x96;
+    private const byte PinkB = 0xAB;
+
+    private ushort prefixColor;
+
+    public void Attach()
+    {
+        prefixColor = ResolvePinkPrefixColor();
+        contextMenu.OnMenuOpened += OnMenuOpened;
+    }
 
     public void Dispose() => contextMenu.OnMenuOpened -= OnMenuOpened;
 
@@ -30,14 +42,7 @@ internal sealed class GameContextMenu(
             return;
 
         if (hasPlayerTarget && ResolveFriend(snapshot, args.Target) is { } friend)
-        {
-            args.AddMenuItem(new MenuItem
-            {
-                Name = Loc.Text("OpenMomoTalkChat"),
-                UseDefaultPrefix = true,
-                OnClicked = _ => onOpenFriend(friend),
-            });
-        }
+            args.AddMenuItem(CreateMenuItem(Loc.Text("OpenMomoTalkChat"), _ => onOpenFriend(friend)));
 
         if (!isPartyAddon || snapshot.Party is not { } party || snapshot.Statics is null)
             return;
@@ -47,21 +52,45 @@ internal sealed class GameContextMenu(
 
         if (snapshot.FindMatchedStatic() is { } matched)
         {
-            args.AddMenuItem(new MenuItem
-            {
-                Name = Loc.Text("OpenStaticGroup"),
-                UseDefaultPrefix = true,
-                OnClicked = _ => onOpenStatic(matched),
-            });
+            args.AddMenuItem(CreateMenuItem(Loc.Text("OpenStaticGroup"), _ => onOpenStatic(matched)));
             return;
         }
 
-        args.AddMenuItem(new MenuItem
+        args.AddMenuItem(CreateMenuItem(Loc.Text("CreateStaticGroup"), _ => onCreateStatic(party)));
+    }
+
+    private MenuItem CreateMenuItem(string name, Action<IMenuItemClickedArgs> onClicked) => new()
+    {
+        Name = name,
+        PrefixChar = 'M',
+        PrefixColor = prefixColor,
+        OnClicked = onClicked,
+    };
+
+    private ushort ResolvePinkPrefixColor()
+    {
+        var bestRow = IMenuItem.DalamudDefaultPrefixColor;
+        var bestDistance = int.MaxValue;
+        foreach (var row in data.GetExcelSheet<UIColor>())
         {
-            Name = Loc.Text("CreateStaticGroup"),
-            UseDefaultPrefix = true,
-            OnClicked = _ => onCreateStatic(party),
-        });
+            if (row.RowId is 0 or > ushort.MaxValue || (row.Dark & 0xFF) != 0xFF)
+                continue;
+
+            var r = (int)((row.Dark >> 24) & 0xFF);
+            var g = (int)((row.Dark >> 16) & 0xFF);
+            var b = (int)((row.Dark >> 8) & 0xFF);
+            var dr = r - PinkR;
+            var dg = g - PinkG;
+            var db = b - PinkB;
+            var distance = (dr * dr) + (dg * dg) + (db * db);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestRow = (ushort)row.RowId;
+            }
+        }
+
+        return bestRow;
     }
 
     private static bool IsPotentialPlayerTarget(MenuTarget target) =>

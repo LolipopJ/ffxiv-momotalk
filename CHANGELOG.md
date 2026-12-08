@@ -6,7 +6,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add an **Open MomoTalk** entry to in-game player context menus (such as Chat Log, Party List, Friend List, and other social menus) for friends to immediately open MomoTalk on their Tell conversation.
+- Add an **Open MomoTalk** entry (with a MomoTalk-pink boxed `M` prefix across all in-game menu entries) to player context menus (such as Chat Log, Party List, Friend List, and other social menus) for friends to immediately open MomoTalk on their Tell conversation.
 - Expand the Group Detail Card avatar customization popup with tabbed **Background**, **Icon**, and **Icon Color** controls, adding 54 selectable vector group icons and custom foreground icon colors (resetting icon color restores the luminance-based adaptive light/dark foreground) persisted per character in `group_profiles.sqlite3`.
 
 ### Changed
