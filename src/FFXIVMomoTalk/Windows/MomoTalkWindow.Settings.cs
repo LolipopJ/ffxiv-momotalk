@@ -24,6 +24,7 @@ internal sealed partial class MomoTalkWindow
     {
         settingsOpen = false;
         showApiKey = false;
+        hoveredThemeEggMenu = null;
         aiReply.ResetConnectionTest();
         if (immediate)
             settingsAnim = 0f;
@@ -142,6 +143,21 @@ internal sealed partial class MomoTalkWindow
             shownTab == SettingsTab.Advanced
                 ? MeasureAdvancedSettings(innerW, labelFontSize, labelHeight, inputHeight, fieldGap, uiScale)
                 : default;
+#if DEBUG
+        var debugMetrics =
+            shownTab == SettingsTab.Debug
+                ? MeasureDebugSettings(
+                    innerW,
+                    labelFontSize,
+                    labelHeight,
+                    subLabelFontSize,
+                    subLabelHeight,
+                    inputHeight,
+                    fieldGap,
+                    uiScale
+                )
+                : default;
+#endif
 
         var naturalBodyHeight = shownTab switch
         {
@@ -166,6 +182,9 @@ internal sealed partial class MomoTalkWindow
                 + aiSettings.HeaderHeight
                 + examplesHeight
                 + padBottom,
+#if DEBUG
+            SettingsTab.Debug => padTop + warnHeight + debugMetrics.BodyHeight + padBottom,
+#endif
             _ => padTop + warnHeight + advancedMetrics.BodyHeight + padBottom,
         };
         var maxCardHeight = MathF.Max(240f * scale, winSize.Y - 28f * scale) * cardScale;
@@ -260,16 +279,20 @@ internal sealed partial class MomoTalkWindow
             MathF.Max(1f, uiScale)
         );
 
-        var tabW1 = MathF.Floor(cardWidth / 3f);
-        var tabW2 = MathF.Floor(cardWidth / 3f);
-        var tabW3 = cardWidth - tabW1 - tabW2;
+#if DEBUG
+        var tabCount = 4;
+#else
+        var tabCount = 3;
+#endif
+        var tabW = MathF.Floor(cardWidth / tabCount);
+        var tabX = cardPos.X;
         if (
             DrawSettingsTab(
                 draw,
                 "##settings-tab-general",
                 Loc.Text("General"),
-                new Vector2(cardPos.X, dividerY),
-                new Vector2(tabW1, tabBarHeight),
+                new Vector2(tabX, dividerY),
+                new Vector2(tabW, tabBarHeight),
                 shownTab == SettingsTab.General,
                 uiScale,
                 cardScale,
@@ -279,15 +302,16 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.General;
+            hoveredThemeEggMenu = null;
         }
-
+        tabX += tabW;
         if (
             DrawSettingsTab(
                 draw,
                 "##settings-tab-aisettings",
                 Loc.Text("AiSettings"),
-                new Vector2(cardPos.X + tabW1, dividerY),
-                new Vector2(tabW2, tabBarHeight),
+                new Vector2(tabX, dividerY),
+                new Vector2(tabW, tabBarHeight),
                 shownTab == SettingsTab.AiSettings,
                 uiScale,
                 cardScale,
@@ -297,15 +321,17 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.AiSettings;
+            hoveredThemeEggMenu = null;
         }
-
+        tabX += tabW;
+#if DEBUG
         if (
             DrawSettingsTab(
                 draw,
                 "##settings-tab-advanced",
                 Loc.Text("Advanced"),
-                new Vector2(cardPos.X + tabW1 + tabW2, dividerY),
-                new Vector2(tabW3, tabBarHeight),
+                new Vector2(tabX, dividerY),
+                new Vector2(tabW, tabBarHeight),
                 shownTab == SettingsTab.Advanced,
                 uiScale,
                 cardScale,
@@ -315,7 +341,49 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.Advanced;
+            hoveredThemeEggMenu = null;
         }
+        tabX += tabW;
+        var lastTabW = cardPos.X + cardWidth - tabX;
+        if (
+            DrawSettingsTab(
+                draw,
+                "##settings-tab-debug",
+                Loc.Text("DebugTab"),
+                new Vector2(tabX, dividerY),
+                new Vector2(lastTabW, tabBarHeight),
+                shownTab == SettingsTab.Debug,
+                uiScale,
+                cardScale,
+                eased,
+                interactive
+            )
+        )
+        {
+            settingsTab = SettingsTab.Debug;
+            hoveredThemeEggMenu = null;
+        }
+#else
+        var lastTabW = cardPos.X + cardWidth - tabX;
+        if (
+            DrawSettingsTab(
+                draw,
+                "##settings-tab-advanced",
+                Loc.Text("Advanced"),
+                new Vector2(tabX, dividerY),
+                new Vector2(lastTabW, tabBarHeight),
+                shownTab == SettingsTab.Advanced,
+                uiScale,
+                cardScale,
+                eased,
+                interactive
+            )
+        )
+        {
+            settingsTab = SettingsTab.Advanced;
+            hoveredThemeEggMenu = null;
+        }
+#endif
 
         var tabBottomY = dividerY + tabBarHeight;
         draw.AddLine(
@@ -335,6 +403,9 @@ internal sealed partial class MomoTalkWindow
         {
             SettingsTab.General => "##settings-body-general",
             SettingsTab.AiSettings => "##settings-body-aisettings",
+#if DEBUG
+            SettingsTab.Debug => "##settings-body-debug",
+#endif
             _ => "##settings-body-advanced",
         };
         ImGui.SetCursorScreenPos(bodyPos);
@@ -808,6 +879,12 @@ internal sealed partial class MomoTalkWindow
                         interactive
                     );
                 }
+#if DEBUG
+                else if (shownTab == SettingsTab.Debug)
+                {
+                    cursorY = DrawDebugSettings(bodyDraw, leftX, cursorY, debugMetrics, eased, interactive);
+                }
+#endif
                 else
                 {
                     cursorY = DrawAdvancedSettings(
@@ -827,11 +904,17 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
+        lastSettingsCardPos = cardPos;
+        lastSettingsCardSize = cardSize;
+        lastSettingsUiScale = uiScale;
+        lastSettingsAlpha = eased;
+
         var inCard = ImGui.IsMouseHoveringRect(cardPos, cardPos + cardSize);
         if (
             interactive
             && !justOpened
             && !inCard
+            && !isHoveringEggMenu
             && ImGui.IsWindowHovered()
             && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
         )
@@ -909,10 +992,13 @@ internal sealed partial class MomoTalkWindow
                 && ImGui.InvisibleButton($"##setting-theme-{theme.Key}", new Vector2(buttonSize, buttonSize));
             var hovered = interactive && ImGui.IsItemHovered();
 
-            if (clicked && !isSelected)
+            var hasUnlockedEggs = GetUnlockedEasterEggs(theme.Id).Count > 0;
+            if (clicked && (!isSelected || config.ActiveEasterEgg is not null))
             {
                 config.Theme = theme.Key;
+                config.ActiveEasterEgg = null;
                 ChatVisuals.SetTheme(theme.Id);
+                ActivateEasterEgg(null);
                 themePopAnim[i] = 0f;
                 saveConfig();
             }
@@ -920,7 +1006,17 @@ internal sealed partial class MomoTalkWindow
             if (hovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip(Loc.Text(theme.LocKey));
+                if (hasUnlockedEggs)
+                {
+                    hoveredThemeEggMenu = theme.Id;
+                    hoveredThemeEggBtnMin = btnPos;
+                    hoveredThemeEggBtnMax = btnMax;
+                }
+                else
+                {
+                    hoveredThemeEggMenu = null;
+                    ImGui.SetTooltip(Loc.Text(theme.LocKey));
+                }
             }
 
             var easedSelect = ThemeMascotRenderer.SmoothStep(themeSelectAnim[i]);
@@ -1000,6 +1096,22 @@ internal sealed partial class MomoTalkWindow
                     pillMax,
                     ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.AccentActive, alpha * easedSelect)),
                     pillH * 0.5f
+                );
+            }
+            if (hasUnlockedEggs)
+            {
+                var starPos = new Vector2(btnMax.X - 3.5f * scale, btnPos.Y + 3.5f * scale);
+                draw.AddCircleFilled(
+                    starPos,
+                    3.2f * scale,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+                    12
+                );
+                draw.AddCircleFilled(
+                    starPos,
+                    2.0f * scale,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.InputFocus, alpha)),
+                    12
                 );
             }
         }
@@ -1190,5 +1302,8 @@ internal sealed partial class MomoTalkWindow
         General,
         AiSettings,
         Advanced,
+#if DEBUG
+        Debug,
+#endif
     }
 }

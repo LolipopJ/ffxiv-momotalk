@@ -9,7 +9,7 @@ using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
 
-internal sealed partial class MomoTalkWindow : Window
+internal sealed partial class MomoTalkWindow : Window, IDisposable
 {
     private const float NarrowThreshold = 640f;
     private const string LogoResourceName = "FFXIVMomoTalk.Assets.momo-logo.png";
@@ -36,6 +36,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly ISharedImmediateTexture logoTexture;
     private readonly ISharedImmediateTexture coverTexture;
     private readonly ThemeMascotRenderer themeMascots;
+    private readonly ThemeEasterEggTextures easterEggTextures;
     private readonly Stopwatch introTimer = new();
     private readonly Dictionary<ConversationKey, Draft> drafts = new();
     private readonly Dictionary<ConversationKey, string> notes = new();
@@ -202,6 +203,8 @@ internal sealed partial class MomoTalkWindow : Window
         logoTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, LogoResourceName);
         coverTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, CoverResourceName);
         themeMascots = new ThemeMascotRenderer(textures);
+        easterEggTextures = new ThemeEasterEggTextures(textures);
+        RestorePermanentEasterEgg();
         SyncThemeAnimations(triggerPop: false);
         entrySwitchAnim = config.ShowFloatingEntry ? 1f : 0f;
         introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
@@ -223,7 +226,10 @@ internal sealed partial class MomoTalkWindow : Window
         _ = logoTexture.GetWrapOrDefault();
         _ = coverTexture.GetWrapOrDefault();
         themeMascots.Preload();
+        easterEggTextures.Preload();
     }
+
+    public void Dispose() => easterEggTextures.Dispose();
 
     private void OpenImmediate()
     {
@@ -241,6 +247,7 @@ internal sealed partial class MomoTalkWindow : Window
 
     public override void OnOpen()
     {
+        ResolveEasterEggOnOpen();
         if (suppressNextIntro)
         {
             suppressNextIntro = false;
@@ -424,6 +431,7 @@ internal sealed partial class MomoTalkWindow : Window
         }
 
         var dt = MathF.Max(0.0001f, ImGui.GetIO().DeltaTime);
+        UpdateEasterEggReveal(dt);
         var settingsTarget = settingsOpen ? 1f : 0f;
         var settingsStep = dt / SettingsTransitionDuration;
         settingsAnim =
@@ -432,9 +440,14 @@ internal sealed partial class MomoTalkWindow : Window
                 : MathF.Max(settingsTarget, settingsAnim - settingsStep);
 
         if (settingsOpen || settingsAnim > 0.001f)
+        {
             DrawSettingsOverlay(winPos, winSize, scale);
+            DrawFloatingThemeEasterEggMenu();
+        }
         else if (session is not null && staticModalMode != StaticModalMode.None)
             DrawStaticModalOverlay(snapshot, winPos, winSize, scale);
+
+        DrawEasterEggRevealOverlay(winPos, winSize, scale);
     }
 
     private void DrawHeader(ImDrawListPtr draw, Vector2 winPos, float width, float height, float scale)
@@ -456,25 +469,18 @@ internal sealed partial class MomoTalkWindow : Window
 
         ImGui.SetCursorScreenPos(winPos);
         ImGui.InvisibleButton("##header-drag", new Vector2(dragWidth, height));
+        var headerHovered = ImGui.IsItemHovered();
+        var headerActive = ImGui.IsItemActive();
         if (ImGui.IsItemActivated())
         {
             dragWindowOrigin = ImGui.GetWindowPos();
             dragMouseOrigin = ImGui.GetIO().MousePos;
         }
 
-        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0f))
+        if (headerActive && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0f))
             ImGui.SetWindowPos(dragWindowOrigin + (ImGui.GetIO().MousePos - dragMouseOrigin));
 
-        var logoSize = 26f * scale;
-        var logoPos = new Vector2(winPos.X + 12f * scale, winPos.Y + (height - logoSize) * 0.5f);
-        if (logoTexture.GetWrapOrDefault() is { } logoWrap)
-            draw.AddImage(logoWrap.Handle, logoPos, logoPos + new Vector2(logoSize));
-
-        var titleFontSize = ImGui.GetFontSize() * 1.42f;
-        var title = Loc.Text("AppName");
-        var titleSize = ChatVisuals.CalcTextSize(title, titleFontSize);
-        var titlePos = new Vector2(logoPos.X + logoSize + 6f * scale, winPos.Y + (height - titleSize.Y) * 0.5f);
-        ChatVisuals.AddBoldText(draw, titlePos, titleFontSize, ChatVisuals.Color(ChatVisuals.White), title, scale);
+        DrawHeaderIdentity(draw, winPos, height, settingsPos.X, scale, headerHovered, headerActive);
 
         ImGui.SetCursorScreenPos(settingsPos);
         if (ImGui.InvisibleButton("##window-settings", new Vector2(btnSize)))

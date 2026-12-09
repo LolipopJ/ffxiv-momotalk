@@ -86,7 +86,62 @@ Check(cfg.Theme == "yuuka", "Configuration.Theme should normalize Yuuka.");
 cfg.Theme = "invalid-theme";
 Check(cfg.Theme == "momoi", "Configuration.Theme should fall back to momoi on invalid input.");
 
-Console.WriteLine("All 6 themes, 12 embedded off/on sprites, animations, and config normalization passed.");
+var eggsType = plugin.GetType("FFXIVMomoTalk.Windows.ThemeEasterEggs", throwOnError: true)!;
+var allEggs = (System.Collections.IEnumerable)
+    eggsType.GetField("All", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+var eggCount = 0;
+var bonusResCount = 0;
+foreach (var egg in allEggs)
+{
+    eggCount++;
+    foreach (
+        string res in (System.Collections.IEnumerable)egg.GetType().GetProperty("IconResourceNames")!.GetValue(egg)!
+    )
+    {
+        Check(plugin.GetManifestResourceInfo(res) is not null, $"Missing embedded bonus resource: {res}");
+        bonusResCount++;
+    }
+}
+Check(eggCount == 6, "Expected 6 Easter egg definitions.");
+Check(bonusResCount == 15, "Expected 15 embedded bonus sprites across all 6 Easter eggs.");
+
+var nextDiff = eggsType.GetMethod("NextDifferentSpriteIndex", BindingFlags.Static | BindingFlags.Public)!;
+var rng = new Random(42);
+for (var cur = 0; cur < 5; cur++)
+{
+    var picked = (int)nextDiff.Invoke(null, [5, cur, rng])!;
+    Check(picked != cur && picked >= 0 && picked < 5, "NextDifferentSpriteIndex must pick a different valid index.");
+}
+
+var roll = eggsType.GetMethod("RollForTheme", BindingFlags.Static | BindingFlags.Public)!;
+var themeEnum = plugin.GetType("FFXIVMomoTalk.Windows.MomoThemeId", throwOnError: true)!;
+var yuzuId = Enum.Parse(themeEnum, "Yuzu");
+var momoiId = Enum.Parse(themeEnum, "Momoi");
+Check(roll.Invoke(null, [yuzuId, 0.01, 0]) is null, "Roll >= 1% should not trigger Easter egg.");
+Check(roll.Invoke(null, [yuzuId, 0.005, 0]) is not null, "Roll < 1% on Yuzu should trigger Easter egg.");
+Check(roll.Invoke(null, [momoiId, 0.001, 0]) is null, "Momoi has no Easter eggs.");
+
+var unlockMethod = configType.GetMethod("UnlockEasterEgg", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var isUnlockedMethod = configType.GetMethod("IsEasterEggUnlocked", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var clearMethod = configType.GetMethod("ClearUnlockedEasterEggs", BindingFlags.Instance | BindingFlags.NonPublic)!;
+Check((bool)unlockMethod.Invoke((object)cfg, ["YuzuSoft"])!, "First unlock should return true.");
+Check(!(bool)unlockMethod.Invoke((object)cfg, ["yuzusoft"])!, "Duplicate unlock should return false.");
+Check((bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])!, "Unlocked egg should report unlocked.");
+cfg.ActiveEasterEgg = "yuzusoft";
+cfg.DebugNextEasterEgg = "kei-np0269";
+Check(
+    cfg.ActiveEasterEgg == "yuzusoft" && cfg.DebugNextEasterEgg == "kei-np0269",
+    "Easter egg config keys should normalize."
+);
+clearMethod.Invoke((object)cfg, null);
+Check(
+    !(bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])! && cfg.ActiveEasterEgg is null,
+    "Clear should reset unlocked eggs and active egg."
+);
+
+Console.WriteLine(
+    "All 6 themes, 12 off/on sprites, 6 Easter eggs, 15 bonus assets, animations, and config normalization passed."
+);
 
 static void Check(bool condition, string message)
 {

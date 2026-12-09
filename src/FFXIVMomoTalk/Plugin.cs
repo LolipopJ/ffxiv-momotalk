@@ -190,6 +190,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
         CommandManager.RemoveHandler(CommandName);
         windows.RemoveAllWindows();
+        mainWindow.Dispose();
         uiFont?.Dispose();
         uiFont = null;
 

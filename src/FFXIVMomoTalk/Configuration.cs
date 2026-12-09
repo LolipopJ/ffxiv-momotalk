@@ -46,6 +46,9 @@ public sealed class Configuration : IPluginConfiguration
     private string llmApiKey = string.Empty;
     private string llmModel = string.Empty;
     private string theme = FFXIVMomoTalk.Windows.ChatVisuals.Themes[0].Key;
+    private string? activeEasterEgg;
+    private string? debugNextEasterEgg;
+    private List<string> unlockedEasterEggs = [];
     private string? llmTranslationLanguage;
     private AiReplyPreset? llmPreset = AiReplyPresets.Default;
     private string llmCustomPrompt = AiReplyPresets.DefaultPrompt;
@@ -64,6 +67,60 @@ public sealed class Configuration : IPluginConfiguration
         get => theme;
         set => theme = FFXIVMomoTalk.Windows.ChatVisuals.NormalizeThemeKey(value);
     }
+
+    public string? ActiveEasterEgg
+    {
+        get => activeEasterEgg;
+        set => activeEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
+    }
+
+    public string? DebugNextEasterEgg
+    {
+        get => debugNextEasterEgg;
+        set => debugNextEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
+    }
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public List<string> UnlockedEasterEggs
+    {
+        get => unlockedEasterEggs;
+        set
+        {
+            unlockedEasterEggs = [];
+            if (value is null)
+                return;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in value)
+            {
+                if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(item) is { } key && seen.Add(key))
+                    unlockedEasterEggs.Add(key);
+            }
+        }
+    }
+
+    internal bool IsEasterEggUnlocked(string key) =>
+        FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is { } normalized
+        && unlockedEasterEggs.Contains(normalized);
+
+    internal bool UnlockEasterEgg(string key)
+    {
+        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
+            return false;
+
+        if (unlockedEasterEggs.Contains(normalized))
+            return false;
+
+        unlockedEasterEggs.Add(normalized);
+        return true;
+    }
+
+    internal void ClearUnlockedEasterEggs()
+    {
+        unlockedEasterEggs.Clear();
+        activeEasterEgg = null;
+    }
+
     public bool ShowFloatingEntry { get; set; } = true;
 
     public bool ShowIntroAnimation { get; set; } = true;

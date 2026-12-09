@@ -298,4 +298,17 @@
   <data name="ThemeAris" xml:space="preserve"><value>天童爱丽丝</value></data>
   <data name="ThemeKei" xml:space="preserve"><value>天童凯伊</value></data>
   <data name="ThemeYuuka" xml:space="preserve"><value>早濑优香</value></data>
+  <data name="DebugTab" xml:space="preserve"><value>调试</value></data>
+  <data name="DebugNextEasterEgg" xml:space="preserve"><value>下次启动激活指定彩蛋</value></data>
+  <data name="DebugNone" xml:space="preserve"><value>无（正常 1% 概率）</value></data>
+  <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>已触发的彩蛋主题</value></data>
+  <data name="DebugUnlockedCount" xml:space="preserve"><value>已解锁：{0} / {1}</value></data>
+  <data name="DebugClearEasterEggs" xml:space="preserve"><value>清除已触发的彩蛋主题记录</value></data>
+  <data name="DefaultThemeVariant" xml:space="preserve"><value>默认</value></data>
+  <data name="EggTagAemeath" xml:space="preserve"><value>爱弥斯在网上就是爹</value></data>
+  <data name="EggTipAemeath" xml:space="preserve"><value>爱弥斯想干什么就干什么</value></data>
+  <data name="EggTagMyDearestOne" xml:space="preserve"><value>我心爱的爱丽丝，在哪里？</value></data>
+  <data name="EggTipMyDearestOne" xml:space="preserve"><value>啊啊，不快点找到可不行......</value></data>
+  <data name="EggTagKeiNp0269" xml:space="preserve"><value>请不要担心，我是不会消失的</value></data>
+  <data name="EggTipKeiNp0269" xml:space="preserve"><value>呜啊啊啊啊！看招，挠痒痒攻击！</value></data>
 </root>

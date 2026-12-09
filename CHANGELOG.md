@@ -6,7 +6,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
+- Add rare (1% on open) character Easter egg theme variants with custom header icons (including animated WebP playback for Aemeath and 10-second random cross-faded sprite cycling for Kei variants), titles, white pill tags, hover tooltips (including 100px icon artwork preview), persistent unlock tracking with hover selection menus on theme buttons, a center-to-header reveal animation when triggered or selected, plus a DEBUG-only `DEV` header badge and Debug settings tab.
+- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, layered active selection borders, and theme-matched intro splash backgrounds.
 - Support right-clicking friends, groups (Free Company, Linkshells, Cross-World Linkshells, and Statics), and chats to pin or unpin them at the top of their respective list (beneath special sections such as Friend Anniversaries and the currently matched active Static), persisted per character in `cache.sqlite3`.
 
 ### Changed
@@ -22,7 +23,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Add an **Open MomoTalk** entry (with a MomoTalk-pink boxed `M` prefix across all in-game menu entries) to player context menus (such as Chat Log, Party List, Friend List, and other social menus) for friends to immediately open MomoTalk on their Tell conversation.
 - Expand the Group Detail Card avatar customization popup with tabbed **Background**, **Icon**, and **Icon Color** controls, adding 54 selectable vector group icons and custom foreground icon colors (resetting icon color restores the luminance-based adaptive light/dark foreground) persisted per character in `group_profiles.sqlite3`.
 
@@ -39,7 +39,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Add a **Hidden Chats** entry in the navigation bar (bottom-left of the wide rail and 4th slot of the narrow bottom bar, icon-only without a count badge) with search filtering, preview-only row selection without unhiding, inline and header restore buttons, and right-click `Restore & Open` / `Delete Chat Permanently` (with a confirmation modal that permanently erases local message history) menu actions.
 - Add in-app static creation in the `Groups` tab via a `+ Static` toolbar button (multi-selecting 1–7 friends with search and duplicate-roster blocking) and a one-click banner when the current party (2+ real players) is not yet saved as a static.
 - Add `Disband Static` with a confirmation modal from the `Groups` right-click menu, keeping local chat history and notes intact while recording a silent disband notice on existing conversations, blocking sends on disbanded statics in `Chats`, and automatically reusing existing history and notes (with history count notice, prefilled previous name, and silent re-form notice) when re-creating a static with the exact same members.
@@ -65,7 +64,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Add an `Advanced` tab to Settings with optional user-defined regular expression filters for sender names and message content (filtering out messages matching either pattern).
 - Capture interactive and silent system messages across conversations via a shared `LogMessage` observation pipeline:
   - Interactive system messages (`MessageKind.System`, waking/bumping conversations and entering AI reply context): bidirectional friend standard emotes, friend duel outcomes, completed friend trades, and newly added friend notices.
@@ -87,7 +85,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Right-click the AI reply button to force reply generation in any of the six supported plugin languages (`English`, `日本語`, `Deutsch`, `Français`, `简体中文`, `繁體中文`) while keeping left-click on automatic language matching.
 - Generate translations into the current plugin UI language in the same LLM request whenever an AI reply uses a different language, displaying the translation in a wrapped tooltip on hover.
 
@@ -108,7 +105,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Display the friend added date (when available from the game's friend list) in a MomoTalk birthday-style badge on the Friend Detail Card, moving `@ World` into a subtitle beneath the friend's name.
 - Add custom friend tags on the Friend Detail Card with inline creation, quick assignment from existing tags, removal, search matching, and multi-select (AND) tag filtering in the Friends list.
 - Add customizable friend list name colors on the Friend Detail Card supporting hex input, curated MomoTalk presets, and a color palette picker, applied across the Friends list, private Chats rows, the Friend Detail Card, and group chat speaker names.
@@ -123,7 +119,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Add six FFXIV job and classic RPG AI reply presets (`Hero`, `Demon Lord`, `Red Mage`, `White Mage`, `Black Mage`, and `Astrologian`) with six curated conversation examples each.
 - Check C# formatting and lint on pull requests and pushes to main, with matching local commands.
 - Open in-game social lists from compact sync buttons that sit side by side when several lists are available.
@@ -142,7 +137,6 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, and layered active selection borders, and theme-matched intro splash backgrounds.
 - Localize the plugin in English, Japanese, German, French, Simplified Chinese, and Traditional Chinese. The interface follows the game language by default and can be changed in General settings.
 - Choose from seven built-in FFXIV-styled AI reply presets (including Blue Archive Sensei and five Eorzean tavern RP voices) with curated conversation examples, copy a preset into Custom, and edit examples to guide suggestions.
 

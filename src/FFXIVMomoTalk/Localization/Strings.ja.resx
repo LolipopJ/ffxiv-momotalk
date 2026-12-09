@@ -298,4 +298,17 @@
   <data name="ThemeAris" xml:space="preserve"><value>アリス</value></data>
   <data name="ThemeKei" xml:space="preserve"><value>ケイ</value></data>
   <data name="ThemeYuuka" xml:space="preserve"><value>ユウカ</value></data>
+  <data name="DebugTab" xml:space="preserve"><value>デバッグ</value></data>
+  <data name="DebugNextEasterEgg" xml:space="preserve"><value>次回起動時に発動するイースターエッグ</value></data>
+  <data name="DebugNone" xml:space="preserve"><value>なし（通常 1% 確率）</value></data>
+  <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>解放済みイースターエッグ</value></data>
+  <data name="DebugUnlockedCount" xml:space="preserve"><value>解放済み：{0} / {1}</value></data>
+  <data name="DebugClearEasterEggs" xml:space="preserve"><value>解放済みイースターエッグ記録をクリア</value></data>
+  <data name="DefaultThemeVariant" xml:space="preserve"><value>デフォルト</value></data>
+  <data name="EggTagAemeath" xml:space="preserve"><value>ネットではエイメスが最強</value></data>
+  <data name="EggTipAemeath" xml:space="preserve"><value>エイメスはやりたいことをやる</value></data>
+  <data name="EggTagMyDearestOne" xml:space="preserve"><value>愛しのアリス、どこにいるの？</value></data>
+  <data name="EggTipMyDearestOne" xml:space="preserve"><value>ああ、早く見つけないと......</value></data>
+  <data name="EggTagKeiNp0269" xml:space="preserve"><value>ご心配なく、私は消えたりしません</value></data>
+  <data name="EggTipKeiNp0269" xml:space="preserve"><value>うわああああ！くらえ、こちょこちょ攻撃！</value></data>
 </root>

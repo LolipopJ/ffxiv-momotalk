@@ -298,4 +298,17 @@
   <data name="ThemeAris" xml:space="preserve"><value>Aris</value></data>
   <data name="ThemeKei" xml:space="preserve"><value>Kei</value></data>
   <data name="ThemeYuuka" xml:space="preserve"><value>Yuuka</value></data>
+  <data name="DebugTab" xml:space="preserve"><value>Debug</value></data>
+  <data name="DebugNextEasterEgg" xml:space="preserve"><value>Easter Egg beim nächsten Öffnen erzwingen</value></data>
+  <data name="DebugNone" xml:space="preserve"><value>Keine (normal 1 %)</value></data>
+  <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>Freigeschaltete Easter Eggs</value></data>
+  <data name="DebugUnlockedCount" xml:space="preserve"><value>Freigeschaltet: {0} / {1}</value></data>
+  <data name="DebugClearEasterEggs" xml:space="preserve"><value>Freigeschaltete Easter Eggs zurücksetzen</value></data>
+  <data name="DefaultThemeVariant" xml:space="preserve"><value>Standard</value></data>
+  <data name="EggTagAemeath" xml:space="preserve"><value>Aemeath regiert das Netz</value></data>
+  <data name="EggTipAemeath" xml:space="preserve"><value>Aemeath tut, was sie will</value></data>
+  <data name="EggTagMyDearestOne" xml:space="preserve"><value>Wo ist meine geliebte Alice?</value></data>
+  <data name="EggTipMyDearestOne" xml:space="preserve"><value>Ah, ich muss sie schnell finden...</value></data>
+  <data name="EggTagKeiNp0269" xml:space="preserve"><value>Keine Sorge, ich werde nicht verschwinden</value></data>
+  <data name="EggTipKeiNp0269" xml:space="preserve"><value>Waaaah! Nimm das, Kitzel-Attacke!</value></data>
 </root>
