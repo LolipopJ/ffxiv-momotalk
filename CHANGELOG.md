@@ -4,6 +4,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [v1.6.0.0] - 2026-12-09
+
 ### Added
 
 - Add rare (1% on open) character Easter egg theme variants with custom header icons (including animated WebP playback for Aemeath and 10-second random cross-faded sprite cycling for Kei variants), titles, white pill tags, hover tooltips (including 100px icon artwork preview), persistent unlock tracking with hover selection menus on theme buttons, a center-to-header reveal animation when triggered or selected, plus a DEBUG-only `DEV` header badge and Debug settings tab.
@@ -218,7 +220,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Attached native in-game outgoing Tell rejection errors to matching message bubbles or conversation banners.
 - Hidden the floating entry button while logged out or on the title/character select screens.
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.5.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.0.0...main
+[v1.6.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.5.0.0...v1.6.0.0
 [v1.5.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.2.0...v1.5.0.0
 [v1.4.2.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.1.0...v1.4.2.0
 [v1.4.1.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.0.0...v1.4.1.0
