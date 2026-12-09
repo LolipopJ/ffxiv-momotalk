@@ -57,6 +57,9 @@ internal static partial class ChatVisuals
     public static readonly Vector4 AnniversaryAccent = Hex(0xE56A87);
     public static readonly Vector4 AnniversaryDivider = Hex(0xF5D5DF);
     public static readonly Vector4 AnniversaryBadgeBg = Hex(0xFDE2EA);
+    public static readonly Vector4 PinnedRowBg = Hex(0xFFF5F8);
+    public static readonly Vector4 PinnedRowHover = Hex(0xFCE8EF);
+    public static readonly Vector4 PinnedRowSelected = Hex(0xF8D9E4);
     public static readonly Vector4 AvatarFallbackBg = Hex(0xD5DEE6);
     public static readonly Vector4 AvatarFallbackFg = Hex(0x7B8998);
     public static readonly Vector4 GroupFcBg = Hex(0xE09258);

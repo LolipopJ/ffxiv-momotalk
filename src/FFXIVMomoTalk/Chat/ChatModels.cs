@@ -18,6 +18,15 @@ internal enum MessageKind
     SilentSystem = 2,
 }
 
+internal enum PinScope
+{
+    Friend = 0,
+    Group = 1,
+    Chat = 2,
+}
+
+internal readonly record struct PinKey(PinScope Scope, ConversationKey Conversation);
+
 internal readonly record struct ConversationKey(ConversationKind Kind, string StableKey)
 {
     public bool IsGroup => Kind != ConversationKind.Tell;

@@ -282,7 +282,8 @@ internal sealed partial class MomoTalkWindow
                     GetFriendTags(friend.ContentId)
                 )
             )
-            .OrderBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(friend => IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId)))
+            .ThenBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(friend => friend.World, StringComparer.OrdinalIgnoreCase)
             .ThenBy(friend => friend.WorldId)
             .ThenBy(friend => friend.ContentId)
@@ -311,7 +312,8 @@ internal sealed partial class MomoTalkWindow
                 out var doubleClicked,
                 out var rightClicked,
                 scale,
-                nameColor: GetFriendNameColor(friend.ContentId)
+                nameColor: GetFriendNameColor(friend.ContentId),
+                isPinned: IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId))
             );
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
@@ -319,6 +321,11 @@ internal sealed partial class MomoTalkWindow
         using var contactMenu = ChatVisuals.BeginContextMenu("##contact-row-menu", scale);
         if (contactMenu.IsOpen && contextFriend is { } menuPeer)
         {
+            var friendKey = ConversationKey.Tell(menuPeer.ContentId);
+            var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            if (ChatVisuals.ContextMenuItem("##ctx-contact-pin", pinLabel, 156f * scale, scale))
+                TogglePin(snapshot, PinScope.Friend, friendKey);
+
             if (ChatVisuals.ContextMenuItem("##ctx-contact-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
                 Util.OpenLink(avatars.GetLodestoneUrl(menuPeer));
         }
@@ -359,7 +366,10 @@ internal sealed partial class MomoTalkWindow
         )
             DrawCurrentPartyBanner(activeParty, scale);
 
-        var items = BuildActiveGroupItems(snapshot);
+        var items = BuildActiveGroupItems(snapshot)
+            .OrderByDescending(item => item.IsMatched)
+            .ThenByDescending(item => IsItemPinned(PinScope.Group, item.Conversation.Key))
+            .ToList();
         if (items.Count == 0)
         {
             DrawListNotice(Loc.Text("GroupsEmpty"), scale);
@@ -395,12 +405,14 @@ internal sealed partial class MomoTalkWindow
                 nameColor: GetGroupNameColor(item.Conversation.Key),
                 tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                 leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
-                rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null
+                rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null,
+                isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key)
             );
 
-            if (rightClicked && item.Static is { } rightClickedStatic)
+            if (rightClicked)
             {
-                contextStatic = rightClickedStatic;
+                contextGroup = item.Conversation;
+                contextStatic = item.Static;
                 ImGui.OpenPopup("##group-row-menu");
             }
             else if (doubleClicked)
@@ -426,21 +438,30 @@ internal sealed partial class MomoTalkWindow
             DrawListNotice(Loc.Text("NoMatchingGroups"), scale);
 
         using var groupMenu = ChatVisuals.BeginContextMenu("##group-row-menu", scale);
-        if (groupMenu.IsOpen && contextStatic is { } menuStatic)
+        if (groupMenu.IsOpen && contextGroup is { } menuGroup)
         {
-            if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
-                OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
+            var pinLabel = IsItemPinned(PinScope.Group, menuGroup.Key)
+                ? Loc.Text("UnpinFromTop")
+                : Loc.Text("PinToTop");
+            if (ChatVisuals.ContextMenuItem("##ctx-group-pin", pinLabel, 156f * scale, scale))
+                TogglePin(snapshot, PinScope.Group, menuGroup.Key);
 
-            if (
-                ChatVisuals.ContextMenuItem(
-                    "##ctx-group-disband",
-                    Loc.Text("DisbandStatic"),
-                    156f * scale,
-                    scale,
-                    danger: true
+            if (contextStatic is { } menuStatic)
+            {
+                if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
+                    OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
+
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-group-disband",
+                        Loc.Text("DisbandStatic"),
+                        156f * scale,
+                        scale,
+                        danger: true
+                    )
                 )
-            )
-                OpenDisbandStaticModal(menuStatic);
+                    OpenDisbandStaticModal(menuStatic);
+            }
         }
     }
 
@@ -594,7 +615,8 @@ internal sealed partial class MomoTalkWindow
                 out _,
                 out var rightClicked,
                 scale,
-                nameColor
+                nameColor,
+                isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key)
             );
             if (rightClicked)
             {
@@ -613,6 +635,9 @@ internal sealed partial class MomoTalkWindow
         using var chatMenu = ChatVisuals.BeginContextMenu("##chat-row-menu", scale);
         if (chatMenu.IsOpen && contextConversation is { } menuConv)
         {
+            var pinLabel = IsItemPinned(PinScope.Chat, menuConv.Key) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, 156f * scale, scale))
+                TogglePin(snapshot, PinScope.Chat, menuConv.Key);
             if (menuConv.ToTellPeer() is { } tellPeer)
             {
                 if (ChatVisuals.ContextMenuItem("##ctx-chat-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
@@ -709,7 +734,8 @@ internal sealed partial class MomoTalkWindow
         Vector4? nameColor = null,
         Vector4? tagColor = null,
         Vector4? leftAccent = null,
-        Vector4? rowBgOverride = null
+        Vector4? rowBgOverride = null,
+        bool isPinned = false
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -726,7 +752,15 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        if (isSelected || hovered)
+        var usePinnedStyle = isPinned && rowBgOverride is null;
+        if (usePinnedStyle)
+        {
+            var bg = isSelected
+                ? ChatVisuals.PinnedRowSelected
+                : (hovered ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg);
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+        }
+        else if (isSelected || hovered)
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(ChatVisuals.ListHover));
         else if (rowBgOverride is { } bgOverride)
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bgOverride));
@@ -741,7 +775,7 @@ internal sealed partial class MomoTalkWindow
         draw.AddLine(
             new Vector2(origin.X, origin.Y + rowHeight - 1f),
             new Vector2(origin.X + width, origin.Y + rowHeight - 1f),
-            ChatVisuals.Color(ChatVisuals.Divider),
+            ChatVisuals.Color(usePinnedStyle ? ChatVisuals.AnniversaryDivider : ChatVisuals.Divider),
             1f
         );
 
@@ -835,25 +869,26 @@ internal sealed partial class MomoTalkWindow
         )
             visible = visible.Append(new ConversationSummary(current, null, null));
 
+        var pinnedFirst = visible.OrderByDescending(row => IsItemPinned(PinScope.Chat, row.Conversation.Key));
         IOrderedEnumerable<ConversationSummary> ranked;
         if (sortByRecent)
         {
             ranked = sortAscending
-                ? visible
-                    .OrderBy(row => row.LastSentAt is null ? 1 : 0)
+                ? pinnedFirst
+                    .ThenBy(row => row.LastSentAt is null ? 1 : 0)
                     .ThenBy(row => row.LastSentAt)
                     .ThenBy(row => row.Latest?.Id)
                     .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
-                : visible
-                    .OrderByDescending(row => row.LastSentAt)
+                : pinnedFirst
+                    .ThenByDescending(row => row.LastSentAt)
                     .ThenByDescending(row => row.Latest?.Id)
                     .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
         }
         else
         {
             ranked = sortAscending
-                ? visible.OrderBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
-                : visible.OrderByDescending(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
+                ? pinnedFirst.ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
+                : pinnedFirst.ThenByDescending(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
         }
 
         rows = ranked

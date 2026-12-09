@@ -62,6 +62,7 @@ For security reasons, remote endpoints must use HTTPS; HTTP is only allowed for 
 
 ```powershell
 dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
+dotnet husky install
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 

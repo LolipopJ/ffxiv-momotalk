@@ -47,6 +47,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly Dictionary<ConversationKey, uint> groupAvatarIconColors = new();
     private readonly HashSet<string> activeTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ConversationKey> hidden = new();
+    private readonly HashSet<PinKey> pinned = new();
     private readonly Dictionary<
         long,
         (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)
@@ -68,11 +69,13 @@ internal sealed partial class MomoTalkWindow : Window
     private Task<FriendCustomizations>? friendProfilesQuery;
     private Task<GroupCustomizations>? groupProfilesQuery;
     private Task<HashSet<ConversationKey>>? hiddenQuery;
+    private Task<HashSet<PinKey>>? pinnedQuery;
     private long summaryRevision = -1;
     private long notesRevision = -1;
     private long friendProfilesRevision = -1;
     private long groupProfilesRevision = -1;
     private long hiddenRevision = -1;
+    private long pinnedRevision = -1;
     private bool hiddenLoaded;
     private bool summariesLoaded;
     private bool summaryFailed;
@@ -143,6 +146,7 @@ internal sealed partial class MomoTalkWindow : Window
     private PlayerIdentity? contextFriend;
     private ConversationDescriptor? contextConversation;
     private ConversationDescriptor? contextHiddenConversation;
+    private ConversationDescriptor? contextGroup;
     private StaticGroup? contextStatic;
     private PlayerIdentity? contextStaticMember;
     private long? contextMessageId;
@@ -324,6 +328,7 @@ internal sealed partial class MomoTalkWindow : Window
         {
             SyncLiveState(snapshot);
             UpdateHidden(snapshot);
+            UpdatePinned(snapshot);
             UpdateSummaries(snapshot);
             UpdateNotes();
             UpdateFriendProfiles();

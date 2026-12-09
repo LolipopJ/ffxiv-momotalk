@@ -10,10 +10,10 @@ internal sealed class CacheStore(string charactersDirectory)
         "cache",
         SchemaVersion,
         Schema,
-        migrations: [Migrations.Cache.V1ToV2.Migration]
+        migrations: [Migrations.Cache.V1ToV2.Migration, Migrations.Cache.V2ToV3.Migration]
     )
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
     private const string FriendsCachedMetaKey = "friends_cached_at";
     private const string FreeCompanyCachedMetaKey = "fc_cached_at";
     private const string FreeCompanyAnnouncementMetaPrefix = "fc_announcement:";
@@ -44,6 +44,13 @@ internal sealed class CacheStore(string charactersDirectory)
             PRIMARY KEY (kind, stable_key)
         );
 
+        CREATE TABLE IF NOT EXISTS pinned_items (
+            scope INTEGER NOT NULL,
+            kind INTEGER NOT NULL,
+            stable_key TEXT NOT NULL,
+            PRIMARY KEY (scope, kind, stable_key)
+        );
+
         CREATE TABLE IF NOT EXISTS store_meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -51,8 +58,11 @@ internal sealed class CacheStore(string charactersDirectory)
         """;
 
     private long hiddenRevision;
+    private long pinnedRevision;
 
     public long HiddenRevision => Interlocked.Read(ref hiddenRevision);
+
+    public long PinnedRevision => Interlocked.Read(ref pinnedRevision);
 
     public Task<IReadOnlyList<CachedFriend>?> ReadCachedFriendsAsync(ulong owner) =>
         Enqueue<IReadOnlyList<CachedFriend>?>(owner, connection =>
@@ -259,6 +269,50 @@ internal sealed class CacheStore(string charactersDirectory)
             BindConversationKey(command, key);
             if (command.ExecuteNonQuery() != 0)
                 Interlocked.Increment(ref hiddenRevision);
+
+            return true;
+        });
+
+    public Task<HashSet<PinKey>> ReadPinnedItemsAsync(ulong owner) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT scope, kind, stable_key FROM pinned_items";
+            using var reader = command.ExecuteReader();
+            var pinned = new HashSet<PinKey>();
+            while (reader.Read())
+            {
+                var scope = (PinScope)reader.GetInt32(0);
+                var key = new ConversationKey((ConversationKind)reader.GetInt32(1), reader.GetString(2));
+                pinned.Add(new PinKey(scope, key));
+            }
+
+            return pinned;
+        });
+
+    public Task PinItemAsync(ulong owner, PinKey key) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT OR IGNORE INTO pinned_items (scope, kind, stable_key)
+                VALUES ($scope, $kind, $stableKey)
+                """;
+            command.Parameters.AddWithValue("$scope", (int)key.Scope);
+            BindConversationKey(command, key.Conversation);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref pinnedRevision);
+
+            return true;
+        });
+
+    public Task UnpinItemAsync(ulong owner, PinKey key) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "DELETE FROM pinned_items WHERE scope = $scope AND kind = $kind AND stable_key = $stableKey";
+            command.Parameters.AddWithValue("$scope", (int)key.Scope);
+            BindConversationKey(command, key.Conversation);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref pinnedRevision);
 
             return true;
         });

@@ -29,11 +29,13 @@ internal sealed partial class MomoTalkWindow
         friendProfilesQuery = null;
         groupProfilesQuery = null;
         hiddenQuery = null;
+        pinnedQuery = null;
         summaryRevision = -1;
         notesRevision = -1;
         friendProfilesRevision = -1;
         groupProfilesRevision = -1;
         hiddenRevision = -1;
+        pinnedRevision = -1;
         hiddenLoaded = false;
         summariesLoaded = false;
         summaryFailed = false;
@@ -51,6 +53,7 @@ internal sealed partial class MomoTalkWindow
         activeTagFilters.Clear();
         lastStatics = null;
         hidden.Clear();
+        pinned.Clear();
         drafts.Clear();
         unassignedWarning = null;
         dismissedUnavailableStores = null;
@@ -81,6 +84,7 @@ internal sealed partial class MomoTalkWindow
         contextFriend = null;
         contextConversation = null;
         contextHiddenConversation = null;
+        contextGroup = null;
         contextStatic = null;
         contextStaticMember = null;
         contextMessageId = null;
@@ -182,10 +186,12 @@ internal sealed partial class MomoTalkWindow
         if (hiddenQuery is { IsCompleted: true } completed)
         {
             hiddenQuery = null;
+            pinnedQuery = null;
             hiddenLoaded = true;
             if (completed.IsCompletedSuccessfully)
             {
                 hidden.Clear();
+                pinned.Clear();
                 hidden.UnionWith(completed.Result);
             }
             else if (completed.Exception is { } exception)
@@ -201,6 +207,57 @@ internal sealed partial class MomoTalkWindow
             hiddenRevision = cache.HiddenRevision;
             hiddenQuery = cache.ReadHiddenConversationsAsync(session!.ContentId);
         }
+    }
+
+    private void UpdatePinned(SocialSnapshot snapshot)
+    {
+        if (pinnedQuery is { IsCompleted: true } completed)
+        {
+            pinnedQuery = null;
+            if (completed.IsCompletedSuccessfully)
+            {
+                pinned.Clear();
+                pinned.UnionWith(completed.Result);
+            }
+            else if (completed.Exception is { } exception)
+            {
+                log.Error(exception, "Failed to read pinned items.");
+            }
+
+            Reorder(snapshot);
+        }
+
+        if (pinnedQuery is null && pinnedRevision != cache.PinnedRevision)
+        {
+            pinnedRevision = cache.PinnedRevision;
+            pinnedQuery = cache.ReadPinnedItemsAsync(session!.ContentId);
+        }
+    }
+
+    private bool IsItemPinned(PinScope scope, ConversationKey key) => pinned.Contains(new PinKey(scope, key));
+
+    private void TogglePin(SocialSnapshot snapshot, PinScope scope, ConversationKey key)
+    {
+        if (session is null)
+            return;
+
+        var pinKey = new PinKey(scope, key);
+        var willPin = !pinned.Remove(pinKey);
+        if (willPin)
+            pinned.Add(pinKey);
+
+        if (cache.IncompatibleOwner != session.ContentId)
+        {
+            ObserveStoreTask(
+                willPin
+                    ? cache.PinItemAsync(session.ContentId, pinKey)
+                    : cache.UnpinItemAsync(session.ContentId, pinKey),
+                willPin ? "Failed to pin item." : "Failed to unpin item."
+            );
+        }
+
+        if (scope == PinScope.Chat)
+            Reorder(snapshot);
     }
 
     private void UpdateSummaries(SocialSnapshot snapshot)

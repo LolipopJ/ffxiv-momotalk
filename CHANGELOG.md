@@ -4,8 +4,13 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Support right-clicking friends, groups (Free Company, Linkshells, Cross-World Linkshells, and Statics), and chats to pin or unpin them at the top of their respective list (beneath special sections such as Friend Anniversaries and the currently matched active Static), persisted per character in `cache.sqlite3`.
+
 ### Changed
 
+- Upgrade per-character `cache.sqlite3` schema from version 2 to version 3 (`pinned_items`), preserving existing cached friends, channels, metadata, and hidden conversations.
 - Check staged C# index snapshots directly in the `pre-commit` hook instead of running working-tree formatting and full-solution builds locally (leaving full build/lint verification to CI).
 
 ### Fixed

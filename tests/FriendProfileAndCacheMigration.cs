@@ -6,6 +6,7 @@
 #:include ../src/FFXIVMomoTalk/Chat/ChatModels.cs
 #:include ../src/FFXIVMomoTalk/Chat/CharacterSqliteStore.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Chat/CacheStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/FriendProfileStore.cs
 
@@ -48,6 +49,21 @@ static async Task VerifyFreshCacheStoreAsync(string root)
     var byId = read.ToDictionary(item => item.Player.ContentId);
     if (byId[101].AddedAt != 1_700_000_000L || byId[102].AddedAt != 0L || byId[101].Player.Name != "Alpha")
         throw new InvalidOperationException("Fresh CacheStore did not preserve friend AddedAt values.");
+
+    var friendPin = new PinKey(PinScope.Friend, ConversationKey.Tell(101));
+    var chatPin = new PinKey(PinScope.Chat, ConversationKey.Tell(101));
+    var groupPin = new PinKey(PinScope.Group, ConversationKey.FreeCompany(10));
+    await cache.PinItemAsync(owner, friendPin);
+    await cache.PinItemAsync(owner, chatPin);
+    await cache.PinItemAsync(owner, groupPin);
+    var pinned = await cache.ReadPinnedItemsAsync(owner);
+    if (pinned.Count != 3 || !pinned.Contains(friendPin) || !pinned.Contains(chatPin) || !pinned.Contains(groupPin))
+        throw new InvalidOperationException("Fresh CacheStore did not persist scoped pinned items.");
+
+    await cache.UnpinItemAsync(owner, friendPin);
+    pinned = await cache.ReadPinnedItemsAsync(owner);
+    if (pinned.Count != 2 || pinned.Contains(friendPin) || !pinned.Contains(chatPin))
+        throw new InvalidOperationException("Unpinning a scoped item affected other scopes.");
 }
 
 static async Task VerifyV1ToV2CacheMigrationAsync(string root)
@@ -121,8 +137,8 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
         using var ver = check.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         var version = Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (version != 2)
-            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 2, got {version}.");
+        if (version != 3)
+            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 3, got {version}.");
     }
 
     await cache.SyncFriendsAsync(

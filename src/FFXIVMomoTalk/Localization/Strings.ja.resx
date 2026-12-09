@@ -289,4 +289,6 @@
   <data name="WriteStatic" xml:space="preserve"><value>固定パーティにメッセージを入力…</value></data>
   <data name="WriteTell" xml:space="preserve"><value>Tellを入力…</value></data>
   <data name="You" xml:space="preserve"><value>自分</value></data>
+  <data name="PinToTop" xml:space="preserve"><value>ピン留め</value></data>
+  <data name="UnpinFromTop" xml:space="preserve"><value>ピン留め解除</value></data>
 </root>

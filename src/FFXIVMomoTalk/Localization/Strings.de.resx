@@ -289,4 +289,6 @@
   <data name="WriteStatic" xml:space="preserve"><value>An die Stammgruppe schreiben…</value></data>
   <data name="WriteTell" xml:space="preserve"><value>Flüsternachricht schreiben…</value></data>
   <data name="You" xml:space="preserve"><value>Du</value></data>
+  <data name="PinToTop" xml:space="preserve"><value>Oben anheften</value></data>
+  <data name="UnpinFromTop" xml:space="preserve"><value>Loslösen</value></data>
 </root>

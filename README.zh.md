@@ -62,6 +62,7 @@ https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/pluginmaster.json
 
 ```powershell
 dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
+dotnet husky install
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 
