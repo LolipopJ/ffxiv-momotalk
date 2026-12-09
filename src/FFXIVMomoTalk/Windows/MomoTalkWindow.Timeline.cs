@@ -109,13 +109,15 @@ internal sealed partial class MomoTalkWindow
             if (!showTimeDivider && isGroupStart)
                 totalHeight += SnapHeight(6f * scale);
 
-            totalHeight += MeasureMessageBubbleHeight(
-                message,
-                isGroupStart,
-                translateState,
-                availWidth,
-                fontSize,
-                scale
+            totalHeight += SnapHeight(
+                ComputeMessageBubbleLayout(
+                    message,
+                    isGroupStart,
+                    translateState,
+                    availWidth,
+                    fontSize,
+                    scale
+                ).TotalHeight
             );
 
             if (message.Rejection is { } rejection)
@@ -149,7 +151,7 @@ internal sealed partial class MomoTalkWindow
             if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
                 totalHeight += SnapHeight(6f * scale);
 
-            totalHeight += MeasureTypingBubbleRowHeight(typingGroupStart, fontSize, scale);
+            totalHeight += SnapHeight(ComputeTypingBubbleLayout(typingGroupStart, fontSize, scale).TotalHeight);
         }
 
         totalHeight += SnapHeight(8f * scale);
@@ -524,72 +526,33 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.Height)));
     }
 
-    private float MeasureMessageBubbleHeight(
-        ChatMessage message,
-        bool isGroupStart,
-        AiTranslationSnapshot translateState,
-        float availWidth,
-        float fontSize,
-        float scale
-    )
+    private BubbleHeader ComputeBubbleHeader(bool outgoing, bool isGroupStart, float fontSize, float scale)
     {
         var sideMargin = 16f * scale;
-        var padding = new Vector2(11f, 7f) * scale;
         var nameFontSize = fontSize * 0.88f;
         var nameTopInset = MathF.Round(nameFontSize * 0.14f);
         var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
-        var singleLineBubbleHeight = fontSize + padding.Y * 2f;
+        var singleLineBubbleHeight = fontSize + 14f * scale;
         var avatarSize = groupNameOffset + singleLineBubbleHeight;
-        var avatarGap = 11f * scale;
-        var showAvatarSlot = !message.Outgoing || config.ShowSelfAvatar;
-        var avatarOffset = showAvatarSlot ? avatarSize + avatarGap : 0f;
-        var innerWidth = MathF.Max(80f * scale, availWidth - sideMargin * 2f);
-        var maxBody = MathF.Max(
-            36f * scale,
-            MathF.Min(420f * scale, innerWidth * 0.78f - avatarOffset - padding.X * 2f)
-        );
-        var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message.Id, message.Body);
-        var translationPending =
-            translateState.Status == AiTranslationStatus.Loading && translateState.AnchorMessageId == message.Id;
-        var footerText = translationPending ? Loc.Text("Translating") : cachedTranslation;
-        if (
-            !bubbleMeasurements.TryGetValue(message.Id, out var measured)
-            || measured.WrapWidth != maxBody
-            || measured.Body != message.Body
-            || measured.Footer != footerText
-        )
-        {
-            var bodyMeasured = ChatVisuals.CalcTextSize(message.Body, fontSize, maxBody);
-            var footerMeasured = string.IsNullOrEmpty(footerText)
-                ? Vector2.Zero
-                : ChatVisuals.CalcTextSize(footerText, ChatVisuals.TranslationFontSize(fontSize), maxBody);
-            measured = (message.Body, footerText, maxBody, bodyMeasured, footerMeasured);
-            bubbleMeasurements[message.Id] = measured;
-        }
-
-        var textSize = measured.TextSize;
-        var hasFooter = !string.IsNullOrEmpty(footerText);
-        var bubbleContentHeight = hasFooter
-            ? textSize.Y
-                + ChatVisuals.TranslationDividerGap(scale) * 2f
-                + ChatVisuals.TranslationDividerThickness(scale)
-                + measured.FooterSize.Y
-            : textSize.Y;
-        var bubbleHeight = bubbleContentHeight + padding.Y * 2f;
+        var showAvatarSlot = !outgoing || config.ShowSelfAvatar;
+        var avatarOffset = showAvatarSlot ? avatarSize + 11f * scale : 0f;
         var showName = isGroupStart && showAvatarSlot;
         var nameOffset = showName ? groupNameOffset : 0f;
-        var contentHeight =
-            isGroupStart && showAvatarSlot
-                ? MathF.Max(avatarSize, nameOffset + bubbleHeight)
-                : nameOffset + bubbleHeight;
-        return SnapHeight(contentHeight + 4f * scale);
+        return new BubbleHeader(
+            sideMargin,
+            nameFontSize,
+            nameTopInset,
+            avatarSize,
+            showAvatarSlot,
+            avatarOffset,
+            showName,
+            nameOffset,
+            singleLineBubbleHeight
+        );
     }
 
-    private void DrawMessageBubble(
-        SocialSnapshot snapshot,
+    private MessageBubbleLayout ComputeMessageBubbleLayout(
         ChatMessage message,
-        PlayerIdentity author,
-        bool isGroup,
         bool isGroupStart,
         AiTranslationSnapshot translateState,
         float availWidth,
@@ -597,21 +560,12 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        var origin = ImGui.GetCursorScreenPos();
-        var sideMargin = 16f * scale;
+        var header = ComputeBubbleHeader(message.Outgoing, isGroupStart, fontSize, scale);
         var padding = new Vector2(11f, 7f) * scale;
-        var nameFontSize = fontSize * 0.88f;
-        var nameTopInset = MathF.Round(nameFontSize * 0.14f);
-        var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
-        var singleLineBubbleHeight = fontSize + padding.Y * 2f;
-        var avatarSize = groupNameOffset + singleLineBubbleHeight;
-        var avatarGap = 11f * scale;
-        var showAvatarSlot = !message.Outgoing || config.ShowSelfAvatar;
-        var avatarOffset = showAvatarSlot ? avatarSize + avatarGap : 0f;
-        var innerWidth = MathF.Max(80f * scale, availWidth - sideMargin * 2f);
+        var innerWidth = MathF.Max(80f * scale, availWidth - header.SideMargin * 2f);
         var maxBody = MathF.Max(
             36f * scale,
-            MathF.Min(420f * scale, innerWidth * 0.78f - avatarOffset - padding.X * 2f)
+            MathF.Min(420f * scale, innerWidth * 0.78f - header.AvatarOffset - padding.X * 2f)
         );
         var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message.Id, message.Body);
         var translationPending =
@@ -645,53 +599,71 @@ internal sealed partial class MomoTalkWindow
             MathF.Min(maxBody, bubbleContentWidth) + padding.X * 2f,
             bubbleContentHeight + padding.Y * 2f
         );
+        var totalHeight = header.TotalRowHeight(bubbleSize.Y, scale);
+        return new MessageBubbleLayout(
+            header,
+            padding,
+            innerWidth,
+            maxBody,
+            textSize,
+            footerText,
+            translationPending,
+            bubbleSize,
+            totalHeight
+        );
+    }
 
-        var showName = isGroupStart && showAvatarSlot;
-        var nameOffset = showName ? groupNameOffset : 0f;
-        var bubbleTop = origin.Y + nameOffset;
-        var contentHeight =
-            isGroupStart && showAvatarSlot
-                ? MathF.Max(avatarSize, nameOffset + bubbleSize.Y)
-                : nameOffset + bubbleSize.Y;
-        var totalHeight = contentHeight + 4f * scale;
+    private void DrawMessageBubble(
+        SocialSnapshot snapshot,
+        ChatMessage message,
+        PlayerIdentity author,
+        bool isGroup,
+        bool isGroupStart,
+        AiTranslationSnapshot translateState,
+        float availWidth,
+        float fontSize,
+        float scale
+    )
+    {
+        var origin = ImGui.GetCursorScreenPos();
+        var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
+        var header = layout.Header;
+        var bubbleTop = origin.Y + header.NameOffset;
 
-        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, totalHeight)))
+        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight)))
         {
             var draw = ImGui.GetWindowDrawList();
             var bubbleX = message.Outgoing
-                ? origin.X + availWidth - sideMargin - avatarOffset - bubbleSize.X
-                : origin.X + sideMargin + avatarOffset;
+                ? origin.X + availWidth - header.SideMargin - header.AvatarOffset - layout.BubbleSize.X
+                : origin.X + header.SideMargin + header.AvatarOffset;
             var bubblePos = new Vector2(bubbleX, bubbleTop);
 
-            if (isGroupStart && showAvatarSlot)
+            if (header.ShowName)
             {
                 var avatarX = message.Outgoing
-                    ? origin.X + availWidth - sideMargin - avatarSize
-                    : origin.X + sideMargin;
-                ChatVisuals.Avatar(draw, avatars, author, new Vector2(avatarX, origin.Y), avatarSize);
-            }
+                    ? origin.X + availWidth - header.SideMargin - header.AvatarSize
+                    : origin.X + header.SideMargin;
+                ChatVisuals.Avatar(draw, avatars, author, new Vector2(avatarX, origin.Y), header.AvatarSize);
 
-            if (showName)
-            {
                 var displayName = message.Outgoing ? Loc.Text("You") : author.Name;
                 var nameText = ChatVisuals.TruncateSingleLine(
                     displayName,
-                    nameFontSize,
-                    MathF.Max(40f * scale, innerWidth - avatarOffset)
+                    header.NameFontSize,
+                    MathF.Max(40f * scale, layout.InnerWidth - header.AvatarOffset)
                 );
                 var nameX = message.Outgoing
                     ? origin.X
                         + availWidth
-                        - sideMargin
-                        - avatarOffset
-                        - ChatVisuals.CalcTextSize(nameText, nameFontSize).X
+                        - header.SideMargin
+                        - header.AvatarOffset
+                        - ChatVisuals.CalcTextSize(nameText, header.NameFontSize).X
                     : bubbleX;
                 var nameColor =
                     !message.Outgoing && isGroup ? GetGroupSpeakerNameColor(snapshot, author) : ChatVisuals.Ink;
                 ChatVisuals.AddText(
                     draw,
-                    new Vector2(nameX, origin.Y - nameTopInset),
-                    nameFontSize,
+                    new Vector2(nameX, origin.Y - header.NameTopInset),
+                    header.NameFontSize,
                     ChatVisuals.Color(nameColor),
                     nameText
                 );
@@ -700,21 +672,21 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.DrawBubble(
                 draw,
                 bubblePos,
-                bubbleSize,
+                layout.BubbleSize,
                 message.Outgoing ? ChatVisuals.OutgoingBubble : ChatVisuals.IncomingBubble,
                 message.Body,
                 fontSize,
-                padding,
-                maxBody,
+                layout.Padding,
+                layout.MaxBody,
                 message.Outgoing,
                 isGroupStart,
                 scale,
-                textSize,
-                footerText,
-                translationPending
+                layout.TextSize,
+                layout.FooterText,
+                layout.TranslationPending
             );
 
-            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(bubblePos, bubblePos + bubbleSize))
+            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(bubblePos, bubblePos + layout.BubbleSize))
             {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 {
@@ -730,88 +702,89 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        ImGui.Dummy(new Vector2(availWidth, SnapHeight(totalHeight)));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.TotalHeight)));
     }
 
-    private float MeasureTypingBubbleRowHeight(bool isGroupStart, float fontSize, float scale)
+    private TypingBubbleLayout ComputeTypingBubbleLayout(bool isGroupStart, float fontSize, float scale)
     {
-        var nameFontSize = fontSize * 0.88f;
-        var nameTopInset = MathF.Round(nameFontSize * 0.14f);
-        var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
-        var singleLineBubbleHeight = fontSize + 14f * scale;
-        var avatarSize = groupNameOffset + singleLineBubbleHeight;
-        var showAvatarSlot = config.ShowSelfAvatar;
-        var showName = isGroupStart && showAvatarSlot;
-        var nameOffset = showName ? groupNameOffset : 0f;
-        var contentHeight =
-            isGroupStart && showAvatarSlot
-                ? MathF.Max(avatarSize, nameOffset + singleLineBubbleHeight)
-                : nameOffset + singleLineBubbleHeight;
-        return SnapHeight(contentHeight + 4f * scale);
+        var header = ComputeBubbleHeader(outgoing: true, isGroupStart, fontSize, scale);
+        var bubbleSize = new Vector2(62f * scale, header.SingleLineBubbleHeight);
+        return new TypingBubbleLayout(header, bubbleSize, header.TotalRowHeight(bubbleSize.Y, scale));
     }
 
     private void DrawTypingBubbleRow(PlayerIdentity self, bool isGroupStart, float availWidth, float scale)
     {
         var origin = ImGui.GetCursorScreenPos();
-        var sideMargin = 16f * scale;
-        var fontSize = ImGui.GetFontSize();
-        var nameFontSize = fontSize * 0.88f;
-        var nameTopInset = MathF.Round(nameFontSize * 0.14f);
-        var groupNameOffset = nameFontSize - nameTopInset + 4f * scale;
-        var singleLineBubbleHeight = fontSize + 14f * scale;
-        var avatarSize = groupNameOffset + singleLineBubbleHeight;
-        var avatarGap = 11f * scale;
-        var showAvatarSlot = config.ShowSelfAvatar;
-        var avatarOffset = showAvatarSlot ? avatarSize + avatarGap : 0f;
-        var showName = isGroupStart && showAvatarSlot;
-        var nameOffset = showName ? groupNameOffset : 0f;
-        var bubbleSize = new Vector2(62f * scale, singleLineBubbleHeight);
-        var bubbleTop = origin.Y + nameOffset;
-        var contentHeight =
-            isGroupStart && showAvatarSlot
-                ? MathF.Max(avatarSize, nameOffset + bubbleSize.Y)
-                : nameOffset + bubbleSize.Y;
-        var totalHeight = contentHeight + 4f * scale;
+        var layout = ComputeTypingBubbleLayout(isGroupStart, ImGui.GetFontSize(), scale);
+        var header = layout.Header;
+        var bubbleTop = origin.Y + header.NameOffset;
 
-        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, totalHeight)))
+        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight)))
         {
             var draw = ImGui.GetWindowDrawList();
-            if (isGroupStart && showAvatarSlot)
+            if (header.ShowName)
             {
-                var avatarX = origin.X + availWidth - sideMargin - avatarSize;
-                ChatVisuals.Avatar(draw, avatars, self, new Vector2(avatarX, origin.Y), avatarSize);
-            }
+                var avatarX = origin.X + availWidth - header.SideMargin - header.AvatarSize;
+                ChatVisuals.Avatar(draw, avatars, self, new Vector2(avatarX, origin.Y), header.AvatarSize);
 
-            if (showName)
-            {
                 var nameX =
                     origin.X
                     + availWidth
-                    - sideMargin
-                    - avatarOffset
-                    - ChatVisuals.CalcTextSize(Loc.Text("You"), nameFontSize).X;
+                    - header.SideMargin
+                    - header.AvatarOffset
+                    - ChatVisuals.CalcTextSize(Loc.Text("You"), header.NameFontSize).X;
                 ChatVisuals.AddText(
                     draw,
-                    new Vector2(nameX, origin.Y - nameTopInset),
-                    nameFontSize,
+                    new Vector2(nameX, origin.Y - header.NameTopInset),
+                    header.NameFontSize,
                     ChatVisuals.Color(ChatVisuals.Ink),
                     Loc.Text("You")
                 );
             }
 
-            var bubbleX = origin.X + availWidth - sideMargin - avatarOffset - bubbleSize.X;
+            var bubbleX = origin.X + availWidth - header.SideMargin - header.AvatarOffset - layout.BubbleSize.X;
             ChatVisuals.DrawTypingBubble(
                 draw,
                 new Vector2(bubbleX, bubbleTop),
-                bubbleSize,
+                layout.BubbleSize,
                 (float)ImGui.GetTime(),
                 isGroupStart,
                 scale
             );
         }
 
-        ImGui.Dummy(new Vector2(availWidth, SnapHeight(totalHeight)));
+        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.TotalHeight)));
     }
+
+    private readonly record struct BubbleHeader(
+        float SideMargin,
+        float NameFontSize,
+        float NameTopInset,
+        float AvatarSize,
+        bool ShowAvatarSlot,
+        float AvatarOffset,
+        bool ShowName,
+        float NameOffset,
+        float SingleLineBubbleHeight
+    )
+    {
+        public float TotalRowHeight(float bubbleHeight, float scale) =>
+            (ShowName ? MathF.Max(AvatarSize, NameOffset + bubbleHeight) : NameOffset + bubbleHeight) + 4f * scale;
+    }
+
+    private readonly record struct MessageBubbleLayout(
+        BubbleHeader Header,
+        Vector2 Padding,
+        float InnerWidth,
+        float MaxBody,
+        Vector2 TextSize,
+        string? FooterText,
+        bool TranslationPending,
+        Vector2 BubbleSize,
+        float TotalHeight
+    );
+
+    private readonly record struct TypingBubbleLayout(BubbleHeader Header, Vector2 BubbleSize, float TotalHeight);
 
     private readonly record struct SenderGroupKey(bool Outgoing, ulong ContentId, uint WorldId, string Name)
     {

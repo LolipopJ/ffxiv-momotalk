@@ -4,6 +4,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- Check staged C# index snapshots directly in the `pre-commit` hook instead of running working-tree formatting and full-solution builds locally (leaving full build/lint verification to CI).
+
+### Fixed
+
+- Prevent the player context menu from falling back to name-only friend matching when both Content ID and Home World are unavailable, avoiding opening or messaging the wrong Tell target for same-name cross-world characters.
+
 ## [v1.5.0.0] - 2026-12-08
 
 ### Added

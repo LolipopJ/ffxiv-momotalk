@@ -102,28 +102,41 @@ internal sealed class GameContextMenu(
 
     private static PlayerIdentity? ResolveFriend(SocialSnapshot snapshot, MenuTarget target)
     {
-        if (snapshot.Session is not { } session || snapshot.Friends is not { Count: > 0 } friends)
-            return null;
-
         if (target is not MenuTargetDefault playerTarget)
             return null;
 
         if (playerTarget.TargetObject is not null and not IPlayerCharacter)
             return null;
 
-        if (playerTarget.TargetContentId != 0)
-        {
-            return playerTarget.TargetContentId == session.ContentId
-                ? null
-                : friends.GetValueOrDefault(playerTarget.TargetContentId);
-        }
+        return ResolveFriendIdentity(
+            snapshot,
+            playerTarget.TargetContentId,
+            playerTarget.TargetName,
+            ResolveTargetWorldId(playerTarget)
+        );
+    }
 
-        if (string.IsNullOrWhiteSpace(playerTarget.TargetName))
+    internal static PlayerIdentity? ResolveFriendIdentity(
+        SocialSnapshot snapshot,
+        ulong targetContentId,
+        string? targetName,
+        uint targetWorldId
+    )
+    {
+        if (snapshot.Session is not { } session || snapshot.Friends is not { Count: > 0 } friends)
             return null;
 
-        var targetName = playerTarget.TargetName.Trim();
-        var targetWorldId = ResolveTargetWorldId(playerTarget);
-        var matched = snapshot.ResolveTellPeer(new TellPeer(targetName, targetWorldId, null, HasPlayerPayload: true));
+        if (targetContentId != 0)
+        {
+            return targetContentId == session.ContentId ? null : friends.GetValueOrDefault(targetContentId);
+        }
+
+        if (targetWorldId == 0 || string.IsNullOrWhiteSpace(targetName))
+            return null;
+
+        var matched = snapshot.ResolveTellPeer(
+            new TellPeer(targetName.Trim(), targetWorldId, null, HasPlayerPayload: true)
+        );
         return matched is not null && matched.ContentId != session.ContentId ? matched : null;
     }
 

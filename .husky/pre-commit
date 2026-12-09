@@ -7,4 +7,15 @@ if git grep --cached -nI -E '^(<<<<<<< |>>>>>>> )' -- >/dev/null 2>&1; then
   exit 1
 fi
 
-dotnet husky run --group pre-commit
+# Check C# formatting strictly against staged index content (not working-tree files).
+staged_cs="$(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')"
+if [ -n "$staged_cs" ]; then
+  staged_dir="$(mktemp -d "${TMPDIR:-/tmp}/momotalk-precommit.XXXXXX")"
+  trap 'rm -rf "$staged_dir"' EXIT INT TERM
+  git diff --cached --name-only --diff-filter=ACMR -z -- '*.cs' | git checkout-index -f --prefix="$staged_dir/" -z --stdin
+  check_dir="$staged_dir"
+  if command -v cygpath >/dev/null 2>&1; then
+    check_dir="$(cygpath -w "$staged_dir")"
+  fi
+  dotnet csharpier check --no-msbuild-check --config-path .csharpierrc.yaml "$check_dir"
+fi
