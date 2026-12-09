@@ -291,4 +291,11 @@
   <data name="You" xml:space="preserve"><value>自分</value></data>
   <data name="PinToTop" xml:space="preserve"><value>ピン留め</value></data>
   <data name="UnpinFromTop" xml:space="preserve"><value>ピン留め解除</value></data>
+  <data name="Theme" xml:space="preserve"><value>テーマ</value></data>
+  <data name="ThemeMomoi" xml:space="preserve"><value>モモイ</value></data>
+  <data name="ThemeMidori" xml:space="preserve"><value>ミドリ</value></data>
+  <data name="ThemeYuzu" xml:space="preserve"><value>ユズ</value></data>
+  <data name="ThemeAris" xml:space="preserve"><value>アリス</value></data>
+  <data name="ThemeKei" xml:space="preserve"><value>ケイ</value></data>
+  <data name="ThemeYuuka" xml:space="preserve"><value>ユウカ</value></data>
 </root>

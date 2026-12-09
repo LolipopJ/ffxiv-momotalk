@@ -18,6 +18,10 @@
     <EmbeddedResource Include="../Data/entry.png" LogicalName="FFXIVMomoTalk.Assets.entry.png" />
     <EmbeddedResource Include="../Data/momo-logo.png" LogicalName="FFXIVMomoTalk.Assets.momo-logo.png" />
     <EmbeddedResource Include="../Data/momotalk-cover.png" LogicalName="FFXIVMomoTalk.Assets.momotalk-cover.png" />
+    <EmbeddedResource
+      Include="../Data/buttons/*.png"
+      LogicalName="FFXIVMomoTalk.Assets.buttons.%(Filename)%(Extension)"
+    />
     <Content Include="../Data/icon.png" Link="images/icon.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

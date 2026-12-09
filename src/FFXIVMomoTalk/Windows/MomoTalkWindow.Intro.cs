@@ -35,13 +35,12 @@ internal sealed partial class MomoTalkWindow
         var winMin = winPos;
         var winMax = winPos + winSize;
         var rounding = 10f * scale;
-        var pink = ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.CoverPink, alpha));
+        var coverBg = ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.CoverPink, alpha));
+
+        draw.AddRectFilled(winMin, winMax, coverBg, rounding);
 
         if (coverTexture.GetWrapOrDefault() is not { } wrap)
-        {
-            draw.AddRectFilled(winMin, winMax, pink, rounding);
             return;
-        }
 
         EvaluateIntroBounce(elapsed, scale, out var scaleX, out var scaleY, out var offsetY);
         var baseSize = MathF.Min(winSize.X, winSize.Y) * 0.80f;
@@ -57,10 +56,7 @@ internal sealed partial class MomoTalkWindow
         var safeRight = MathF.Floor(winMax.X);
 
         if (safeBottom <= safeTop || safeRight <= safeLeft || rawSize.X <= 0f || rawSize.Y <= 0f)
-        {
-            draw.AddRectFilled(winMin, winMax, pink, rounding);
             return;
-        }
 
         var slotMin = new Vector2(
             Math.Clamp(MathF.Round(rawMin.X), safeLeft, safeRight),
@@ -70,26 +66,6 @@ internal sealed partial class MomoTalkWindow
             Math.Clamp(MathF.Round(rawMax.X), slotMin.X, safeRight),
             Math.Clamp(MathF.Round(rawMax.Y), slotMin.Y, safeBottom)
         );
-
-        draw.PushClipRect(winMin, new Vector2(winMax.X, slotMin.Y), true);
-        draw.AddRectFilled(winMin, new Vector2(winMax.X, slotMin.Y + 2f), pink, rounding, ImDrawFlags.RoundCornersTop);
-        draw.PopClipRect();
-
-        draw.PushClipRect(new Vector2(winMin.X, slotMax.Y), winMax, true);
-        draw.AddRectFilled(
-            new Vector2(winMin.X, slotMax.Y - 2f),
-            winMax,
-            pink,
-            rounding,
-            ImDrawFlags.RoundCornersBottom
-        );
-        draw.PopClipRect();
-
-        if (slotMin.X > winMin.X && slotMax.Y > slotMin.Y)
-            draw.AddRectFilled(new Vector2(winMin.X, slotMin.Y), new Vector2(slotMin.X, slotMax.Y), pink);
-
-        if (slotMax.X < winMax.X && slotMax.Y > slotMin.Y)
-            draw.AddRectFilled(new Vector2(slotMax.X, slotMin.Y), new Vector2(winMax.X, slotMax.Y), pink);
 
         if (slotMax.X > slotMin.X && slotMax.Y > slotMin.Y)
         {

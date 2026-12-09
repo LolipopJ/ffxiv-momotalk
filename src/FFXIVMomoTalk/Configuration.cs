@@ -45,6 +45,7 @@ public sealed class Configuration : IPluginConfiguration
     private string llmEndpoint = string.Empty;
     private string llmApiKey = string.Empty;
     private string llmModel = string.Empty;
+    private string theme = FFXIVMomoTalk.Windows.ChatVisuals.Themes[0].Key;
     private string? llmTranslationLanguage;
     private AiReplyPreset? llmPreset = AiReplyPresets.Default;
     private string llmCustomPrompt = AiReplyPresets.DefaultPrompt;
@@ -57,6 +58,12 @@ public sealed class Configuration : IPluginConfiguration
     public int Version { get; set; } = CurrentVersion;
 
     public string? UiLanguage { get; set; }
+
+    public string Theme
+    {
+        get => theme;
+        set => theme = FFXIVMomoTalk.Windows.ChatVisuals.NormalizeThemeKey(value);
+    }
     public bool ShowFloatingEntry { get; set; } = true;
 
     public bool ShowIntroAnimation { get; set; } = true;

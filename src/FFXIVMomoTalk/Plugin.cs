@@ -80,6 +80,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         var root = PluginInterface.GetPluginConfigDirectory();
         var charactersRoot = Path.Combine(root, "characters");
         config = Configuration.Load(PluginInterface, Log);
+        ChatVisuals.SetTheme(config.Theme);
         commandInfo = new CommandInfo(OnCommand);
         messages = new MessageStore(charactersRoot, info => Log.Information("{Message}", info));
         notes = new NotesStore(charactersRoot);

@@ -35,6 +35,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly IPluginLog log;
     private readonly ISharedImmediateTexture logoTexture;
     private readonly ISharedImmediateTexture coverTexture;
+    private readonly ThemeMascotRenderer themeMascots;
     private readonly Stopwatch introTimer = new();
     private readonly Dictionary<ConversationKey, Draft> drafts = new();
     private readonly Dictionary<ConversationKey, string> notes = new();
@@ -103,6 +104,8 @@ internal sealed partial class MomoTalkWindow : Window
     private float introSwitchAnim;
     private float selfAvatarSwitchAnim;
     private float friendAnniversariesSwitchAnim;
+    private readonly float[] themeSelectAnim = new float[ChatVisuals.Themes.Count];
+    private readonly float[] themePopAnim = new float[ChatVisuals.Themes.Count];
     private bool staticModalOpenedThisFrame;
     private bool focusStaticNameInput;
     private ActiveParty? createStaticParty;
@@ -198,6 +201,8 @@ internal sealed partial class MomoTalkWindow : Window
         this.log = log;
         logoTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, LogoResourceName);
         coverTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, CoverResourceName);
+        themeMascots = new ThemeMascotRenderer(textures);
+        SyncThemeAnimations(triggerPop: false);
         entrySwitchAnim = config.ShowFloatingEntry ? 1f : 0f;
         introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
@@ -217,6 +222,7 @@ internal sealed partial class MomoTalkWindow : Window
     {
         _ = logoTexture.GetWrapOrDefault();
         _ = coverTexture.GetWrapOrDefault();
+        themeMascots.Preload();
     }
 
     private void OpenImmediate()

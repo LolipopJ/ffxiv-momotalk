@@ -16,6 +16,7 @@ internal sealed partial class MomoTalkWindow
         CloseStaticModal();
         settingsOpen = true;
         settingsOpenedThisFrame = true;
+        SyncThemeAnimations(triggerPop: true);
         showApiKey = false;
     }
 
@@ -89,6 +90,8 @@ internal sealed partial class MomoTalkWindow
 
         var rowHeight = 34f * uiScale;
         var rowGap = 14f * uiScale;
+        var themeRowHeight = 52f * uiScale;
+        var themeDividerHeight = 22f * uiScale;
         var labelFontSize = ImGui.GetFontSize() * 0.92f * cardScale;
         var labelHeight = labelFontSize + 5f * uiScale;
         var subLabelFontSize = ImGui.GetFontSize() * 0.84f * cardScale;
@@ -142,7 +145,13 @@ internal sealed partial class MomoTalkWindow
 
         var naturalBodyHeight = shownTab switch
         {
-            SettingsTab.General => padTop + warnHeight + rowHeight * 5f + rowGap * 4f + padBottom,
+            SettingsTab.General => padTop
+                + warnHeight
+                + rowHeight * 5f
+                + themeRowHeight
+                + rowGap * 4f
+                + themeDividerHeight
+                + padBottom,
             SettingsTab.AiSettings => padTop
                 + warnHeight
                 + (labelHeight + inputHeight + fieldGap) * 2f
@@ -368,6 +377,24 @@ internal sealed partial class MomoTalkWindow
                         eased
                     );
                     cursorY += rowHeight + rowGap;
+                    DrawThemeSetting(
+                        bodyDraw,
+                        new Vector2(leftX, cursorY),
+                        innerW,
+                        themeRowHeight,
+                        uiScale,
+                        eased,
+                        interactive
+                    );
+                    cursorY += themeRowHeight;
+                    var themeDividerY = MathF.Round(cursorY + themeDividerHeight * 0.5f);
+                    bodyDraw.AddLine(
+                        new Vector2(leftX, themeDividerY),
+                        new Vector2(leftX + innerW, themeDividerY),
+                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
+                        MathF.Max(1f, uiScale)
+                    );
+                    cursorY += themeDividerHeight;
                     if (
                         DrawSettingToggleRow(
                             bodyDraw,
@@ -388,7 +415,6 @@ internal sealed partial class MomoTalkWindow
                         config.ShowFloatingEntry = !config.ShowFloatingEntry;
                         saveConfig();
                     }
-
                     cursorY += rowHeight + rowGap;
                     if (
                         DrawSettingToggleRow(
@@ -410,7 +436,6 @@ internal sealed partial class MomoTalkWindow
                         config.ShowIntroAnimation = !config.ShowIntroAnimation;
                         saveConfig();
                     }
-
                     cursorY += rowHeight + rowGap;
                     if (
                         DrawSettingToggleRow(
@@ -432,7 +457,6 @@ internal sealed partial class MomoTalkWindow
                         config.ShowSelfAvatar = !config.ShowSelfAvatar;
                         saveConfig();
                     }
-
                     cursorY += rowHeight + rowGap;
                     if (
                         DrawSettingToggleRow(
@@ -454,7 +478,6 @@ internal sealed partial class MomoTalkWindow
                         config.ShowFriendAnniversaries = !config.ShowFriendAnniversaries;
                         saveConfig();
                     }
-
                     cursorY += rowHeight;
                 }
                 else if (shownTab == SettingsTab.AiSettings)
@@ -813,6 +836,173 @@ internal sealed partial class MomoTalkWindow
             && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
         )
             CloseSettings();
+    }
+
+    private void SyncThemeAnimations(bool triggerPop)
+    {
+        var activeId = ChatVisuals.CurrentTheme.Id;
+        for (var i = 0; i < ChatVisuals.Themes.Count; i++)
+        {
+            var isSelected = ChatVisuals.Themes[i].Id == activeId;
+            themeSelectAnim[i] = isSelected ? 1f : 0f;
+            themePopAnim[i] = isSelected && triggerPop ? 0f : 1f;
+        }
+    }
+
+    private void DrawThemeSetting(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        float scale,
+        float alpha,
+        bool interactive
+    )
+    {
+        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.05f);
+        var themes = ChatVisuals.Themes;
+        var activeTheme = ChatVisuals.CurrentTheme;
+
+        var buttonGap = 7f * scale;
+        var maxSwatchesWidth = width * 0.74f;
+        var buttonSize = MathF.Min(38f * scale, (maxSwatchesWidth - (themes.Count - 1) * buttonGap) / themes.Count);
+        var swatchesWidth = themes.Count * buttonSize + (themes.Count - 1) * buttonGap;
+
+        var fontSize = ImGui.GetFontSize();
+        var label = ChatVisuals.TruncateSingleLine(
+            Loc.Text("Theme"),
+            fontSize,
+            MathF.Max(36f * scale, width - swatchesWidth - 10f * scale)
+        );
+        ChatVisuals.AddBoldText(
+            draw,
+            pos + new Vector2(0f, (height - fontSize) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            label,
+            scale
+        );
+
+        var startX = pos.X + width - swatchesWidth;
+        var centerY = pos.Y + height * 0.5f;
+        var rounding = 10f * scale;
+
+        for (var i = 0; i < themes.Count; i++)
+        {
+            var theme = themes[i];
+            var isSelected = theme.Id == activeTheme.Id;
+            var targetSelect = isSelected ? 1f : 0f;
+            var step = dt / 0.22f;
+            themeSelectAnim[i] =
+                themeSelectAnim[i] < targetSelect
+                    ? MathF.Min(targetSelect, themeSelectAnim[i] + step)
+                    : MathF.Max(targetSelect, themeSelectAnim[i] - step);
+            themePopAnim[i] = MathF.Min(1f, themePopAnim[i] + dt / 0.34f);
+
+            var btnPos = new Vector2(startX + i * (buttonSize + buttonGap), centerY - buttonSize * 0.5f);
+            var btnMax = btnPos + new Vector2(buttonSize, buttonSize);
+            var btnCenter = btnPos + new Vector2(buttonSize * 0.5f, buttonSize * 0.5f);
+
+            ImGui.SetCursorScreenPos(btnPos);
+            var clicked =
+                interactive
+                && ImGui.InvisibleButton($"##setting-theme-{theme.Key}", new Vector2(buttonSize, buttonSize));
+            var hovered = interactive && ImGui.IsItemHovered();
+
+            if (clicked && !isSelected)
+            {
+                config.Theme = theme.Key;
+                ChatVisuals.SetTheme(theme.Id);
+                themePopAnim[i] = 0f;
+                saveConfig();
+            }
+
+            if (hovered)
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                ImGui.SetTooltip(Loc.Text(theme.LocKey));
+            }
+
+            var easedSelect = ThemeMascotRenderer.SmoothStep(themeSelectAnim[i]);
+
+            // Soft outer glow for selected state
+            if (easedSelect > 0.01f)
+            {
+                var glowPad = (2.2f + 1.4f * easedSelect) * scale;
+                draw.AddRectFilled(
+                    btnPos - new Vector2(glowPad, glowPad),
+                    btnMax + new Vector2(glowPad, glowPad),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.Accent, alpha * 0.24f * easedSelect)),
+                    rounding + glowPad * 0.8f
+                );
+            }
+
+            // Button background smoothly shifts from neutral to soft character tint
+            var idleBg = hovered ? theme.Palette.PinnedRowBg : ChatVisuals.ListBg;
+            var bg = Vector4.Lerp(idleBg, theme.Palette.AnniversaryBadgeBg, easedSelect);
+            draw.AddRectFilled(btnPos, btnMax, ChatVisuals.Color(ChatVisuals.ScaleAlpha(bg, alpha)), rounding);
+
+            // Subtle border when unselected / hovered
+            if (easedSelect < 0.99f)
+            {
+                var idleBorder = hovered ? theme.Palette.Accent : ChatVisuals.ModalButtonBorder;
+                draw.AddRect(
+                    btnPos,
+                    btnMax,
+                    ChatVisuals.Color(
+                        ChatVisuals.ScaleAlpha(idleBorder, alpha * (1f - easedSelect) * (hovered ? 0.85f : 0.75f))
+                    ),
+                    rounding,
+                    ImDrawFlags.None,
+                    MathF.Max(1f, 1.15f * scale)
+                );
+            }
+
+            // Character sprite with smooth off <-> on cross-fade and bounce
+            themeMascots.DrawButtonSprite(
+                draw,
+                theme,
+                btnCenter,
+                buttonSize * 0.88f,
+                themeSelectAnim[i],
+                themePopAnim[i],
+                hovered,
+                alpha
+            );
+
+            // Layered crisp selected border + inner white highlight + bottom accent pill
+            if (easedSelect > 0.01f)
+            {
+                var innerInset = 1.4f * scale;
+                draw.AddRect(
+                    btnPos + new Vector2(innerInset, innerInset),
+                    btnMax - new Vector2(innerInset, innerInset),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha * 0.92f * easedSelect)),
+                    MathF.Max(2f, rounding - innerInset),
+                    ImDrawFlags.None,
+                    MathF.Max(1f, 1.2f * scale)
+                );
+                draw.AddRect(
+                    btnPos,
+                    btnMax,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.AccentActive, alpha * easedSelect)),
+                    rounding,
+                    ImDrawFlags.None,
+                    MathF.Max(1.6f, 2.1f * scale)
+                );
+
+                var pillW = 14f * scale * easedSelect;
+                var pillH = 2.8f * scale;
+                var pillMin = new Vector2(btnCenter.X - pillW * 0.5f, btnMax.Y - pillH * 0.5f);
+                var pillMax = new Vector2(btnCenter.X + pillW * 0.5f, btnMax.Y + pillH * 0.5f);
+                draw.AddRectFilled(
+                    pillMin,
+                    pillMax,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.AccentActive, alpha * easedSelect)),
+                    pillH * 0.5f
+                );
+            }
+        }
     }
 
     private void DrawLanguageSetting(
