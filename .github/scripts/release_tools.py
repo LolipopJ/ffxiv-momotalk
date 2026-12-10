@@ -15,8 +15,10 @@ VERSION_HEADING_RE = re.compile(r"^## \[([^\]]+)\]")
 CATEGORY_HEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
 TOP_BULLET_RE = re.compile(r"^[-*]\s+(.+?)\s*$")
 NESTED_BULLET_RE = re.compile(r"^\s+[-*]\s+(.+?)\s*$")
-START_MARKER = "<!-- changelog-zh:start -->"
-END_MARKER = "<!-- changelog-zh:end -->"
+START_MARKER = "<!-- changelog:start -->"
+END_MARKER = "<!-- changelog:end -->"
+LEGACY_ZH_START_MARKER = "<!-- changelog-zh:start -->"
+LEGACY_ZH_END_MARKER = "<!-- changelog-zh:end -->"
 NO_CHANGE_EXIT_CODE = 10
 
 
@@ -114,11 +116,23 @@ def inject_manifest(
     zip_path: Path,
     changelog_path: Path,
     tag: str,
+    changelog_zh_path: Path | None = None,
     manifest_name: str = "FFXIVMomoTalk.json",
     last_update: int | None = None,
 ) -> None:
-    section = extract_changelog_section(changelog_path, tag)
-    changelog_text = format_dalamud_changelog(section) if section else ""
+    parts: list[str] = []
+    en_section = extract_changelog_section(changelog_path, tag)
+    if en_section:
+        en_text = format_dalamud_changelog(en_section)
+        if en_text:
+            parts.append(en_text)
+    if changelog_zh_path is not None:
+        zh_section = extract_changelog_section(changelog_zh_path, tag)
+        if zh_section:
+            zh_text = format_dalamud_changelog(zh_section)
+            if zh_text:
+                parts.append(zh_text)
+    changelog_text = "\n\n".join(parts)
     timestamp = int(time.time()) if last_update is None else last_update
 
     found_manifest = False
@@ -158,16 +172,28 @@ def inject_manifest(
 
 
 def merge_release_notes(
+    changelog_en_path: Path,
     changelog_zh_path: Path,
     tag: str,
     current_notes_path: Path,
     updated_notes_path: Path,
 ) -> int:
+    en_section = extract_changelog_section(changelog_en_path, tag)
     zh_section = extract_changelog_section(changelog_zh_path, tag)
-    if not zh_section:
+
+    sections: list[str] = []
+    if en_section:
+        sections.append(f"## Changelog\n\n{en_section}")
+    if zh_section:
+        sections.append(f"## 更新日志\n\n{zh_section}")
+    if not sections:
         return NO_CHANGE_EXIT_CODE
 
-    zh_block = f"{START_MARKER}\n## 更新日志\n\n{zh_section}\n{END_MARKER}"
+    changelog_block = (
+        f"{START_MARKER}\n"
+        + "\n\n---\n\n".join(sections)
+        + f"\n{END_MARKER}"
+    )
     current_body = current_notes_path.read_text(encoding="utf-8")
 
     if START_MARKER in current_body and END_MARKER in current_body:
@@ -175,11 +201,23 @@ def merge_release_notes(
             re.escape(START_MARKER) + r".*?" + re.escape(END_MARKER),
             re.DOTALL,
         )
-        updated_body = pattern.sub(lambda _: zh_block, current_body, count=1)
-    elif current_body.strip():
-        updated_body = current_body.rstrip() + "\n\n---\n\n" + zh_block + "\n"
+        updated_body = pattern.sub(lambda _: changelog_block, current_body, count=1)
     else:
-        updated_body = zh_block + "\n"
+        base_body = current_body
+        if LEGACY_ZH_START_MARKER in base_body and LEGACY_ZH_END_MARKER in base_body:
+            legacy_pattern = re.compile(
+                r"(?:\r?\n+---\r?\n+)?"
+                + re.escape(LEGACY_ZH_START_MARKER)
+                + r".*?"
+                + re.escape(LEGACY_ZH_END_MARKER)
+                + r"\s*",
+                re.DOTALL,
+            )
+            base_body = legacy_pattern.sub("", base_body, count=1).strip()
+        if base_body.strip():
+            updated_body = changelog_block + "\n\n---\n\n" + base_body.lstrip("\r\n").rstrip() + "\n"
+        else:
+            updated_body = changelog_block + "\n"
 
     if updated_body == current_body:
         return NO_CHANGE_EXIT_CODE
@@ -299,13 +337,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_inject.add_argument("zip_path", type=Path)
     p_inject.add_argument("changelog", type=Path)
     p_inject.add_argument("tag")
+    p_inject.add_argument("--changelog-zh", type=Path, default=None)
     p_inject.add_argument("--manifest-name", default="FFXIVMomoTalk.json")
     p_inject.add_argument("--last-update", type=int, default=None)
 
     p_notes = subparsers.add_parser(
         "merge-release-notes",
-        help="Append or update the Chinese changelog section in GitHub Release notes.",
+        help="Prepend or update English-then-Chinese changelog sections in GitHub Release notes.",
     )
+    p_notes.add_argument("changelog_en", type=Path)
     p_notes.add_argument("changelog_zh", type=Path)
     p_notes.add_argument("tag")
     p_notes.add_argument("current_notes", type=Path)
@@ -333,12 +373,14 @@ def main(argv: list[str] | None = None) -> int:
             args.zip_path,
             args.changelog,
             args.tag,
+            changelog_zh_path=args.changelog_zh,
             manifest_name=args.manifest_name,
             last_update=args.last_update,
         )
         return 0
     if args.command == "merge-release-notes":
         return merge_release_notes(
+            args.changelog_en,
             args.changelog_zh,
             args.tag,
             args.current_notes,

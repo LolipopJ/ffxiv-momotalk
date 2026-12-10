@@ -102,7 +102,7 @@ build_release() {
   icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
   dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
   dotnet build "${CSPROJ_PATH}" -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${icon_url}"
-  python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}"
+  python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}" --changelog-zh "${CHANGELOG_ZH_PATH}"
   unzip -tq "${ZIP_PATH}"
 }
 
@@ -115,7 +115,7 @@ publish_release() {
   current_notes="${RUNNER_TEMP}/current-release-notes.md"
   updated_notes="${RUNNER_TEMP}/updated-release-notes.md"
   gh release view "${TAG}" --json body --jq '.body' > "${current_notes}"
-  if python3 "${TOOLS_PY}" merge-release-notes "${CHANGELOG_ZH_PATH}" "${TAG}" "${current_notes}" "${updated_notes}"; then
+  if python3 "${TOOLS_PY}" merge-release-notes "${CHANGELOG_PATH}" "${CHANGELOG_ZH_PATH}" "${TAG}" "${current_notes}" "${updated_notes}"; then
     gh release edit "${TAG}" --notes-file "${updated_notes}" --verify-tag
   else
     status=$?
