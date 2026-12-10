@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v1.6.1.0] - 2026-12-10
+
 ### 新增
 
 - 在设置中新增「关于」页面，展示多语言项目介绍、可点击跳转的开发者 GitHub 主页与版本更新日志链接，以及可快速打开仓库地址的 GitHub 图标按钮。
@@ -244,7 +246,8 @@
 - 将游戏原生发出的私聊拒发错误附着至对应消息气泡或会话横幅。
 - 在登出、标题画面与选角界面隐藏悬浮入口按钮。
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.1.0...main
+[v1.6.1.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.0.0...v1.6.1.0
 [v1.6.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.5.0.0...v1.6.0.0
 [v1.5.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.2.0...v1.5.0.0
 [v1.4.2.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.4.1.0...v1.4.2.0

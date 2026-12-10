@@ -3,7 +3,7 @@
     "Author": "LolipopJ",
     "Name": "MomoTalk",
     "InternalName": "FFXIVMomoTalk",
-    "AssemblyVersion": "1.6.0.0",
+    "AssemblyVersion": "1.6.1.0",
     "Description": "Bring Blue Archive's iconic MomoTalk into FINAL FANTASY XIV! Crafted for every Sensei in Eorzea, MomoTalk turns your in-game friend /tells, Free Company, Linkshells, Cross-world Linkshells, and Static party chats into a faithful Blue Archive messenger — complete with a draggable floating phone button, the signature bouncy opening splash, grouped chat bubbles, Lodestone avatars, editable friend and group notes, optional AI reply suggestions, and per-character local history. Open with /momotalk or tap the floating MomoTalk icon anytime.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/LolipopJ/ffxiv-momotalk",
@@ -25,9 +25,10 @@
     "IconUrl": "https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/src/Data/icon.png",
     "Punchline": "Blue Archive's MomoTalk in Eorzea — [Yuuka] Sen--se--i! I need you to work harder!",
     "AcceptsFeedback": true,
-    "DownloadLinkInstall": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.0.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.0.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.0.0/latest.zip",
-    "LastUpdate": 1796825372
+    "LastUpdate": 1796902508,
+    "Changelog": "Added: Add an About tab in Settings displaying the localized project introduction, clickable developer GitHub profile and changelog version links, and a GitHub icon button to open the repository.\nAdded: Add Simplified Chinese changelog (CHANGELOG.zh.md) following Keep a Changelog 1.1.0.\nChanged: Move release workflow logic into .github/scripts/, sync CHANGELOG.zh.md and Chinese release notes, and inject plain-text changelog summaries into Dalamud manifests.\nFixed: Prevent hidden conversation query completion from clearing in-memory pinned items or dropping an in-flight pinned items query.",
+    "DownloadLinkInstall": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.1.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.1.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.6.1.0/latest.zip"
   }
 ]
