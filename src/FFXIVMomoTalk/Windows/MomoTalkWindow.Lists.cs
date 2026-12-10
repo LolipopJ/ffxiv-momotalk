@@ -800,6 +800,7 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        ApplyPeripheralRowGlitch(conversationDesc.Key, isSelected, hovered, ref subtitle, ref trailingTag);
         var tagFontSize = ImGui.GetFontSize() * 0.84f;
         var maxTagWidth = MathF.Min(96f * scale, width * 0.30f);
         var tagText = ChatVisuals.TruncateSingleLine(trailingTag, tagFontSize, maxTagWidth);

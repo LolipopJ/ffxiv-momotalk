@@ -6,6 +6,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- **Dont frequently switch lists when using AliceTalk theme.**
+
 ## [v1.6.1.0] - 2026-12-10
 
 ### Added

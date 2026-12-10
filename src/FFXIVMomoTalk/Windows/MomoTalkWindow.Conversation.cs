@@ -479,7 +479,7 @@ internal sealed partial class MomoTalkWindow
             ImGui.SetNextItemWidth(MathF.Max(20f * scale, pillWidth - inputPadX * 2f));
             enter = ImGui.InputTextWithHint(
                 "##chat-input",
-                hint,
+                GetComposerHint(hint),
                 ref draft.Text,
                 2048,
                 ImGuiInputTextFlags.EnterReturnsTrue
@@ -652,6 +652,7 @@ internal sealed partial class MomoTalkWindow
 
         selected = conversationDesc;
         conversation = new ConversationHistory(messages, session!.ContentId, conversationDesc.Key);
+        RerollAliceGarbleSeed();
         bubbleMeasurements.Clear();
         contextMessageId = null;
         contextMessageBody = null;

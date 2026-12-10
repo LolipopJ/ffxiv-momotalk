@@ -95,7 +95,7 @@ foreach (var egg in allEggs)
 {
     eggCount++;
     foreach (
-        string res in (System.Collections.IEnumerable)egg.GetType().GetProperty("IconResourceNames")!.GetValue(egg)!
+        string res in (System.Collections.IEnumerable)egg.GetType().GetProperty("AllIconResourceNames")!.GetValue(egg)!
     )
     {
         Check(plugin.GetManifestResourceInfo(res) is not null, $"Missing embedded bonus resource: {res}");
@@ -103,7 +103,7 @@ foreach (var egg in allEggs)
     }
 }
 Check(eggCount == 10, "Expected 10 Easter egg definitions.");
-Check(bonusResCount == 31, "Expected 31 embedded bonus sprites across all 10 Easter eggs.");
+Check(bonusResCount == 47, "Expected 47 embedded bonus sprites across all 10 Easter eggs.");
 
 var findEgg = eggsType.GetMethod("Find", BindingFlags.Static | BindingFlags.Public)!;
 var aronaEgg = findEgg.Invoke(null, ["arona"])!;
@@ -196,8 +196,133 @@ Check(
     "Clear should reset unlocked eggs and active egg."
 );
 
+var aliceEgg = findEgg.Invoke(null, ["my-dearest-one"])!;
+Check(
+    (bool)aliceEgg.GetType().GetProperty("StartWithFirstIcon")!.GetValue(aliceEgg)!,
+    "AliceTalk should start with its first icon."
+);
+var alicePrimary = (System.Collections.IList)aliceEgg.GetType().GetProperty("IconResourceNames")!.GetValue(aliceEgg)!;
+var aliceSecondary = (System.Collections.IList)
+    aliceEgg.GetType().GetProperty("SecondaryIconResourceNames")!.GetValue(aliceEgg)!;
+Check(
+    alicePrimary.Count == 10 && (string)alicePrimary[0]! == "FFXIVMomoTalk.Assets.bonus.my-dearest-one.png",
+    "AliceTalk primary icons should start with my-dearest-one.png plus 9 my-dearest-alice sprites."
+);
+Check(aliceSecondary.Count == 7, "AliceTalk should define 7 where-is-my-alice secondary sprites.");
+var blackoutRes = (string)
+    eggsType.GetField("AliceBlackoutResourceName", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+Check(plugin.GetManifestResourceInfo(blackoutRes) is not null, $"Missing embedded blackout resource: {blackoutRes}");
+Check(!aliceSecondary.Contains(blackoutRes), "where-is-my-alice-NaN.jpg must not be in the 0..-99 rotation pool.");
+
+var aliceThemeType = plugin.GetType("FFXIVMomoTalk.Windows.AliceTalkTheme", throwOnError: true)!;
+var sanTierEnum = plugin.GetType("FFXIVMomoTalk.Windows.AliceSanTier", throwOnError: true)!;
+var getTier = aliceThemeType.GetMethod("GetTier", BindingFlags.Static | BindingFlags.Public)!;
+var shouldShowSanTag = aliceThemeType.GetMethod("ShouldShowSanTag", BindingFlags.Static | BindingFlags.Public)!;
+var maybeGarble = aliceThemeType.GetMethod("MaybeGarbleMessage", BindingFlags.Static | BindingFlags.Public)!;
+var rollSanLoss = aliceThemeType.GetMethod("RollTabSanLoss", BindingFlags.Static | BindingFlags.Public)!;
+var getAlicePalette = aliceThemeType.GetMethod("GetPaletteOverride", BindingFlags.Static | BindingFlags.Public)!;
+
+var tierSubmerged = Enum.Parse(sanTierEnum, "Submerged");
+var tierShaken = Enum.Parse(sanTierEnum, "Shaken");
+var tierAwakened = Enum.Parse(sanTierEnum, "Awakened");
+Check(Equals(getTier.Invoke(null, [100]), tierSubmerged), "SAN 100 should be Submerged.");
+Check(Equals(getTier.Invoke(null, [31]), tierSubmerged), "SAN 31 should be Submerged.");
+Check(Equals(getTier.Invoke(null, [30]), tierShaken), "SAN 30 should be Shaken.");
+Check(Equals(getTier.Invoke(null, [1]), tierShaken), "SAN 1 should be Shaken.");
+Check(Equals(getTier.Invoke(null, [0]), tierAwakened), "SAN 0 should be Awakened.");
+Check(Equals(getTier.Invoke(null, [-12]), tierAwakened), "Negative SAN should be Awakened.");
+Check(!(bool)shouldShowSanTag.Invoke(null, [51])!, "SAN 51 should not show SAN tag.");
+Check((bool)shouldShowSanTag.Invoke(null, [50])!, "SAN 50 should show SAN tag.");
+Check((bool)shouldShowSanTag.Invoke(null, [-5])!, "Negative SAN should show SAN tag.");
+var shouldBlackout = aliceThemeType.GetMethod("ShouldTriggerBlackout", BindingFlags.Static | BindingFlags.Public)!;
+Check(!(bool)shouldBlackout.Invoke(null, [-99])!, "SAN -99 should not trigger blackout.");
+Check((bool)shouldBlackout.Invoke(null, [-100])!, "SAN -100 should trigger blackout.");
+Check((bool)shouldBlackout.Invoke(null, [-120])!, "SAN below -100 should trigger blackout.");
+var shouldRollingMosaic = aliceThemeType.GetMethod(
+    "ShouldUseRollingMosaicOverlay",
+    BindingFlags.Static | BindingFlags.Public
+)!;
+Check(!(bool)shouldRollingMosaic.Invoke(null, [-49])!, "SAN -49 should still use horizontal bands.");
+Check((bool)shouldRollingMosaic.Invoke(null, [-50])!, "SAN -50 should switch to rolling mosaic overlay.");
+Check((bool)shouldRollingMosaic.Invoke(null, [-80])!, "SAN below -50 should use rolling mosaic overlay.");
+var getHeaderTitle = aliceThemeType.GetMethod("GetHeaderTitle", BindingFlags.Static | BindingFlags.Public)!;
+Check(
+    (string)getHeaderTitle.Invoke(null, [tierSubmerged, "AliceTalk"])! == "AliceTalk",
+    "Submerged tier should keep AliceTalk title."
+);
+Check(
+    (string)getHeaderTitle.Invoke(null, [tierShaken, "AliceTalk"])! == "AliceTalk",
+    "Shaken tier should keep AliceTalk title."
+);
+Check(
+    (string)getHeaderTitle.Invoke(null, [tierAwakened, "AliceTalk"])! == "???Talk",
+    "Awakened tier should switch title to ???Talk."
+);
+Check(getAlicePalette.Invoke(null, [tierSubmerged]) is null, "Submerged tier should keep base Aris palette.");
+Check(getAlicePalette.Invoke(null, [tierShaken]) is not null, "Shaken tier should return a custom palette.");
+Check(getAlicePalette.Invoke(null, [tierAwakened]) is not null, "Awakened tier should return a custom palette.");
+
+for (var i = 0; i < 50; i++)
+{
+    var loss = (int)rollSanLoss.Invoke(null, [rng])!;
+    Check(loss >= 2 && loss <= 8, $"Tab SAN loss {loss} must be in [2, 8].");
+}
+
+const string sampleText = "Hello Alice in Wonderland!";
+Check(
+    (string)maybeGarble.Invoke(null, [sampleText, 123L, 42, tierSubmerged])! == sampleText,
+    "Submerged tier must not garble text."
+);
+var shakenGarbled = 0;
+var awakenedGarbled = 0;
+for (var id = 1L; id <= 500L; id++)
+{
+    if ((string)maybeGarble.Invoke(null, [sampleText, id, 42, tierShaken])! != sampleText)
+        shakenGarbled++;
+    if ((string)maybeGarble.Invoke(null, [sampleText, id, 42, tierAwakened])! != sampleText)
+        awakenedGarbled++;
+}
+Check(shakenGarbled is > 60 and < 140, $"Shaken tier garble rate should be ~20%, got {shakenGarbled}/500.");
+Check(awakenedGarbled is > 350 and < 450, $"Awakened tier garble rate should be ~80%, got {awakenedGarbled}/500.");
+var shouldDeadSilence = aliceThemeType.GetMethod("ShouldUseDeadSilence", BindingFlags.Static | BindingFlags.Public)!;
+Check(!(bool)shouldDeadSilence.Invoke(null, [-89])!, "SAN -89 should not enter dead silence.");
+Check((bool)shouldDeadSilence.Invoke(null, [-90])!, "SAN -90 should enter dead silence.");
+Check(!(bool)shouldDeadSilence.Invoke(null, [-100])!, "SAN -100 triggers blackout instead of dead silence.");
+var shouldInvertTag = aliceThemeType.GetMethod("ShouldUseInvertedSanTag", BindingFlags.Static | BindingFlags.Public)!;
+Check(!(bool)shouldInvertTag.Invoke(null, [1])!, "SAN > 0 should keep standard SAN tag.");
+Check((bool)shouldInvertTag.Invoke(null, [0])!, "SAN <= 0 should invert SAN tag.");
+var getPlaceholder = aliceThemeType.GetMethod("GetComposerPlaceholder", BindingFlags.Static | BindingFlags.Public)!;
+Check(
+    (string)getPlaceholder.Invoke(null, [tierSubmerged, "Write"])! == "Write",
+    "Submerged tier keeps default composer hint."
+);
+Check(
+    (string)getPlaceholder.Invoke(null, [tierAwakened, "Write"])! != "Write",
+    "Awakened tier overrides composer hint."
+);
+var getDisplayTitle = aliceThemeType.GetMethod("GetDisplayHeaderTitle", BindingFlags.Static | BindingFlags.Public)!;
+Check(
+    (string)getDisplayTitle.Invoke(null, [tierShaken, 10, 0.02, "AliceTalk"])! != "AliceTalk",
+    "Shaken title should briefly glitch near cycle start."
+);
+Check(
+    (string)getDisplayTitle.Invoke(null, [tierShaken, 10, 2.0, "AliceTalk"])! == "AliceTalk",
+    "Shaken title should remain AliceTalk outside brief glitch window."
+);
+var distortDivider = aliceThemeType.GetMethod("MaybeDistortTimeDivider", BindingFlags.Static | BindingFlags.Public)!;
+Check(
+    (string)distortDivider.Invoke(null, ["12:00", 1000L, 42, 50])! == "12:00",
+    "Submerged tier must not distort time dividers."
+);
+var distortedDividers = 0;
+for (var ts = 1L; ts <= 200L; ts++)
+{
+    if ((string)distortDivider.Invoke(null, ["12:00", ts, 42, 5])! != "12:00")
+        distortedDividers++;
+}
+Check(distortedDividers > 30, $"Shaken tier should occasionally distort time dividers, got {distortedDividers}/200.");
 Console.WriteLine(
-    "All 6 themes, 12 off/on sprites, 10 Easter eggs, 31 bonus assets, palettes, animations, and config normalization passed."
+    "All 6 themes, 12 off/on sprites, 10 Easter eggs, 47 bonus assets, palettes, animations, and config normalization passed."
 );
 
 static void Check(bool condition, string message)

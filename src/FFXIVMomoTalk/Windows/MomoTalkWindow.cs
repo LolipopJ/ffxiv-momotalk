@@ -270,6 +270,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         playingIntro = false;
         introWaitingCover = false;
         introTimer.Reset();
+        aliceBlackoutActive = false;
+        aliceBlackoutElapsed = 0f;
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
         if (!staticSaveFailed)
@@ -439,6 +441,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                 ? MathF.Min(settingsTarget, settingsAnim + settingsStep)
                 : MathF.Max(settingsTarget, settingsAnim - settingsStep);
 
+        DrawAliceWindowEffects(winPos, winSize, scale);
+
         if (settingsOpen || settingsAnim > 0.001f)
         {
             DrawSettingsOverlay(winPos, winSize, scale);
@@ -448,6 +452,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             DrawStaticModalOverlay(snapshot, winPos, winSize, scale);
 
         DrawEasterEggRevealOverlay(winPos, winSize, scale);
+        UpdateAndDrawAliceBlackout(winPos, winSize, dt, scale);
     }
 
     private void DrawHeader(ImDrawListPtr draw, Vector2 winPos, float width, float height, float scale)
@@ -460,6 +465,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             rounding,
             ImDrawFlags.RoundCornersTop
         );
+        DrawAliceHeaderDecoration(draw, winPos, width, height, scale);
 
         var btnSize = 30f * scale;
         var btnY = winPos.Y + (height - btnSize) * 0.5f;
@@ -523,19 +529,22 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
         var closeHovered = ImGui.IsItemHovered();
         var closeActive = ImGui.IsItemActive();
-        if (closeHovered || closeActive)
+        if (!TryDrawCloseButtonOverride(draw, closePos, btnSize, closeHovered, closeActive, scale))
         {
-            var bg = closeActive ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
-            draw.AddRectFilled(closePos, closePos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
-        }
+            if (closeHovered || closeActive)
+            {
+                var bg = closeActive ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
+                draw.AddRectFilled(closePos, closePos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
+            }
 
-        ChatVisuals.DrawCloseIcon(
-            draw,
-            closePos + new Vector2(btnSize * 0.5f),
-            14f * scale,
-            ChatVisuals.Color(ChatVisuals.White),
-            MathF.Max(1.6f, 1.8f * scale)
-        );
+            ChatVisuals.DrawCloseIcon(
+                draw,
+                closePos + new Vector2(btnSize * 0.5f),
+                14f * scale,
+                ChatVisuals.Color(ChatVisuals.White),
+                MathF.Max(1.6f, 1.8f * scale)
+            );
+        }
     }
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;

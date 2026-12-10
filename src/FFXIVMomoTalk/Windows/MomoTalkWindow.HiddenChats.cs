@@ -271,6 +271,7 @@ internal sealed partial class MomoTalkWindow
 
         selected = conversationDesc;
         conversation = new ConversationHistory(messages, session!.ContentId, conversationDesc.Key);
+        RerollAliceGarbleSeed();
         bubbleMeasurements.Clear();
         contextMessageId = null;
         contextMessageBody = null;

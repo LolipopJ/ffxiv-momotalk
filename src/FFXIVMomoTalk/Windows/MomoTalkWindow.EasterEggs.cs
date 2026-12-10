@@ -52,6 +52,7 @@ internal sealed partial class MomoTalkWindow
     {
         var prevTitle = previousTitle ?? sessionEasterEgg?.HeaderTitle ?? Loc.Text("AppName");
         sessionEasterEgg = egg;
+        ResetAliceTalkState();
         ChatVisuals.SetPaletteOverride(egg?.CustomPalette);
         previousEasterEggSpriteIndex = -1;
         pendingEasterEggSpriteIndex = -1;
@@ -67,7 +68,10 @@ internal sealed partial class MomoTalkWindow
         }
 
         easterEggNeedsPreload = true;
-        easterEggSpriteIndex = egg.IconResourceNames.Count > 1 ? Random.Shared.Next(egg.IconResourceNames.Count) : 0;
+        easterEggSpriteIndex =
+            egg.IconResourceNames.Count > 1 && !egg.StartWithFirstIcon
+                ? Random.Shared.Next(egg.IconResourceNames.Count)
+                : 0;
         easterEggSpriteTimer.Restart();
         easterEggAnimTimer.Restart();
         if (playReveal)
@@ -204,23 +208,24 @@ internal sealed partial class MomoTalkWindow
             easterEggTextures.Preload(activeEgg);
         }
         var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
+        var activeIcons = activeEgg is not null ? GetActiveEasterEggIcons(activeEgg) : [];
         if (
             activeEgg is not null
             && !easterEggRevealActive
-            && activeEgg.IconResourceNames.Count > 1
+            && activeIcons.Count > 1
             && easterEggSpriteTimer.Elapsed.TotalSeconds >= ThemeEasterEggs.SpriteSwitchIntervalSeconds
         )
         {
             if (pendingEasterEggSpriteIndex < 0)
             {
                 pendingEasterEggSpriteIndex = ThemeEasterEggs.NextDifferentSpriteIndex(
-                    activeEgg.IconResourceNames.Count,
+                    activeIcons.Count,
                     easterEggSpriteIndex,
                     Random.Shared
                 );
             }
 
-            if (easterEggTextures.TryGetFrame(activeEgg, pendingEasterEggSpriteIndex, elapsed, out _))
+            if (easterEggTextures.TryGetFrame(activeIcons, pendingEasterEggSpriteIndex, elapsed, out _))
             {
                 previousEasterEggSpriteIndex = easterEggSpriteIndex;
                 easterEggSpriteIndex = pendingEasterEggSpriteIndex;
@@ -241,7 +246,7 @@ internal sealed partial class MomoTalkWindow
         if (
             showEggInHeader
             && activeEgg is not null
-            && easterEggTextures.TryGetFrame(activeEgg, easterEggSpriteIndex, elapsed, out var currentFrame)
+            && easterEggTextures.TryGetFrame(activeIcons, easterEggSpriteIndex, elapsed, out var currentFrame)
         )
         {
             var landingScale = GetEasterEggLandingPopScale();
@@ -249,7 +254,9 @@ internal sealed partial class MomoTalkWindow
             if (easterEggSpriteTransition < 0.999f && previousEasterEggSpriteIndex >= 0)
             {
                 var eased = ThemeMascotRenderer.SmoothStep(easterEggSpriteTransition);
-                if (easterEggTextures.TryGetFrame(activeEgg, previousEasterEggSpriteIndex, elapsed, out var prevFrame))
+                if (
+                    easterEggTextures.TryGetFrame(activeIcons, previousEasterEggSpriteIndex, elapsed, out var prevFrame)
+                )
                 {
                     DrawEasterEggFrame(draw, prevFrame, logoPos, logoSize, 1f, Vector2.Zero, 1f);
                 }
@@ -280,15 +287,9 @@ internal sealed partial class MomoTalkWindow
                 var previewSize = EasterEggPreviewSize * scale;
                 var previewOrigin = ImGui.GetCursorScreenPos();
                 ImGui.Dummy(new Vector2(previewSize));
-                DrawEasterEggFrame(
-                    ImGui.GetWindowDrawList(),
-                    currentFrame,
-                    previewOrigin,
-                    previewSize,
-                    1f,
-                    Vector2.Zero,
-                    1f
-                );
+                var previewDraw = ImGui.GetWindowDrawList();
+                var previewJitter = PrepareHeaderIconPreviewHorror(previewDraw, previewOrigin, previewSize, scale);
+                DrawEasterEggFrame(previewDraw, currentFrame, previewOrigin, previewSize, 1f, previewJitter, 1f);
             }
         }
         else if (logoTexture.GetWrapOrDefault() is { } logoWrap)
@@ -306,7 +307,7 @@ internal sealed partial class MomoTalkWindow
             var prevTitle = string.IsNullOrEmpty(easterEggRevealPrevTitle)
                 ? Loc.Text("AppName")
                 : easterEggRevealPrevTitle;
-            var nextTitle = activeEgg.HeaderTitle;
+            var nextTitle = GetActiveEasterEggHeaderTitle(activeEgg);
             var prevSize = ChatVisuals.CalcTextSize(prevTitle, titleFontSize);
             var nextSize = ChatVisuals.CalcTextSize(nextTitle, titleFontSize);
             var titleT = GetEasterEggRevealTitleProgress();
@@ -359,10 +360,10 @@ internal sealed partial class MomoTalkWindow
         }
         else
         {
-            var title = activeEgg?.HeaderTitle ?? Loc.Text("AppName");
+            var title = activeEgg is not null ? GetActiveEasterEggHeaderTitle(activeEgg) : Loc.Text("AppName");
             var titleSize = ChatVisuals.CalcTextSize(title, titleFontSize);
             var titlePos = new Vector2(titleBaseX, winPos.Y + (height - titleSize.Y) * 0.5f);
-            ChatVisuals.AddBoldText(draw, titlePos, titleFontSize, ChatVisuals.Color(ChatVisuals.White), title, scale);
+            DrawHeaderTitleText(draw, titlePos, titleFontSize, title, 1f, scale);
             tagCursorX = titlePos.X + titleSize.X + 8f * scale;
         }
 
@@ -375,7 +376,8 @@ internal sealed partial class MomoTalkWindow
             var tagT = GetEasterEggRevealTagProgress();
             if (tagT > 0.001f)
             {
-                var eggTag = activeEgg.GetTagText();
+                var showingSanTag = ShouldShowAliceSanTag();
+                var eggTag = showingSanTag ? GetAliceSanTagText() : activeEgg.GetTagText();
                 var tagX = tagCursorX - 10f * scale * (1f - tagT);
                 if (
                     DrawHeaderTag(
@@ -390,6 +392,7 @@ internal sealed partial class MomoTalkWindow
                         out var eggMin,
                         out var eggMax
                     )
+                    && !showingSanTag
                     && !easterEggRevealActive
                     && tagT >= 0.999f
                     && activeEgg.GetTooltipText() is { Length: > 0 } eggTooltip
@@ -404,7 +407,7 @@ internal sealed partial class MomoTalkWindow
         }
     }
 
-    private static bool DrawHeaderTag(
+    private bool DrawHeaderTag(
         ImDrawListPtr draw,
         string text,
         float x,
@@ -433,20 +436,34 @@ internal sealed partial class MomoTalkWindow
         rectMin = new Vector2(x, headerY + (headerHeight - pillH) * 0.5f);
         rectMax = rectMin + new Vector2(pillW, pillH);
 
-        draw.AddRectFilled(
-            rectMin,
-            rectMax,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
-            4.5f * scale
-        );
-        ChatVisuals.AddBoldText(
-            draw,
-            rectMin + new Vector2(padX, padY),
-            fontSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPink, alpha)),
-            display,
-            scale
-        );
+        if (
+            !TryDrawInvertedHeaderTag(
+                draw,
+                rectMin,
+                rectMax,
+                rectMin + new Vector2(padX, padY),
+                fontSize,
+                display,
+                alpha,
+                scale
+            )
+        )
+        {
+            draw.AddRectFilled(
+                rectMin,
+                rectMax,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+                4.5f * scale
+            );
+            ChatVisuals.AddBoldText(
+                draw,
+                rectMin + new Vector2(padX, padY),
+                fontSize,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPink, alpha)),
+                display,
+                scale
+            );
+        }
         return true;
     }
 

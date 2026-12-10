@@ -384,6 +384,71 @@ internal static partial class ChatVisuals
         ReplyOptionActive: Hex(0xF2EBDD)
     );
 
+    // AliceTalk SAN 1-30 (Shaken): feverish bruised violet and tarnished ochre for vertigo and cracking illusion.
+    public static readonly MomoThemePalette AliceShakenPalette = new(
+        Accent: Hex(0x7A4B6E),
+        AccentHover: Hex(0x683D5E),
+        AccentActive: Hex(0x55304D),
+        RailBg: Hex(0x34283A),
+        RailActive: Hex(0x4C3954),
+        InputFocus: Hex(0xC9973E),
+        IncomingBubble: Hex(0x3E3046),
+        OutgoingBubble: Hex(0x7B5642),
+        PartyBannerBg: Hex(0xF3EEF4),
+        PartyBannerHover: Hex(0xEAE1EC),
+        PartyBannerDivider: Hex(0xD8CADC),
+        AnniversaryHeaderBg: Hex(0xF5EFF2),
+        AnniversaryRowBg: Hex(0xFAF6F8),
+        AnniversaryRowHover: Hex(0xEFE5EA),
+        AnniversaryAccent: Hex(0x8A4E6F),
+        AnniversaryDivider: Hex(0xDECED7),
+        AnniversaryBadgeBg: Hex(0xEBDEE5),
+        PinnedRowBg: Hex(0xF4F0F5),
+        PinnedRowHover: Hex(0xEAE2EC),
+        PinnedRowSelected: Hex(0xDDD0E1),
+        ReplyCardBg: Hex(0xF2EEF3),
+        ReplyCardBorder: Hex(0xDDD4E0),
+        ReplyCardAccent: Hex(0x88536F),
+        ReplyCardDivider: Hex(0xCFC3D4),
+        ReplyCardGeoLight: Hex(0xE6DCE9, 0.72f),
+        ReplyCardGeoMid: Hex(0xD8C9DD, 0.55f),
+        ReplyCardGeoDeep: Hex(0xC7B4CE, 0.40f),
+        ReplyOptionHover: Hex(0xF7F3F8),
+        ReplyOptionActive: Hex(0xECE3EF)
+    );
+
+    // AliceTalk SAN <= 0 (Awakened): twisted dried-blood crimson and obsidian abyss.
+    public static readonly MomoThemePalette AliceAwakenedPalette = new(
+        Accent: Hex(0x7A1620),
+        AccentHover: Hex(0x631018),
+        AccentActive: Hex(0x4C0A11),
+        RailBg: Hex(0x1F0F13),
+        RailActive: Hex(0x3B1820),
+        InputFocus: Hex(0xD92B3A),
+        IncomingBubble: Hex(0x2B1418),
+        OutgoingBubble: Hex(0x8F1D28),
+        PartyBannerBg: Hex(0xF5ECEE),
+        PartyBannerHover: Hex(0xECDDE0),
+        PartyBannerDivider: Hex(0xDEC5CA),
+        AnniversaryHeaderBg: Hex(0xF6EBED),
+        AnniversaryRowBg: Hex(0xFAF4F5),
+        AnniversaryRowHover: Hex(0xF0DFE2),
+        AnniversaryAccent: Hex(0x941E2B),
+        AnniversaryDivider: Hex(0xE0C2C8),
+        AnniversaryBadgeBg: Hex(0xEDD4D9),
+        PinnedRowBg: Hex(0xF6ECEE),
+        PinnedRowHover: Hex(0xEEDCE0),
+        PinnedRowSelected: Hex(0xE2C7CD),
+        ReplyCardBg: Hex(0xF5EBED),
+        ReplyCardBorder: Hex(0xE0CCD0),
+        ReplyCardAccent: Hex(0x8C1D29),
+        ReplyCardDivider: Hex(0xD2B8BE),
+        ReplyCardGeoLight: Hex(0xEBD4D9, 0.72f),
+        ReplyCardGeoMid: Hex(0xDFBDC4, 0.55f),
+        ReplyCardGeoDeep: Hex(0xCFA1AB, 0.40f),
+        ReplyOptionHover: Hex(0xF9F2F3),
+        ReplyOptionActive: Hex(0xEFE0E3)
+    );
     public static MomoThemeInfo CurrentTheme { get; private set; } = Themes[0];
 
     public static MomoThemePalette? ActivePaletteOverride { get; private set; }

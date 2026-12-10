@@ -200,6 +200,7 @@ internal sealed partial class MomoTalkWindow
             CommitPendingColor();
             if (activeTab != tab)
             {
+                OnNavTabSwitched();
                 var enteringHidden = tab == NavTab.HiddenChats;
                 var leavingHidden = activeTab == NavTab.HiddenChats;
                 if (

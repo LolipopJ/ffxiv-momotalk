@@ -17,12 +17,21 @@ internal sealed record ThemeEasterEggInfo(
     IReadOnlyList<string> IconResourceNames,
     MomoThemePalette? CustomPalette = null,
     bool RandomTrigger = true,
-    IReadOnlyList<string>? CompanionUnlockKeys = null
+    IReadOnlyList<string>? CompanionUnlockKeys = null,
+    bool StartWithFirstIcon = false,
+    IReadOnlyList<string>? SecondaryIconResourceNames = null
 )
 {
     public bool IsStandalone => BaseTheme is null;
 
     public IReadOnlyList<string> CompanionUnlockKeys { get; } = CompanionUnlockKeys ?? [];
+
+    public IReadOnlyList<string> SecondaryIconResourceNames { get; } = SecondaryIconResourceNames ?? [];
+
+    public IEnumerable<string> AllIconResourceNames =>
+        SecondaryIconResourceNames.Count == 0
+            ? IconResourceNames
+            : IconResourceNames.Concat(SecondaryIconResourceNames);
 
     public MomoThemePalette EffectivePalette => CustomPalette ?? ChatVisuals.FindTheme(BaseThemeKey).Palette;
 
@@ -37,6 +46,9 @@ internal static class ThemeEasterEggs
     public const double TriggerChancePerSecond = 0.0001;
     public const double MaxTriggerChance = 0.01;
     public const double SpriteSwitchIntervalSeconds = 10.0;
+    public const string AliceKey = "my-dearest-one";
+    public const string AliceBlackoutFirstResourceName = "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-1.jpg";
+    public const string AliceBlackoutResourceName = "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-NaN.jpg";
     public const string AronaKey = "arona";
     public const string PlanaKey = "plana";
     public const string PhrenapatesKey = "phrenapates";
@@ -78,7 +90,7 @@ internal static class ThemeEasterEggs
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.aemeath.webp"]
         ),
         new(
-            Key: "my-dearest-one",
+            Key: AliceKey,
             BaseTheme: MomoThemeId.Aris,
             BaseThemeKey: "aris",
             DisplayName: "AliceTalk",
@@ -86,7 +98,30 @@ internal static class ThemeEasterEggs
             StaticTagText: null,
             TagLocKey: "EggTagMyDearestOne",
             TooltipLocKey: "EggTipMyDearestOne",
-            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.my-dearest-one.png"]
+            IconResourceNames:
+            [
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-one.png",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-1.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-2.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-3.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-4.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-5.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-6.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-7.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-8.webp",
+                "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-9.webp",
+            ],
+            StartWithFirstIcon: true,
+            SecondaryIconResourceNames:
+            [
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-1.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-2.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-3.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-4.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-5.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-6.jpg",
+                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-7.jpg",
+            ]
         ),
         new(
             Key: "kei-np0241",
@@ -342,7 +377,7 @@ internal sealed class ThemeEasterEggTextures : IDisposable
         var assembly = typeof(Plugin).Assembly;
         foreach (var egg in ThemeEasterEggs.All)
         {
-            foreach (var resName in egg.IconResourceNames)
+            foreach (var resName in egg.AllIconResourceNames)
             {
                 if (staticTextures.ContainsKey(resName))
                     continue;
@@ -368,6 +403,16 @@ internal sealed class ThemeEasterEggTextures : IDisposable
                 }
             }
         }
+
+        if (!staticTextures.ContainsKey(ThemeEasterEggs.AliceBlackoutResourceName))
+        {
+            staticTextures[ThemeEasterEggs.AliceBlackoutResourceName] = assembly.GetManifestResourceInfo(
+                ThemeEasterEggs.AliceBlackoutResourceName
+            )
+                is not null
+                ? provider.GetFromManifestResource(assembly, ThemeEasterEggs.AliceBlackoutResourceName)
+                : null;
+        }
     }
 
     public void Preload()
@@ -381,13 +426,21 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
     public void Preload(ThemeEasterEggInfo egg)
     {
-        foreach (var resName in egg.IconResourceNames)
+        foreach (var resName in egg.AllIconResourceNames)
         {
             if (staticTextures.TryGetValue(resName, out var texture))
                 _ = texture?.GetWrapOrDefault();
 
             if (animatedTextures.TryGetValue(resName, out var seq))
                 seq.EnsureStarted(provider, resName, cts.Token);
+        }
+
+        if (
+            egg.Key == ThemeEasterEggs.AliceKey
+            && staticTextures.TryGetValue(ThemeEasterEggs.AliceBlackoutResourceName, out var blackoutTex)
+        )
+        {
+            _ = blackoutTex?.GetWrapOrDefault();
         }
     }
 
@@ -396,14 +449,26 @@ internal sealed class ThemeEasterEggTextures : IDisposable
         int spriteIndex,
         double elapsedSeconds,
         out EasterEggRenderFrame frame
+    ) => TryGetFrame(egg.IconResourceNames, spriteIndex, elapsedSeconds, out frame);
+
+    public bool TryGetFrame(
+        IReadOnlyList<string> resourceNames,
+        int spriteIndex,
+        double elapsedSeconds,
+        out EasterEggRenderFrame frame
     )
     {
         frame = default;
-        if (egg.IconResourceNames.Count == 0)
+        if (resourceNames.Count == 0)
             return false;
 
-        var idx = Math.Clamp(spriteIndex, 0, egg.IconResourceNames.Count - 1);
-        var resName = egg.IconResourceNames[idx];
+        var idx = Math.Clamp(spriteIndex, 0, resourceNames.Count - 1);
+        return TryGetFrame(resourceNames[idx], elapsedSeconds, out frame);
+    }
+
+    public bool TryGetFrame(string resName, double elapsedSeconds, out EasterEggRenderFrame frame)
+    {
+        frame = default;
 
         if (animatedTextures.TryGetValue(resName, out var seq))
         {
