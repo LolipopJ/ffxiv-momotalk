@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Utility;
@@ -8,6 +9,17 @@ internal sealed partial class MomoTalkWindow
 {
     private const string DefaultAboutDeveloper = "LolipopJ";
     private const string DefaultAboutRepoUrl = "https://github.com/LolipopJ/ffxiv-momotalk";
+    private const int PhrenapatesTriggerClicks = 5;
+    private const double PhrenapatesClickWindowSeconds = 2.0;
+
+    private readonly Stopwatch aboutLogoClickTimer = new();
+    private int aboutLogoClickCount;
+
+    private void ResetAboutLogoClicks()
+    {
+        aboutLogoClickCount = 0;
+        aboutLogoClickTimer.Reset();
+    }
 
     private readonly record struct AboutSettingsMetrics(
         float InnerWidth,
@@ -127,6 +139,28 @@ internal sealed partial class MomoTalkWindow
                 Vector2.One,
                 ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha))
             );
+        }
+
+        if (interactive)
+        {
+            ImGui.SetCursorScreenPos(badgePos);
+            if (ImGui.InvisibleButton("##about-logo-secret", new Vector2(badgeSize)))
+            {
+                if (aboutLogoClickCount > 0 && aboutLogoClickTimer.Elapsed.TotalSeconds > PhrenapatesClickWindowSeconds)
+                    aboutLogoClickCount = 0;
+
+                aboutLogoClickCount++;
+                aboutLogoClickTimer.Restart();
+                if (aboutLogoClickCount >= PhrenapatesTriggerClicks)
+                {
+                    ResetAboutLogoClicks();
+                    TriggerPhrenapatesEasterEgg();
+                }
+            }
+            else if (!ImGui.IsItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            {
+                ResetAboutLogoClicks();
+            }
         }
 
         var githubBtnSize = 36f * m.UiScale;

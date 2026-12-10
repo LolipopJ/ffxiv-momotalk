@@ -9,11 +9,15 @@ internal sealed partial class MomoTalkWindow
 {
     private readonly Stopwatch easterEggSpriteTimer = new();
     private readonly Stopwatch easterEggAnimTimer = new();
+    private readonly Stopwatch lastOpenTimer = new();
     private ThemeEasterEggInfo? sessionEasterEgg;
     private int easterEggSpriteIndex;
     private int previousEasterEggSpriteIndex = -1;
+    private int pendingEasterEggSpriteIndex = -1;
+    private bool easterEggNeedsPreload;
     private float easterEggSpriteTransition = 1f;
     private MomoThemeId? hoveredThemeEggMenu;
+    private bool hoveredStandaloneEggMenu;
     private Vector2 hoveredThemeEggBtnMin;
     private Vector2 hoveredThemeEggBtnMax;
     private Vector2 lastSettingsCardPos;
@@ -22,11 +26,17 @@ internal sealed partial class MomoTalkWindow
     private float lastSettingsAlpha;
     private bool isHoveringEggMenu;
 
+    private void ClearHoveredEggMenu()
+    {
+        hoveredThemeEggMenu = null;
+        hoveredStandaloneEggMenu = false;
+    }
+
     private void RestorePermanentEasterEgg()
     {
         if (
             ThemeEasterEggs.Find(config.ActiveEasterEgg) is { } egg
-            && egg.BaseTheme == ChatVisuals.CurrentTheme.Id
+            && (egg.IsStandalone || egg.BaseTheme == ChatVisuals.CurrentTheme.Id)
             && config.IsEasterEggUnlocked(egg.Key)
         )
         {
@@ -42,10 +52,13 @@ internal sealed partial class MomoTalkWindow
     {
         var prevTitle = previousTitle ?? sessionEasterEgg?.HeaderTitle ?? Loc.Text("AppName");
         sessionEasterEgg = egg;
+        ChatVisuals.SetPaletteOverride(egg?.CustomPalette);
         previousEasterEggSpriteIndex = -1;
+        pendingEasterEggSpriteIndex = -1;
         easterEggSpriteTransition = 1f;
         if (egg is null)
         {
+            easterEggNeedsPreload = false;
             CancelEasterEggReveal();
             easterEggSpriteIndex = 0;
             easterEggSpriteTimer.Reset();
@@ -53,6 +66,7 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        easterEggNeedsPreload = true;
         easterEggSpriteIndex = egg.IconResourceNames.Count > 1 ? Random.Shared.Next(egg.IconResourceNames.Count) : 0;
         easterEggSpriteTimer.Restart();
         easterEggAnimTimer.Restart();
@@ -64,22 +78,28 @@ internal sealed partial class MomoTalkWindow
 
     private void ResolveEasterEggOnOpen()
     {
+        double? secondsSinceLastOpen = lastOpenTimer.IsRunning ? lastOpenTimer.Elapsed.TotalSeconds : null;
+        lastOpenTimer.Restart();
 #if DEBUG
         if (ThemeEasterEggs.Find(config.DebugNextEasterEgg) is { } forcedEgg)
         {
-            config.Theme = forcedEgg.BaseThemeKey;
-            ChatVisuals.SetTheme(forcedEgg.BaseTheme);
-            SyncThemeAnimations(triggerPop: false);
+            if (forcedEgg.BaseTheme is { } baseTheme && forcedEgg.BaseThemeKey is { } baseThemeKey)
+            {
+                config.Theme = baseThemeKey;
+                ChatVisuals.SetTheme(baseTheme);
+            }
+
             config.UnlockEasterEgg(forcedEgg.Key);
             config.DebugNextEasterEgg = null;
             ActivateEasterEgg(forcedEgg, playReveal: true, previousTitle: Loc.Text("AppName"));
+            SyncThemeAnimations(triggerPop: false);
             saveConfig();
             return;
         }
 #endif
         if (
             ThemeEasterEggs.Find(config.ActiveEasterEgg) is { } permanentEgg
-            && permanentEgg.BaseTheme == ChatVisuals.CurrentTheme.Id
+            && (permanentEgg.IsStandalone || permanentEgg.BaseTheme == ChatVisuals.CurrentTheme.Id)
             && config.IsEasterEggUnlocked(permanentEgg.Key)
         )
         {
@@ -87,23 +107,33 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var candidates = ThemeEasterEggs.GetForTheme(ChatVisuals.CurrentTheme.Id);
-        var rolled =
-            candidates.Count > 0
-                ? ThemeEasterEggs.RollForTheme(
-                    ChatVisuals.CurrentTheme.Id,
-                    Random.Shared.NextDouble(),
-                    Random.Shared.Next(candidates.Count)
-                )
-                : null;
+        var triggerChance = ThemeEasterEggs.GetTriggerChance(secondsSinceLastOpen);
+        var rolled = ThemeEasterEggs.RollOnOpen(
+            ChatVisuals.CurrentTheme.Id,
+            Random.Shared.NextDouble(),
+            Random.Shared.Next(),
+            triggerChance
+        );
         ActivateEasterEgg(rolled, playReveal: rolled is not null, previousTitle: Loc.Text("AppName"));
         if (rolled is not null && config.UnlockEasterEgg(rolled.Key))
             saveConfig();
     }
 
+    private void TriggerPhrenapatesEasterEgg()
+    {
+        if (ThemeEasterEggs.Find(ThemeEasterEggs.PhrenapatesKey) is not { } egg)
+            return;
+
+        config.UnlockEasterEgg(egg.Key);
+        config.ActiveEasterEgg = egg.Key;
+        ActivateEasterEgg(egg, playReveal: true);
+        SyncThemeAnimations(triggerPop: true);
+        saveConfig();
+    }
+
     private ThemeEasterEggInfo? GetActiveEasterEgg()
     {
-        if (sessionEasterEgg is { } egg && egg.BaseTheme == ChatVisuals.CurrentTheme.Id)
+        if (sessionEasterEgg is { } egg && (egg.IsStandalone || egg.BaseTheme == ChatVisuals.CurrentTheme.Id))
             return egg;
 
         return null;
@@ -113,6 +143,18 @@ internal sealed partial class MomoTalkWindow
     {
         var result = new List<ThemeEasterEggInfo>();
         foreach (var egg in ThemeEasterEggs.GetForTheme(themeId))
+        {
+            if (config.IsEasterEggUnlocked(egg.Key))
+                result.Add(egg);
+        }
+
+        return result;
+    }
+
+    private List<ThemeEasterEggInfo> GetUnlockedStandaloneEasterEggs()
+    {
+        var result = new List<ThemeEasterEggInfo>();
+        foreach (var egg in ThemeEasterEggs.GetStandalone())
         {
             if (config.IsEasterEggUnlocked(egg.Key))
                 result.Add(egg);
@@ -155,6 +197,12 @@ internal sealed partial class MomoTalkWindow
     {
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.05f);
         var activeEgg = GetActiveEasterEgg();
+        if (activeEgg is not null && easterEggNeedsPreload)
+        {
+            easterEggNeedsPreload = false;
+            easterEggTextures.Preload(activeEgg);
+        }
+        var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
         if (
             activeEgg is not null
             && !easterEggRevealActive
@@ -162,27 +210,33 @@ internal sealed partial class MomoTalkWindow
             && easterEggSpriteTimer.Elapsed.TotalSeconds >= ThemeEasterEggs.SpriteSwitchIntervalSeconds
         )
         {
-            previousEasterEggSpriteIndex = easterEggSpriteIndex;
-            easterEggSpriteIndex = ThemeEasterEggs.NextDifferentSpriteIndex(
-                activeEgg.IconResourceNames.Count,
-                easterEggSpriteIndex,
-                Random.Shared
-            );
-            easterEggSpriteTransition = 0f;
-            easterEggSpriteTimer.Restart();
+            if (pendingEasterEggSpriteIndex < 0)
+            {
+                pendingEasterEggSpriteIndex = ThemeEasterEggs.NextDifferentSpriteIndex(
+                    activeEgg.IconResourceNames.Count,
+                    easterEggSpriteIndex,
+                    Random.Shared
+                );
+            }
+
+            if (easterEggTextures.TryGetFrame(activeEgg, pendingEasterEggSpriteIndex, elapsed, out _))
+            {
+                previousEasterEggSpriteIndex = easterEggSpriteIndex;
+                easterEggSpriteIndex = pendingEasterEggSpriteIndex;
+                pendingEasterEggSpriteIndex = -1;
+                easterEggSpriteTransition = 0f;
+                easterEggSpriteTimer.Restart();
+            }
         }
 
         if (easterEggSpriteTransition < 1f)
             easterEggSpriteTransition = MathF.Min(1f, easterEggSpriteTransition + dt / 0.36f);
 
         var showEggInHeader = activeEgg is not null && !IsEasterEggRevealBeforeLanding;
-        var eggLogoSize = 28f * scale;
-        lastHeaderEggLogoSize = eggLogoSize;
-        lastHeaderEggLogoPos = new Vector2(winPos.X + 12f * scale, winPos.Y + (height - eggLogoSize) * 0.5f);
-
-        var logoSize = (showEggInHeader ? 28f : 26f) * scale;
+        var logoSize = 28f * scale;
         var logoPos = new Vector2(winPos.X + 12f * scale, winPos.Y + (height - logoSize) * 0.5f);
-        var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
+        lastHeaderEggLogoSize = logoSize;
+        lastHeaderEggLogoPos = logoPos;
         if (
             showEggInHeader
             && activeEgg is not null
@@ -204,6 +258,7 @@ internal sealed partial class MomoTalkWindow
             else
             {
                 previousEasterEggSpriteIndex = -1;
+                pendingEasterEggSpriteIndex = -1;
                 DrawEasterEggFrame(draw, currentFrame, logoPos, logoSize, landingScale, Vector2.Zero, 1f);
             }
 
@@ -335,6 +390,7 @@ internal sealed partial class MomoTalkWindow
                         out var eggMax
                     )
                     && !easterEggRevealActive
+                    && tagT >= 0.999f
                     && activeEgg.GetTooltipText() is { Length: > 0 } eggTooltip
                     && headerHovered
                     && !headerActive
@@ -396,13 +452,20 @@ internal sealed partial class MomoTalkWindow
     private void DrawFloatingThemeEasterEggMenu()
     {
         isHoveringEggMenu = false;
-        if (!settingsOpen || settingsTab != SettingsTab.General || hoveredThemeEggMenu is not { } themeId)
+        if (
+            !settingsOpen
+            || settingsTab != SettingsTab.General
+            || (!hoveredStandaloneEggMenu && hoveredThemeEggMenu is null)
+        )
             return;
 
-        var unlocked = GetUnlockedEasterEggs(themeId);
+        var isStandaloneMenu = hoveredStandaloneEggMenu;
+        var unlocked = isStandaloneMenu
+            ? GetUnlockedStandaloneEasterEggs()
+            : GetUnlockedEasterEggs(hoveredThemeEggMenu!.Value);
         if (unlocked.Count == 0)
         {
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
             return;
         }
 
@@ -413,7 +476,10 @@ internal sealed partial class MomoTalkWindow
         if (alpha <= 0.01f || cardSize.X <= 0f)
             return;
 
-        var theme = ChatVisuals.FindTheme(themeId.ToString());
+        MomoThemeInfo? baseTheme = isStandaloneMenu
+            ? null
+            : ChatVisuals.FindTheme(hoveredThemeEggMenu!.Value.ToString());
+        var headerLabel = isStandaloneMenu ? Loc.Text("EasterEggThemes") : Loc.Text(baseTheme!.LocKey);
         var fontSize = ImGui.GetFontSize() * 0.88f;
         var headerFontSize = ImGui.GetFontSize() * 0.78f;
         var padX = 10f * scale;
@@ -422,15 +488,15 @@ internal sealed partial class MomoTalkWindow
         var headerH = headerFontSize + 6f * scale;
 
         var defaultLabel = Loc.Text("DefaultThemeVariant");
-        var maxTextW = MathF.Max(
-            ChatVisuals.CalcTextSize(Loc.Text(theme.LocKey), headerFontSize).X,
-            ChatVisuals.CalcTextSize(defaultLabel, fontSize).X
-        );
+        var maxTextW = ChatVisuals.CalcTextSize(headerLabel, headerFontSize).X;
+        if (!isStandaloneMenu)
+            maxTextW = MathF.Max(maxTextW, ChatVisuals.CalcTextSize(defaultLabel, fontSize).X);
         foreach (var egg in unlocked)
             maxTextW = MathF.Max(maxTextW, ChatVisuals.CalcTextSize(egg.DisplayName, fontSize).X);
 
+        var rowCount = isStandaloneMenu ? unlocked.Count : 1 + unlocked.Count;
         var menuW = MathF.Max(144f * scale, maxTextW + padX * 2f + 18f * scale);
-        var menuH = padY * 2f + headerH + rowH * (1 + unlocked.Count);
+        var menuH = padY * 2f + headerH + rowH * rowCount;
         var anchorCenterX = (hoveredThemeEggBtnMin.X + hoveredThemeEggBtnMax.X) * 0.5f;
         var menuX = Math.Clamp(
             anchorCenterX - menuW * 0.5f,
@@ -463,7 +529,7 @@ internal sealed partial class MomoTalkWindow
             && mouse.Y <= bridgeMaxY;
         if (!inBtn && !inMenu && !inBridge)
         {
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
             return;
         }
 
@@ -474,6 +540,8 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetNextWindowSize(new Vector2(menuW + shadowPad * 2f, menuH + shadowPad * 2f), ImGuiCond.Always);
         using var winPad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         using var winBorder = ImRaii.PushStyle(ImGuiStyleVar.WindowBorderSize, 0f);
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            ImGui.SetNextWindowFocus();
         var menuOpen = ImGui.Begin(
             "##momotalk-theme-egg-menu",
             ImGuiWindowFlags.NoTitleBar
@@ -483,6 +551,7 @@ internal sealed partial class MomoTalkWindow
                 | ImGuiWindowFlags.NoScrollWithMouse
                 | ImGuiWindowFlags.NoSavedSettings
                 | ImGuiWindowFlags.NoBackground
+                | ImGuiWindowFlags.NoFocusOnAppearing
         );
         try
         {
@@ -518,43 +587,52 @@ internal sealed partial class MomoTalkWindow
                 new Vector2(menuMin.X + padX, y + 1f * scale),
                 headerFontSize,
                 ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha)),
-                Loc.Text(theme.LocKey),
+                headerLabel,
                 scale
             );
             y += headerH;
 
-            var isBaseActive = config.Theme == theme.Key && config.ActiveEasterEgg is null;
-            if (
-                DrawEggMenuRow(
-                    menuDraw,
-                    "##egg-menu-default",
-                    defaultLabel,
-                    menuMin.X + 4f * scale,
-                    y,
-                    menuW - 8f * scale,
-                    rowH,
-                    fontSize,
-                    isBaseActive,
-                    theme.Palette.Accent,
-                    scale,
-                    alpha
-                )
-            )
+            if (!isStandaloneMenu && baseTheme is not null)
             {
-                config.Theme = theme.Key;
-                config.ActiveEasterEgg = null;
-                ChatVisuals.SetTheme(theme.Id);
-                ActivateEasterEgg(null);
-                SyncThemeAnimations(triggerPop: true);
-                saveConfig();
-                hoveredThemeEggMenu = null;
-                return;
+                var isBaseActive =
+                    config.Theme == baseTheme.Key && config.ActiveEasterEgg is null && GetActiveEasterEgg() is null;
+                if (
+                    DrawEggMenuRow(
+                        menuDraw,
+                        "##egg-menu-default",
+                        defaultLabel,
+                        menuMin.X + 4f * scale,
+                        y,
+                        menuW - 8f * scale,
+                        rowH,
+                        fontSize,
+                        isBaseActive,
+                        baseTheme.Palette.Accent,
+                        scale,
+                        alpha
+                    )
+                )
+                {
+                    config.Theme = baseTheme.Key;
+                    config.ActiveEasterEgg = null;
+                    ChatVisuals.SetTheme(baseTheme.Id);
+                    ActivateEasterEgg(null);
+                    SyncThemeAnimations(triggerPop: true);
+                    saveConfig();
+                    ClearHoveredEggMenu();
+                    return;
+                }
+
+                y += rowH;
             }
 
-            y += rowH;
+            var activeEggKey = GetActiveEasterEgg()?.Key;
             foreach (var egg in unlocked)
             {
-                var isEggActive = config.Theme == theme.Key && config.ActiveEasterEgg == egg.Key;
+                var isEggActive = isStandaloneMenu
+                    ? activeEggKey == egg.Key
+                    : config.Theme == baseTheme!.Key && activeEggKey == egg.Key;
+                var rowAccent = isStandaloneMenu ? egg.EffectivePalette.Accent : baseTheme!.Palette.Accent;
                 if (
                     DrawEggMenuRow(
                         menuDraw,
@@ -566,19 +644,23 @@ internal sealed partial class MomoTalkWindow
                         rowH,
                         fontSize,
                         isEggActive,
-                        theme.Palette.Accent,
+                        rowAccent,
                         scale,
                         alpha
                     )
                 )
                 {
-                    config.Theme = egg.BaseThemeKey;
+                    if (egg.BaseTheme is { } targetBase && egg.BaseThemeKey is { } targetBaseKey)
+                    {
+                        config.Theme = targetBaseKey;
+                        ChatVisuals.SetTheme(targetBase);
+                    }
+
                     config.ActiveEasterEgg = egg.Key;
-                    ChatVisuals.SetTheme(egg.BaseTheme);
                     ActivateEasterEgg(egg, playReveal: true);
                     SyncThemeAnimations(triggerPop: true);
                     saveConfig();
-                    hoveredThemeEggMenu = null;
+                    ClearHoveredEggMenu();
                     return;
                 }
 

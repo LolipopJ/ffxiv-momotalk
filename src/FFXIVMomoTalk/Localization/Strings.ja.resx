@@ -318,4 +318,11 @@
   <data name="EggTipMyDearestOne" xml:space="preserve"><value>ああ、早く見つけないと......</value></data>
   <data name="EggTagKeiNp0269" xml:space="preserve"><value>ご心配なく、私は消えたりしません</value></data>
   <data name="EggTipKeiNp0269" xml:space="preserve"><value>うわああああ！くらえ、こちょこちょ攻撃！</value></data>
+  <data name="EasterEggThemes" xml:space="preserve"><value>イースターエッグテーマ</value></data>
+  <data name="EggTagArona" xml:space="preserve"><value>おかえりなさい、先生</value></data>
+  <data name="EggTipArona" xml:space="preserve"><value>ここはアロナにお任せください！</value></data>
+  <data name="EggTagPlana" xml:space="preserve"><value>先生を確認</value></data>
+  <data name="EggTipPlana" xml:space="preserve"><value>……休憩を推奨します。</value></data>
+  <data name="EggTagNamelessPriests" xml:space="preserve"><value>理解不能</value></data>
+  <data name="EggTipNamelessPriests" xml:space="preserve"><value>理解不能――理解不能――理解不能――</value></data>
 </root>

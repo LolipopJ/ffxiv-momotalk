@@ -18,13 +18,11 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Fixed
 
 - Prevent hidden conversation query completion from clearing in-memory pinned items or dropping an in-flight pinned items query.
-- Keep animated Easter egg frame texture selection and frame offset/size metadata synchronized under the same lock to prevent single-frame size flicker while frames load.
 
 ## [v1.6.0.0] - 2026-12-09
 
 ### Added
 
-- Add rare (1% on open) character Easter egg theme variants with custom header icons (including animated WebP playback for Aemeath and 10-second random cross-faded sprite cycling for Kei variants), titles, white pill tags, hover tooltips (including 100px icon artwork preview), persistent unlock tracking with hover selection menus on theme buttons, a center-to-header reveal animation when triggered or selected, plus a DEBUG-only `DEV` header badge and Debug settings tab.
 - Add 6 character color themes (Momoi, Midori, Yuzu, Aris, Kei, and Yuuka) selectable in General settings, with embedded off/on chibi character sprites, smooth transition animations, layered active selection borders, and theme-matched intro splash backgrounds.
 - Support right-clicking friends, groups (Free Company, Linkshells, Cross-World Linkshells, and Statics), and chats to pin or unpin them at the top of their respective list (beneath special sections such as Friend Anniversaries and the currently matched active Static), persisted per character in `cache.sqlite3`.
 

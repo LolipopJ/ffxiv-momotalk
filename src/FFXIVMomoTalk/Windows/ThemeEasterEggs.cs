@@ -7,16 +7,25 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed record ThemeEasterEggInfo(
     string Key,
-    MomoThemeId BaseTheme,
-    string BaseThemeKey,
+    MomoThemeId? BaseTheme,
+    string? BaseThemeKey,
     string DisplayName,
     string HeaderTitle,
     string? StaticTagText,
     string? TagLocKey,
     string? TooltipLocKey,
-    IReadOnlyList<string> IconResourceNames
+    IReadOnlyList<string> IconResourceNames,
+    MomoThemePalette? CustomPalette = null,
+    bool RandomTrigger = true,
+    IReadOnlyList<string>? CompanionUnlockKeys = null
 )
 {
+    public bool IsStandalone => BaseTheme is null;
+
+    public IReadOnlyList<string> CompanionUnlockKeys { get; } = CompanionUnlockKeys ?? [];
+
+    public MomoThemePalette EffectivePalette => CustomPalette ?? ChatVisuals.FindTheme(BaseThemeKey).Palette;
+
     public string GetTagText() => StaticTagText ?? (TagLocKey is not null ? Loc.Text(TagLocKey) : string.Empty);
 
     public string? GetTooltipText() => TooltipLocKey is not null ? Loc.Text(TooltipLocKey) : null;
@@ -24,8 +33,14 @@ internal sealed record ThemeEasterEggInfo(
 
 internal static class ThemeEasterEggs
 {
-    public const double TriggerChance = 0.01;
+    public const double MinTriggerChance = 0.0001;
+    public const double TriggerChancePerSecond = 0.0001;
+    public const double MaxTriggerChance = 0.01;
     public const double SpriteSwitchIntervalSeconds = 10.0;
+    public const string AronaKey = "arona";
+    public const string PlanaKey = "plana";
+    public const string PhrenapatesKey = "phrenapates";
+    public const string NamelessPriestsKey = "nameless-priests";
 
     public static readonly IReadOnlyList<ThemeEasterEggInfo> All =
     [
@@ -110,6 +125,77 @@ internal static class ThemeEasterEggs
                 "FFXIVMomoTalk.Assets.bonus.NP0269_spr_17.png",
             ]
         ),
+        new(
+            Key: AronaKey,
+            BaseTheme: null,
+            BaseThemeKey: null,
+            DisplayName: "AronaTalk",
+            HeaderTitle: "AronaTalk",
+            StaticTagText: null,
+            TagLocKey: "EggTagArona",
+            TooltipLocKey: "EggTipArona",
+            IconResourceNames:
+            [
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_00.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_02.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_04.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_08.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_12.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_13.png",
+                "FFXIVMomoTalk.Assets.bonus.arona_spr_21.png",
+            ],
+            CustomPalette: ChatVisuals.AronaPalette,
+            RandomTrigger: true
+        ),
+        new(
+            Key: PlanaKey,
+            BaseTheme: null,
+            BaseThemeKey: null,
+            DisplayName: "PlanaTalk",
+            HeaderTitle: "PlanaTalk",
+            StaticTagText: null,
+            TagLocKey: "EggTagPlana",
+            TooltipLocKey: "EggTipPlana",
+            IconResourceNames:
+            [
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_01.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_09.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_13.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_14.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_16.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_18.png",
+                "FFXIVMomoTalk.Assets.bonus.NP0035_spr_20.png",
+            ],
+            CustomPalette: ChatVisuals.ChromaPalette,
+            RandomTrigger: true
+        ),
+        new(
+            Key: PhrenapatesKey,
+            BaseTheme: null,
+            BaseThemeKey: null,
+            DisplayName: "ΦΡΕΝΑΠΑΤΗΣTalk",
+            HeaderTitle: "ΦΡΕΝΑΠΑΤΗΣTalk",
+            StaticTagText: null,
+            TagLocKey: null,
+            TooltipLocKey: null,
+            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.phrenapates.png"],
+            CustomPalette: ChatVisuals.ChromaPalette,
+            RandomTrigger: false,
+            CompanionUnlockKeys: [NamelessPriestsKey]
+        ),
+        new(
+            Key: NamelessPriestsKey,
+            BaseTheme: null,
+            BaseThemeKey: null,
+            DisplayName: "NamelessPriestsTalk",
+            HeaderTitle: "NamelessPriestsTalk",
+            StaticTagText: null,
+            TagLocKey: "EggTagNamelessPriests",
+            TooltipLocKey: "EggTipNamelessPriests",
+            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.nameless-priests.png"],
+            CustomPalette: ChatVisuals.NamelessPriestsPalette,
+            RandomTrigger: false
+        ),
     ];
 
     public static ThemeEasterEggInfo? Find(string? key)
@@ -141,9 +227,50 @@ internal static class ThemeEasterEggs
         return list is null ? [] : list;
     }
 
-    public static ThemeEasterEggInfo? RollForTheme(MomoThemeId themeId, double randomUnit, int pickIndex)
+    public static IReadOnlyList<ThemeEasterEggInfo> GetStandalone()
     {
-        if (randomUnit >= TriggerChance)
+        List<ThemeEasterEggInfo>? list = null;
+        foreach (var egg in All)
+        {
+            if (egg.IsStandalone)
+                (list ??= []).Add(egg);
+        }
+
+        return list is null ? [] : list;
+    }
+
+    public static IReadOnlyList<ThemeEasterEggInfo> GetRandomStandalone()
+    {
+        List<ThemeEasterEggInfo>? list = null;
+        foreach (var egg in All)
+        {
+            if (egg.IsStandalone && egg.RandomTrigger)
+                (list ??= []).Add(egg);
+        }
+
+        return list is null ? [] : list;
+    }
+
+    public static double GetTriggerChance(double? secondsSinceLastOpen)
+    {
+        if (secondsSinceLastOpen is not { } elapsed)
+            return MaxTriggerChance;
+
+        return Math.Clamp(
+            MinTriggerChance + Math.Max(0.0, elapsed) * TriggerChancePerSecond,
+            MinTriggerChance,
+            MaxTriggerChance
+        );
+    }
+
+    public static ThemeEasterEggInfo? RollForTheme(
+        MomoThemeId themeId,
+        double randomUnit,
+        int pickIndex,
+        double triggerChance = MaxTriggerChance
+    )
+    {
+        if (randomUnit < 0.0 || randomUnit >= triggerChance)
             return null;
 
         var candidates = GetForTheme(themeId);
@@ -152,6 +279,38 @@ internal static class ThemeEasterEggs
 
         var idx = ((pickIndex % candidates.Count) + candidates.Count) % candidates.Count;
         return candidates[idx];
+    }
+
+    public static ThemeEasterEggInfo? RollOnOpen(
+        MomoThemeId themeId,
+        double randomUnit,
+        int pickIndex,
+        double triggerChance = MaxTriggerChance
+    )
+    {
+        if (randomUnit < 0.0 || triggerChance <= 0.0)
+            return null;
+
+        var slot = 0;
+        var themeCandidates = GetForTheme(themeId);
+        if (themeCandidates.Count > 0)
+        {
+            slot++;
+            if (randomUnit < slot * triggerChance)
+            {
+                var idx = ((pickIndex % themeCandidates.Count) + themeCandidates.Count) % themeCandidates.Count;
+                return themeCandidates[idx];
+            }
+        }
+
+        foreach (var egg in GetRandomStandalone())
+        {
+            slot++;
+            if (randomUnit < slot * triggerChance)
+                return egg;
+        }
+
+        return null;
     }
 
     public static int NextDifferentSpriteIndex(int count, int currentIndex, Random random)
@@ -218,6 +377,18 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
         foreach (var (resName, seq) in animatedTextures)
             seq.EnsureStarted(provider, resName, cts.Token);
+    }
+
+    public void Preload(ThemeEasterEggInfo egg)
+    {
+        foreach (var resName in egg.IconResourceNames)
+        {
+            if (staticTextures.TryGetValue(resName, out var texture))
+                _ = texture?.GetWrapOrDefault();
+
+            if (animatedTextures.TryGetValue(resName, out var seq))
+                seq.EnsureStarted(provider, resName, cts.Token);
+        }
     }
 
     public bool TryGetFrame(

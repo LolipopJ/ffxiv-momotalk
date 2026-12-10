@@ -318,4 +318,11 @@
   <data name="EggTipMyDearestOne" xml:space="preserve"><value>Ah, I must find her quickly...</value></data>
   <data name="EggTagKeiNp0269" xml:space="preserve"><value>Please don&apos;t worry, I won&apos;t disappear</value></data>
   <data name="EggTipKeiNp0269" xml:space="preserve"><value>Waaaah! Take this, tickle attack!</value></data>
+  <data name="EasterEggThemes" xml:space="preserve"><value>Easter Egg Themes</value></data>
+  <data name="EggTagArona" xml:space="preserve"><value>Welcome back, Sensei</value></data>
+  <data name="EggTipArona" xml:space="preserve"><value>Leave it to Arona!</value></data>
+  <data name="EggTagPlana" xml:space="preserve"><value>Sensei confirmed</value></data>
+  <data name="EggTipPlana" xml:space="preserve"><value>...Rest is recommended.</value></data>
+  <data name="EggTagNamelessPriests" xml:space="preserve"><value>Incomprehensible</value></data>
+  <data name="EggTipNamelessPriests" xml:space="preserve"><value>Incomprehensible—Incomprehensible—Incomprehensible—</value></data>
 </root>

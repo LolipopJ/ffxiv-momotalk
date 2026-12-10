@@ -24,7 +24,8 @@ internal sealed partial class MomoTalkWindow
     {
         settingsOpen = false;
         showApiKey = false;
-        hoveredThemeEggMenu = null;
+        ClearHoveredEggMenu();
+        ResetAboutLogoClicks();
         aiReply.ResetConnectionTest();
         if (immediate)
             settingsAnim = 0f;
@@ -304,7 +305,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.General;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
         tabX += tabW;
         if (
@@ -323,7 +325,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.AiSettings;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
         tabX += tabW;
         if (
@@ -342,7 +345,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.Advanced;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
         tabX += tabW;
 #if DEBUG
@@ -362,7 +366,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.About;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
         tabX += tabW;
         var lastTabW = cardPos.X + cardWidth - tabX;
@@ -382,7 +387,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.Debug;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
 #else
         var lastTabW = cardPos.X + cardWidth - tabX;
@@ -402,7 +408,8 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.About;
-            hoveredThemeEggMenu = null;
+            ClearHoveredEggMenu();
+            ResetAboutLogoClicks();
         }
 #endif
 
@@ -949,10 +956,11 @@ internal sealed partial class MomoTalkWindow
 
     private void SyncThemeAnimations(bool triggerPop)
     {
+        var isStandaloneActive = GetActiveEasterEgg()?.IsStandalone == true;
         var activeId = ChatVisuals.CurrentTheme.Id;
         for (var i = 0; i < ChatVisuals.Themes.Count; i++)
         {
-            var isSelected = ChatVisuals.Themes[i].Id == activeId;
+            var isSelected = !isStandaloneActive && ChatVisuals.Themes[i].Id == activeId;
             themeSelectAnim[i] = isSelected ? 1f : 0f;
             themePopAnim[i] = isSelected && triggerPop ? 0f : 1f;
         }
@@ -971,11 +979,16 @@ internal sealed partial class MomoTalkWindow
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.05f);
         var themes = ChatVisuals.Themes;
         var activeTheme = ChatVisuals.CurrentTheme;
+        var activeEgg = GetActiveEasterEgg();
+        var activeStandalone = activeEgg is { IsStandalone: true } ? activeEgg : null;
+        var unlockedStandalone = GetUnlockedStandaloneEasterEggs();
+        var showMoreBtn = unlockedStandalone.Count > 0;
+        var slotCount = themes.Count + (showMoreBtn ? 1 : 0);
 
         var buttonGap = 7f * scale;
-        var maxSwatchesWidth = width * 0.74f;
-        var buttonSize = MathF.Min(38f * scale, (maxSwatchesWidth - (themes.Count - 1) * buttonGap) / themes.Count);
-        var swatchesWidth = themes.Count * buttonSize + (themes.Count - 1) * buttonGap;
+        var maxSwatchesWidth = width * (showMoreBtn ? 0.78f : 0.74f);
+        var buttonSize = MathF.Min(38f * scale, (maxSwatchesWidth - (slotCount - 1) * buttonGap) / slotCount);
+        var swatchesWidth = slotCount * buttonSize + (slotCount - 1) * buttonGap;
 
         var fontSize = ImGui.GetFontSize();
         var label = ChatVisuals.TruncateSingleLine(
@@ -999,7 +1012,7 @@ internal sealed partial class MomoTalkWindow
         for (var i = 0; i < themes.Count; i++)
         {
             var theme = themes[i];
-            var isSelected = theme.Id == activeTheme.Id;
+            var isSelected = activeStandalone is null && theme.Id == activeTheme.Id;
             var targetSelect = isSelected ? 1f : 0f;
             var step = dt / 0.22f;
             themeSelectAnim[i] =
@@ -1019,7 +1032,7 @@ internal sealed partial class MomoTalkWindow
             var hovered = interactive && ImGui.IsItemHovered();
 
             var hasUnlockedEggs = GetUnlockedEasterEggs(theme.Id).Count > 0;
-            if (clicked && (!isSelected || config.ActiveEasterEgg is not null))
+            if (clicked && (!isSelected || config.ActiveEasterEgg is not null || sessionEasterEgg is not null))
             {
                 config.Theme = theme.Key;
                 config.ActiveEasterEgg = null;
@@ -1035,12 +1048,13 @@ internal sealed partial class MomoTalkWindow
                 if (hasUnlockedEggs)
                 {
                     hoveredThemeEggMenu = theme.Id;
+                    hoveredStandaloneEggMenu = false;
                     hoveredThemeEggBtnMin = btnPos;
                     hoveredThemeEggBtnMax = btnMax;
                 }
                 else
                 {
-                    hoveredThemeEggMenu = null;
+                    ClearHoveredEggMenu();
                     ImGui.SetTooltip(Loc.Text(theme.LocKey));
                 }
             }
@@ -1140,6 +1154,100 @@ internal sealed partial class MomoTalkWindow
                     12
                 );
             }
+        }
+
+        if (showMoreBtn)
+        {
+            var morePos = new Vector2(startX + themes.Count * (buttonSize + buttonGap), centerY - buttonSize * 0.5f);
+            var moreMax = morePos + new Vector2(buttonSize, buttonSize);
+            var moreCenter = morePos + new Vector2(buttonSize * 0.5f, buttonSize * 0.5f);
+            var moreSelected = activeStandalone is not null;
+            var morePalette = activeStandalone?.EffectivePalette ?? ChatVisuals.ActivePalette;
+
+            ImGui.SetCursorScreenPos(morePos);
+            if (interactive)
+                ImGui.InvisibleButton("##setting-theme-more-eggs", new Vector2(buttonSize, buttonSize));
+            var moreHovered = interactive && ImGui.IsItemHovered();
+            if (moreHovered)
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                hoveredStandaloneEggMenu = true;
+                hoveredThemeEggMenu = null;
+                hoveredThemeEggBtnMin = morePos;
+                hoveredThemeEggBtnMax = moreMax;
+            }
+
+            if (moreSelected)
+            {
+                var glowPad = 3.6f * scale;
+                draw.AddRectFilled(
+                    morePos - new Vector2(glowPad, glowPad),
+                    moreMax + new Vector2(glowPad, glowPad),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(morePalette.Accent, alpha * 0.24f)),
+                    rounding + glowPad * 0.8f
+                );
+            }
+
+            var moreBg =
+                moreSelected ? morePalette.AnniversaryBadgeBg
+                : moreHovered ? ChatVisuals.ListHover
+                : ChatVisuals.ListBg;
+            draw.AddRectFilled(morePos, moreMax, ChatVisuals.Color(ChatVisuals.ScaleAlpha(moreBg, alpha)), rounding);
+
+            if (moreSelected)
+            {
+                var innerInset = 1.4f * scale;
+                draw.AddRect(
+                    morePos + new Vector2(innerInset, innerInset),
+                    moreMax - new Vector2(innerInset, innerInset),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha * 0.92f)),
+                    MathF.Max(2f, rounding - innerInset),
+                    ImDrawFlags.None,
+                    MathF.Max(1f, 1.2f * scale)
+                );
+                draw.AddRect(
+                    morePos,
+                    moreMax,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(morePalette.AccentActive, alpha)),
+                    rounding,
+                    ImDrawFlags.None,
+                    MathF.Max(1.6f, 2.1f * scale)
+                );
+
+                var pillW = 14f * scale;
+                var pillH = 2.8f * scale;
+                var pillMin = new Vector2(moreCenter.X - pillW * 0.5f, moreMax.Y - pillH * 0.5f);
+                var pillMax = new Vector2(moreCenter.X + pillW * 0.5f, moreMax.Y + pillH * 0.5f);
+                draw.AddRectFilled(
+                    pillMin,
+                    pillMax,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(morePalette.AccentActive, alpha)),
+                    pillH * 0.5f
+                );
+            }
+            else
+            {
+                var borderCol = moreHovered ? morePalette.Accent : ChatVisuals.ModalButtonBorder;
+                draw.AddRect(
+                    morePos,
+                    moreMax,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(borderCol, alpha * (moreHovered ? 0.85f : 0.75f))),
+                    rounding,
+                    ImDrawFlags.None,
+                    MathF.Max(1f, 1.15f * scale)
+                );
+            }
+
+            var dotCol =
+                moreSelected ? morePalette.AccentActive
+                : moreHovered ? ChatVisuals.Ink
+                : ChatVisuals.Muted;
+            var dotU32 = ChatVisuals.Color(ChatVisuals.ScaleAlpha(dotCol, alpha));
+            var dotRadius = MathF.Max(1.8f, 2.2f * scale);
+            var dotSpacing = 6.5f * scale;
+            draw.AddCircleFilled(new Vector2(moreCenter.X - dotSpacing, moreCenter.Y), dotRadius, dotU32, 12);
+            draw.AddCircleFilled(moreCenter, dotRadius, dotU32, 12);
+            draw.AddCircleFilled(new Vector2(moreCenter.X + dotSpacing, moreCenter.Y), dotRadius, dotU32, 12);
         }
     }
 

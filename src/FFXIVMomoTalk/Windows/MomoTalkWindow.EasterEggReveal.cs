@@ -15,9 +15,11 @@ internal sealed partial class MomoTalkWindow
     private const float RevealTagDelay = 0.08f;
     private const float RevealTagDuration = 0.30f;
     private const float RevealTotalDuration = RevealFlyEnd + RevealTagDelay + RevealTagDuration + 0.06f;
+    private const float TagVisibleDuration = 10.0f;
 
     private bool easterEggRevealActive;
     private float easterEggRevealElapsed;
+    private float easterEggTagElapsed;
     private string easterEggRevealPrevTitle = string.Empty;
     private Vector2 lastHeaderEggLogoPos;
     private float lastHeaderEggLogoSize;
@@ -30,30 +32,40 @@ internal sealed partial class MomoTalkWindow
     {
         easterEggRevealActive = true;
         easterEggRevealElapsed = 0f;
+        easterEggTagElapsed = 0f;
         easterEggRevealPrevTitle = previousTitle;
     }
 
-    private void CancelEasterEggReveal()
+    private void CancelEasterEggReveal(bool resetTagTimer = true)
     {
         easterEggRevealActive = false;
         easterEggRevealElapsed = 0f;
         easterEggRevealPrevTitle = string.Empty;
+        if (resetTagTimer)
+            easterEggTagElapsed = 0f;
     }
 
     private void UpdateEasterEggReveal(float dt)
     {
-        if (!easterEggRevealActive)
-            return;
-
+        var clampedDt = Math.Clamp(dt, 0f, 0.05f);
         if (GetActiveEasterEgg() is null)
         {
-            CancelEasterEggReveal();
+            if (easterEggRevealActive)
+                CancelEasterEggReveal();
+            easterEggTagElapsed = 0f;
             return;
         }
 
-        easterEggRevealElapsed += Math.Clamp(dt, 0f, 0.05f);
-        if (easterEggRevealElapsed >= RevealTotalDuration)
-            CancelEasterEggReveal();
+        if (easterEggRevealActive)
+        {
+            easterEggRevealElapsed += clampedDt;
+            if (easterEggRevealElapsed >= RevealTotalDuration)
+                CancelEasterEggReveal(resetTagTimer: true);
+            return;
+        }
+
+        if (easterEggTagElapsed < TagVisibleDuration + RevealTagDuration)
+            easterEggTagElapsed += clampedDt;
     }
 
     private float GetEasterEggLandingPopScale()
@@ -78,14 +90,21 @@ internal sealed partial class MomoTalkWindow
 
     private float GetEasterEggRevealTagProgress()
     {
-        if (!easterEggRevealActive)
-            return 1f;
-        var start = RevealFlyEnd + RevealTagDelay;
-        if (easterEggRevealElapsed < start)
-            return 0f;
+        if (easterEggRevealActive)
+        {
+            var start = RevealFlyEnd + RevealTagDelay;
+            if (easterEggRevealElapsed < start)
+                return 0f;
 
-        var t = Math.Clamp((easterEggRevealElapsed - start) / RevealTagDuration, 0f, 1f);
-        return ThemeMascotRenderer.SmoothStep(t);
+            var t = Math.Clamp((easterEggRevealElapsed - start) / RevealTagDuration, 0f, 1f);
+            return ThemeMascotRenderer.SmoothStep(t);
+        }
+
+        if (easterEggTagElapsed <= TagVisibleDuration)
+            return 1f;
+
+        var outT = Math.Clamp((easterEggTagElapsed - TagVisibleDuration) / RevealTagDuration, 0f, 1f);
+        return 1f - ThemeMascotRenderer.SmoothStep(outT);
     }
 
     private void DrawEasterEggRevealOverlay(Vector2 winPos, Vector2 winSize, float scale)

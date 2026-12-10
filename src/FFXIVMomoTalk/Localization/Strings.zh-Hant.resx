@@ -318,4 +318,11 @@
   <data name="EggTipMyDearestOne" xml:space="preserve"><value>啊啊，不快點找到可不行......</value></data>
   <data name="EggTagKeiNp0269" xml:space="preserve"><value>請不要擔心，我是不會消失的</value></data>
   <data name="EggTipKeiNp0269" xml:space="preserve"><value>嗚啊啊啊啊！看招，搔癢攻擊！</value></data>
+  <data name="EasterEggThemes" xml:space="preserve"><value>彩蛋主題</value></data>
+  <data name="EggTagArona" xml:space="preserve"><value>歡迎回來，老師</value></data>
+  <data name="EggTipArona" xml:space="preserve"><value>這裡交給阿洛娜就好！</value></data>
+  <data name="EggTagPlana" xml:space="preserve"><value>確認到老師</value></data>
+  <data name="EggTipPlana" xml:space="preserve"><value>……建議休息。</value></data>
+  <data name="EggTagNamelessPriests" xml:space="preserve"><value>無法理解</value></data>
+  <data name="EggTipNamelessPriests" xml:space="preserve"><value>無法理解——無法理解——無法理解——</value></data>
 </root>

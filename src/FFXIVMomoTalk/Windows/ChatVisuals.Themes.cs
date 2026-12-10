@@ -287,9 +287,110 @@ internal static partial class ChatVisuals
         ),
     ];
 
+    public static readonly MomoThemePalette AronaPalette = new(
+        Accent: Hex(0x3DB9DF),
+        AccentHover: Hex(0x2AA5CC),
+        AccentActive: Hex(0x1E8FB5),
+        RailBg: Hex(0x2F5266),
+        RailActive: Hex(0x436C84),
+        InputFocus: Hex(0xFF9EBA),
+        IncomingBubble: Hex(0x2F5266),
+        OutgoingBubble: Hex(0x2A9BC4),
+        PartyBannerBg: Hex(0xEBF8FC),
+        PartyBannerHover: Hex(0xDDF2FA),
+        PartyBannerDivider: Hex(0xC3E6F4),
+        AnniversaryHeaderBg: Hex(0xEFFAFE),
+        AnniversaryRowBg: Hex(0xF6FCFF),
+        AnniversaryRowHover: Hex(0xE2F4FA),
+        AnniversaryAccent: Hex(0x1E87AC),
+        AnniversaryDivider: Hex(0xC6E8F4),
+        AnniversaryBadgeBg: Hex(0xD8F1FA),
+        PinnedRowBg: Hex(0xF1FAFD),
+        PinnedRowHover: Hex(0xE0F3FA),
+        PinnedRowSelected: Hex(0xC9E8F5),
+        ReplyCardBg: Hex(0xECF7FB),
+        ReplyCardBorder: Hex(0xCFE5EE),
+        ReplyCardAccent: Hex(0x2299C4),
+        ReplyCardDivider: Hex(0xBFD9E5),
+        ReplyCardGeoLight: Hex(0xD3EFF9, 0.72f),
+        ReplyCardGeoMid: Hex(0xBDE5F4, 0.55f),
+        ReplyCardGeoDeep: Hex(0xA4D9EE, 0.40f),
+        ReplyOptionHover: Hex(0xF2FAFD),
+        ReplyOptionActive: Hex(0xE1F2F9)
+    );
+
+    // Shared Chroma palette derived from Plana (midnight slate/lavender) and Phrenapates (obsidian plum/crimson).
+    public static readonly MomoThemePalette ChromaPalette = new(
+        Accent: Hex(0x473E5C),
+        AccentHover: Hex(0x3B334E),
+        AccentActive: Hex(0x2F283F),
+        RailBg: Hex(0x231E2E),
+        RailActive: Hex(0x393149),
+        InputFocus: Hex(0xD84B6E),
+        IncomingBubble: Hex(0x2A2438),
+        OutgoingBubble: Hex(0x6D4A7A),
+        PartyBannerBg: Hex(0xF2F0F7),
+        PartyBannerHover: Hex(0xE8E4F1),
+        PartyBannerDivider: Hex(0xD6CFE6),
+        AnniversaryHeaderBg: Hex(0xF6F2F8),
+        AnniversaryRowBg: Hex(0xFAF8FC),
+        AnniversaryRowHover: Hex(0xEEE6F3),
+        AnniversaryAccent: Hex(0x8C3D5E),
+        AnniversaryDivider: Hex(0xDFD3E7),
+        AnniversaryBadgeBg: Hex(0xEAE1F0),
+        PinnedRowBg: Hex(0xF5F3F9),
+        PinnedRowHover: Hex(0xEAE5F3),
+        PinnedRowSelected: Hex(0xDCD4EA),
+        ReplyCardBg: Hex(0xF3F1F7),
+        ReplyCardBorder: Hex(0xDDD7E8),
+        ReplyCardAccent: Hex(0x7B4C8A),
+        ReplyCardDivider: Hex(0xCFC7DD),
+        ReplyCardGeoLight: Hex(0xE6DFF2, 0.72f),
+        ReplyCardGeoMid: Hex(0xD9CFE9, 0.55f),
+        ReplyCardGeoDeep: Hex(0xC9BCDF, 0.40f),
+        ReplyOptionHover: Hex(0xF7F5FA),
+        ReplyOptionActive: Hex(0xEBE6F4)
+    );
+
+    public static readonly MomoThemePalette NamelessPriestsPalette = new(
+        Accent: Hex(0xA68246),
+        AccentHover: Hex(0x916F38),
+        AccentActive: Hex(0x7C5D2C),
+        RailBg: Hex(0x4E4234),
+        RailActive: Hex(0x695A48),
+        InputFocus: Hex(0xE8BD68),
+        IncomingBubble: Hex(0x4E4234),
+        OutgoingBubble: Hex(0x8C6B35),
+        PartyBannerBg: Hex(0xF9F6EF),
+        PartyBannerHover: Hex(0xF2ECDF),
+        PartyBannerDivider: Hex(0xE4D8C1),
+        AnniversaryHeaderBg: Hex(0xFBF8F0),
+        AnniversaryRowBg: Hex(0xFDFBF6),
+        AnniversaryRowHover: Hex(0xF5EEDC),
+        AnniversaryAccent: Hex(0x8C6830),
+        AnniversaryDivider: Hex(0xE8DCC3),
+        AnniversaryBadgeBg: Hex(0xF2E8D2),
+        PinnedRowBg: Hex(0xFAF7F0),
+        PinnedRowHover: Hex(0xF3ECDC),
+        PinnedRowSelected: Hex(0xE8DCC2),
+        ReplyCardBg: Hex(0xF8F5EE),
+        ReplyCardBorder: Hex(0xE5DCCB),
+        ReplyCardAccent: Hex(0x9A763B),
+        ReplyCardDivider: Hex(0xD9CEB8),
+        ReplyCardGeoLight: Hex(0xF1E8D5, 0.72f),
+        ReplyCardGeoMid: Hex(0xE6D9BE, 0.55f),
+        ReplyCardGeoDeep: Hex(0xD9C8A6, 0.40f),
+        ReplyOptionHover: Hex(0xFBF9F4),
+        ReplyOptionActive: Hex(0xF2EBDD)
+    );
+
     public static MomoThemeInfo CurrentTheme { get; private set; } = Themes[0];
 
-    public static MomoThemePalette ActivePalette => CurrentTheme.Palette;
+    public static MomoThemePalette? ActivePaletteOverride { get; private set; }
+
+    public static MomoThemePalette ActivePalette => ActivePaletteOverride ?? CurrentTheme.Palette;
+
+    public static void SetPaletteOverride(MomoThemePalette? palette) => ActivePaletteOverride = palette;
 
     public static string NormalizeThemeKey(string? key)
     {

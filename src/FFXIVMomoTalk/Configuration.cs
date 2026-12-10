@@ -105,14 +105,29 @@ public sealed class Configuration : IPluginConfiguration
 
     internal bool UnlockEasterEgg(string key)
     {
-        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
+        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is not { } egg)
             return false;
 
-        if (unlockedEasterEggs.Contains(normalized))
-            return false;
+        var changed = false;
+        if (!unlockedEasterEggs.Contains(egg.Key))
+        {
+            unlockedEasterEggs.Add(egg.Key);
+            changed = true;
+        }
 
-        unlockedEasterEggs.Add(normalized);
-        return true;
+        foreach (var companionKey in egg.CompanionUnlockKeys)
+        {
+            if (
+                FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(companionKey) is { } normalizedCompanion
+                && !unlockedEasterEggs.Contains(normalizedCompanion)
+            )
+            {
+                unlockedEasterEggs.Add(normalizedCompanion);
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     internal void ClearUnlockedEasterEggs()
