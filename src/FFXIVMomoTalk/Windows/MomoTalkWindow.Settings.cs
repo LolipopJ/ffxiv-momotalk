@@ -148,16 +148,7 @@ internal sealed partial class MomoTalkWindow
 #if DEBUG
         var debugMetrics =
             shownTab == SettingsTab.Debug
-                ? MeasureDebugSettings(
-                    innerW,
-                    labelFontSize,
-                    labelHeight,
-                    subLabelFontSize,
-                    subLabelHeight,
-                    inputHeight,
-                    fieldGap,
-                    uiScale
-                )
+                ? MeasureDebugSettings(innerW, labelFontSize, labelHeight, inputHeight, fieldGap, uiScale)
                 : default;
 #endif
 

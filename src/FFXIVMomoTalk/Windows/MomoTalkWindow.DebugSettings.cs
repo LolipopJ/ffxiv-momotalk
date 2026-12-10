@@ -7,13 +7,15 @@ namespace FFXIVMomoTalk.Windows;
 internal sealed partial class MomoTalkWindow
 {
     private const int DebugEggGridColumns = 5;
+    private static readonly Vector4 DebugUnlockedBg = new(0.831f, 0.949f, 0.875f, 1f);
+    private static readonly Vector4 DebugUnlockedHoverBg = new(0.749f, 0.918f, 0.816f, 1f);
+    private static readonly Vector4 DebugUnlockedSelectedBg = new(0.706f, 0.902f, 0.784f, 1f);
+    private static readonly Vector4 DebugUnlockedBorder = new(0.424f, 0.780f, 0.604f, 1f);
 
     private readonly record struct DebugSettingsMetrics(
         float InnerWidth,
         float LabelFontSize,
         float LabelHeight,
-        float SubLabelFontSize,
-        float SubLabelHeight,
         float InputHeight,
         float FieldGap,
         float UiScale,
@@ -27,8 +29,6 @@ internal sealed partial class MomoTalkWindow
         float innerWidth,
         float labelFontSize,
         float labelHeight,
-        float subLabelFontSize,
-        float subLabelHeight,
         float inputHeight,
         float fieldGap,
         float uiScale
@@ -40,14 +40,11 @@ internal sealed partial class MomoTalkWindow
         var gap = 8f * uiScale;
         var btnSize = MathF.Min(48f * uiScale, MathF.Max(28f * uiScale, (innerWidth - (cols - 1) * gap) / cols));
         var gridHeight = rows * btnSize + Math.Max(0, rows - 1) * gap;
-        var bodyHeight =
-            labelHeight + gridHeight + fieldGap + labelHeight + subLabelHeight + 6f * uiScale + inputHeight;
+        var bodyHeight = labelHeight + gridHeight + fieldGap + inputHeight;
         return new DebugSettingsMetrics(
             innerWidth,
             labelFontSize,
             labelHeight,
-            subLabelFontSize,
-            subLabelHeight,
             inputHeight,
             fieldGap,
             uiScale,
@@ -94,6 +91,7 @@ internal sealed partial class MomoTalkWindow
             var btnMax = btnPos + new Vector2(m.EggButtonSize, m.EggButtonSize);
             var btnCenter = btnPos + new Vector2(m.EggButtonSize * 0.5f, m.EggButtonSize * 0.5f);
             var isSelected = selectedKey == egg.Key;
+            var isUnlocked = config.IsEasterEggUnlocked(egg.Key);
             var palette = egg.EffectivePalette;
 
             ImGui.SetCursorScreenPos(btnPos);
@@ -125,10 +123,17 @@ internal sealed partial class MomoTalkWindow
                 );
             }
 
-            var bg =
-                isSelected ? palette.AnniversaryBadgeBg
-                : hovered ? palette.PinnedRowBg
-                : ChatVisuals.ListBg;
+            var bg = isUnlocked
+                ? isSelected
+                    ? DebugUnlockedSelectedBg
+                    : hovered
+                        ? DebugUnlockedHoverBg
+                        : DebugUnlockedBg
+                : isSelected
+                    ? palette.AnniversaryBadgeBg
+                    : hovered
+                        ? palette.PinnedRowBg
+                        : ChatVisuals.ListBg;
             draw.AddRectFilled(btnPos, btnMax, ChatVisuals.Color(ChatVisuals.ScaleAlpha(bg, alpha)), rounding);
 
             if (easterEggTextures.TryGetFrame(egg, 0, 0.0, out var frame))
@@ -179,7 +184,10 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
-                var borderCol = hovered ? palette.Accent : ChatVisuals.ModalButtonBorder;
+                var borderCol =
+                    hovered ? palette.Accent
+                    : isUnlocked ? DebugUnlockedBorder
+                    : ChatVisuals.ModalButtonBorder;
                 draw.AddRect(
                     btnPos,
                     btnMax,
@@ -192,26 +200,6 @@ internal sealed partial class MomoTalkWindow
         }
 
         cursorY += m.EggGridHeight + m.FieldGap;
-
-        ChatVisuals.AddBoldText(
-            draw,
-            new Vector2(leftX, cursorY),
-            m.LabelFontSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
-            Loc.Text("DebugUnlockedEasterEggs"),
-            m.UiScale
-        );
-        cursorY += m.LabelHeight;
-
-        var countText = Loc.Format("DebugUnlockedCount", config.UnlockedEasterEggs.Count, ThemeEasterEggs.All.Count);
-        ChatVisuals.AddText(
-            draw,
-            new Vector2(leftX, cursorY),
-            m.SubLabelFontSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha)),
-            countText
-        );
-        cursorY += m.SubLabelHeight + 6f * m.UiScale;
 
         var canClear = interactive && (config.UnlockedEasterEggs.Count > 0 || config.ActiveEasterEgg is not null);
         if (

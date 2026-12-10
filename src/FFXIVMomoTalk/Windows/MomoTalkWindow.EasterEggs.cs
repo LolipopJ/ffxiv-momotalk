@@ -182,7 +182,8 @@ internal sealed partial class MomoTalkWindow
         var imgMin = scaledOrigin + frame.OffsetRatio * scaledBox;
         var imgMax = imgMin + frame.SizeRatio * scaledBox;
         var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, Math.Clamp(alpha, 0f, 1f)));
-        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, Vector2.Zero, Vector2.One, tint);
+        var halfTexel = new Vector2(0.5f / MathF.Max(1f, frame.Wrap.Width), 0.5f / MathF.Max(1f, frame.Wrap.Height));
+        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, halfTexel, Vector2.One - halfTexel, tint);
     }
 
     private void DrawHeaderIdentity(
