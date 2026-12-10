@@ -3,6 +3,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="About" xml:space="preserve"><value>概要</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>開発者</value></data>
+  <data name="AboutIntro" xml:space="preserve"><value>思い出した……実は私はキヴォトスで生徒たちを導く先生で、思わぬ出来事からエオルゼア大陸へと飛ばされてしまったのだ。ここでは神（ハイデリン）に選ばれし者に「光の加護」が授けられ、エーテルの力を導くことができる。私は「光の戦士」と呼ばれる謎めいた存在として、自由な旅の中で個性豊かで特別な力を持つ仲間たちと出会い、共に強敵を打ち倒し、滅びの淵に立つ世界を救うのだ。</value></data>
+  <data name="AboutOpenChangelog" xml:space="preserve"><value>更新履歴を開く</value></data>
+  <data name="AboutOpenDeveloper" xml:space="preserve"><value>開発者の GitHub プロフィールを開く</value></data>
+  <data name="AboutOpenGitHub" xml:space="preserve"><value>GitHub リポジトリを開く</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>バージョン</value></data>
   <data name="AddExample" xml:space="preserve"><value>+ 追加</value></data>
   <data name="AddNote" xml:space="preserve"><value>メモを追加…</value></data>
   <data name="AddReply" xml:space="preserve"><value>+ 返信を追加</value></data>

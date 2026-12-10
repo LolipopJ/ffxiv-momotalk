@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > Plugin only support **global** client now.
 
-It all came back to me... I'm actually a Sensei who teaches and mentors students in Kivotos, and by some strange twist of fate, I was transported to the continent of Eorzea. Here, those chosen by the god (Hydaelyn) are granted the Blessing of Light to channel the power of aether. Taking on the role of a mysterious figure known as the "Warrior of Light", I travel freely, meeting companions of all personalities and unique abilities, and together we defeat formidable foes and save the fractured world.
+It all came back to me... I'm actually a Sensei who teaches and mentors students in Kivotos, and by some strange twist of fate, I was transported to the continent of Eorzea. Here, those chosen by the god (Hydaelyn) are granted the Blessing of Light to channel the power of aether. Taking on the role of a mysterious figure known as the "Warrior of Light", I travel freely, meeting companions of all personalities and unique abilities, and together we defeat formidable foes and save the world on the brink of destruction.
 
 Ahem—this is a Dalamud plugin that brings **Blue Archive**'s **MomoTalk** chat interface into **FINAL FANTASY XIV**, letting you send messages to your friends and groups in-game **the adult way**.
 

@@ -75,7 +75,7 @@ internal sealed partial class MomoTalkWindow
         var cardOffsetY = Lerp(8f * scale, 0f, eased);
         var uiScale = scale * cardScale;
 
-        var cardWidth = MathF.Min(420f * scale, MathF.Max(280f * scale, winSize.X - 32f * scale)) * cardScale;
+        var cardWidth = MathF.Min(440f * scale, MathF.Max(280f * scale, winSize.X - 32f * scale)) * cardScale;
         var headerHeight = 46f * uiScale;
         var tabBarHeight = 38f * uiScale;
         var padX = 20f * uiScale;
@@ -143,6 +143,7 @@ internal sealed partial class MomoTalkWindow
             shownTab == SettingsTab.Advanced
                 ? MeasureAdvancedSettings(innerW, labelFontSize, labelHeight, inputHeight, fieldGap, uiScale)
                 : default;
+        var aboutMetrics = shownTab == SettingsTab.About ? MeasureAboutSettings(innerW, cardScale, uiScale) : default;
 #if DEBUG
         var debugMetrics =
             shownTab == SettingsTab.Debug
@@ -182,6 +183,7 @@ internal sealed partial class MomoTalkWindow
                 + aiSettings.HeaderHeight
                 + examplesHeight
                 + padBottom,
+            SettingsTab.About => padTop + warnHeight + aboutMetrics.BodyHeight + padBottom,
 #if DEBUG
             SettingsTab.Debug => padTop + warnHeight + debugMetrics.BodyHeight + padBottom,
 #endif
@@ -280,9 +282,9 @@ internal sealed partial class MomoTalkWindow
         );
 
 #if DEBUG
-        var tabCount = 4;
+        var tabCount = 5;
 #else
-        var tabCount = 3;
+        var tabCount = 4;
 #endif
         var tabW = MathF.Floor(cardWidth / tabCount);
         var tabX = cardPos.X;
@@ -324,7 +326,6 @@ internal sealed partial class MomoTalkWindow
             hoveredThemeEggMenu = null;
         }
         tabX += tabW;
-#if DEBUG
         if (
             DrawSettingsTab(
                 draw,
@@ -341,6 +342,26 @@ internal sealed partial class MomoTalkWindow
         )
         {
             settingsTab = SettingsTab.Advanced;
+            hoveredThemeEggMenu = null;
+        }
+        tabX += tabW;
+#if DEBUG
+        if (
+            DrawSettingsTab(
+                draw,
+                "##settings-tab-about",
+                Loc.Text("About"),
+                new Vector2(tabX, dividerY),
+                new Vector2(tabW, tabBarHeight),
+                shownTab == SettingsTab.About,
+                uiScale,
+                cardScale,
+                eased,
+                interactive
+            )
+        )
+        {
+            settingsTab = SettingsTab.About;
             hoveredThemeEggMenu = null;
         }
         tabX += tabW;
@@ -368,11 +389,11 @@ internal sealed partial class MomoTalkWindow
         if (
             DrawSettingsTab(
                 draw,
-                "##settings-tab-advanced",
-                Loc.Text("Advanced"),
+                "##settings-tab-about",
+                Loc.Text("About"),
                 new Vector2(tabX, dividerY),
                 new Vector2(lastTabW, tabBarHeight),
-                shownTab == SettingsTab.Advanced,
+                shownTab == SettingsTab.About,
                 uiScale,
                 cardScale,
                 eased,
@@ -380,7 +401,7 @@ internal sealed partial class MomoTalkWindow
             )
         )
         {
-            settingsTab = SettingsTab.Advanced;
+            settingsTab = SettingsTab.About;
             hoveredThemeEggMenu = null;
         }
 #endif
@@ -403,6 +424,7 @@ internal sealed partial class MomoTalkWindow
         {
             SettingsTab.General => "##settings-body-general",
             SettingsTab.AiSettings => "##settings-body-aisettings",
+            SettingsTab.About => "##settings-body-about",
 #if DEBUG
             SettingsTab.Debug => "##settings-body-debug",
 #endif
@@ -879,6 +901,10 @@ internal sealed partial class MomoTalkWindow
                         interactive
                     );
                 }
+                else if (shownTab == SettingsTab.About)
+                {
+                    cursorY = DrawAboutSettings(bodyDraw, leftX, cursorY, aboutMetrics, eased, interactive);
+                }
 #if DEBUG
                 else if (shownTab == SettingsTab.Debug)
                 {
@@ -1302,6 +1328,7 @@ internal sealed partial class MomoTalkWindow
         General,
         AiSettings,
         Advanced,
+        About,
 #if DEBUG
         Debug,
 #endif

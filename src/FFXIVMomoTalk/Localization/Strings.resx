@@ -3,6 +3,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="About" xml:space="preserve"><value>About</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>Developer</value></data>
+  <data name="AboutIntro" xml:space="preserve"><value>It all came back to me... I'm actually a Sensei who teaches and mentors students in Kivotos, and by some strange twist of fate, I was transported to the continent of Eorzea. Here, those chosen by the god (Hydaelyn) are granted the Blessing of Light to channel the power of aether. Taking on the role of a mysterious figure known as the "Warrior of Light", I travel freely, meeting companions of all personalities and unique abilities, and together we defeat formidable foes and save the world on the brink of destruction.</value></data>
+  <data name="AboutOpenChangelog" xml:space="preserve"><value>Open Changelog</value></data>
+  <data name="AboutOpenDeveloper" xml:space="preserve"><value>Open Developer GitHub Profile</value></data>
+  <data name="AboutOpenGitHub" xml:space="preserve"><value>Open GitHub Repository</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
   <data name="AddExample" xml:space="preserve"><value>+ Add</value></data>
   <data name="AddNote" xml:space="preserve"><value>Add a note...</value></data>
   <data name="AddReply" xml:space="preserve"><value>+ Add Reply</value></data>

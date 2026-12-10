@@ -8,6 +8,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
+- Add an About tab in Settings displaying the localized project introduction, clickable developer GitHub profile and changelog version links, and a GitHub icon button to open the repository.
 - Add Simplified Chinese changelog (`CHANGELOG.zh.md`) following Keep a Changelog 1.1.0.
 
 ### Changed

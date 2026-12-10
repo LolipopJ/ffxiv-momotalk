@@ -3,6 +3,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="About" xml:space="preserve"><value>关于</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>开发者</value></data>
+  <data name="AboutIntro" xml:space="preserve"><value>我想起来了……其实我是在基沃托斯教书育人的人民Sensei，因为一场意外才穿越到了艾欧泽亚大陆。在这里，被神（海德林）选中的人将被授予“光之加护”，导引以太之力。我扮演着一位名为“光之战士”的神秘角色，在自由的旅行中邂逅性格各异、能力独特的同伴们，和他们一起击败强敌，拯救濒临毁灭的世界。</value></data>
+  <data name="AboutOpenChangelog" xml:space="preserve"><value>查看更新日志</value></data>
+  <data name="AboutOpenDeveloper" xml:space="preserve"><value>打开开发者 GitHub 主页</value></data>
+  <data name="AboutOpenGitHub" xml:space="preserve"><value>打开 GitHub 仓库</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>版本</value></data>
   <data name="AddExample" xml:space="preserve"><value>+ 添加</value></data>
   <data name="AddNote" xml:space="preserve"><value>添加备注…</value></data>
   <data name="AddReply" xml:space="preserve"><value>+ 添加回复</value></data>

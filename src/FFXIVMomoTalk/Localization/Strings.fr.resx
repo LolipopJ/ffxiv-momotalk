@@ -3,6 +3,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="About" xml:space="preserve"><value>À propos</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>Développeur</value></data>
+  <data name="AboutIntro" xml:space="preserve"><value>Tout me revient... En réalité, je suis un Sensei qui enseigne et guide ses élèves à Kivotos, et c'est par un étrange concours de circonstances que j'ai été transporté sur le continent d'Éorzéa. Ici, les élus de la déesse (Hydaelyn) reçoivent la Bénédiction de la Lumière pour canaliser la puissance de l'éther. Endossant le rôle d'un mystérieux personnage connu sous le nom de « Guerrier de la Lumière », je voyage librement, rencontrant des compagnons aux personnalités variées et aux capacités uniques, afin de vaincre ensemble de redoutables ennemis et de sauver ce monde au bord de la destruction.</value></data>
+  <data name="AboutOpenChangelog" xml:space="preserve"><value>Ouvrir le journal des modifications</value></data>
+  <data name="AboutOpenDeveloper" xml:space="preserve"><value>Ouvrir le profil GitHub du développeur</value></data>
+  <data name="AboutOpenGitHub" xml:space="preserve"><value>Ouvrir le dépôt GitHub</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
   <data name="AddExample" xml:space="preserve"><value>+ Ajouter</value></data>
   <data name="AddNote" xml:space="preserve"><value>Ajouter une note…</value></data>
   <data name="AddReply" xml:space="preserve"><value>+ Ajouter une réponse</value></data>

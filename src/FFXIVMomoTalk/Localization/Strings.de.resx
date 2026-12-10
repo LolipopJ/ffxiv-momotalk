@@ -3,6 +3,13 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="About" xml:space="preserve"><value>Über</value></data>
+  <data name="AboutDeveloper" xml:space="preserve"><value>Entwickler</value></data>
+  <data name="AboutIntro" xml:space="preserve"><value>Jetzt erinnere ich mich wieder ... Eigentlich bin ich ein Sensei, der in Kivotos Schüler unterrichtet und anleitet, und durch einen unerwarteten Zufall auf den Kontinent Eorzea verschlagen wurde. Hier erhalten die von der Gottheit (Hydaelyn) Auserwählten den Segen des Lichts, um die Macht des Äthers zu lenken. In der Rolle einer geheimnisvollen Gestalt namens „Krieger des Lichts“ reise ich frei umher, begegne Gefährten mit unterschiedlichsten Persönlichkeiten und einzigartigen Fähigkeiten und stelle mich gemeinsam mit ihnen mächtigen Feinden, um die Welt am Rande des Untergangs zu retten.</value></data>
+  <data name="AboutOpenChangelog" xml:space="preserve"><value>Änderungsprotokoll öffnen</value></data>
+  <data name="AboutOpenDeveloper" xml:space="preserve"><value>GitHub-Profil des Entwicklers öffnen</value></data>
+  <data name="AboutOpenGitHub" xml:space="preserve"><value>GitHub-Repository öffnen</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
   <data name="AddExample" xml:space="preserve"><value>+ Hinzufügen</value></data>
   <data name="AddNote" xml:space="preserve"><value>Notiz hinzufügen…</value></data>
   <data name="AddReply" xml:space="preserve"><value>+ Antwort hinzufügen</value></data>

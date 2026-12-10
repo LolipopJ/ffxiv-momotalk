@@ -366,6 +366,60 @@ internal static partial class ChatVisuals
         draw.AddCircleFilled(arrowTip, thickness * 0.45f, col, 8);
     }
 
+    public static void DrawGitHubIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, uint bgCol)
+    {
+        var r = size * 0.46f;
+        draw.AddCircleFilled(center, r, col, 28);
+
+        // Cat head silhouette
+        var headHalfW = r * 0.54f;
+        var headHalfH = r * 0.40f;
+        var headCenter = new Vector2(center.X, center.Y - r * 0.06f);
+        draw.AddRectFilled(
+            headCenter - new Vector2(headHalfW, headHalfH),
+            headCenter + new Vector2(headHalfW, headHalfH),
+            bgCol,
+            r * 0.38f
+        );
+
+        // Pointed ears
+        draw.AddTriangleFilled(
+            center + new Vector2(-r * 0.46f, -r * 0.20f),
+            center + new Vector2(-r * 0.42f, -r * 0.60f),
+            center + new Vector2(-r * 0.12f, -r * 0.38f),
+            bgCol
+        );
+        draw.AddTriangleFilled(
+            center + new Vector2(r * 0.46f, -r * 0.20f),
+            center + new Vector2(r * 0.42f, -r * 0.60f),
+            center + new Vector2(r * 0.12f, -r * 0.38f),
+            bgCol
+        );
+
+        // Neck & torso extending to bottom rim
+        draw.AddRectFilled(
+            center + new Vector2(-r * 0.24f, r * 0.24f),
+            center + new Vector2(r * 0.24f, r * 1.00f),
+            bgCol,
+            r * 0.18f,
+            ImDrawFlags.RoundCornersTop
+        );
+
+        // Curled tail on bottom-left
+        var tailThickness = MathF.Max(1.5f, r * 0.16f);
+        var tailTip = center + new Vector2(-r * 0.62f, r * 0.44f);
+        draw.AddBezierCubic(
+            center + new Vector2(-r * 0.22f, r * 0.64f),
+            center + new Vector2(-r * 0.46f, r * 0.68f),
+            center + new Vector2(-r * 0.46f, r * 0.42f),
+            tailTip,
+            bgCol,
+            tailThickness,
+            12
+        );
+        draw.AddCircleFilled(tailTip, tailThickness * 0.48f, bgCol, 8);
+    }
+
     private static void DrawFourPointStar(ImDrawListPtr draw, Vector2 center, float outerRadius, uint col)
     {
         var innerRadius = outerRadius * 0.28f;
