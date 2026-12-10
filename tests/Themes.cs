@@ -81,6 +81,7 @@ Check(Smooth(0f) == 0f && Smooth(0.5f) == 0.5f && Smooth(1f) == 1f, "SmoothStep 
 
 dynamic cfg = Activator.CreateInstance(configType)!;
 Check(cfg.Theme == "momoi", "Fresh Configuration should default to momoi theme.");
+Check(cfg.ActiveEasterEgg is null, "Fresh Configuration should not pre-activate an Easter egg.");
 cfg.Theme = "Yuuka";
 Check(cfg.Theme == "yuuka", "Configuration.Theme should normalize Yuuka.");
 cfg.Theme = "invalid-theme";
@@ -321,6 +322,15 @@ for (var ts = 1L; ts <= 200L; ts++)
         distortedDividers++;
 }
 Check(distortedDividers > 30, $"Shaken tier should occasionally distort time dividers, got {distortedDividers}/200.");
+Check(
+    (bool)isUnlockedMethod.Invoke((object)cfg, ["my-dearest-one"])!,
+    "AliceTalk should always remain unlocked without collection."
+);
+var arisId = Enum.Parse(themeEnum, "Aris");
+Check(
+    EggKey(roll.Invoke(null, [arisId, 0.0005, 0, 0.001])) != "my-dearest-one",
+    "Always-unlocked AliceTalk should not consume random Aris rolls."
+);
 Console.WriteLine(
     "All 6 themes, 12 off/on sprites, 10 Easter eggs, 47 bonus assets, palettes, animations, and config normalization passed."
 );

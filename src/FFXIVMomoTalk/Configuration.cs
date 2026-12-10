@@ -100,8 +100,8 @@ public sealed class Configuration : IPluginConfiguration
     }
 
     internal bool IsEasterEggUnlocked(string key) =>
-        FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is { } normalized
-        && unlockedEasterEggs.Contains(normalized);
+        FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is { } egg
+        && (egg.AlwaysUnlocked || unlockedEasterEggs.Contains(egg.Key));
 
     internal bool UnlockEasterEgg(string key)
     {
@@ -109,7 +109,7 @@ public sealed class Configuration : IPluginConfiguration
             return false;
 
         var changed = false;
-        if (!unlockedEasterEggs.Contains(egg.Key))
+        if (!egg.AlwaysUnlocked && !unlockedEasterEggs.Contains(egg.Key))
         {
             unlockedEasterEggs.Add(egg.Key);
             changed = true;

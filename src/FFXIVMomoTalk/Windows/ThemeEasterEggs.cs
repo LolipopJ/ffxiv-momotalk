@@ -19,7 +19,8 @@ internal sealed record ThemeEasterEggInfo(
     bool RandomTrigger = true,
     IReadOnlyList<string>? CompanionUnlockKeys = null,
     bool StartWithFirstIcon = false,
-    IReadOnlyList<string>? SecondaryIconResourceNames = null
+    IReadOnlyList<string>? SecondaryIconResourceNames = null,
+    bool AlwaysUnlocked = false
 )
 {
     public bool IsStandalone => BaseTheme is null;
@@ -112,6 +113,7 @@ internal static class ThemeEasterEggs
                 "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-9.webp",
             ],
             StartWithFirstIcon: true,
+            AlwaysUnlocked: true,
             SecondaryIconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-1.jpg",
@@ -298,6 +300,18 @@ internal static class ThemeEasterEggs
         );
     }
 
+    public static IReadOnlyList<ThemeEasterEggInfo> GetRandomForTheme(MomoThemeId themeId)
+    {
+        List<ThemeEasterEggInfo>? list = null;
+        foreach (var egg in All)
+        {
+            if (egg.BaseTheme == themeId && egg.RandomTrigger && !egg.AlwaysUnlocked)
+                (list ??= []).Add(egg);
+        }
+
+        return list is null ? [] : list;
+    }
+
     public static ThemeEasterEggInfo? RollForTheme(
         MomoThemeId themeId,
         double randomUnit,
@@ -308,7 +322,7 @@ internal static class ThemeEasterEggs
         if (randomUnit < 0.0 || randomUnit >= triggerChance)
             return null;
 
-        var candidates = GetForTheme(themeId);
+        var candidates = GetRandomForTheme(themeId);
         if (candidates.Count == 0)
             return null;
 
@@ -327,7 +341,7 @@ internal static class ThemeEasterEggs
             return null;
 
         var slot = 0;
-        var themeCandidates = GetForTheme(themeId);
+        var themeCandidates = GetRandomForTheme(themeId);
         if (themeCandidates.Count > 0)
         {
             slot++;
