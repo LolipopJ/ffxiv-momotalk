@@ -329,18 +329,28 @@ internal sealed class ThemeEasterEggTextures : IDisposable
             frame = default;
             var idx = AnimatedWebpParser.GetFrameIndexAt(data, elapsedSeconds);
             IDalamudTextureWrap? wrap;
+            int selectedIdx;
             lock (gate)
             {
                 if (disposed)
                     return false;
 
-                wrap = wraps[idx] ?? wraps[0];
+                if (wraps[idx] is { } targetWrap)
+                {
+                    wrap = targetWrap;
+                    selectedIdx = idx;
+                }
+                else
+                {
+                    wrap = wraps[0];
+                    selectedIdx = 0;
+                }
             }
 
             if (wrap is null)
                 return false;
 
-            var meta = wraps[idx] is not null ? data.Frames[idx] : data.Frames[0];
+            var meta = data.Frames[selectedIdx];
             var cw = (float)data.CanvasWidth;
             var ch = (float)data.CanvasHeight;
             var offsetRatio = new Vector2(meta.OffsetX / cw, meta.OffsetY / ch);

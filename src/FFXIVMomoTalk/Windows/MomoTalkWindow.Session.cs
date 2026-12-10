@@ -186,12 +186,10 @@ internal sealed partial class MomoTalkWindow
         if (hiddenQuery is { IsCompleted: true } completed)
         {
             hiddenQuery = null;
-            pinnedQuery = null;
             hiddenLoaded = true;
             if (completed.IsCompletedSuccessfully)
             {
                 hidden.Clear();
-                pinned.Clear();
                 hidden.UnionWith(completed.Result);
             }
             else if (completed.Exception is { } exception)

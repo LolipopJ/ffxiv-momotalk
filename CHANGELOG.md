@@ -4,6 +4,11 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Prevent hidden conversation query completion from clearing in-memory pinned items or dropping an in-flight pinned items query.
+- Keep animated Easter egg frame texture selection and frame offset/size metadata synchronized under the same lock to prevent single-frame size flicker while frames load.
+
 ## [v1.6.0.0] - 2026-12-09
 
 ### Added
