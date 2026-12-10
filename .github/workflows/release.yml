@@ -64,13 +64,9 @@ jobs:
       - name: Restore and build Release
         if: steps.release.outputs.upload == 'true'
         env:
-          ICON_URL: https://raw.githubusercontent.com/${{ github.repository }}/main/src/Data/icon.png
+          TAG: ${{ steps.version.outputs.tag }}
         shell: bash
-        run: |
-          set -euo pipefail
-          dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
-          dotnet build "${CSPROJ_PATH}" -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${ICON_URL}"
-          unzip -tq "${ZIP_PATH}"
+        run: bash .github/scripts/release.sh build-release
 
       - name: Upload and publish GitHub Release
         env:

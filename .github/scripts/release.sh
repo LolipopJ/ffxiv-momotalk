@@ -97,6 +97,15 @@ download_dalamud() {
   echo "DALAMUD_HOME=${dalamud_dir}" >> "${GITHUB_ENV}"
 }
 
+build_release() {
+  local icon_url
+  icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
+  dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
+  dotnet build "${CSPROJ_PATH}" -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${icon_url}"
+  python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}"
+  unzip -tq "${ZIP_PATH}"
+}
+
 publish_release() {
   if [[ "${UPLOAD_ASSET}" == "true" ]]; then
     gh release upload "${TAG}" "${ZIP_PATH}"
@@ -196,10 +205,11 @@ case "${1:-}" in
   validate-version) validate_version ;;
   prepare-release) prepare_release ;;
   download-dalamud) download_dalamud ;;
+  build-release) build_release ;;
   publish-release) publish_release ;;
   finalize-release) finalize_release ;;
   *)
-    echo "Usage: $0 {validate-version|prepare-release|download-dalamud|publish-release|finalize-release}" >&2
+    echo "Usage: $0 {validate-version|prepare-release|download-dalamud|build-release|publish-release|finalize-release}" >&2
     exit 2
     ;;
 esac

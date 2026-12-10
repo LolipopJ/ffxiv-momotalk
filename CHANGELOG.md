@@ -12,7 +12,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Changed
 
-- Extract release workflow logic into standalone scripts under `.github/scripts/`, roll `CHANGELOG.zh.md` alongside `CHANGELOG.md`, and append the released Chinese changelog section below GitHub Release notes.
+- Move release workflow logic into `.github/scripts/`, sync `CHANGELOG.zh.md` and Chinese release notes, and inject plain-text changelog summaries into Dalamud manifests.
 
 ### Fixed
 

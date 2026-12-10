@@ -2,12 +2,19 @@
 """Helper utilities for the GitHub Actions release workflow."""
 
 import argparse
+import json
 import re
 import sys
+import tempfile
+import time
+import zipfile
 from pathlib import Path
 
 LINK_RE = re.compile(r"^\[([^\]]+)\]:\s*(\S+)\s*$")
 VERSION_HEADING_RE = re.compile(r"^## \[([^\]]+)\]")
+CATEGORY_HEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
+TOP_BULLET_RE = re.compile(r"^[-*]\s+(.+?)\s*$")
+NESTED_BULLET_RE = re.compile(r"^\s+[-*]\s+(.+?)\s*$")
 START_MARKER = "<!-- changelog-zh:start -->"
 END_MARKER = "<!-- changelog-zh:end -->"
 NO_CHANGE_EXIT_CODE = 10
@@ -66,6 +73,88 @@ def extract_changelog_section(changelog_path: Path, tag: str) -> str:
         if label.lower() == "unreleased":
             return content
     return ""
+
+
+def strip_inline_markdown(text: str) -> str:
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"__(.+?)__", r"\1", text)
+    text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"\1", text)
+    return text.strip()
+
+
+def format_dalamud_changelog(section_text: str) -> str:
+    category: str | None = None
+    output: list[str] = []
+
+    for raw_line in section_text.splitlines():
+        if not raw_line.strip():
+            continue
+        cat_match = CATEGORY_HEADING_RE.match(raw_line.strip())
+        if cat_match:
+            category = cat_match.group(1)
+            continue
+        top_match = TOP_BULLET_RE.match(raw_line)
+        if top_match:
+            item = strip_inline_markdown(top_match.group(1))
+            output.append(f"{category}: {item}" if category else item)
+            continue
+        nested_match = NESTED_BULLET_RE.match(raw_line)
+        if nested_match:
+            item = strip_inline_markdown(nested_match.group(1))
+            output.append(f"  - {item}")
+            continue
+        output.append(strip_inline_markdown(raw_line))
+
+    return "\n".join(output)
+
+
+def inject_manifest(
+    zip_path: Path,
+    changelog_path: Path,
+    tag: str,
+    manifest_name: str = "FFXIVMomoTalk.json",
+    last_update: int | None = None,
+) -> None:
+    section = extract_changelog_section(changelog_path, tag)
+    changelog_text = format_dalamud_changelog(section) if section else ""
+    timestamp = int(time.time()) if last_update is None else last_update
+
+    found_manifest = False
+    with tempfile.NamedTemporaryFile(dir=zip_path.parent, suffix=".zip", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zin, zipfile.ZipFile(tmp_path, "w") as zout:
+            for info in zin.infolist():
+                data = zin.read(info.filename)
+                if info.filename == manifest_name:
+                    found_manifest = True
+                    manifest = json.loads(data.decode("utf-8"))
+                    manifest["LastUpdate"] = timestamp
+                    if changelog_text:
+                        manifest["Changelog"] = changelog_text
+                    data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                zout.writestr(info, data)
+        if not found_manifest:
+            raise SystemExit(f"Expected {manifest_name} inside {zip_path}.")
+        tmp_path.replace(zip_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+    sibling_manifest = zip_path.parent / manifest_name
+    if sibling_manifest.is_file():
+        manifest = json.loads(sibling_manifest.read_text(encoding="utf-8"))
+        manifest["LastUpdate"] = timestamp
+        if changelog_text:
+            manifest["Changelog"] = changelog_text
+        sibling_manifest.write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
 
 
 def merge_release_notes(
@@ -203,6 +292,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_bump.add_argument("csproj", type=Path)
     p_bump.add_argument("version")
 
+    p_inject = subparsers.add_parser(
+        "inject-manifest",
+        help="Inject plain-text Changelog summary and LastUpdate into the packaged plugin manifest.",
+    )
+    p_inject.add_argument("zip_path", type=Path)
+    p_inject.add_argument("changelog", type=Path)
+    p_inject.add_argument("tag")
+    p_inject.add_argument("--manifest-name", default="FFXIVMomoTalk.json")
+    p_inject.add_argument("--last-update", type=int, default=None)
+
     p_notes = subparsers.add_parser(
         "merge-release-notes",
         help="Append or update the Chinese changelog section in GitHub Release notes.",
@@ -228,6 +327,15 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "bump-csproj":
         bump_csproj(args.csproj, args.version)
+        return 0
+    if args.command == "inject-manifest":
+        inject_manifest(
+            args.zip_path,
+            args.changelog,
+            args.tag,
+            manifest_name=args.manifest_name,
+            last_update=args.last_update,
+        )
         return 0
     if args.command == "merge-release-notes":
         return merge_release_notes(

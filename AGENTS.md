@@ -80,5 +80,5 @@ openspec validate --all --strict
 - 按改动范围运行针对性验证。仅在重现已报告的回归或保护否则难以察觉的行为时新增最小测试或测试支架。避免推测性的防御代码。
 - 含迁移的变更须验证全新初始化、从受影响的旧版本直接升级、关键数据保留和失败后重试。涉及备份恢复或其他回退路径时一并验证。
 - 原生好友名单、实际频道收发、小队右键入口和插件加载以国际服 Dalamud 实机结果为准。汇报实际执行的检查，并在对应验收通过后勾选 OpenSpec 任务。
-- 每次编写完毕代码后，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 规范同步更新根目录 `CHANGELOG.md`（英文）与 `CHANGELOG.zh.md`（简体中文）：将变更记入 `## [Unreleased]` 下对应的标准分类（英文为 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security`，中文为 `新增`、`变更`、`弃用`、`移除`、`修复`、`安全`），破坏性变更分别以 `**Breaking:**` / `**破坏性变更：**` 标明；条目简洁描述面向用户的实际变化，并保持两个文件文末的版本对比链接有效。
+- 每次编写完毕代码后，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 规范同步更新根目录 `CHANGELOG.md`（英文）与 `CHANGELOG.zh.md`（简体中文）：将变更记入 `## [Unreleased]` 下对应的标准分类（英文为 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security`，中文为 `新增`、`变更`、`弃用`、`移除`、`修复`、`安全`），破坏性变更分别以 `**Breaking:**` / `**破坏性变更：**` 标明；条目必须使用简短的摘要文本概括面向用户的核心变化，不要展开实现细节（发版打包时会自动剥离 Markdown 并将各分类条目转为 `Added: xxx` 等纯文本格式写入 Dalamud 插件清单），并保持两个文件文末的版本对比链接有效。
 - 每次完成编码任务后，用 `caveman-commit` 技能生成简短的 Conventional Commit 消息。

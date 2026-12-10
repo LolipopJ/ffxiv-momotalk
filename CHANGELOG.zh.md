@@ -12,7 +12,7 @@
 
 ### 变更
 
-- 将发布工作流的复杂逻辑拆分至 `.github/scripts/` 独立脚本，在发版时同步归档 `CHANGELOG.zh.md` 与 `CHANGELOG.md`，并将对应版本的中文更新记录附加到 GitHub Release 说明下方。
+- 将发布逻辑拆分至 `.github/scripts/` 独立脚本，同步归档 `CHANGELOG.zh.md`、在 Release 下方附加中文更新记录，并向 Dalamud 插件清单自动注入纯文本更新摘要。
 
 ### 修复
 
