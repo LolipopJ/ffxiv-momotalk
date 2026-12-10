@@ -6,7 +6,8 @@ FFXIV MomoTalk 是面向《最终幻想 XIV》国际服的游戏内好友私聊�
 
 ```text
 FFXIVMomoTalk.slnx              解决方案与构建入口
-CHANGELOG.md                    版本变更日志（Keep a Changelog 1.1.0）
+CHANGELOG.md                    版本变更日志（英文，Keep a Changelog 1.1.0）
+CHANGELOG.zh.md                 版本变更日志（简体中文，Keep a Changelog 1.1.0）
 src/FFXIVMomoTalk/Plugin.cs     Dalamud 插件入口与生命周期
 src/FFXIVMomoTalk/Chat/         好友/群组/小队快照、多频道收发、分域 SQLite 持久化与头像缓存
 src/FFXIVMomoTalk/Migrations/   数据与配置的版本迁移（有迁移时创建）
@@ -52,7 +53,7 @@ openspec validate --all --strict
 影响已发布版本的用户数据、插件配置、公开命令或接口的变更，必须在同一变更中完成兼容性处理。
 
 - 明确受影响的版本、读写方和调用方，并更新相关 OpenSpec 契约和验收场景。用户应能从受影响的已发布版本直接升级，保留已有数据和兼容用法。
-- 优先以兼容的方式扩展既有约定。公开命令或接口需要移除时，先提供替代入口并说明弃用和计划移除的版本。破坏性变更须在 `CHANGELOG.md` 中说明升级与回退的方法及限制。
+- 优先以兼容的方式扩展既有约定。公开命令或接口需要移除时，先提供替代入口并说明弃用和计划移除的版本。破坏性变更须在 `CHANGELOG.md` 与 `CHANGELOG.zh.md` 中说明升级与回退的方法及限制。
 
 ## 数据持久化
 
@@ -79,5 +80,5 @@ openspec validate --all --strict
 - 按改动范围运行针对性验证。仅在重现已报告的回归或保护否则难以察觉的行为时新增最小测试或测试支架。避免推测性的防御代码。
 - 含迁移的变更须验证全新初始化、从受影响的旧版本直接升级、关键数据保留和失败后重试。涉及备份恢复或其他回退路径时一并验证。
 - 原生好友名单、实际频道收发、小队右键入口和插件加载以国际服 Dalamud 实机结果为准。汇报实际执行的检查，并在对应验收通过后勾选 OpenSpec 任务。
-- 每次编写完毕代码后，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 规范更新根目录 `CHANGELOG.md`：将变更记入 `## [Unreleased]` 下对应的标准分类（`Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security`），破坏性变更以 `**Breaking:**` 标明；条目使用简洁英文描述面向用户的实际变化，并保持文末版本对比链接有效。
+- 每次编写完毕代码后，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 规范同步更新根目录 `CHANGELOG.md`（英文）与 `CHANGELOG.zh.md`（简体中文）：将变更记入 `## [Unreleased]` 下对应的标准分类（英文为 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security`，中文为 `新增`、`变更`、`弃用`、`移除`、`修复`、`安全`），破坏性变更分别以 `**Breaking:**` / `**破坏性变更：**` 标明；条目简洁描述面向用户的实际变化，并保持两个文件文末的版本对比链接有效。
 - 每次完成编码任务后，用 `caveman-commit` 技能生成简短的 Conventional Commit 消息。

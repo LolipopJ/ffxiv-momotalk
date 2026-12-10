@@ -1,8 +1,18 @@
+**English** | [简体中文](CHANGELOG.zh.md)
+
 # Changelog
 
 This file records notable changes to FFXIV MomoTalk. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and version headings use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- Add Simplified Chinese changelog (`CHANGELOG.zh.md`) following Keep a Changelog 1.1.0.
+
+### Changed
+
+- Extract release workflow logic into standalone scripts under `.github/scripts/`, roll `CHANGELOG.zh.md` alongside `CHANGELOG.md`, and append the released Chinese changelog section below GitHub Release notes.
 
 ### Fixed
 
