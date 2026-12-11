@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v1.6.3.0] - 2026-12-11
+
 ### 新增
 
 - 优化主题。
@@ -256,7 +258,8 @@
 - 将游戏原生发出的私聊拒发错误附着至对应消息气泡或会话横幅。
 - 在登出、标题画面与选角界面隐藏悬浮入口按钮。
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.2.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.3.0...main
+[v1.6.3.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.2.0...v1.6.3.0
 [v1.6.2.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.1.0...v1.6.2.0
 [v1.6.1.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.0.0...v1.6.1.0
 [v1.6.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.5.0.0...v1.6.0.0
