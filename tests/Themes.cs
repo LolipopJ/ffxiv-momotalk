@@ -104,7 +104,7 @@ foreach (var egg in allEggs)
     }
 }
 Check(eggCount == 10, "Expected 10 Easter egg definitions.");
-Check(bonusResCount == 47, "Expected 47 embedded bonus sprites across all 10 Easter eggs.");
+Check(bonusResCount == 45, "Expected 45 embedded bonus sprites across all 10 Easter eggs.");
 
 var findEgg = eggsType.GetMethod("Find", BindingFlags.Static | BindingFlags.Public)!;
 var aronaEgg = findEgg.Invoke(null, ["arona"])!;
@@ -209,11 +209,21 @@ Check(
     alicePrimary.Count == 10 && (string)alicePrimary[0]! == "FFXIVMomoTalk.Assets.bonus.my-dearest-one.png",
     "AliceTalk primary icons should start with my-dearest-one.png plus 9 my-dearest-alice sprites."
 );
-Check(aliceSecondary.Count == 7, "AliceTalk should define 7 where-is-my-alice secondary sprites.");
-var blackoutRes = (string)
-    eggsType.GetField("AliceBlackoutResourceName", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
-Check(plugin.GetManifestResourceInfo(blackoutRes) is not null, $"Missing embedded blackout resource: {blackoutRes}");
-Check(!aliceSecondary.Contains(blackoutRes), "where-is-my-alice-NaN.jpg must not be in the 0..-99 rotation pool.");
+Check(aliceSecondary.Count == 5, "AliceTalk should define 5 where-is-my-alice secondary sprites.");
+var shakenCornerRes = (string)
+    eggsType.GetField("AliceShakenCornerResourceName", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+Check(
+    plugin.GetManifestResourceInfo(shakenCornerRes) is not null,
+    $"Missing embedded Shaken corner resource: {shakenCornerRes}"
+);
+var extraAliceRes = (System.Collections.IList)
+    eggsType.GetField("AliceExtraResourceNames", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+Check(extraAliceRes.Count == 8, "AliceTalk should define 8 extra cinematic scene resources.");
+foreach (string res in extraAliceRes)
+{
+    Check(plugin.GetManifestResourceInfo(res) is not null, $"Missing embedded Alice scene resource: {res}");
+    Check(!aliceSecondary.Contains(res), $"Scene resource {res} must not be in the 0..-99 rotation pool.");
+}
 
 var aliceThemeType = plugin.GetType("FFXIVMomoTalk.Windows.AliceTalkTheme", throwOnError: true)!;
 var sanTierEnum = plugin.GetType("FFXIVMomoTalk.Windows.AliceSanTier", throwOnError: true)!;
@@ -331,8 +341,30 @@ Check(
     EggKey(roll.Invoke(null, [arisId, 0.0005, 0, 0.001])) != "my-dearest-one",
     "Always-unlocked AliceTalk should not consume random Aris rolls."
 );
+var getCornerOpacity = aliceThemeType.GetMethod("GetShakenCornerOpacity", BindingFlags.Static | BindingFlags.Public)!;
+var getCornerDistort = aliceThemeType.GetMethod(
+    "GetShakenCornerDistortion",
+    BindingFlags.Static | BindingFlags.Public
+)!;
+Check((float)getCornerOpacity.Invoke(null, [31])! == 0f, "Submerged SAN should have 0 Shaken corner opacity.");
+Check(
+    (float)getCornerOpacity.Invoke(null, [1])! > (float)getCornerOpacity.Invoke(null, [30])!,
+    "Lower Shaken SAN should increase corner Alice opacity."
+);
+Check((float)getCornerDistort.Invoke(null, [16])! == 0f, "SAN > 15 should not distort corner Alice.");
+Check(
+    (float)getCornerDistort.Invoke(null, [1])! > (float)getCornerDistort.Invoke(null, [15])!,
+    "Lower SAN <= 15 should increase corner Alice distortion."
+);
+var endingEnum = plugin.GetType("FFXIVMomoTalk.Windows.AliceEndingKind", throwOnError: true)!;
+var badEnding = Enum.Parse(endingEnum, "Bad");
+var trueEnding = Enum.Parse(endingEnum, "True");
+var rollEnding = aliceThemeType.GetMethod("RollEnding", BindingFlags.Static | BindingFlags.Public)!;
+Check(Equals(rollEnding.Invoke(null, [0.05]), trueEnding), "Roll < 10% should trigger True ending.");
+Check(Equals(rollEnding.Invoke(null, [0.10]), badEnding), "Roll >= 10% should trigger Bad ending.");
+Check(Equals(rollEnding.Invoke(null, [0.95]), badEnding), "Roll 95% should trigger Bad ending.");
 Console.WriteLine(
-    "All 6 themes, 12 off/on sprites, 10 Easter eggs, 47 bonus assets, palettes, animations, and config normalization passed."
+    "All 6 themes, 12 off/on sprites, 10 Easter eggs, 45 bonus sprites + 8 scene assets, palettes, animations, and config normalization passed."
 );
 
 static void Check(bool condition, string message)

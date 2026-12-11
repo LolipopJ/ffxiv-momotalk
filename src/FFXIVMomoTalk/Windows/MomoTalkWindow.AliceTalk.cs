@@ -8,8 +8,12 @@ internal sealed partial class MomoTalkWindow
 {
     private int aliceSan = AliceTalkTheme.InitialSan;
     private bool aliceAwakenedRevealPlayed;
+    private bool aliceAwakenedTransitionActive;
+    private float aliceAwakenedTransitionElapsed;
     private bool aliceBlackoutActive;
     private float aliceBlackoutElapsed;
+    private AliceEndingKind aliceEndingKind;
+    private bool aliceTrueEndingRestored;
     private float aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
     private int aliceGarbleSeed = Random.Shared.Next();
 
@@ -44,8 +48,12 @@ internal sealed partial class MomoTalkWindow
     {
         aliceSan = AliceTalkTheme.InitialSan;
         aliceAwakenedRevealPlayed = false;
+        aliceAwakenedTransitionActive = false;
+        aliceAwakenedTransitionElapsed = 0f;
         aliceBlackoutActive = false;
         aliceBlackoutElapsed = 0f;
+        aliceEndingKind = AliceEndingKind.None;
+        aliceTrueEndingRestored = false;
         aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
         aliceGarbleSeed = Random.Shared.Next();
         bubbleMeasurements.Clear();
@@ -62,7 +70,7 @@ internal sealed partial class MomoTalkWindow
 
     private void OnNavTabSwitched()
     {
-        if (!IsAliceTalkActive() || aliceBlackoutActive)
+        if (!IsAliceTalkActive() || aliceAwakenedTransitionActive || aliceBlackoutActive)
             return;
 
         var previousTier = CurrentAliceSanTier;
@@ -71,6 +79,20 @@ internal sealed partial class MomoTalkWindow
         {
             aliceBlackoutActive = true;
             aliceBlackoutElapsed = 0f;
+#if DEBUG
+            if (config.DebugForceAliceTrueEnding)
+            {
+                aliceEndingKind = AliceEndingKind.True;
+                config.DebugForceAliceTrueEnding = false;
+                saveConfig();
+            }
+            else
+            {
+                aliceEndingKind = AliceTalkTheme.RollEnding(Random.Shared.NextDouble());
+            }
+#else
+            aliceEndingKind = AliceTalkTheme.RollEnding(Random.Shared.NextDouble());
+#endif
             aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
         }
 
@@ -83,16 +105,16 @@ internal sealed partial class MomoTalkWindow
         ChatVisuals.SetPaletteOverride(AliceTalkTheme.GetPaletteOverride(nextTier));
         bubbleMeasurements.Clear();
 
-        if (nextTier == AliceSanTier.Awakened && !aliceAwakenedRevealPlayed)
+        if (nextTier == AliceSanTier.Awakened && !aliceAwakenedRevealPlayed && !aliceBlackoutActive)
         {
             aliceAwakenedRevealPlayed = true;
+            aliceAwakenedTransitionActive = true;
+            aliceAwakenedTransitionElapsed = 0f;
             easterEggSpriteIndex = 0;
             previousEasterEggSpriteIndex = -1;
             pendingEasterEggSpriteIndex = -1;
             easterEggSpriteTransition = 1f;
             easterEggSpriteTimer.Restart();
-            if (GetActiveEasterEgg() is { } egg)
-                StartEasterEggReveal(egg.HeaderTitle, fullScreen: true);
         }
     }
 
@@ -318,44 +340,117 @@ internal sealed partial class MomoTalkWindow
         var fg = ImGui.GetForegroundDrawList();
         var time = (float)ImGui.GetTime();
         var tier = CurrentAliceSanTier;
+        EasterEggRenderFrame? shakenCornerFrame =
+            tier == AliceSanTier.Shaken
+            && easterEggTextures.TryGetFrame(
+                ThemeEasterEggs.AliceShakenCornerResourceName,
+                easterEggAnimTimer.Elapsed.TotalSeconds,
+                out var resolvedCorner
+            )
+                ? resolvedCorner
+                : null;
         AliceTalkTheme.DrawWindowOverlay(fg, winPos, winSize, aliceSan, tier, time, aliceShakenPulseElapsed, scale);
-        AliceTalkTheme.DrawBottomRightDecoration(fg, winPos, winSize, tier, time, scale);
+        AliceTalkTheme.DrawBottomRightDecoration(fg, winPos, winSize, aliceSan, tier, shakenCornerFrame, time, scale);
     }
+
+    private EasterEggRenderFrame? TryGetAliceSceneFrame(string resourceName, double animTime) =>
+        easterEggTextures.TryGetFrame(resourceName, animTime, out var resolved) ? resolved : null;
 
     private void UpdateAndDrawAliceBlackout(Vector2 winPos, Vector2 winSize, float dt, float scale)
     {
+        var clampedDt = Math.Clamp(dt, 0f, 0.05f);
+        var animTime = easterEggAnimTimer.Elapsed.TotalSeconds;
+
+        if (aliceAwakenedTransitionActive)
+        {
+            aliceAwakenedTransitionElapsed += clampedDt;
+            var firstFrame = TryGetAliceSceneFrame(ThemeEasterEggs.AliceAwakenedTransitionResourceNames[0], animTime);
+            var secondFrame = TryGetAliceSceneFrame(ThemeEasterEggs.AliceAwakenedTransitionResourceNames[1], animTime);
+            AliceTalkTheme.DrawAwakenedTransitionOverlay(
+                ImGui.GetForegroundDrawList(),
+                winPos,
+                winSize,
+                firstFrame,
+                secondFrame,
+                aliceAwakenedTransitionElapsed,
+                scale
+            );
+            if (aliceAwakenedTransitionElapsed >= AliceTalkTheme.AwakenedTransitionTotalDuration)
+            {
+                aliceAwakenedTransitionActive = false;
+                aliceAwakenedTransitionElapsed = 0f;
+                easterEggSpriteIndex = 0;
+                easterEggSpriteTimer.Restart();
+                if (GetActiveEasterEgg() is { } egg)
+                    StartEasterEggReveal(egg.HeaderTitle, fullScreen: false);
+            }
+            return;
+        }
+
         if (!aliceBlackoutActive)
             return;
 
-        aliceBlackoutElapsed += Math.Clamp(dt, 0f, 0.05f);
-        var animTime = easterEggAnimTimer.Elapsed.TotalSeconds;
-        EasterEggRenderFrame? firstFrame = easterEggTextures.TryGetFrame(
-            ThemeEasterEggs.AliceBlackoutFirstResourceName,
-            animTime,
-            out var resolvedFirst
-        )
-            ? resolvedFirst
-            : null;
-        EasterEggRenderFrame? nanFrame = easterEggTextures.TryGetFrame(
-            ThemeEasterEggs.AliceBlackoutResourceName,
-            animTime,
-            out var resolvedNan
-        )
-            ? resolvedNan
-            : null;
-        AliceTalkTheme.DrawBlackoutOverlay(
+        aliceBlackoutElapsed += clampedDt;
+        var noAlice1 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceBadEndingResourceNames[0], animTime);
+        if (aliceEndingKind == AliceEndingKind.True)
+        {
+            if (!aliceTrueEndingRestored && aliceBlackoutElapsed >= AliceTalkTheme.TrueEndingWhiteFadeEnd)
+            {
+                aliceTrueEndingRestored = true;
+                aliceSan = AliceTalkTheme.InitialSan;
+                aliceAwakenedRevealPlayed = false;
+                aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
+                ChatVisuals.SetPaletteOverride(null);
+                easterEggSpriteIndex = 0;
+                previousEasterEggSpriteIndex = -1;
+                pendingEasterEggSpriteIndex = -1;
+                easterEggSpriteTransition = 1f;
+                easterEggSpriteTimer.Restart();
+                bubbleMeasurements.Clear();
+            }
+
+            var alice1 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceTrueEndingResourceNames[0], animTime);
+            var alice2 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceTrueEndingResourceNames[1], animTime);
+            var alice3 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceTrueEndingResourceNames[2], animTime);
+            AliceTalkTheme.DrawTrueEndingOverlay(
+                ImGui.GetForegroundDrawList(),
+                winPos,
+                winSize,
+                noAlice1,
+                alice1,
+                alice2,
+                alice3,
+                aliceBlackoutElapsed,
+                scale
+            );
+            if (aliceBlackoutElapsed >= AliceTalkTheme.TrueEndingTotalDuration)
+            {
+                if (GetActiveEasterEgg() is { } egg)
+                    ActivateEasterEgg(egg, playReveal: true, previousTitle: AliceTalkTheme.AwakenedHeaderTitle);
+                else
+                    ResetAliceTalkState();
+            }
+            return;
+        }
+
+        var noAlice2 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceBadEndingResourceNames[1], animTime);
+        var noAlice3 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceBadEndingResourceNames[2], animTime);
+        AliceTalkTheme.DrawBadEndingOverlay(
             ImGui.GetForegroundDrawList(),
             winPos,
             winSize,
-            firstFrame,
-            nanFrame,
+            noAlice1,
+            noAlice2,
+            noAlice3,
             aliceBlackoutElapsed,
             scale
         );
-        if (aliceBlackoutElapsed >= AliceTalkTheme.BlackoutTotalDuration)
+        if (aliceBlackoutElapsed >= AliceTalkTheme.BadEndingTotalDuration)
         {
             aliceBlackoutActive = false;
             aliceBlackoutElapsed = 0f;
+            aliceEndingKind = AliceEndingKind.None;
+            aliceTrueEndingRestored = false;
             aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
             IsOpen = false;
         }

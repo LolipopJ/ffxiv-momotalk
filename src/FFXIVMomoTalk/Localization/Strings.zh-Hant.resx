@@ -310,6 +310,7 @@
   <data name="DebugNone" xml:space="preserve"><value>無（正常 1% 機率）</value></data>
   <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>已觸發的彩蛋主題</value></data>
   <data name="DebugUnlockedCount" xml:space="preserve"><value>已解鎖：{0} / {1}</value></data>
+  <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>本次必定觸發真結局</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>清除已觸發的彩蛋主題記錄</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>預設</value></data>
   <data name="EggTagAemeath" xml:space="preserve"><value>愛彌斯在網上就是爹</value></data>

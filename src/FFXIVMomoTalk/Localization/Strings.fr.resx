@@ -310,6 +310,7 @@
   <data name="DebugNone" xml:space="preserve"><value>Aucun (1 % normal)</value></data>
   <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>Easter eggs débloqués</value></data>
   <data name="DebugUnlockedCount" xml:space="preserve"><value>Débloqués : {0} / {1}</value></data>
+  <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>Garantir la vraie fin la prochaine fois</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>Effacer les easter eggs débloqués</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>Par défaut</value></data>
   <data name="EggTagAemeath" xml:space="preserve"><value>Aemeath règne sur le net</value></data>

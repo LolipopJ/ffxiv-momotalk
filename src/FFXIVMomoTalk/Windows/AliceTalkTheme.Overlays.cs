@@ -9,7 +9,9 @@ internal static partial class AliceTalkTheme
         ImDrawListPtr draw,
         Vector2 winPos,
         Vector2 winSize,
+        int san,
         AliceSanTier tier,
+        EasterEggRenderFrame? shakenCornerFrame,
         float time,
         float scale
     )
@@ -20,6 +22,10 @@ internal static partial class AliceTalkTheme
         {
             case AliceSanTier.Submerged:
                 DrawFairytaleCornerFlourish(draw, max, time, scale);
+                break;
+            case AliceSanTier.Shaken:
+                if (shakenCornerFrame is { } cornerFrame)
+                    DrawShakenCornerAlice(draw, winPos, winSize, cornerFrame, san, time, scale);
                 break;
             case AliceSanTier.Awakened:
                 DrawBottomRightMosaic(draw, max, time, scale);
@@ -51,103 +57,126 @@ internal static partial class AliceTalkTheme
         draw.PopClipRect();
     }
 
-    public static void DrawCrimsonFlash(ImDrawListPtr draw, Vector2 winPos, Vector2 winSize, float elapsed, float scale)
-    {
-        if (elapsed < 0f || elapsed >= CrimsonFlashDuration)
-            return;
-
-        var alpha = (1f - elapsed / CrimsonFlashDuration) * 0.58f;
-        draw.AddRectFilled(winPos, winPos + winSize, ChatVisuals.Color(ChatVisuals.Hex(0x7A0612, alpha)), 10f * scale);
-    }
-
-    public static void DrawBlackoutOverlay(
+    private static void DrawShakenCornerAlice(
         ImDrawListPtr draw,
         Vector2 winPos,
         Vector2 winSize,
-        EasterEggRenderFrame? firstFrame,
-        EasterEggRenderFrame? nanFrame,
-        float elapsed,
+        EasterEggRenderFrame frame,
+        int san,
+        float time,
         float scale
     )
     {
-        var bgT = Math.Clamp(elapsed / BlackoutFadeDuration, 0f, 1f);
-        var bgAlpha = bgT * bgT * (3f - 2f * bgT);
-        var max = winPos + winSize;
-        draw.PushClipRect(winPos, max, true);
-        draw.AddRectFilled(winPos, max, ChatVisuals.Color(ChatVisuals.Hex(0x000000, bgAlpha)), 10f * scale);
-
-        var switchedToNan = elapsed >= BlackoutSwitchTime;
-        var activeFrame = switchedToNan ? (nanFrame ?? firstFrame) : (firstFrame ?? nanFrame);
-        if (activeFrame is { } f && f.Wrap.Width > 0 && f.Wrap.Height > 0)
-        {
-            var imgW = (float)f.Wrap.Width;
-            var imgH = (float)f.Wrap.Height;
-            var fullFitScale = MathF.Min(winSize.X / imgW, winSize.Y / imgH);
-
-            var zoomT = Math.Clamp(elapsed / BlackoutZoomDuration, 0f, 1f);
-            var zoomCurve = zoomT * zoomT * (2.2f - 1.2f * zoomT);
-            var sizeMult = 0.14f + 0.94f * zoomCurve;
-            if (elapsed > BlackoutZoomDuration)
-            {
-                var holdT = Math.Clamp(
-                    (elapsed - BlackoutZoomDuration) / (BlackoutTotalDuration - BlackoutZoomDuration),
-                    0f,
-                    1f
-                );
-                sizeMult += holdT * 0.08f;
-            }
-
-            var postSwitchT = switchedToNan
-                ? Math.Clamp((elapsed - BlackoutSwitchTime) / (BlackoutTotalDuration - BlackoutSwitchTime), 0f, 1f)
-                : 0f;
-            var tremorAmp = switchedToNan ? (7.5f + postSwitchT * 7.5f) * scale : (1.2f + zoomT * 5.8f) * scale;
-            var freqX = switchedToNan ? 96f : 58f;
-            var freqY = switchedToNan ? 119f : 71f;
-            var tremor = new Vector2(MathF.Sin(elapsed * freqX) * tremorAmp, MathF.Cos(elapsed * freqY) * tremorAmp);
-
-            var drawSize = new Vector2(imgW, imgH) * (fullFitScale * sizeMult);
-            var center = winPos + winSize * 0.5f + tremor;
-            var imgMin = center - drawSize * 0.5f;
-            var imgMax = center + drawSize * 0.5f;
-            var imgAlpha = Math.Clamp(elapsed / 0.20f, 0f, 1f);
-            var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, imgAlpha));
-            var halfTexel = new Vector2(0.5f / imgW, 0.5f / imgH);
-            draw.AddImage(f.Wrap.Handle, imgMin, imgMax, halfTexel, Vector2.One - halfTexel, tint);
-        }
-
-        DrawEdgeVignette(
-            draw,
-            winPos,
-            winSize,
-            ChatVisuals.Hex(0x000000, bgAlpha * 0.72f),
-            MathF.Min(winSize.X, winSize.Y) * 0.24f
-        );
-        DrawCrimsonFlash(draw, winPos, winSize, elapsed, scale);
-        if (switchedToNan)
-            DrawCrimsonFlash(draw, winPos, winSize, elapsed - BlackoutSwitchTime, scale);
-        draw.PopClipRect();
-    }
-
-    public static void DrawFullScreenFrame(
-        ImDrawListPtr draw,
-        EasterEggRenderFrame frame,
-        Vector2 winPos,
-        Vector2 winSize,
-        float alpha
-    )
-    {
-        if (alpha <= 0.001f || frame.Wrap.Width == 0 || frame.Wrap.Height == 0)
+        if (frame.Wrap.Width == 0 || frame.Wrap.Height == 0)
             return;
 
+        var opacity = GetShakenCornerOpacity(san);
+        if (opacity <= 0.001f)
+            return;
+
+        var severity = Math.Clamp((SubmergedMinSan - san) / 30f, 0.03f, 1f);
+        var distort = GetShakenCornerDistortion(san);
         var imgW = (float)frame.Wrap.Width;
         var imgH = (float)frame.Wrap.Height;
-        var fitScale = MathF.Min(winSize.X / imgW, winSize.Y / imgH);
-        var drawSize = new Vector2(imgW * fitScale, imgH * fitScale);
-        var imgMin = winPos + (winSize - drawSize) * 0.5f;
-        var imgMax = imgMin + drawSize;
-        var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, Math.Clamp(alpha, 0f, 1f)));
-        var halfTexel = new Vector2(0.5f / imgW, 0.5f / imgH);
-        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, halfTexel, Vector2.One - halfTexel, tint);
+        var targetBox = Math.Clamp(MathF.Min(winSize.X, winSize.Y) * 0.20f, 72f * scale, 136f * scale);
+        var fitScale = MathF.Min(targetBox / imgW, targetBox / imgH);
+        var drawW = imgW * fitScale;
+        var drawH = imgH * fitScale;
+        var margin = 10f * scale;
+        var baseMin = new Vector2(winPos.X + winSize.X - drawW - margin, winPos.Y + winSize.Y - drawH - margin);
+        var baseMax = baseMin + new Vector2(drawW, drawH);
+
+        var uvMin = new Vector2(0.5f / imgW, 0.5f / imgH);
+        var uvMax = Vector2.One - uvMin;
+        var uv1 = uvMin;
+        var uv2 = new Vector2(uvMax.X, uvMin.Y);
+        var uv3 = uvMax;
+        var uv4 = new Vector2(uvMin.X, uvMax.Y);
+
+        // Randomly triggered brief rapid spasm (0.14s) across the Shaken tier.
+        const float twitchSlotDur = 1.05f;
+        const float twitchBurstDur = 0.14f;
+        var slot = (long)MathF.Floor(time / twitchSlotDur);
+        var slotHash = Mix64((ulong)slot ^ 0xA54FF53A5F1D36F1UL);
+        var triggerChance = 0.20f + severity * 0.24f;
+        var slotRoll = ((slotHash >> 8) & 1023UL) / 1024f;
+        var twitchOffset = Vector2.Zero;
+        var twitchSkew = 0f;
+        var twitchActive = false;
+        if (slotRoll < triggerChance)
+        {
+            var localT = time - slot * twitchSlotDur;
+            var startOffset = 0.12f + (((slotHash >> 20) & 255UL) / 255f) * (twitchSlotDur - twitchBurstDur - 0.18f);
+            if (localT >= startOffset && localT < startOffset + twitchBurstDur)
+            {
+                twitchActive = true;
+                var burstT = (localT - startOffset) / twitchBurstDur;
+                var subStep = (int)MathF.Floor(burstT * 5f);
+                var stepHash = Mix64(slotHash ^ (ulong)(subStep * 131 + 17));
+                var dirX = ((stepHash & 1UL) == 0UL ? 1f : -1f) * (0.65f + (((stepHash >> 2) & 7UL) / 7f) * 0.55f);
+                var dirY =
+                    (((stepHash >> 6) & 1UL) == 0UL ? 1f : -1f) * (0.45f + (((stepHash >> 8) & 7UL) / 7f) * 0.55f);
+                var envelope = MathF.Sin(burstT * MathF.PI);
+                var twitchAmp = (5.0f + severity * 10.5f) * envelope * scale;
+                twitchOffset = new Vector2(dirX * twitchAmp, dirY * twitchAmp * 0.65f);
+                twitchSkew = dirX * (6.5f + severity * 13.0f) * envelope * scale;
+            }
+        }
+
+        if (distort <= 0.001f && !twitchActive)
+        {
+            var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, opacity));
+            draw.AddImage(frame.Wrap.Handle, baseMin, baseMax, uvMin, uvMax, tint);
+            return;
+        }
+
+        // Smooth corner warping at SAN <= 15 combined with any active random rapid twitch.
+        var amp = distort > 0.001f ? (2.4f + distort * 10.0f) * scale : 0f;
+        var skew =
+            (distort > 0.001f ? MathF.Sin(time * (1.9f + distort * 2.1f)) * (3.5f + distort * 12.0f) * scale : 0f)
+            + twitchSkew;
+
+        var p1 =
+            new Vector2(
+                baseMin.X + skew + MathF.Sin(time * 2.3f) * amp * 0.55f,
+                baseMin.Y + MathF.Cos(time * 2.7f) * amp * 0.45f
+            ) + twitchOffset;
+        var p2 =
+            new Vector2(
+                baseMax.X + skew * 0.85f + MathF.Cos(time * 2.1f) * amp * 0.55f,
+                baseMin.Y + MathF.Sin(time * 2.9f) * amp * 0.50f
+            ) + twitchOffset;
+        var p3 =
+            new Vector2(
+                baseMax.X - skew * 0.65f + MathF.Sin(time * 2.5f + 1.4f) * amp * 0.45f,
+                baseMax.Y + MathF.Cos(time * 2.2f + 0.9f) * amp * 0.40f
+            ) + twitchOffset;
+        var p4 =
+            new Vector2(
+                baseMin.X - skew * 0.80f + MathF.Cos(time * 2.6f + 2.1f) * amp * 0.50f,
+                baseMax.Y + MathF.Sin(time * 2.0f + 1.7f) * amp * 0.45f
+            ) + twitchOffset;
+
+        var ghostShift = twitchActive
+            ? -twitchOffset * 1.15f
+            : new Vector2(MathF.Sin(time * 1.7f) * (2.5f + distort * 4.5f) * scale, 0f);
+        var ghostAlpha = opacity * (twitchActive ? 0.42f : 0.24f + distort * 0.20f);
+        var ghostTint = ChatVisuals.Color(new Vector4(0.85f, 0.25f, 0.45f, ghostAlpha));
+        draw.AddImageQuad(
+            frame.Wrap.Handle,
+            p1 + ghostShift,
+            p2 + ghostShift,
+            p3 + ghostShift,
+            p4 + ghostShift,
+            uv1,
+            uv2,
+            uv3,
+            uv4,
+            ghostTint
+        );
+
+        var mainTint = ChatVisuals.Color(new Vector4(1f, 1f - distort * 0.12f, 1f - distort * 0.10f, opacity));
+        draw.AddImageQuad(frame.Wrap.Handle, p1, p2, p3, p4, uv1, uv2, uv3, uv4, mainTint);
     }
 
     private static void DrawFairytaleCornerFlourish(ImDrawListPtr draw, Vector2 cornerMax, float time, float scale)
@@ -443,17 +472,89 @@ internal static partial class AliceTalkTheme
         if (ShouldUseRollingMosaicOverlay(san))
             DrawRollingMosaicOverlay(draw, winPos, winSize, san, time, motionScale, scale);
 
-        var bandCount = Math.Clamp(5 + (int)MathF.Round(depth * 14f), 5, 26);
-        var speedMult = (1f + depth * 2.2f) * motionScale;
+        DrawTvGlitchScanlines(draw, winPos, winSize, depth, time, motionScale, scale);
+    }
+
+    private static void DrawTvGlitchScanlines(
+        ImDrawListPtr draw,
+        Vector2 winPos,
+        Vector2 winSize,
+        float depth,
+        float time,
+        float motionScale,
+        float scale
+    )
+    {
+        var max = winPos + winSize;
+        var w = MathF.Max(1f, winSize.X);
+        var h = MathF.Max(1f, winSize.Y);
+
+        // Subtle CRT dead-channel scanline texture across the window.
+        var scanStep = MathF.Max(3.5f, 4.5f * scale);
+        var scanAlpha = Math.Clamp(0.055f + depth * 0.035f, 0.055f, 0.11f);
+        var scanCol = ChatVisuals.Color(ChatVisuals.Hex(0x070102, scanAlpha));
+        for (var sy = winPos.Y; sy < max.Y; sy += scanStep)
+            draw.AddRectFilled(
+                new Vector2(winPos.X, sy),
+                new Vector2(max.X, sy + MathF.Max(1f, 1.1f * scale)),
+                scanCol
+            );
+
+        // Analog TV snow / horizontal tearing glitch bands with chromatic split + static dashes.
+        var bandCount = Math.Clamp(6 + (int)MathF.Round(depth * 11f), 6, 22);
+        var tick = (long)MathF.Floor(time * (15f + depth * 9f) * motionScale);
         for (var i = 0; i < bandCount; i++)
         {
-            var bandSpeed = (0.07f + (i % 7) * 0.022f) * speedMult;
-            var yFrac = ((time * bandSpeed + i * 0.173f) % 1f);
-            var y = winPos.Y + yFrac * winSize.Y;
-            var h = (2.0f + (i % 3) * 1.4f + depth * 0.8f) * scale;
-            var bandAlpha = Math.Clamp(0.11f + depth * 0.06f, 0.11f, 0.22f);
-            var bandCol = ChatVisuals.Color(ChatVisuals.Hex(i % 2 == 0 ? 0x6E0B14u : 0x100204u, bandAlpha));
-            draw.AddRectFilled(new Vector2(winPos.X, y), new Vector2(max.X, y + h), bandCol);
+            var seed = Mix64((ulong)(i * 353 + 19) ^ ((ulong)tick * 0x9E3779B97F4A7C15UL));
+            if ((seed % 5UL) == 0UL)
+                continue;
+
+            var drift = ((time * (0.04f + (i % 5) * 0.018f) * motionScale) + ((seed >> 4) & 255UL) / 255f) % 1f;
+            var y = winPos.Y + drift * h;
+            var bandH = (1.6f + ((seed >> 12) & 3UL) * 1.3f + depth * 0.9f) * scale;
+            var startFrac = ((seed >> 16) & 63UL) / 140f;
+            var spanFrac = 0.25f + ((seed >> 22) & 63UL) / 84f;
+            var x0 = winPos.X + startFrac * w;
+            var x1 = MathF.Min(max.X, x0 + spanFrac * w);
+            var baseAlpha = Math.Clamp(0.14f + depth * 0.09f, 0.14f, 0.30f);
+
+            // Chromatic RGB tear hairlines above and below the glitch tear.
+            var chromaShift = (2.2f + ((seed >> 28) & 7UL) * 1.1f) * scale;
+            var hairH = MathF.Max(1f, 1.2f * scale);
+            draw.AddRectFilled(
+                new Vector2(MathF.Max(winPos.X, x0 - chromaShift), y - hairH),
+                new Vector2(MathF.Min(max.X, x1 - chromaShift * 0.5f), y),
+                ChatVisuals.Color(ChatVisuals.Hex(0x4EE8EA, baseAlpha * 0.52f))
+            );
+            draw.AddRectFilled(
+                new Vector2(MathF.Max(winPos.X, x0 + chromaShift * 0.5f), y + bandH),
+                new Vector2(MathF.Min(max.X, x1 + chromaShift), y + bandH + hairH),
+                ChatVisuals.Color(ChatVisuals.Hex(0xD6122E, baseAlpha * 0.78f))
+            );
+
+            // Segmented TV static snow granules packed inside the tear band.
+            var segCount = 6 + (int)((seed >> 32) % 9UL);
+            var segSpan = MathF.Max(1f, x1 - x0) / segCount;
+            for (var s = 0; s < segCount; s++)
+            {
+                var sh = Mix64(seed ^ (ulong)(s * 97 + 13));
+                if ((sh & 3UL) == 0UL)
+                    continue;
+
+                var sx0 = x0 + s * segSpan + (((sh >> 3) & 7UL) / 16f) * segSpan;
+                var sx1 = MathF.Min(x1, sx0 + segSpan * (0.35f + (((sh >> 7) & 7UL) / 10f)));
+                var sy0 = y + (((sh >> 11) & 3UL) * 0.25f) * bandH;
+                var sy1 = MathF.Min(y + bandH, sy0 + MathF.Max(1.2f, bandH * (0.45f + (((sh >> 14) & 3UL) * 0.18f))));
+                var tone = ((sh >> 17) % 5UL) switch
+                {
+                    0UL => ChatVisuals.Hex(0xF0E6E8, baseAlpha * 1.15f),
+                    1UL => ChatVisuals.Hex(0x8C0B1B, baseAlpha * 1.20f),
+                    2UL => ChatVisuals.Hex(0xB8AAB0, baseAlpha * 0.90f),
+                    3UL => ChatVisuals.Hex(0x140306, baseAlpha * 1.35f),
+                    _ => ChatVisuals.Hex(0x4D0812, baseAlpha * 1.05f),
+                };
+                draw.AddRectFilled(new Vector2(sx0, sy0), new Vector2(sx1, sy1), ChatVisuals.Color(tone));
+            }
         }
     }
 

@@ -48,8 +48,35 @@ internal static class ThemeEasterEggs
     public const double MaxTriggerChance = 0.01;
     public const double SpriteSwitchIntervalSeconds = 10.0;
     public const string AliceKey = "my-dearest-one";
-    public const string AliceBlackoutFirstResourceName = "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-1.jpg";
-    public const string AliceBlackoutResourceName = "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-NaN.jpg";
+    public const string AliceShakenCornerResourceName = "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-5.webp";
+    public static readonly IReadOnlyList<string> AliceAwakenedTransitionResourceNames =
+    [
+        "FFXIVMomoTalk.Assets.bonus.back-to-reality-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.back-to-reality-2.jpg",
+    ];
+    public static readonly IReadOnlyList<string> AliceBadEndingResourceNames =
+    [
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-2.jpg",
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-3.jpg",
+    ];
+    public static readonly IReadOnlyList<string> AliceTrueEndingResourceNames =
+    [
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-2.jpg",
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-3.jpg",
+    ];
+    public static readonly IReadOnlyList<string> AliceExtraResourceNames =
+    [
+        "FFXIVMomoTalk.Assets.bonus.back-to-reality-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.back-to-reality-2.jpg",
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-2.jpg",
+        "FFXIVMomoTalk.Assets.bonus.no-alice-here-3.jpg",
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-1.jpg",
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-2.jpg",
+        "FFXIVMomoTalk.Assets.bonus.alice-is-here-3.jpg",
+    ];
     public const string AronaKey = "arona";
     public const string PlanaKey = "plana";
     public const string PhrenapatesKey = "phrenapates";
@@ -121,8 +148,6 @@ internal static class ThemeEasterEggs
                 "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-3.jpg",
                 "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-4.jpg",
                 "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-5.jpg",
-                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-6.jpg",
-                "FFXIVMomoTalk.Assets.bonus.where-is-my-alice-7.jpg",
             ]
         ),
         new(
@@ -418,13 +443,13 @@ internal sealed class ThemeEasterEggTextures : IDisposable
             }
         }
 
-        if (!staticTextures.ContainsKey(ThemeEasterEggs.AliceBlackoutResourceName))
+        foreach (var resName in ThemeEasterEggs.AliceExtraResourceNames)
         {
-            staticTextures[ThemeEasterEggs.AliceBlackoutResourceName] = assembly.GetManifestResourceInfo(
-                ThemeEasterEggs.AliceBlackoutResourceName
-            )
-                is not null
-                ? provider.GetFromManifestResource(assembly, ThemeEasterEggs.AliceBlackoutResourceName)
+            if (staticTextures.ContainsKey(resName))
+                continue;
+
+            staticTextures[resName] = assembly.GetManifestResourceInfo(resName) is not null
+                ? provider.GetFromManifestResource(assembly, resName)
                 : null;
         }
     }
@@ -449,12 +474,13 @@ internal sealed class ThemeEasterEggTextures : IDisposable
                 seq.EnsureStarted(provider, resName, cts.Token);
         }
 
-        if (
-            egg.Key == ThemeEasterEggs.AliceKey
-            && staticTextures.TryGetValue(ThemeEasterEggs.AliceBlackoutResourceName, out var blackoutTex)
-        )
+        if (egg.Key == ThemeEasterEggs.AliceKey)
         {
-            _ = blackoutTex?.GetWrapOrDefault();
+            foreach (var resName in ThemeEasterEggs.AliceExtraResourceNames)
+            {
+                if (staticTextures.TryGetValue(resName, out var extraTex))
+                    _ = extraTex?.GetWrapOrDefault();
+            }
         }
     }
 

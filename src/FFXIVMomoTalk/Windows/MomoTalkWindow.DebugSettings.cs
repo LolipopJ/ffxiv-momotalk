@@ -7,6 +7,7 @@ namespace FFXIVMomoTalk.Windows;
 internal sealed partial class MomoTalkWindow
 {
     private const int DebugEggGridColumns = 5;
+    private float debugForceAliceTrueEndingAnim;
     private static readonly Vector4 DebugUnlockedBg = new(0.831f, 0.949f, 0.875f, 1f);
     private static readonly Vector4 DebugUnlockedHoverBg = new(0.749f, 0.918f, 0.816f, 1f);
     private static readonly Vector4 DebugUnlockedSelectedBg = new(0.706f, 0.902f, 0.784f, 1f);
@@ -22,10 +23,19 @@ internal sealed partial class MomoTalkWindow
         float EggButtonSize,
         float EggButtonGap,
         float EggGridHeight,
+        bool ShowAliceTrueEndingToggle,
         float BodyHeight
     );
 
-    private static DebugSettingsMetrics MeasureDebugSettings(
+    private bool ShouldShowDebugAliceTrueEndingToggle()
+    {
+        if (IsAliceTalkActive())
+            return true;
+
+        return config.DebugNextEasterEgg == ThemeEasterEggs.AliceKey;
+    }
+
+    private DebugSettingsMetrics MeasureDebugSettings(
         float innerWidth,
         float labelFontSize,
         float labelHeight,
@@ -40,7 +50,13 @@ internal sealed partial class MomoTalkWindow
         var gap = 8f * uiScale;
         var btnSize = MathF.Min(48f * uiScale, MathF.Max(28f * uiScale, (innerWidth - (cols - 1) * gap) / cols));
         var gridHeight = rows * btnSize + Math.Max(0, rows - 1) * gap;
-        var bodyHeight = labelHeight + gridHeight + fieldGap + inputHeight;
+        var showAliceTrueEndingToggle = ShouldShowDebugAliceTrueEndingToggle();
+        var bodyHeight =
+            labelHeight
+            + gridHeight
+            + fieldGap
+            + (showAliceTrueEndingToggle ? inputHeight + fieldGap : 0f)
+            + inputHeight;
         return new DebugSettingsMetrics(
             innerWidth,
             labelFontSize,
@@ -51,6 +67,7 @@ internal sealed partial class MomoTalkWindow
             btnSize,
             gap,
             gridHeight,
+            showAliceTrueEndingToggle,
             bodyHeight
         );
     }
@@ -200,6 +217,49 @@ internal sealed partial class MomoTalkWindow
         }
 
         cursorY += m.EggGridHeight + m.FieldGap;
+
+        if (m.ShowAliceTrueEndingToggle)
+        {
+            var switchWidth = 44f * m.UiScale;
+            var switchHeight = 24f * m.UiScale;
+            var toggleLabelMaxW = MathF.Max(40f * m.UiScale, m.InnerWidth - switchWidth - 14f * m.UiScale);
+            var toggleLabel = ChatVisuals.TruncateSingleLine(
+                Loc.Text("DebugForceAliceTrueEnding"),
+                m.LabelFontSize,
+                toggleLabelMaxW
+            );
+            var toggleLabelSize = ChatVisuals.CalcTextSize(toggleLabel, m.LabelFontSize);
+            ChatVisuals.AddBoldText(
+                draw,
+                new Vector2(leftX, cursorY + (m.InputHeight - toggleLabelSize.Y) * 0.5f),
+                m.LabelFontSize,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+                toggleLabel,
+                m.UiScale
+            );
+            var switchPos = new Vector2(
+                leftX + m.InnerWidth - switchWidth,
+                cursorY + (m.InputHeight - switchHeight) * 0.5f
+            );
+            if (
+                ChatVisuals.DrawToggleSwitch(
+                    draw,
+                    "##debug-force-alice-true-ending",
+                    switchPos,
+                    config.DebugForceAliceTrueEnding,
+                    ref debugForceAliceTrueEndingAnim,
+                    m.UiScale,
+                    alpha,
+                    interactive
+                )
+            )
+            {
+                config.DebugForceAliceTrueEnding = !config.DebugForceAliceTrueEnding;
+                saveConfig();
+            }
+
+            cursorY += m.InputHeight + m.FieldGap;
+        }
 
         var canClear = interactive && (config.UnlockedEasterEggs.Count > 0 || config.ActiveEasterEgg is not null);
         if (

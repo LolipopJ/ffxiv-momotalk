@@ -80,6 +80,8 @@ public sealed class Configuration : IPluginConfiguration
         set => debugNextEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
     }
 
+    public bool DebugForceAliceTrueEnding { get; set; }
+
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> UnlockedEasterEggs
     {

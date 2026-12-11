@@ -310,6 +310,7 @@
   <data name="DebugNone" xml:space="preserve"><value>なし（通常 1% 確率）</value></data>
   <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>解放済みイースターエッグ</value></data>
   <data name="DebugUnlockedCount" xml:space="preserve"><value>解放済み：{0} / {1}</value></data>
+  <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>次回必ずトゥルーエンドを発動</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>解放済みイースターエッグ記録をクリア</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>デフォルト</value></data>
   <data name="EggTagAemeath" xml:space="preserve"><value>ネットではエイメスが最強</value></data>

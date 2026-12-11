@@ -10,6 +10,13 @@ internal enum AliceSanTier
     Awakened,
 }
 
+internal enum AliceEndingKind
+{
+    None,
+    Bad,
+    True,
+}
+
 internal static partial class AliceTalkTheme
 {
     public const int InitialSan = 100;
@@ -20,11 +27,22 @@ internal static partial class AliceTalkTheme
     public const int DeadSilenceSanThreshold = -90;
     public const int BlackoutSanThreshold = -100;
     public const string AwakenedHeaderTitle = "???Talk";
-    public const float BlackoutFadeDuration = 0.25f;
-    public const float BlackoutZoomDuration = 0.775f;
-    public const float BlackoutSwitchDelay = 0.50f;
-    public const float BlackoutSwitchTime = BlackoutZoomDuration + BlackoutSwitchDelay;
-    public const float BlackoutTotalDuration = 3.0f;
+    public const float AwakenedTransitionFadeDuration = 0.18f;
+    public const float AwakenedTransitionZoomDuration = 0.36f;
+    public const float AwakenedTransitionSwitchDelay = 0.95f;
+    public const float AwakenedTransitionSwitchTime = AwakenedTransitionZoomDuration + AwakenedTransitionSwitchDelay;
+    public const float AwakenedTransitionTotalDuration = 2.65f;
+    public const double TrueEndingChance = 0.10;
+    public const float EndingFadeToBlackDuration = 0.30f;
+    public const float BadEndingStage1End = 1.45f;
+    public const float BadEndingStage2End = 2.60f;
+    public const float BadEndingTotalDuration = 3.90f;
+    public const float TrueEndingBlackHoldEnd = 1.75f;
+    public const float TrueEndingWhiteFadeEnd = 2.35f;
+    public const float TrueEndingImage1End = 4.55f;
+    public const float TrueEndingImage2End = 6.75f;
+    public const float TrueEndingImage3End = 9.15f;
+    public const float TrueEndingTotalDuration = 9.55f;
     public const int ShakenTwitchSanThreshold = 15;
     public const float ShakenPulseDuration = 0.38f;
     public const float CrimsonFlashDuration = 0.07f;
@@ -84,6 +102,26 @@ internal static partial class AliceTalkTheme
     public static bool ShouldUseDeadSilence(int san) => san <= DeadSilenceSanThreshold && san > BlackoutSanThreshold;
 
     public static bool ShouldTriggerBlackout(int san) => san <= BlackoutSanThreshold;
+
+    public static AliceEndingKind RollEnding(double randomUnit) =>
+        randomUnit >= 0.0 && randomUnit < TrueEndingChance ? AliceEndingKind.True : AliceEndingKind.Bad;
+
+    public static float GetShakenCornerOpacity(int san)
+    {
+        if (san < ShakenMinSan || san >= SubmergedMinSan)
+            return 0f;
+
+        var severity = Math.Clamp((SubmergedMinSan - san) / 30f, 0.03f, 1f);
+        return 0.16f + severity * 0.62f;
+    }
+
+    public static float GetShakenCornerDistortion(int san)
+    {
+        if (san < ShakenMinSan || san > ShakenTwitchSanThreshold)
+            return 0f;
+
+        return Math.Clamp((ShakenTwitchSanThreshold + 1 - san) / (float)ShakenTwitchSanThreshold, 0f, 1f);
+    }
 
     public static bool ShouldUseSevereHorror(int san) => san <= RollingMosaicSanThreshold;
 
