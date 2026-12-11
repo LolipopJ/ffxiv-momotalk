@@ -373,10 +373,14 @@ Check(
     (bool)isUnlockedMethod.Invoke((object)cfg, ["my-dearest-one"])!,
     "AliceTalk should always remain unlocked without collection."
 );
+Check(
+    (bool)isUnlockedMethod.Invoke((object)cfg, ["aemeath"])!,
+    "AemeathTalk should always remain unlocked without collection."
+);
 var arisId = Enum.Parse(themeEnum, "Aris");
 Check(
-    EggKey(roll.Invoke(null, [arisId, 0.0005, 0, 0.001])) != "my-dearest-one",
-    "Always-unlocked AliceTalk should not consume random Aris rolls."
+    roll.Invoke(null, [arisId, 0.0005, 0, 0.001]) is null,
+    "Always-unlocked Aris Easter eggs should not consume random Aris rolls."
 );
 var getCornerOpacity = aliceThemeType.GetMethod("GetShakenCornerOpacity", BindingFlags.Static | BindingFlags.Public)!;
 var getCornerDistort = aliceThemeType.GetMethod(
@@ -400,8 +404,72 @@ var rollEnding = aliceThemeType.GetMethod("RollEnding", BindingFlags.Static | Bi
 Check(Equals(rollEnding.Invoke(null, [0.05]), trueEnding), "Roll < 10% should trigger True ending.");
 Check(Equals(rollEnding.Invoke(null, [0.10]), badEnding), "Roll >= 10% should trigger Bad ending.");
 Check(Equals(rollEnding.Invoke(null, [0.95]), badEnding), "Roll 95% should trigger Bad ending.");
+var aemeathSheetRes = (string)
+    eggsType.GetField("AemeathSpriteSheetResourceName", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+Check(
+    plugin.GetManifestResourceInfo(aemeathSheetRes) is not null,
+    $"Missing embedded Aemeath spritesheet resource: {aemeathSheetRes}"
+);
+var aemeathIdleType = plugin.GetType("FFXIVMomoTalk.Windows.AemeathIdleTheme", throwOnError: true)!;
+var clips = (System.Collections.IList)
+    aemeathIdleType.GetField("Clips", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!;
+int[] expectedFrameCounts = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 8, 8, 8, 8];
+Check(clips.Count == expectedFrameCounts.Length, "AemeathIdleTheme should define 15 animation clips.");
+for (var r = 0; r < expectedFrameCounts.Length; r++)
+{
+    var clip = clips[r]!;
+    var row = (int)clip.GetType().GetProperty("Row")!.GetValue(clip)!;
+    var count = (int)clip.GetType().GetProperty("FrameCount")!.GetValue(clip)!;
+    Check(row == r && count == expectedFrameCounts[r], $"Aemeath clip row {r} frame count mismatch.");
+}
+var getFrameUv = aemeathIdleType.GetMethod("GetFrameUv", BindingFlags.Static | BindingFlags.Public)!;
+var normalUv = ((Vector2 Uv0, Vector2 Uv1))getFrameUv.Invoke(null, [3, 5, false, 480, 975])!;
+var flippedUv = ((Vector2 Uv0, Vector2 Uv1))getFrameUv.Invoke(null, [3, 5, true, 480, 975])!;
+Check(
+    normalUv.Uv0.X < normalUv.Uv1.X
+        && flippedUv.Uv0.X > flippedUv.Uv1.X
+        && MathF.Abs(normalUv.Uv0.X - flippedUv.Uv1.X) < 1e-6f
+        && normalUv.Uv0.Y >= 0f
+        && normalUv.Uv1.Y <= 1f,
+    "AemeathIdleTheme.GetFrameUv should wrap frames and flip horizontally cleanly."
+);
+var aemeathEgg = findEgg.Invoke(null, ["aemeath"])!;
+Check(
+    (bool)aemeathEgg.GetType().GetProperty("StartWithFirstIcon")!.GetValue(aemeathEgg)!,
+    "AemeathTalk should start with its first non-flight icon (Row 7: ActCool)."
+);
+var nonFlightRows = (
+    (System.Collections.IEnumerable)
+        aemeathIdleType.GetField("NonFlightRows", BindingFlags.Static | BindingFlags.Public)!.GetValue(null)!
+)
+    .Cast<int>()
+    .ToArray();
+Check(
+    nonFlightRows.Length == 13 && nonFlightRows[0] == 7 && !nonFlightRows.Contains(1) && !nonFlightRows.Contains(2),
+    "AemeathIdleTheme.NonFlightRows should contain 13 rows starting with ActCool (7) and excluding flight rows (1, 2)."
+);
+var getFlightRow = aemeathIdleType.GetMethod("GetFlightRow", BindingFlags.Static | BindingFlags.Public)!;
+Check((int)getFlightRow.Invoke(null, [true])! == 1, "Moving right should use FlyRight (row 1).");
+Check((int)getFlightRow.Invoke(null, [false])! == 2, "Moving left should use FlyLeft (row 2).");
+var rollPoseChain = aemeathIdleType.GetMethod("RollPoseChainCount", BindingFlags.Static | BindingFlags.Public)!;
+for (var i = 0; i < 30; i++)
+{
+    var chain = (int)rollPoseChain.Invoke(null, [rng])!;
+    Check(chain >= 1 && chain <= 3, $"Pose chain count {chain} must be in [1, 3].");
+}
+var getTightUv = aemeathIdleType.GetMethod("GetTightFrameUv", BindingFlags.Static | BindingFlags.Public)!;
+var actCoolFull = ((Vector2 Uv0, Vector2 Uv1))getFrameUv.Invoke(null, [7, 0, false, 480, 975])!;
+var actCoolTight = ((Vector2 Uv0, Vector2 Uv1, Vector2 OffsetRatio, Vector2 SizeRatio))
+    getTightUv.Invoke(null, [7, 0, false, 480, 975])!;
+Check(
+    actCoolTight.Uv0.Y > actCoolFull.Uv0.Y
+        && actCoolTight.SizeRatio.X == 1f
+        && actCoolTight.SizeRatio.Y < 1f
+        && actCoolTight.OffsetRatio.Y > 0f,
+    "AemeathIdleTheme.GetTightFrameUv should trim top blank margin and center ActCool cleanly."
+);
 Console.WriteLine(
-    "All 6 themes, 12 off/on sprites, 13 Easter eggs, 48 bonus sprites + 8 scene assets, palettes, animations, and config normalization passed."
+    "All 6 themes, 12 off/on sprites, 13 Easter eggs, 48 bonus sprites + 8 scene assets + Aemeath spritesheet, palettes, animations, and config normalization passed."
 );
 
 static void Check(bool condition, string message)

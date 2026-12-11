@@ -53,6 +53,7 @@ internal sealed partial class MomoTalkWindow
         var prevTitle = previousTitle ?? sessionEasterEgg?.HeaderTitle ?? Loc.Text("AppName");
         sessionEasterEgg = egg;
         ResetAliceTalkState();
+        ResetAemeathIdleState();
         ChatVisuals.SetPaletteOverride(egg?.CustomPalette);
         previousEasterEggSpriteIndex = -1;
         pendingEasterEggSpriteIndex = -1;
@@ -68,10 +69,8 @@ internal sealed partial class MomoTalkWindow
         }
 
         easterEggNeedsPreload = true;
-        easterEggSpriteIndex =
-            egg.IconResourceNames.Count > 1 && !egg.StartWithFirstIcon
-                ? Random.Shared.Next(egg.IconResourceNames.Count)
-                : 0;
+        var iconCount = GetActiveEasterEggIconCount(egg);
+        easterEggSpriteIndex = iconCount > 1 && !egg.StartWithFirstIcon ? Random.Shared.Next(iconCount) : 0;
         easterEggSpriteTimer.Restart();
         easterEggAnimTimer.Restart();
         if (playReveal)
@@ -191,7 +190,30 @@ internal sealed partial class MomoTalkWindow
         var imgMax = imgMin + frame.SizeRatio * scaledBox;
         var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, Math.Clamp(alpha, 0f, 1f)));
         var halfTexel = new Vector2(0.5f / MathF.Max(1f, frame.Wrap.Width), 0.5f / MathF.Max(1f, frame.Wrap.Height));
-        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, halfTexel, Vector2.One - halfTexel, tint);
+        var uv0 = frame.Uv0 ?? halfTexel;
+        var uv1 = frame.Uv1 ?? (Vector2.One - halfTexel);
+        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, uv0, uv1, tint);
+    }
+
+    private int GetActiveEasterEggIconCount(ThemeEasterEggInfo egg) =>
+        egg.Key == ThemeEasterEggs.AemeathKey
+            ? AemeathIdleTheme.NonFlightRows.Count
+            : GetActiveEasterEggIcons(egg).Count;
+
+    private bool TryGetActiveEasterEggFrame(
+        ThemeEasterEggInfo egg,
+        int spriteIndex,
+        double elapsed,
+        out EasterEggRenderFrame frame
+    )
+    {
+        if (egg.Key == ThemeEasterEggs.AemeathKey)
+        {
+            var idx = Math.Clamp(spriteIndex, 0, AemeathIdleTheme.NonFlightRows.Count - 1);
+            return easterEggTextures.TryGetAemeathClipFrame(AemeathIdleTheme.NonFlightRows[idx], elapsed, out frame);
+        }
+
+        return easterEggTextures.TryGetFrame(GetActiveEasterEggIcons(egg), spriteIndex, elapsed, out frame);
     }
 
     private void DrawHeaderIdentity(
@@ -212,24 +234,25 @@ internal sealed partial class MomoTalkWindow
             easterEggTextures.Preload(activeEgg);
         }
         var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
-        var activeIcons = activeEgg is not null ? GetActiveEasterEggIcons(activeEgg) : [];
+        var activeIconCount = activeEgg is not null ? GetActiveEasterEggIconCount(activeEgg) : 0;
         if (
             activeEgg is not null
             && !easterEggRevealActive
-            && activeIcons.Count > 1
+            && !IsAemeathOutOfHeader()
+            && activeIconCount > 1
             && easterEggSpriteTimer.Elapsed.TotalSeconds >= ThemeEasterEggs.SpriteSwitchIntervalSeconds
         )
         {
             if (pendingEasterEggSpriteIndex < 0)
             {
                 pendingEasterEggSpriteIndex = ThemeEasterEggs.NextDifferentSpriteIndex(
-                    activeIcons.Count,
+                    activeIconCount,
                     easterEggSpriteIndex,
                     Random.Shared
                 );
             }
 
-            if (easterEggTextures.TryGetFrame(activeIcons, pendingEasterEggSpriteIndex, elapsed, out _))
+            if (TryGetActiveEasterEggFrame(activeEgg, pendingEasterEggSpriteIndex, elapsed, out _))
             {
                 previousEasterEggSpriteIndex = easterEggSpriteIndex;
                 easterEggSpriteIndex = pendingEasterEggSpriteIndex;
@@ -242,7 +265,7 @@ internal sealed partial class MomoTalkWindow
         if (easterEggSpriteTransition < 1f)
             easterEggSpriteTransition = MathF.Min(1f, easterEggSpriteTransition + dt / 0.36f);
 
-        var showEggInHeader = activeEgg is not null && !IsEasterEggRevealBeforeLanding;
+        var showEggInHeader = activeEgg is not null && !IsEasterEggRevealBeforeLanding && !IsAemeathOutOfHeader();
         var logoSize = 28f * scale;
         var logoPos = new Vector2(winPos.X + 12f * scale, winPos.Y + (height - logoSize) * 0.5f);
         lastHeaderEggLogoSize = logoSize;
@@ -250,7 +273,7 @@ internal sealed partial class MomoTalkWindow
         if (
             showEggInHeader
             && activeEgg is not null
-            && easterEggTextures.TryGetFrame(activeIcons, easterEggSpriteIndex, elapsed, out var currentFrame)
+            && TryGetActiveEasterEggFrame(activeEgg, easterEggSpriteIndex, elapsed, out var currentFrame)
         )
         {
             var landingScale = GetEasterEggLandingPopScale();
@@ -258,9 +281,7 @@ internal sealed partial class MomoTalkWindow
             if (easterEggSpriteTransition < 0.999f && previousEasterEggSpriteIndex >= 0)
             {
                 var eased = ThemeMascotRenderer.SmoothStep(easterEggSpriteTransition);
-                if (
-                    easterEggTextures.TryGetFrame(activeIcons, previousEasterEggSpriteIndex, elapsed, out var prevFrame)
-                )
+                if (TryGetActiveEasterEggFrame(activeEgg, previousEasterEggSpriteIndex, elapsed, out var prevFrame))
                 {
                     DrawEasterEggFrame(draw, prevFrame, logoPos, logoSize, 1f, Vector2.Zero, 1f);
                 }

@@ -272,6 +272,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         introTimer.Reset();
         aliceBlackoutActive = false;
         aliceBlackoutElapsed = 0f;
+        ResetAemeathIdleState();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
         if (!staticSaveFailed)
@@ -442,6 +443,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                 : MathF.Max(settingsTarget, settingsAnim - settingsStep);
 
         DrawAliceWindowEffects(winPos, winSize, scale);
+        UpdateAndDrawAemeathIdle(winPos, winSize, bodyPos.Y - winPos.Y, dt, scale);
 
         if (settingsOpen || settingsAnim > 0.001f)
         {

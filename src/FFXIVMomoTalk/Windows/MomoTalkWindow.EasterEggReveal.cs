@@ -123,14 +123,7 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
-        if (
-            !easterEggTextures.TryGetFrame(
-                GetActiveEasterEggIcons(activeEgg),
-                easterEggSpriteIndex,
-                elapsed,
-                out var frame
-            )
-        )
+        if (!TryGetActiveEasterEggFrame(activeEgg, easterEggSpriteIndex, elapsed, out var frame))
             return;
 
         var draw = ImGui.GetForegroundDrawList();

@@ -82,4 +82,3 @@ Add `--verify-no-changes` to both `dotnet format` commands to check formatting w
 
 - Visual design, color palette, layout, and UI interaction references are adapted from **[U1805/momotalk](https://github.com/U1805/momotalk)**.
 - **MomoTalk** is inspired by the in-game messenger from **Blue Archive** (Nexon Games / Yostar).
-- All image copyrights belong to **Blue Archive** (Nexon Games / Yostar).

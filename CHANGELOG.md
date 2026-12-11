@@ -6,6 +6,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add an idle pixel Aemeath roaming animation in the AemeathTalk theme that appears and moves around the window after prolonged inactivity.
+
+### Changed
+
+- Make the AemeathTalk theme always unlocked by default.
+
 ## [v1.6.3.0] - 2026-12-11
 
 ### Added

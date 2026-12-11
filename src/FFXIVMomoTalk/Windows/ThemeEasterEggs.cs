@@ -59,6 +59,8 @@ internal static class ThemeEasterEggs
     public const double TriggerChancePerSecond = 0.0001;
     public const double MaxTriggerChance = 0.01;
     public const double SpriteSwitchIntervalSeconds = 10.0;
+    public const string AemeathKey = "aemeath";
+    public const string AemeathSpriteSheetResourceName = "FFXIVMomoTalk.Assets.bonus.aemeath-spritesheet.webp";
     public const string AliceKey = "my-dearest-one";
     public const string AliceShakenCornerResourceName = "FFXIVMomoTalk.Assets.bonus.my-dearest-alice-5.webp";
     public static readonly IReadOnlyList<string> AliceAwakenedTransitionResourceNames =
@@ -155,7 +157,7 @@ internal static class ThemeEasterEggs
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.yuuka-100kg.png"]
         ),
         new(
-            Key: "aemeath",
+            Key: AemeathKey,
             BaseTheme: MomoThemeId.Aris,
             BaseThemeKey: "aris",
             DisplayName: "AemeathTalk",
@@ -163,7 +165,9 @@ internal static class ThemeEasterEggs
             StaticTagText: null,
             TagLocKey: "EggTagAemeath",
             TooltipLocKey: "EggTipAemeath",
-            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.aemeath.webp"]
+            IconResourceNames: [AemeathSpriteSheetResourceName],
+            StartWithFirstIcon: true,
+            AlwaysUnlocked: true
         ),
         new(
             Key: AliceKey,
@@ -448,7 +452,13 @@ internal static class ThemeEasterEggs
     }
 }
 
-internal readonly record struct EasterEggRenderFrame(IDalamudTextureWrap Wrap, Vector2 OffsetRatio, Vector2 SizeRatio);
+internal readonly record struct EasterEggRenderFrame(
+    IDalamudTextureWrap Wrap,
+    Vector2 OffsetRatio,
+    Vector2 SizeRatio,
+    Vector2? Uv0 = null,
+    Vector2? Uv1 = null
+);
 
 internal sealed class ThemeEasterEggTextures : IDisposable
 {
@@ -537,7 +547,16 @@ internal sealed class ThemeEasterEggTextures : IDisposable
         int spriteIndex,
         double elapsedSeconds,
         out EasterEggRenderFrame frame
-    ) => TryGetFrame(egg.IconResourceNames, spriteIndex, elapsedSeconds, out frame);
+    )
+    {
+        if (egg.Key == ThemeEasterEggs.AemeathKey)
+        {
+            var idx = Math.Clamp(spriteIndex, 0, AemeathIdleTheme.NonFlightRows.Count - 1);
+            return TryGetAemeathClipFrame(AemeathIdleTheme.NonFlightRows[idx], elapsedSeconds, out frame);
+        }
+
+        return TryGetFrame(egg.IconResourceNames, spriteIndex, elapsedSeconds, out frame);
+    }
 
     public bool TryGetFrame(
         IReadOnlyList<string> resourceNames,
@@ -552,6 +571,40 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
         var idx = Math.Clamp(spriteIndex, 0, resourceNames.Count - 1);
         return TryGetFrame(resourceNames[idx], elapsedSeconds, out frame);
+    }
+
+    public bool TryGetAemeathClipFrame(int row, double elapsedSeconds, out EasterEggRenderFrame frame)
+    {
+        frame = default;
+        if (!TryGetStaticTexture(ThemeEasterEggs.AemeathSpriteSheetResourceName, out var wrap) || wrap is null)
+            return false;
+
+        var clip = AemeathIdleTheme.GetClip(row);
+        var frameIdx = AemeathIdleTheme.GetFrameIndex(clip, elapsedSeconds);
+        var (uv0, uv1, offsetRatio, sizeRatio) = AemeathIdleTheme.GetTightFrameUv(
+            clip.Row,
+            frameIdx,
+            flipHorizontal: false,
+            wrap.Width,
+            wrap.Height
+        );
+        frame = new EasterEggRenderFrame(wrap, offsetRatio, sizeRatio, uv0, uv1);
+        return true;
+    }
+
+    public bool TryGetStaticTexture(string resName, out IDalamudTextureWrap? wrap)
+    {
+        wrap = null;
+        if (staticTextures.TryGetValue(resName, out var tex) && tex?.GetWrapOrDefault() is { } resolved)
+        {
+            if (resolved.Width > 0 && resolved.Height > 0)
+            {
+                wrap = resolved;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public bool TryGetFrame(string resName, double elapsedSeconds, out EasterEggRenderFrame frame)

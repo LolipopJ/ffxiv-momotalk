@@ -82,4 +82,3 @@ dotnet build .\FFXIVMomoTalk.slnx --no-restore -warnaserror
 
 - 界面设计、配色、布局和交互参考开源项目 **[U1805/momotalk](https://github.com/U1805/momotalk)**。
 - **MomoTalk** 概念源自游戏《**蔚蓝档案（Blue Archive）**》（Nexon Games / Yostar）。
-- 一切图片版权归《**蔚蓝档案（Blue Archive）**》（Nexon Games / Yostar）所有。

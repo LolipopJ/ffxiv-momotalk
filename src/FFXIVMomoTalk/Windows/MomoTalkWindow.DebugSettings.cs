@@ -153,7 +153,14 @@ internal sealed partial class MomoTalkWindow
                         : ChatVisuals.ListBg;
             draw.AddRectFilled(btnPos, btnMax, ChatVisuals.Color(ChatVisuals.ScaleAlpha(bg, alpha)), rounding);
 
-            if (easterEggTextures.TryGetFrame(egg, 0, 0.0, out var frame))
+            if (
+                easterEggTextures.TryGetFrame(
+                    egg,
+                    0,
+                    egg.Key == ThemeEasterEggs.AemeathKey ? ImGui.GetTime() : 0.0,
+                    out var frame
+                )
+            )
             {
                 var iconPad = 5f * m.UiScale;
                 var iconBox = m.EggButtonSize - iconPad * 2f;
