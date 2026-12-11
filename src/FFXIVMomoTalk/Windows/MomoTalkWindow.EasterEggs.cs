@@ -36,7 +36,7 @@ internal sealed partial class MomoTalkWindow
     {
         if (
             ThemeEasterEggs.Find(config.ActiveEasterEgg) is { } egg
-            && (egg.IsStandalone || egg.BaseTheme == ChatVisuals.CurrentTheme.Id)
+            && egg.MatchesTheme(ChatVisuals.CurrentTheme.Id)
             && config.IsEasterEggUnlocked(egg.Key)
         )
         {
@@ -87,7 +87,11 @@ internal sealed partial class MomoTalkWindow
 #if DEBUG
         if (ThemeEasterEggs.Find(config.DebugNextEasterEgg) is { } forcedEgg)
         {
-            if (forcedEgg.BaseTheme is { } baseTheme && forcedEgg.BaseThemeKey is { } baseThemeKey)
+            if (
+                !forcedEgg.MatchesTheme(ChatVisuals.CurrentTheme.Id)
+                && forcedEgg.BaseTheme is { } baseTheme
+                && forcedEgg.BaseThemeKey is { } baseThemeKey
+            )
             {
                 config.Theme = baseThemeKey;
                 ChatVisuals.SetTheme(baseTheme);
@@ -103,7 +107,7 @@ internal sealed partial class MomoTalkWindow
 #endif
         if (
             ThemeEasterEggs.Find(config.ActiveEasterEgg) is { } permanentEgg
-            && (permanentEgg.IsStandalone || permanentEgg.BaseTheme == ChatVisuals.CurrentTheme.Id)
+            && permanentEgg.MatchesTheme(ChatVisuals.CurrentTheme.Id)
             && config.IsEasterEggUnlocked(permanentEgg.Key)
         )
         {
@@ -137,7 +141,7 @@ internal sealed partial class MomoTalkWindow
 
     private ThemeEasterEggInfo? GetActiveEasterEgg()
     {
-        if (sessionEasterEgg is { } egg && (egg.IsStandalone || egg.BaseTheme == ChatVisuals.CurrentTheme.Id))
+        if (sessionEasterEgg is { } egg && egg.MatchesTheme(ChatVisuals.CurrentTheme.Id))
             return egg;
 
         return null;
@@ -668,10 +672,10 @@ internal sealed partial class MomoTalkWindow
                     )
                 )
                 {
-                    if (egg.BaseTheme is { } targetBase && egg.BaseThemeKey is { } targetBaseKey)
+                    if (!isStandaloneMenu && baseTheme is not null)
                     {
-                        config.Theme = targetBaseKey;
-                        ChatVisuals.SetTheme(targetBase);
+                        config.Theme = baseTheme.Key;
+                        ChatVisuals.SetTheme(baseTheme.Id);
                     }
 
                     config.ActiveEasterEgg = egg.Key;

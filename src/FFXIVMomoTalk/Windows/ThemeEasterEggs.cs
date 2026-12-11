@@ -20,10 +20,22 @@ internal sealed record ThemeEasterEggInfo(
     IReadOnlyList<string>? CompanionUnlockKeys = null,
     bool StartWithFirstIcon = false,
     IReadOnlyList<string>? SecondaryIconResourceNames = null,
-    bool AlwaysUnlocked = false
+    bool AlwaysUnlocked = false,
+    IReadOnlyList<MomoThemeId>? AdditionalBaseThemes = null
 )
 {
     public bool IsStandalone => BaseTheme is null;
+
+    public IReadOnlyList<MomoThemeId> BaseThemes { get; } =
+        BaseTheme is { } primary
+            ? AdditionalBaseThemes is { Count: > 0 }
+                ? [primary, .. AdditionalBaseThemes]
+                : [primary]
+            : [];
+
+    public bool AppliesToTheme(MomoThemeId themeId) => BaseThemes.Contains(themeId);
+
+    public bool MatchesTheme(MomoThemeId themeId) => IsStandalone || AppliesToTheme(themeId);
 
     public IReadOnlyList<string> CompanionUnlockKeys { get; } = CompanionUnlockKeys ?? [];
 
@@ -84,6 +96,42 @@ internal static class ThemeEasterEggs
 
     public static readonly IReadOnlyList<ThemeEasterEggInfo> All =
     [
+        new(
+            Key: "doro",
+            BaseTheme: MomoThemeId.Momoi,
+            BaseThemeKey: "momoi",
+            DisplayName: "DoroTalk",
+            HeaderTitle: "DoroTalk",
+            StaticTagText: null,
+            TagLocKey: null,
+            TooltipLocKey: null,
+            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.doro.png"],
+            AdditionalBaseThemes: [MomoThemeId.Midori]
+        ),
+        new(
+            Key: "elizabeth",
+            BaseTheme: MomoThemeId.Momoi,
+            BaseThemeKey: "momoi",
+            DisplayName: "ElizabethTalk",
+            HeaderTitle: "ElizabethTalk",
+            StaticTagText: null,
+            TagLocKey: null,
+            TooltipLocKey: null,
+            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.elizabeth.jpg"],
+            AdditionalBaseThemes: [MomoThemeId.Midori]
+        ),
+        new(
+            Key: "phoebe",
+            BaseTheme: MomoThemeId.Momoi,
+            BaseThemeKey: "momoi",
+            DisplayName: "PhoebeTalk",
+            HeaderTitle: "PhoebeTalk",
+            StaticTagText: "菲比啾比",
+            TagLocKey: null,
+            TooltipLocKey: null,
+            IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.phoebe.png"],
+            AdditionalBaseThemes: [MomoThemeId.Midori]
+        ),
         new(
             Key: "yuzusoft",
             BaseTheme: MomoThemeId.Yuzu,
@@ -282,7 +330,7 @@ internal static class ThemeEasterEggs
         List<ThemeEasterEggInfo>? list = null;
         foreach (var egg in All)
         {
-            if (egg.BaseTheme == themeId)
+            if (egg.AppliesToTheme(themeId))
                 (list ??= []).Add(egg);
         }
 
@@ -330,7 +378,7 @@ internal static class ThemeEasterEggs
         List<ThemeEasterEggInfo>? list = null;
         foreach (var egg in All)
         {
-            if (egg.BaseTheme == themeId && egg.RandomTrigger && !egg.AlwaysUnlocked)
+            if (egg.AppliesToTheme(themeId) && egg.RandomTrigger && !egg.AlwaysUnlocked)
                 (list ??= []).Add(egg);
         }
 

@@ -103,8 +103,8 @@ foreach (var egg in allEggs)
         bonusResCount++;
     }
 }
-Check(eggCount == 10, "Expected 10 Easter egg definitions.");
-Check(bonusResCount == 45, "Expected 45 embedded bonus sprites across all 10 Easter eggs.");
+Check(eggCount == 13, "Expected 13 Easter egg definitions.");
+Check(bonusResCount == 48, "Expected 48 embedded bonus sprites across all 13 Easter eggs.");
 
 var findEgg = eggsType.GetMethod("Find", BindingFlags.Static | BindingFlags.Public)!;
 var aronaEgg = findEgg.Invoke(null, ["arona"])!;
@@ -151,22 +151,59 @@ var rollOnOpen = eggsType.GetMethod("RollOnOpen", BindingFlags.Static | BindingF
 var themeEnum = plugin.GetType("FFXIVMomoTalk.Windows.MomoThemeId", throwOnError: true)!;
 var yuzuId = Enum.Parse(themeEnum, "Yuzu");
 var momoiId = Enum.Parse(themeEnum, "Momoi");
+var midoriId = Enum.Parse(themeEnum, "Midori");
+var getForTheme = eggsType.GetMethod("GetForTheme", BindingFlags.Static | BindingFlags.Public)!;
 Check(roll.Invoke(null, [yuzuId, 0.001, 0, 0.001]) is null, "Roll >= 0.1% should not trigger at min chance.");
 Check(roll.Invoke(null, [yuzuId, 0.0005, 0, 0.001]) is not null, "Roll < 0.1% on Yuzu should trigger at min chance.");
 Check(roll.Invoke(null, [yuzuId, 0.01, 0, 0.01]) is null, "Roll >= 1% should not trigger at max chance.");
 Check(roll.Invoke(null, [yuzuId, 0.005, 0, 0.01]) is not null, "Roll < 1% on Yuzu should trigger at max chance.");
-Check(roll.Invoke(null, [momoiId, 0.0005, 0, 0.01]) is null, "Momoi has no theme-specific Easter eggs.");
 
 string? EggKey(object? egg) => egg?.GetType().GetProperty("Key")?.GetValue(egg) as string;
+var momoiEggs = ((System.Collections.IEnumerable)getForTheme.Invoke(null, [momoiId])!)
+    .Cast<object>()
+    .Select(EggKey)
+    .ToArray();
+var midoriEggs = ((System.Collections.IEnumerable)getForTheme.Invoke(null, [midoriId])!)
+    .Cast<object>()
+    .Select(EggKey)
+    .ToArray();
 Check(
-    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0005, 0, 0.001])) == "arona",
-    "Momoi [0, 0.1%) should roll Arona at 0s."
+    momoiEggs.SequenceEqual(["doro", "elizabeth", "phoebe"])
+        && midoriEggs.SequenceEqual(["doro", "elizabeth", "phoebe"]),
+    "Momoi and Midori should share doro, elizabeth, and phoebe Easter eggs."
+);
+var phoebeEgg = findEgg.Invoke(null, ["phoebe"])!;
+var getTagText = phoebeEgg.GetType().GetMethod("GetTagText", BindingFlags.Instance | BindingFlags.Public)!;
+Check((string)getTagText.Invoke(phoebeEgg, null)! == "菲比啾比", "PhoebeTalk tag should display 菲比啾比.");
+Check(
+    EggKey(roll.Invoke(null, [momoiId, 0.0005, 0, 0.01])) == "doro"
+        && EggKey(roll.Invoke(null, [momoiId, 0.0005, 1, 0.01])) == "elizabeth"
+        && EggKey(roll.Invoke(null, [momoiId, 0.0005, 2, 0.01])) == "phoebe",
+    "Momoi should roll doro, elizabeth, and phoebe."
 );
 Check(
-    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0015, 0, 0.001])) == "plana",
-    "Momoi [0.1%, 0.2%) should roll Plana at 0s."
+    EggKey(roll.Invoke(null, [midoriId, 0.0005, 0, 0.01])) == "doro"
+        && EggKey(roll.Invoke(null, [midoriId, 0.0005, 1, 0.01])) == "elizabeth"
+        && EggKey(roll.Invoke(null, [midoriId, 0.0005, 2, 0.01])) == "phoebe",
+    "Midori should roll doro, elizabeth, and phoebe."
 );
-Check(rollOnOpen.Invoke(null, [momoiId, 0.002, 0, 0.001]) is null, "Momoi >= 0.2% should not roll at 0s.");
+Check(
+    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0005, 0, 0.001])) == "doro",
+    "Momoi [0, 0.1%) should roll shared theme Easter egg at 0s."
+);
+Check(
+    EggKey(rollOnOpen.Invoke(null, [midoriId, 0.0005, 2, 0.001])) == "phoebe",
+    "Midori [0, 0.1%) should roll shared theme Easter egg at 0s."
+);
+Check(
+    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0015, 0, 0.001])) == "arona",
+    "Momoi [0.1%, 0.2%) should roll Arona at 0s."
+);
+Check(
+    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0025, 0, 0.001])) == "plana",
+    "Momoi [0.2%, 0.3%) should roll Plana at 0s."
+);
+Check(rollOnOpen.Invoke(null, [momoiId, 0.003, 0, 0.001]) is null, "Momoi >= 0.3% should not roll at 0s.");
 Check(
     EggKey(rollOnOpen.Invoke(null, [yuzuId, 0.005, 0, 0.01])) == "yuzusoft",
     "Yuzu [0, 1%) should roll YuzuSoft at 100s."
@@ -364,7 +401,7 @@ Check(Equals(rollEnding.Invoke(null, [0.05]), trueEnding), "Roll < 10% should tr
 Check(Equals(rollEnding.Invoke(null, [0.10]), badEnding), "Roll >= 10% should trigger Bad ending.");
 Check(Equals(rollEnding.Invoke(null, [0.95]), badEnding), "Roll 95% should trigger Bad ending.");
 Console.WriteLine(
-    "All 6 themes, 12 off/on sprites, 10 Easter eggs, 45 bonus sprites + 8 scene assets, palettes, animations, and config normalization passed."
+    "All 6 themes, 12 off/on sprites, 13 Easter eggs, 48 bonus sprites + 8 scene assets, palettes, animations, and config normalization passed."
 );
 
 static void Check(bool condition, string message)

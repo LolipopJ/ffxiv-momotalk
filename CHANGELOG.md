@@ -6,6 +6,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Optimize themes.
+
 ## [v1.6.2.0] - 2026-12-10
 
 ### Changed

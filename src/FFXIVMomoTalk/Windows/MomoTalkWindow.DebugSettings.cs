@@ -293,11 +293,14 @@ internal sealed partial class MomoTalkWindow
         if (ThemeEasterEggs.Find(key) is not { } egg)
             return Loc.Text("DebugNone");
 
-        if (egg.BaseThemeKey is null)
+        if (egg.IsStandalone)
             return egg.DisplayName;
 
-        var theme = ChatVisuals.FindTheme(egg.BaseThemeKey);
-        return $"{Loc.Text(theme.LocKey)} - {egg.DisplayName}";
+        var themeNames = string.Join(
+            " / ",
+            egg.BaseThemes.Select(id => Loc.Text(ChatVisuals.FindTheme(id.ToString()).LocKey))
+        );
+        return $"{themeNames} - {egg.DisplayName}";
     }
 }
 #endif
