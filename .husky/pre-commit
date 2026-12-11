@@ -7,15 +7,46 @@ if git grep --cached -nI -E '^(<<<<<<< |>>>>>>> )' -- >/dev/null 2>&1; then
   exit 1
 fi
 
-# Check C# formatting strictly against staged index content (not working-tree files).
+# Format only C# files included in the commit (lint-staged style).
 staged_cs="$(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')"
-if [ -n "$staged_cs" ]; then
-  staged_dir="$(mktemp -d "${TMPDIR:-/tmp}/momotalk-precommit.XXXXXX")"
-  trap 'rm -rf "$staged_dir"' EXIT INT TERM
-  git diff --cached --name-only --diff-filter=ACMR -z -- '*.cs' | git checkout-index -f --prefix="$staged_dir/" -z --stdin
-  check_dir="$staged_dir"
-  if command -v cygpath >/dev/null 2>&1; then
-    check_dir="$(cygpath -w "$staged_dir")"
+if [ -z "$staged_cs" ]; then
+  exit 0
+fi
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/momotalk-precommit.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+
+full_list="$tmp_dir/full.txt"
+partial_list="$tmp_dir/partial.txt"
+: > "$full_list"
+: > "$partial_list"
+
+printf '%s\n' "$staged_cs" | while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  if git diff --quiet -- "$file"; then
+    printf '%s\n' "$file" >> "$full_list"
+  else
+    printf '%s\n' "$file" >> "$partial_list"
   fi
-  dotnet csharpier check --no-msbuild-check --config-path .csharpierrc.yaml "$check_dir"
+done
+
+# Auto-format fully staged files and re-stage them.
+if [ -s "$full_list" ]; then
+  tr '\n' '\0' < "$full_list" | xargs -0 dotnet csharpier format --no-msbuild-check --config-path .csharpierrc.yaml || exit $?
+  tr '\n' '\0' < "$full_list" | xargs -0 git add -- || exit $?
+fi
+
+# For partially staged files, check the staged snapshot without staging unstaged hunks.
+if [ -s "$partial_list" ]; then
+  snapshot_dir="$tmp_dir/staged"
+  mkdir -p "$snapshot_dir"
+  tr '\n' '\0' < "$partial_list" | git checkout-index -f --prefix="$snapshot_dir/" -z --stdin || exit $?
+  check_dir="$snapshot_dir"
+  if command -v cygpath >/dev/null 2>&1; then
+    check_dir="$(cygpath -w "$snapshot_dir")"
+  fi
+  if ! dotnet csharpier check --no-msbuild-check --config-path .csharpierrc.yaml "$check_dir"; then
+    echo "ERROR: Partially staged C# files have formatting issues. Format them or stage the full file before committing."
+    exit 1
+  fi
 fi

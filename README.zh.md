@@ -61,22 +61,21 @@ https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/pluginmaster.json
 - **.NET 10 SDK** 和 Dalamud 开发程序集，用于构建 Windows x64 版本
 
 ```powershell
-dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
+dotnet tool restore
 dotnet husky install
+dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 
 ### 格式化与 lint
 
-还原依赖后，在仓库根目录运行以下命令。
+本仓库使用 [CSharpier](https://csharpier.com/) 统一格式化 C# 代码。还原本地工具与依赖后，在仓库根目录运行以下命令：
 
 ```powershell
-dotnet format .\FFXIVMomoTalk.slnx --no-restore
-dotnet format whitespace .\tests --folder
-dotnet build .\FFXIVMomoTalk.slnx --no-restore -warnaserror
+dotnet csharpier format .
+dotnet csharpier check .
+dotnet build .\FFXIVMomoTalk.slnx --no-restore -c Debug -warnaserror
 ```
-
-为两条 `dotnet format` 命令加上 `--verify-no-changes` 即可只检查格式。CI 会运行这些检查，并将编译器和分析器警告视为错误。
 
 ## 致谢与引用说明
 

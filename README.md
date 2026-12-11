@@ -61,22 +61,21 @@ For security reasons, remote endpoints must use HTTPS; HTTP is only allowed for 
 - **.NET 10 SDK** and Dalamud development assemblies (Windows x64)
 
 ```powershell
-dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
+dotnet tool restore
 dotnet husky install
+dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 
 ### Formatting and lint
 
-After restoring dependencies, run these commands from the repository root.
+This repository uses [CSharpier](https://csharpier.com/) for C# formatting. After restoring tools and dependencies, run these commands from the repository root:
 
 ```powershell
-dotnet format .\FFXIVMomoTalk.slnx --no-restore
-dotnet format whitespace .\tests --folder
-dotnet build .\FFXIVMomoTalk.slnx --no-restore -warnaserror
+dotnet csharpier format .
+dotnet csharpier check .
+dotnet build .\FFXIVMomoTalk.slnx --no-restore -c Debug -warnaserror
 ```
-
-Add `--verify-no-changes` to both `dotnet format` commands to check formatting without editing files. CI runs those checks and treats compiler and analyzer warnings as errors.
 
 ## Credits & Acknowledgements
 
