@@ -13,7 +13,10 @@ internal sealed partial class MomoTalkWindow
     private const float DefaultExpandedHeight = 560f;
     private const float CollapseTransitionDuration = 0.24f;
     private const ImGuiWindowFlags BaseWindowFlags =
-        ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        ImGuiWindowFlags.NoTitleBar
+        | ImGuiWindowFlags.NoBackground
+        | ImGuiWindowFlags.NoScrollbar
+        | ImGuiWindowFlags.NoScrollWithMouse;
 
     private static readonly WindowSizeConstraints ExpandedSizeConstraints = new()
     {

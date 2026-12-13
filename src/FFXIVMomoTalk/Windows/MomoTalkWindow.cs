@@ -294,7 +294,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.PushStyleColor(ImGuiCol.Text, ChatVisuals.Ink);
         ImGui.PushStyleColor(ImGuiCol.TextDisabled, ChatVisuals.Placeholder);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, IsFullyCollapsed ? ChatVisuals.HeaderPink : ChatVisuals.White);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.PopupBg, ChatVisuals.White);
         ImGui.PushStyleColor(ImGuiCol.FrameBg, ChatVisuals.White);
@@ -318,7 +318,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, MathF.Max(1f, scale));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 7f * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, 8f * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, 6f * scale);
@@ -363,6 +363,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             else
             {
                 DrawIntroCover(draw, winPos, winSize, elapsed: 0f, alpha: 1f, scale);
+                DrawWindowOuterBorder(draw, winPos, winSize, scale, collapseProgress: 0f);
                 return;
             }
         }
@@ -377,15 +378,19 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         if (playingIntro && introElapsed < IntroSolidDuration)
         {
             DrawIntroCover(draw, winPos, winSize, introElapsed, alpha: 1f, scale);
+            DrawWindowOuterBorder(draw, winPos, winSize, scale, collapseProgress: 0f);
             return;
         }
 
-        var headerHeight = HeaderLogicalHeight * scale;
+        var headerHeight = MathF.Round(HeaderLogicalHeight * scale);
         var visibleBodyHeight = MathF.Max(0f, winSize.Y - headerHeight);
         var barOnly = IsFullyCollapsed || visibleBodyHeight <= 1f;
-        DrawHeader(draw, winPos, winSize.X, headerHeight, scale, roundAllCorners: barOnly);
+        DrawHeader(draw, winPos, winSize.X, barOnly ? winSize.Y : headerHeight, scale, roundAllCorners: barOnly);
         if (barOnly)
+        {
+            DrawWindowOuterBorder(draw, winPos, winSize, scale, collapseProgress: 1f);
             return;
+        }
 
         var layoutBodyHeight = collapseTransitionActive
             ? MathF.Max(visibleBodyHeight, expandedLogicalHeight * scale - headerHeight)
@@ -458,6 +463,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             );
             var smoothFade = fadeT * fadeT * (3f - 2f * fadeT);
             DrawIntroOverlay(winPos, winSize, introElapsed, 1f - smoothFade, scale);
+            DrawWindowOuterBorder(draw, winPos, winSize, scale, collapseProgress: 0f);
             return;
         }
 
@@ -473,10 +479,12 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             settingsAnim = 0f;
 
         if (!collapseTransitionActive)
-        {
             DrawAliceWindowEffects(winPos, winSize, scale);
+
+        DrawWindowOuterBorder(draw, winPos, winSize, scale, collapseAnim);
+
+        if (!collapseTransitionActive)
             UpdateAndDrawAemeathIdle(winPos, winSize, bodyPos.Y - winPos.Y, dt, scale);
-        }
 
         if (!collapseTransitionActive && (settingsOpen || settingsAnim > 0.001f))
         {
@@ -601,6 +609,31 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                 MathF.Max(1.6f, 1.8f * scale)
             );
         }
+    }
+
+    private static void DrawWindowOuterBorder(
+        ImDrawListPtr draw,
+        Vector2 winPos,
+        Vector2 winSize,
+        float scale,
+        float collapseProgress
+    )
+    {
+        var thickness = MathF.Max(1f, scale);
+        var half = thickness * 0.5f;
+        var borderColor = Vector4.Lerp(
+            ChatVisuals.White,
+            ChatVisuals.WindowBorder,
+            Math.Clamp(collapseProgress, 0f, 1f)
+        );
+        draw.AddRect(
+            winPos + new Vector2(half, half),
+            winPos + winSize - new Vector2(half, half),
+            ChatVisuals.Color(borderColor),
+            MathF.Max(0f, 10f * scale - half),
+            ImDrawFlags.RoundCornersAll,
+            thickness
+        );
     }
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;

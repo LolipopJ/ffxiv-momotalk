@@ -390,7 +390,7 @@ internal sealed partial class MomoTalkWindow
         var closeGap = 8f * scale;
         var maxTextWidth = MathF.Max(40f * scale, width - pad.X * 2f - closeBtnSize - closeGap);
         var textSize = ChatVisuals.CalcTextSize(text, fontSize, maxTextWidth);
-        var height = MathF.Max(closeBtnSize + pad.Y, textSize.Y + pad.Y * 2f);
+        var height = MathF.Round(MathF.Max(closeBtnSize + pad.Y, textSize.Y + pad.Y * 2f));
 
         draw.AddRectFilled(pos, pos + new Vector2(width, height), ChatVisuals.Color(ChatVisuals.SystemBg));
         draw.AddLine(

@@ -14,11 +14,12 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        var railWidth = 54f * scale;
+        var railWidth = MathF.Round(54f * scale);
         var remaining = MathF.Max(1f, bodySize.X - railWidth);
         var listWidth = Math.Clamp(remaining * 0.42f, 236f * scale, 340f * scale);
         if (listWidth > remaining * 0.58f)
             listWidth = remaining * 0.58f;
+        listWidth = MathF.Round(listWidth);
 
         var rightWidth = MathF.Max(1f, remaining - listWidth);
 
@@ -61,10 +62,16 @@ internal sealed partial class MomoTalkWindow
     {
         if (!narrowShowingDetail)
         {
-            var navHeight = 48f * scale;
-            var listHeight = MathF.Max(1f, bodySize.Y - navHeight);
-            DrawListPane(draw, snapshot, bodyPos, new Vector2(bodySize.X, listHeight), scale);
-            DrawBottomNavBar(draw, bodyPos + new Vector2(0, listHeight), new Vector2(bodySize.X, navHeight), scale);
+            var navHeight = MathF.Round(48f * scale);
+            var listHeight = MathF.Max(1f, MathF.Round(bodySize.Y - navHeight));
+            var roundListBottom = collapseTransitionActive && currentWindowBottom < bodyPos.Y + bodySize.Y;
+            DrawListPane(draw, snapshot, bodyPos, new Vector2(bodySize.X, listHeight), scale, roundListBottom);
+            DrawBottomNavBar(
+                draw,
+                bodyPos + new Vector2(0, listHeight),
+                new Vector2(bodySize.X, MathF.Max(1f, bodySize.Y - listHeight)),
+                scale
+            );
             return;
         }
 

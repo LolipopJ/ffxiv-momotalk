@@ -8,11 +8,26 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private void DrawListPane(ImDrawListPtr draw, SocialSnapshot snapshot, Vector2 pos, Vector2 size, float scale)
+    private void DrawListPane(
+        ImDrawListPtr draw,
+        SocialSnapshot snapshot,
+        Vector2 pos,
+        Vector2 size,
+        float scale,
+        bool roundBottomCorners = false
+    )
     {
         var bottom = MathF.Min(pos.Y + size.Y, currentWindowBottom);
         if (bottom > pos.Y)
-            draw.AddRectFilled(pos, new Vector2(pos.X + size.X, bottom), ChatVisuals.Color(ChatVisuals.ListBg));
+        {
+            draw.AddRectFilled(
+                pos,
+                new Vector2(pos.X + size.X, bottom),
+                ChatVisuals.Color(ChatVisuals.ListBg),
+                roundBottomCorners ? 10f * scale : 0f,
+                roundBottomCorners ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.None
+            );
+        }
 
         var headerHeight = 52f * scale;
         DrawListToolbar(draw, snapshot, pos, new Vector2(size.X, headerHeight), scale);
