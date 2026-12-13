@@ -17,7 +17,17 @@ internal sealed partial class MomoTalkWindow
     )
     {
         var bottomCorners = narrow ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.RoundCornersBottomRight;
-        draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.White), 10f * scale, bottomCorners);
+        var bottom = MathF.Min(pos.Y + size.Y, currentWindowBottom);
+        if (bottom > pos.Y)
+        {
+            draw.AddRectFilled(
+                pos,
+                new Vector2(pos.X + size.X, bottom),
+                ChatVisuals.Color(ChatVisuals.White),
+                10f * scale,
+                bottomCorners
+            );
+        }
 
         var contentPos = pos;
         var contentSize = size;
@@ -153,7 +163,17 @@ internal sealed partial class MomoTalkWindow
     )
     {
         var bottomCorners = narrow ? ImDrawFlags.RoundCornersBottom : ImDrawFlags.RoundCornersBottomRight;
-        draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.White), 10f * scale, bottomCorners);
+        var bottom = MathF.Min(pos.Y + size.Y, currentWindowBottom);
+        if (bottom > pos.Y)
+        {
+            draw.AddRectFilled(
+                pos,
+                new Vector2(pos.X + size.X, bottom),
+                ChatVisuals.Color(ChatVisuals.White),
+                10f * scale,
+                bottomCorners
+            );
+        }
 
         var contentPos = pos;
         var contentSize = size;

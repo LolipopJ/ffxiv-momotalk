@@ -64,6 +64,8 @@
   <data name="ChatUnavailableNow" xml:space="preserve"><value>目前無法聊天。</value></data>
   <data name="ChooseConversation" xml:space="preserve"><value>請選擇一個對話。</value></data>
   <data name="Clear" xml:space="preserve"><value>清除</value></data>
+  <data name="CollapseWindow" xml:space="preserve"><value>摺疊</value></data>
+  <data name="ExpandWindow" xml:space="preserve"><value>展開</value></data>
   <data name="ColorHexHint" xml:space="preserve"><value>#RRGGBB</value></data>
   <data name="ColorPresets" xml:space="preserve"><value>預設顏色</value></data>
   <data name="CommandHelp" xml:space="preserve"><value>開啟或關閉 FFXIV MomoTalk 視窗。</value></data>

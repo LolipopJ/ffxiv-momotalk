@@ -212,14 +212,10 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
 
-        Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        Size = new Vector2(840, 560);
+        Flags = BaseWindowFlags;
+        Size = new Vector2(DefaultExpandedWidth, DefaultExpandedHeight);
         SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(340, 360),
-            MaximumSize = new Vector2(float.MaxValue),
-        };
+        SizeConstraints = ExpandedSizeConstraints;
     }
 
     public void PreloadAssets()
@@ -240,6 +236,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             IsOpen = true;
         }
 
+        ExpandWindowImmediate();
         BringToFront();
         playingIntro = false;
         introWaitingCover = false;
@@ -274,6 +271,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         aliceBlackoutActive = false;
         aliceBlackoutElapsed = 0f;
         ResetAemeathIdleState();
+        ResetCollapseOnClose();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
         if (!staticSaveFailed)
@@ -287,6 +285,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
     public override void PreDraw()
     {
+        UpdateCollapseBeforeDraw();
         RespectCloseHotkey =
             !settingsOpen
             && staticModalMode == StaticModalMode.None
@@ -295,7 +294,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.PushStyleColor(ImGuiCol.Text, ChatVisuals.Ink);
         ImGui.PushStyleColor(ImGuiCol.TextDisabled, ChatVisuals.Placeholder);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, ChatVisuals.White);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, IsFullyCollapsed ? ChatVisuals.HeaderPink : ChatVisuals.White);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.PopupBg, ChatVisuals.White);
         ImGui.PushStyleColor(ImGuiCol.FrameBg, ChatVisuals.White);
@@ -337,6 +336,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var winPos = ImGui.GetWindowPos();
         var winSize = ImGui.GetWindowSize();
         var draw = ImGui.GetWindowDrawList();
+        SyncExpandedWindowSize(winSize, scale);
+        currentWindowBottom = winPos.Y + winSize.Y;
 
         var snapshot = directory.Current;
         SyncSession(snapshot.Session);
@@ -379,11 +380,21 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             return;
         }
 
-        var headerHeight = 46f * scale;
-        DrawHeader(draw, winPos, winSize.X, headerHeight, scale);
+        var headerHeight = HeaderLogicalHeight * scale;
+        var visibleBodyHeight = MathF.Max(0f, winSize.Y - headerHeight);
+        var barOnly = IsFullyCollapsed || visibleBodyHeight <= 1f;
+        DrawHeader(draw, winPos, winSize.X, headerHeight, scale, roundAllCorners: barOnly);
+        if (barOnly)
+            return;
 
+        var layoutBodyHeight = collapseTransitionActive
+            ? MathF.Max(visibleBodyHeight, expandedLogicalHeight * scale - headerHeight)
+            : visibleBodyHeight;
         var bodyPos = winPos + new Vector2(0, headerHeight);
-        var bodySize = new Vector2(winSize.X, MathF.Max(1f, winSize.Y - headerHeight));
+        var bodySize = new Vector2(winSize.X, MathF.Max(1f, layoutBodyHeight));
+
+        if (collapseTransitionActive)
+            draw.PushClipRect(bodyPos, winPos + winSize, true);
 
         if (session is null)
         {
@@ -422,6 +433,22 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                 DrawWideLayout(draw, snapshot, bodyPos, bodySize, scale);
         }
 
+        if (collapseTransitionActive)
+        {
+            draw.PopClipRect();
+            var veilAlpha = collapseAnim * collapseAnim * 0.45f;
+            if (veilAlpha > 0.001f)
+            {
+                draw.AddRectFilled(
+                    bodyPos,
+                    winPos + winSize,
+                    ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.White, veilAlpha)),
+                    10f * scale,
+                    ImDrawFlags.RoundCornersBottom
+                );
+            }
+        }
+
         if (playingIntro)
         {
             var fadeT = Math.Clamp(
@@ -436,29 +463,46 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
         var dt = MathF.Max(0.0001f, ImGui.GetIO().DeltaTime);
         UpdateEasterEggReveal(dt);
-        var settingsTarget = settingsOpen ? 1f : 0f;
+        var settingsTarget = settingsOpen && (!collapseTransitionActive || collapseAnim <= 0.30f) ? 1f : 0f;
         var settingsStep = dt / SettingsTransitionDuration;
         settingsAnim =
             settingsAnim < settingsTarget
                 ? MathF.Min(settingsTarget, settingsAnim + settingsStep)
                 : MathF.Max(settingsTarget, settingsAnim - settingsStep);
+        if (settingsOpen && collapseTransitionActive && collapseAnim > 0.30f)
+            settingsAnim = 0f;
 
-        DrawAliceWindowEffects(winPos, winSize, scale);
-        UpdateAndDrawAemeathIdle(winPos, winSize, bodyPos.Y - winPos.Y, dt, scale);
+        if (!collapseTransitionActive)
+        {
+            DrawAliceWindowEffects(winPos, winSize, scale);
+            UpdateAndDrawAemeathIdle(winPos, winSize, bodyPos.Y - winPos.Y, dt, scale);
+        }
 
-        if (settingsOpen || settingsAnim > 0.001f)
+        if (!collapseTransitionActive && (settingsOpen || settingsAnim > 0.001f))
         {
             DrawSettingsOverlay(winPos, winSize, scale);
             DrawFloatingThemeEasterEggMenu();
         }
-        else if (session is not null && staticModalMode != StaticModalMode.None)
+        else if (!collapseTransitionActive && session is not null && staticModalMode != StaticModalMode.None)
+        {
             DrawStaticModalOverlay(snapshot, winPos, winSize, scale);
+        }
 
-        DrawEasterEggRevealOverlay(winPos, winSize, scale);
-        UpdateAndDrawAliceBlackout(winPos, winSize, dt, scale);
+        if (!collapseTransitionActive)
+        {
+            DrawEasterEggRevealOverlay(winPos, winSize, scale);
+            UpdateAndDrawAliceBlackout(winPos, winSize, dt, scale);
+        }
     }
 
-    private void DrawHeader(ImDrawListPtr draw, Vector2 winPos, float width, float height, float scale)
+    private void DrawHeader(
+        ImDrawListPtr draw,
+        Vector2 winPos,
+        float width,
+        float height,
+        float scale,
+        bool roundAllCorners
+    )
     {
         var rounding = 10f * scale;
         draw.AddRectFilled(
@@ -466,14 +510,15 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             winPos + new Vector2(width, height),
             ChatVisuals.Color(ChatVisuals.HeaderPink),
             rounding,
-            ImDrawFlags.RoundCornersTop
+            roundAllCorners ? ImDrawFlags.RoundCornersAll : ImDrawFlags.RoundCornersTop
         );
         DrawAliceHeaderDecoration(draw, winPos, width, height, scale);
 
         var btnSize = 30f * scale;
         var btnY = winPos.Y + (height - btnSize) * 0.5f;
         var closePos = new Vector2(winPos.X + width - btnSize - 10f * scale, btnY);
-        var settingsPos = new Vector2(closePos.X - btnSize - 4f * scale, btnY);
+        var collapsePos = new Vector2(closePos.X - btnSize - 4f * scale, btnY);
+        var settingsPos = new Vector2(collapsePos.X - btnSize - 4f * scale, btnY);
         var dragWidth = MathF.Max(1f, settingsPos.X - winPos.X - 6f * scale);
 
         ImGui.SetCursorScreenPos(winPos);
@@ -497,7 +542,13 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             CommitActiveNote();
             CommitPendingColor();
             CloseStaticModal();
-            if (settingsOpen)
+            if (windowCollapsed)
+            {
+                SetWindowCollapsed(false);
+                settingsOpen = true;
+                settingsOpenedThisFrame = true;
+            }
+            else if (settingsOpen)
             {
                 CloseSettings();
             }
@@ -526,6 +577,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         if (settingsHovered)
             ImGui.SetTooltip(Loc.Text("Settings"));
 
+        DrawCollapseHeaderButton(draw, collapsePos, btnSize, scale);
+
         ImGui.SetCursorScreenPos(closePos);
         if (ImGui.InvisibleButton("##window-close", new Vector2(btnSize)))
             IsOpen = false;
@@ -552,15 +605,19 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
 
-    private static void DrawLoggedOut(ImDrawListPtr draw, Vector2 bodyPos, Vector2 bodySize, float scale)
+    private void DrawLoggedOut(ImDrawListPtr draw, Vector2 bodyPos, Vector2 bodySize, float scale)
     {
-        draw.AddRectFilled(
-            bodyPos,
-            bodyPos + bodySize,
-            ChatVisuals.Color(ChatVisuals.White),
-            10f * scale,
-            ImDrawFlags.RoundCornersBottom
-        );
+        var bottom = MathF.Min(bodyPos.Y + bodySize.Y, currentWindowBottom);
+        if (bottom > bodyPos.Y)
+        {
+            draw.AddRectFilled(
+                bodyPos,
+                new Vector2(bodyPos.X + bodySize.X, bottom),
+                ChatVisuals.Color(ChatVisuals.White),
+                10f * scale,
+                ImDrawFlags.RoundCornersBottom
+            );
+        }
         var message = Loc.Text("LoginToViewChats");
         var fontSize = ImGui.GetFontSize();
         var maxTextWidth = MathF.Max(60f * scale, bodySize.X - 48f * scale);

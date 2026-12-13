@@ -160,6 +160,31 @@ internal static partial class ChatVisuals
         draw.AddLine(center + new Vector2(half, -half), center + new Vector2(-half, half), col, thickness);
     }
 
+    public static void DrawCollapseIcon(
+        ImDrawListPtr draw,
+        Vector2 center,
+        float size,
+        uint col,
+        float thickness,
+        float collapseProgress
+    )
+    {
+        var angle = Math.Clamp(collapseProgress, 0f, 1f) * MathF.PI;
+        var cos = MathF.Cos(angle);
+        var sin = MathF.Sin(angle);
+        var dx = size * 0.36f;
+        var dy = size * 0.20f;
+
+        Vector2 Rotate(float x, float y) => new(center.X + x * cos - y * sin, center.Y + x * sin + y * cos);
+
+        var left = Rotate(-dx, dy);
+        var tip = Rotate(0f, -dy);
+        var right = Rotate(dx, dy);
+        draw.AddLine(left, tip, col, thickness);
+        draw.AddLine(tip, right, col, thickness);
+        draw.AddCircleFilled(tip, thickness * 0.48f, col, 8);
+    }
+
     public static void DrawSettingsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, float scale)
     {
         var ringRadius = size * 0.25f;

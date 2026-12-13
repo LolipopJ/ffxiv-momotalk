@@ -11,6 +11,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Add an idle pixel Aemeath roaming animation in the AemeathTalk theme that appears and moves around the window after prolonged inactivity.
 - Record item and gil exchange details on completed friend trades and show them in the hover tooltip, right-click `Copy Details` menu, and AI reply context.
 - Record shared estate and roommate events (setting, adjusting permissions, relocating, and unsharing) in the corresponding friend's chat timeline.
+- Add a header collapse/expand button with a smooth height and chevron transition to fold the window into a compact horizontal title bar and restore its previous height.
 
 ### Changed
 

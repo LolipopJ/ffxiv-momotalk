@@ -84,13 +84,17 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawLeftNavRail(ImDrawListPtr draw, Vector2 pos, Vector2 size, float scale)
     {
-        draw.AddRectFilled(
-            pos,
-            pos + size,
-            ChatVisuals.Color(ChatVisuals.RailBg),
-            10f * scale,
-            ImDrawFlags.RoundCornersBottomLeft
-        );
+        var bottom = MathF.Min(pos.Y + size.Y, currentWindowBottom);
+        if (bottom > pos.Y)
+        {
+            draw.AddRectFilled(
+                pos,
+                new Vector2(pos.X + size.X, bottom),
+                ChatVisuals.Color(ChatVisuals.RailBg),
+                10f * scale,
+                ImDrawFlags.RoundCornersBottomLeft
+            );
+        }
 
         var tabHeight = 54f * scale;
         DrawNavTabButton(
