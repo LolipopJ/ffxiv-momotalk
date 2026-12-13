@@ -278,12 +278,10 @@ internal sealed partial class MomoTalkWindow
         contextMessageDetail = null;
         contextMessageIsSystem = false;
         lastTranslationRevision = aiReply.TranslationRevision;
-        firstMessageY = 0;
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
-        lastTimelineConv = null;
-        wasTimelineAtBottom = false;
+        ResetTimelineScrollState();
         drafts.TryAdd(conversationDesc.Key, new Draft());
     }
 
@@ -324,6 +322,7 @@ internal sealed partial class MomoTalkWindow
             inputFocused = false;
             inputFocusedConversation = null;
             wasShowingTyping = false;
+            ResetTimelineScrollState();
         }
 
         Reorder(snapshot);
@@ -546,6 +545,7 @@ internal sealed partial class MomoTalkWindow
             inputFocused = false;
             inputFocusedConversation = null;
             wasShowingTyping = false;
+            ResetTimelineScrollState();
         }
 
         summaries = summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();

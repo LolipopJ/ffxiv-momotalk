@@ -232,6 +232,7 @@ internal sealed partial class MomoTalkWindow
                     inputFocused = false;
                     inputFocusedConversation = null;
                     wasShowingTyping = false;
+                    ResetTimelineScrollState();
                 }
             }
 

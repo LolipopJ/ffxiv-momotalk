@@ -15,6 +15,7 @@
 
 ### 变更
 
+- 向上滚动接近聊天记录顶部时自动加载更早的历史消息，并在加载完成后保持当前阅读位置稳定。
 - 将 AemeathTalk 主题设为默认常驻解锁。
 - **破坏性变更：** 将按角色隔离的 `messages.sqlite3` schema 从版本 2 升级至版本 3（新增 `messages.detail`）。升级前会通过 SQLite 备份自动将现有 v2 消息库备份至 `messages.sqlite3.v2.bak`，随后原地迁移并保留全部消息、会话与拒发记录。如需回退至旧版插件，请先关闭游戏，再用 `messages.sqlite3.v2.bak` 的副本替换 `messages.sqlite3`（升级后新记录的消息不包含在 v2 备份中）。
 

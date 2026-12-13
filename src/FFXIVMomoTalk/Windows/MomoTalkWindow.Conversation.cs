@@ -168,6 +168,7 @@ internal sealed partial class MomoTalkWindow
             );
         var hasTimelineItems = view.Messages.Count > 0 || showTyping || hasReplyCard;
 
+        var prependScrollApplied = false;
         using var convId = ImRaii.PushId(currentConv.Key.StorageId);
         ImGui.SetCursorScreenPos(timelinePos);
         if (followLatest)
@@ -182,7 +183,9 @@ internal sealed partial class MomoTalkWindow
                     showTyping,
                     replyState,
                     translateState,
-                    scale
+                    scale,
+                    prependAnchor: null,
+                    out _
                 );
                 ImGui.SetNextWindowContentSize(new Vector2(0f, contentHeight));
                 ImGuiP.SetNextWindowScroll(new Vector2(0f, MathF.Max(0f, contentHeight - timelineHeight)));
@@ -190,6 +193,28 @@ internal sealed partial class MomoTalkWindow
             else if (view.RevealLatest)
             {
                 ImGuiP.SetNextWindowScroll(Vector2.Zero);
+            }
+        }
+        else if (view.PrependAnchor is { } prependAnchor && lastTimelineConv == currentConv.Key)
+        {
+            var contentHeight = MeasureTimelineHeight(
+                snapshot,
+                view,
+                currentConv,
+                timelineContentWidth,
+                showTyping,
+                replyState,
+                translateState,
+                scale,
+                prependAnchor,
+                out var anchorY
+            );
+            if (anchorY is { } resolvedAnchorY)
+            {
+                var targetScrollY = MathF.Max(0f, lastTimelineScrollY + resolvedAnchorY - firstMessageY);
+                ImGui.SetNextWindowContentSize(new Vector2(0f, contentHeight));
+                ImGuiP.SetNextWindowScroll(new Vector2(0f, targetScrollY));
+                prependScrollApplied = true;
             }
         }
 
@@ -205,6 +230,7 @@ internal sealed partial class MomoTalkWindow
                     timelineContentWidth,
                     timelineHeight,
                     followLatest,
+                    prependScrollApplied,
                     showTyping,
                     replyState,
                     translateState,
@@ -669,12 +695,10 @@ internal sealed partial class MomoTalkWindow
         contextMessageDetail = null;
         contextMessageIsSystem = false;
         lastTranslationRevision = aiReply.TranslationRevision;
-        firstMessageY = 0;
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
-        lastTimelineConv = null;
-        wasTimelineAtBottom = false;
+        ResetTimelineScrollState();
         drafts.TryAdd(conversationDesc.Key, new Draft());
         Reorder(directory.Current);
     }

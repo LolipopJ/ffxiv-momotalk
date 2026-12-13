@@ -71,14 +71,19 @@ internal sealed class ConversationHistory
             if (loaded.IsCompletedSuccessfully)
             {
                 var result = loaded.Result;
-                if (messages.Count > 0)
+                var added = result.Messages.Where(message => loadedIds.Add(message.Id)).ToList();
+                if (messages.Count > 0 && added.Count > 0)
                     PrependAnchor = messages[0].Id;
-                else if (!initialized)
+                else if (!initialized && messages.Count == 0)
                     RevealLatest = true;
 
-                messages.InsertRange(0, result.Messages.Where(message => loadedIds.Add(message.Id)));
-                RebuildBubbles();
-                HasOlder = result.HasOlder;
+                if (added.Count > 0)
+                {
+                    messages.InsertRange(0, added);
+                    RebuildBubbles();
+                }
+
+                HasOlder = added.Count > 0 && result.HasOlder;
 
                 if (!initialized && messages.Count > 0)
                     latestId = messages.Max(message => message.Id);

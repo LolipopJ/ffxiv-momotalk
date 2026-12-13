@@ -7,6 +7,48 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
+    private const float MinAutoLoadOlderThreshold = 80f;
+    private const float MaxAutoLoadOlderThreshold = 180f;
+    private const float AutoLoadOlderViewportRatio = 0.35f;
+
+    internal static float ComputeAutoLoadOlderThreshold(float timelineHeight, float scale) =>
+        Math.Clamp(
+            timelineHeight * AutoLoadOlderViewportRatio,
+            MinAutoLoadOlderThreshold * scale,
+            MaxAutoLoadOlderThreshold * scale
+        );
+
+    internal static bool ShouldAutoLoadOlder(
+        bool hasOlder,
+        bool isLoading,
+        bool readFailed,
+        int messageCount,
+        bool followLatest,
+        bool hasPrependAnchor,
+        bool sameConversation,
+        bool interactionBlocked,
+        float scrollY,
+        float timelineHeight,
+        float scale
+    ) =>
+        hasOlder
+        && !isLoading
+        && !readFailed
+        && messageCount > 0
+        && !followLatest
+        && !hasPrependAnchor
+        && sameConversation
+        && !interactionBlocked
+        && scrollY <= ComputeAutoLoadOlderThreshold(timelineHeight, scale);
+
+    private void ResetTimelineScrollState()
+    {
+        firstMessageY = 0;
+        lastTimelineConv = null;
+        lastTimelineScrollY = 0;
+        wasTimelineAtBottom = false;
+    }
+
     private static float SnapHeight(float height) => MathF.Ceiling(height);
 
     private unsafe float MeasureTimelineHeight(
@@ -17,9 +59,12 @@ internal sealed partial class MomoTalkWindow
         bool showTyping,
         AiReplySnapshot replyState,
         AiTranslationSnapshot translateState,
-        float scale
+        float scale,
+        long? prependAnchor,
+        out float? anchorY
     )
     {
+        anchorY = null;
         var hasReplyCard =
             replyState.Status == AiReplyStatus.Loading
             || (replyState.Status == AiReplyStatus.Ready && replyState.Options.Count > 0);
@@ -82,6 +127,9 @@ internal sealed partial class MomoTalkWindow
 
             if (message.IsSystem)
             {
+                if (prependAnchor == message.Id)
+                    anchorY = totalHeight;
+
                 var maxWidth = MathF.Max(80f * scale, availWidth - 44f * scale);
                 totalHeight += SnapHeight(
                     ChatVisuals.MeasureSystemMessage(GetDisplayMessageBody(message), maxWidth, scale).Height
@@ -111,16 +159,11 @@ internal sealed partial class MomoTalkWindow
             if (!showTimeDivider && isGroupStart)
                 totalHeight += SnapHeight(6f * scale);
 
-            totalHeight += SnapHeight(
-                ComputeMessageBubbleLayout(
-                    message,
-                    isGroupStart,
-                    translateState,
-                    availWidth,
-                    fontSize,
-                    scale
-                ).TotalHeight
-            );
+            var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
+            if (prependAnchor == message.Id)
+                anchorY = totalHeight + layout.Header.NameOffset;
+
+            totalHeight += SnapHeight(layout.TotalHeight);
 
             if (message.Rejection is { } rejection)
             {
@@ -170,6 +213,7 @@ internal sealed partial class MomoTalkWindow
         float contentWidth,
         float timelineHeight,
         bool followLatest,
+        bool prependScrollApplied,
         bool showTyping,
         AiReplySnapshot replyState,
         AiTranslationSnapshot translateState,
@@ -265,7 +309,7 @@ internal sealed partial class MomoTalkWindow
                     first = false;
                 }
 
-                if (view.PrependAnchor == message.Id)
+                if (!prependScrollApplied && view.PrependAnchor == message.Id)
                     ImGui.SetScrollY(MathF.Max(0f, ImGui.GetScrollY() + sysY - previousFirstY));
 
                 DrawSystemMessageRow(message, availWidth, scale);
@@ -294,14 +338,15 @@ internal sealed partial class MomoTalkWindow
             if (!showTimeDivider && isGroupStart)
                 ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
 
-            var y = ImGui.GetCursorPosY();
+            var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
+            var y = ImGui.GetCursorPosY() + layout.Header.NameOffset;
             if (first)
             {
                 firstMessageY = y;
                 first = false;
             }
 
-            if (view.PrependAnchor == message.Id)
+            if (!prependScrollApplied && view.PrependAnchor == message.Id)
                 ImGui.SetScrollY(MathF.Max(0f, ImGui.GetScrollY() + y - previousFirstY));
 
             DrawMessageBubble(
@@ -310,7 +355,7 @@ internal sealed partial class MomoTalkWindow
                 author,
                 currentConv.Key.IsGroup,
                 isGroupStart,
-                translateState,
+                layout,
                 availWidth,
                 fontSize,
                 scale
@@ -378,8 +423,35 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetScrollHereY(1f);
         }
 
+        var currentScrollY = ImGui.GetScrollY();
+        var interactionBlocked =
+            playingIntro
+            || collapseTransitionActive
+            || settingsOpen
+            || staticModalMode != StaticModalMode.None
+            || (ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsAnyItemActive());
+        if (
+            ShouldAutoLoadOlder(
+                view.HasOlder,
+                view.IsLoading,
+                view.ReadFailed,
+                view.Messages.Count,
+                followLatest,
+                hasPrependAnchor: view.PrependAnchor is not null,
+                sameConversation: lastTimelineConv == currentConv.Key,
+                interactionBlocked,
+                currentScrollY,
+                timelineHeight,
+                scale
+            )
+        )
+        {
+            view.LoadPage();
+        }
+
         lastTimelineConv = currentConv.Key;
-        wasTimelineAtBottom = followLatest || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2f * scale;
+        lastTimelineScrollY = currentScrollY;
+        wasTimelineAtBottom = followLatest || currentScrollY >= ImGui.GetScrollMaxY() - 2f * scale;
         view.ClearScrollRequests();
 
         using var msgMenu = ChatVisuals.BeginContextMenu("##message-context-menu", scale);
@@ -660,14 +732,13 @@ internal sealed partial class MomoTalkWindow
         PlayerIdentity author,
         bool isGroup,
         bool isGroupStart,
-        AiTranslationSnapshot translateState,
+        MessageBubbleLayout layout,
         float availWidth,
         float fontSize,
         float scale
     )
     {
         var origin = ImGui.GetCursorScreenPos();
-        var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
         var header = layout.Header;
         var bubbleTop = origin.Y + header.NameOffset;
 
