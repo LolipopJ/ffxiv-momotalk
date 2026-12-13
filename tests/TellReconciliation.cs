@@ -60,7 +60,8 @@ try
         DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         true,
         body,
-        Enum.ToObject(TypeOf("MessageKind"), 0)
+        Enum.ToObject(TypeOf("MessageKind"), 0),
+        null
     );
     var echo = (Task<long>)Call(store, "RecordAsync", outgoing, true)!;
     Call(sender, "OnCaptured", outgoing, echo);

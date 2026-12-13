@@ -387,7 +387,7 @@ try
 
     var singleMessage = Array.CreateInstance(messageType, 1);
     singleMessage.SetValue(
-        Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, player, "Hello!", null, chatKind),
+        Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, player, "Hello!", null, chatKind, null),
         0
     );
     var forcedReply = (string)

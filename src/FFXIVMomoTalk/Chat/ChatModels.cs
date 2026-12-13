@@ -630,7 +630,8 @@ internal sealed record CapturedMessage(
     long SentAt,
     bool Outgoing,
     string Body,
-    MessageKind Kind = MessageKind.Chat
+    MessageKind Kind = MessageKind.Chat,
+    string? Detail = null
 )
 {
     public bool IsSilentSystem => Kind == MessageKind.SilentSystem;
@@ -652,7 +653,8 @@ internal sealed record ChatMessage(
     PlayerIdentity Sender,
     string Body,
     string? Rejection,
-    MessageKind Kind = MessageKind.Chat
+    MessageKind Kind = MessageKind.Chat,
+    string? Detail = null
 )
 {
     public MessageCursor Cursor => new(SentAt, Id);

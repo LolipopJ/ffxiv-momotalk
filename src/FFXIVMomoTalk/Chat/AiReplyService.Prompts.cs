@@ -221,7 +221,21 @@ internal sealed partial class AiReplyService
                     sentLocal.Date == nowLocal.Date
                         ? sentLocal.ToString("HH:mm", CultureInfo.InvariantCulture)
                         : sentLocal.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-                sb.Append('[').Append(timestamp).Append("] [").Append(speaker).Append("]: ").AppendLine(message.Body);
+                sb.Append('[').Append(timestamp).Append("] [").Append(speaker).Append("]: ").Append(message.Body);
+                if (message.IsSystem && !string.IsNullOrWhiteSpace(message.Detail))
+                {
+                    var flatDetail = string.Join(
+                        "; ",
+                        message.Detail.Split(
+                            ['\r', '\n'],
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                        )
+                    );
+                    if (flatDetail.Length > 0)
+                        sb.Append(" (").Append(flatDetail).Append(')');
+                }
+
+                sb.AppendLine();
             }
 
             sb.AppendLine();

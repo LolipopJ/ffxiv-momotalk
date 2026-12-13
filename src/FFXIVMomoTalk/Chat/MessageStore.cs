@@ -11,13 +11,13 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SchemaVersion,
         Schema,
         Indexes,
-        [V1ToV2.Migration],
+        [V1ToV2.Migration, V2ToV3.Migration],
         onInfo
     )
 {
     internal const long MergeIntervalMs = 500;
     private const int PageSize = 40;
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS conversations (
@@ -42,7 +42,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             sender_world_id INTEGER NOT NULL,
             sender_world_name TEXT NOT NULL,
             body TEXT NOT NULL,
-            kind INTEGER NOT NULL DEFAULT 0
+            kind INTEGER NOT NULL DEFAULT 0,
+            detail TEXT
         );
 
         CREATE TABLE IF NOT EXISTS message_rejections (
@@ -60,7 +61,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
     private const string SelectMessages = """
         SELECT m.id, m.sent_at, m.outgoing,
                m.sender_content_id, m.sender_name, m.sender_world_id, m.sender_world_name,
-               m.body, r.reason, m.kind
+               m.body, r.reason, m.kind, m.detail
         FROM messages m JOIN conversations c ON c.id = m.conversation_id
         LEFT JOIN message_rejections r ON r.message_id = m.id
         WHERE c.kind = $kind AND c.stable_key = $stableKey
@@ -241,7 +242,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             command.CommandText = """
                 SELECT m.id, m.sent_at, m.outgoing,
                        m.sender_content_id, m.sender_name, m.sender_world_id, m.sender_world_name,
-                       m.body, r.reason, m.kind,
+                       m.body, r.reason, m.kind, m.detail,
                        c.kind, c.stable_key, c.display_name, c.world_id, c.world_name, c.last_sent_at
                 FROM conversations c JOIN messages m ON m.id = c.last_message_id
                 LEFT JOIN message_rejections r ON r.message_id = m.id
@@ -250,14 +251,14 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             var conversations = new List<ConversationSummary>();
             while (reader.Read())
             {
-                var key = new ConversationKey((ConversationKind)reader.GetInt32(10), reader.GetString(11));
+                var key = new ConversationKey((ConversationKind)reader.GetInt32(11), reader.GetString(12));
                 var descriptor = new ConversationDescriptor(
                     key,
-                    reader.GetString(12),
-                    (uint)reader.GetInt64(13),
-                    reader.GetString(14)
+                    reader.GetString(13),
+                    (uint)reader.GetInt64(14),
+                    reader.GetString(15)
                 );
-                conversations.Add(new ConversationSummary(descriptor, ReadMessage(reader), reader.GetInt64(15)));
+                conversations.Add(new ConversationSummary(descriptor, ReadMessage(reader), reader.GetInt64(16)));
             }
 
             return conversations;
@@ -382,7 +383,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             captured.Outgoing,
             captured.Sender,
             captured.Body,
-            captured.Kind
+            captured.Kind,
+            captured.Detail
         );
 
         if (!captured.IsSilentSystem)
@@ -431,16 +433,18 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         bool outgoing,
         PlayerIdentity sender,
         string body,
-        MessageKind kind
+        MessageKind kind,
+        string? detail = null
     )
     {
+        var normalizedDetail = string.IsNullOrWhiteSpace(detail) ? null : detail;
         using var message = connection.CreateCommand();
         message.Transaction = transaction;
         message.CommandText = """
             INSERT INTO messages (
                 conversation_id, sent_at, outgoing,
-                sender_content_id, sender_name, sender_world_id, sender_world_name, body, kind)
-            VALUES ($conversation, $time, $outgoing, $senderCid, $senderName, $senderWorld, $senderWorldName, $body, $kind)
+                sender_content_id, sender_name, sender_world_id, sender_world_name, body, kind, detail)
+            VALUES ($conversation, $time, $outgoing, $senderCid, $senderName, $senderWorld, $senderWorldName, $body, $kind, $detail)
             RETURNING id
             """;
         message.Parameters.AddWithValue("$conversation", conversationId);
@@ -452,6 +456,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         message.Parameters.AddWithValue("$senderWorldName", sender.World);
         message.Parameters.AddWithValue("$body", body);
         message.Parameters.AddWithValue("$kind", (int)kind);
+        message.Parameters.AddWithValue("$detail", (object?)normalizedDetail ?? DBNull.Value);
         return (long)message.ExecuteScalar()!;
     }
 
@@ -628,7 +633,8 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             sender,
             reader.GetString(7),
             reader.IsDBNull(8) ? null : reader.GetString(8),
-            (MessageKind)reader.GetInt32(9)
+            (MessageKind)reader.GetInt32(9),
+            reader.IsDBNull(10) ? null : reader.GetString(10)
         );
     }
 }

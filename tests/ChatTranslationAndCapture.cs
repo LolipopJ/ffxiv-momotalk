@@ -166,7 +166,8 @@ for (var i = 0; i < 15; i++)
             speaker,
             $"Message {i + 1}",
             null,
-            chatKind
+            chatKind,
+            null
         ),
         i
     );

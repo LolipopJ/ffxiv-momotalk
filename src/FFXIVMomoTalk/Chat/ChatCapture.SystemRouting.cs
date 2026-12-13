@@ -79,7 +79,8 @@ internal sealed partial class ChatCapture
                     incoming.SentAt,
                     incoming.TellOutgoing,
                     incoming.Body,
-                    MessageKind.System
+                    MessageKind.System,
+                    incoming.Detail
                 );
                 if (snapshot.Friends is not null)
                 {
@@ -143,6 +144,53 @@ internal sealed partial class ChatCapture
                     MessageKind.SilentSystem
                 );
                 Archive(removalMessage, updateDisplayName: false, onlyIfConversationExists: true);
+                return;
+
+            case SystemLogCategory.FriendSharedEstate:
+                if (incoming.Peer is not { } estatePeer)
+                    return;
+
+                if (incoming.ExistingConversationOnly)
+                {
+                    var estateFriend = snapshot.ResolveTellPeer(estatePeer)
+                        ?? (
+                            incoming.AllowLastKnown && lastKnownFriends.Count > 0
+                                ? SocialSnapshot.MatchPlayer(lastKnownFriends.Values, estatePeer)
+                                : null
+                        );
+                    if (estateFriend is null)
+                        return;
+
+                    var estateRemovalMessage = new CapturedMessage(
+                        session,
+                        ConversationDescriptor.FromFriend(estateFriend),
+                        incoming.TellOutgoing ? session.Player : estateFriend,
+                        incoming.SentAt,
+                        incoming.TellOutgoing,
+                        incoming.Body,
+                        incoming.MessageKind
+                    );
+                    Archive(estateRemovalMessage, updateDisplayName: false, onlyIfConversationExists: true);
+                    return;
+                }
+
+                var estateTell = new UnresolvedTell(
+                    estatePeer,
+                    incoming.SentAt,
+                    incoming.TellOutgoing,
+                    incoming.Body,
+                    incoming.MessageKind
+                );
+                if (snapshot.Friends is not null)
+                {
+                    ArchiveIfFriend(snapshot, estateTell);
+                    return;
+                }
+
+                if (waitingTells.Count == PendingLimit)
+                    waitingTells.Dequeue();
+
+                waitingTells.Enqueue(estateTell);
                 return;
 
             case SystemLogCategory.StaticDuty:

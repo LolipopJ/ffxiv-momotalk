@@ -89,6 +89,7 @@ internal sealed partial class MomoTalkWindow
         contextStaticMember = null;
         contextMessageId = null;
         contextMessageBody = null;
+        contextMessageDetail = null;
         contextMessageIsSystem = false;
         inputFocused = false;
         inputFocusedConversation = null;
@@ -333,6 +334,7 @@ internal sealed partial class MomoTalkWindow
             bubbleMeasurements.Clear();
             contextMessageId = null;
             contextMessageBody = null;
+            contextMessageDetail = null;
             contextMessageIsSystem = false;
             narrowShowingDetail = false;
             inputFocused = false;

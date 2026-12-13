@@ -155,6 +155,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private PlayerIdentity? contextStaticMember;
     private long? contextMessageId;
     private string? contextMessageBody;
+    private string? contextMessageDetail;
     private bool contextMessageIsSystem;
     private ConversationKey? inputFocusedConversation;
     private bool inputFocused;

@@ -72,6 +72,7 @@
   <data name="ContextMinimumHint" xml:space="preserve"><value>Nombre minimal de messages, complété au besoin par des messages plus anciens (0 à 500).</value></data>
   <data name="ContextMinutesHint" xml:space="preserve"><value>Limite le contexte aux N dernières minutes (1 à 1440).</value></data>
   <data name="ConversationExamples" xml:space="preserve"><value>Exemples de dialogue</value></data>
+  <data name="CopyDetails" xml:space="preserve"><value>Copier les détails</value></data>
   <data name="CopyText" xml:space="preserve"><value>Copier le texte</value></data>
   <data name="CopyToCustom" xml:space="preserve"><value>Copier vers Personnalisé</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>Copier la traduction</value></data>

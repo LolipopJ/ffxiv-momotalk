@@ -37,6 +37,7 @@ try
     await VerifySilentSystemAndAiExclusionAsync(directory.FullName);
     await VerifyRenameAndTransferNoticesAsync(directory.FullName);
     await VerifyV1ToV2MigrationWithBackupAsync(directory.FullName);
+    await VerifyV2ToV3MigrationWithBackupAsync(directory.FullName);
     await VerifyUnknownMessageVersionPreservedAsync(directory.FullName);
     VerifyEmoteCaptureAndResolution();
     await VerifySystemLogClassificationAndRoutingAsync(directory.FullName);
@@ -67,35 +68,45 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 1_000L, false, "Hey!", chatKind),
+            New("CapturedMessage", session, conv, friend, 1_000L, false, "Hey!", chatKind, null),
             true
         )!;
     var id2 = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 1_100L, false, "Friend Name pats you.", systemKind),
+            New("CapturedMessage", session, conv, friend, 1_100L, false, "Friend Name pats you.", systemKind, null),
             true
         )!;
     var id3 = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 1_200L, false, "Friend Name hugs you.", systemKind),
+            New("CapturedMessage", session, conv, friend, 1_200L, false, "Friend Name hugs you.", systemKind, null),
             true
         )!;
     var id4 = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 1_300L, false, "How are you?", chatKind),
+            New("CapturedMessage", session, conv, friend, 1_300L, false, "How are you?", chatKind, null),
             true
         )!;
     var id5 = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, ownerIdentity, 1_350L, true, "You cheer on Friend Name.", systemKind),
+            New(
+                "CapturedMessage",
+                session,
+                conv,
+                ownerIdentity,
+                1_350L,
+                true,
+                "You cheer on Friend Name.",
+                systemKind,
+                null
+            ),
             true
         )!;
 
@@ -111,8 +122,8 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
         using var ver = verify.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         Check(
-            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
-            "Fresh MessageStore must initialize at user_version 2."
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
+            "Fresh MessageStore must initialize at user_version 3."
         );
     }
 
@@ -130,7 +141,7 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 2_000L, false, "Friend Name dotes on you.", systemKind),
+            New("CapturedMessage", session, conv, friend, 2_000L, false, "Friend Name dotes on you.", systemKind, null),
             true
         )!;
     var convsTask2 = (Task)Call(store, "ReadConversationsAsync", 1UL)!;
@@ -262,14 +273,17 @@ async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
         );
     }
 
+    var backupV2Path = dbPath + ".v2.bak";
+    Check(File.Exists(backupV2Path), "Sequential v1->v3 migration must also create a .v2.bak backup.");
+
     using (var migrated = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
     {
         migrated.Open();
         using var ver = migrated.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         Check(
-            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
-            "Migrated messages.sqlite3 must be at user_version 2."
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
+            "Migrated messages.sqlite3 must be at user_version 3."
         );
     }
 
@@ -278,10 +292,164 @@ async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, conv, friend, 3000L, false, "Legacy Friend hugs you.", systemKind),
+            New("CapturedMessage", session, conv, friend, 3000L, false, "Legacy Friend hugs you.", systemKind, null),
             true
         )!;
-    Check(emoteId > 2, "Migrated v2 MessageStore should persist new system emote messages.");
+    Check(emoteId > 2, "Migrated v3 MessageStore should persist new system emote messages.");
+}
+
+async Task VerifyV2ToV3MigrationWithBackupAsync(string root)
+{
+    const ulong owner = 0x2003UL;
+    var storeRoot = Path.Combine(root, "migrate-v2");
+    var charDir = Path.Combine(storeRoot, $"{owner:X16}");
+    Directory.CreateDirectory(charDir);
+    var dbPath = Path.Combine(charDir, "messages.sqlite3");
+
+    using (var seed = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        seed.Open();
+        using var cmd = seed.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE conversations (
+                id INTEGER PRIMARY KEY,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                world_id INTEGER NOT NULL,
+                world_name TEXT NOT NULL,
+                last_message_id INTEGER,
+                last_sent_at INTEGER,
+                UNIQUE (kind, stable_key)
+            );
+            CREATE TABLE messages (
+                id INTEGER PRIMARY KEY,
+                conversation_id INTEGER NOT NULL REFERENCES conversations (id),
+                sent_at INTEGER NOT NULL,
+                outgoing INTEGER NOT NULL,
+                sender_content_id INTEGER NOT NULL,
+                sender_name TEXT NOT NULL,
+                sender_world_id INTEGER NOT NULL,
+                sender_world_name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                kind INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE message_rejections (
+                message_id INTEGER PRIMARY KEY REFERENCES messages (id),
+                reason TEXT NOT NULL
+            );
+            INSERT INTO conversations (id, kind, stable_key, display_name, world_id, world_name, last_message_id, last_sent_at)
+            VALUES (1, 0, '0000000000000002', 'Legacy Friend', 1, 'World A', 3, 3000);
+            INSERT INTO messages (id, conversation_id, sent_at, outgoing, sender_content_id, sender_name, sender_world_id, sender_world_name, body, kind)
+            VALUES (1, 1, 1000, 0, 2, 'Legacy Friend', 1, 'World A', 'Hello v2', 0);
+            INSERT INTO messages (id, conversation_id, sent_at, outgoing, sender_content_id, sender_name, sender_world_id, sender_world_name, body, kind)
+            VALUES (2, 1, 2000, 1, 8195, 'Local Player', 1, 'World A', 'Failed v2', 0);
+            INSERT INTO messages (id, conversation_id, sent_at, outgoing, sender_content_id, sender_name, sender_world_id, sender_world_name, body, kind)
+            VALUES (3, 1, 3000, 0, 2, 'Legacy Friend', 1, 'World A', 'Legacy Friend waves at you.', 1);
+            INSERT INTO message_rejections (message_id, reason)
+            VALUES (2, 'TellRecipientBusy');
+            PRAGMA user_version = 2;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    var infoLogs = new List<string>();
+    Action<string> onInfo = msg => infoLogs.Add(msg);
+    await using var store = (IAsyncDisposable)New("MessageStore", storeRoot, onInfo);
+
+    var ownerIdentity = New("PlayerIdentity", owner, "Local Player", 1U, "World A");
+    var session = New("PlayerSession", owner, ownerIdentity);
+    var friend = New("PlayerIdentity", 2UL, "Legacy Friend", 1U, "World A");
+    var conv = TypeOf("ConversationDescriptor").GetMethod("FromFriend")!.Invoke(null, [friend])!;
+    var key = Get(conv, "Key");
+
+    var pageTask = (Task)Call(store, "ReadPageAsync", owner, key, null)!;
+    await pageTask;
+    var pageMessages = ((IEnumerable)Get(Get(pageTask, "Result")!, "Messages")!).Cast<object>().ToArray();
+    Check(
+        pageMessages.Length == 3
+            && (string)Get(pageMessages[0], "Body")! == "Hello v2"
+            && Get(pageMessages[0], "Detail") is null
+            && (string?)Get(pageMessages[1], "Rejection") == "TellRecipientBusy"
+            && (bool)Get(pageMessages[2], "IsSystem")!
+            && Get(pageMessages[2], "Detail") is null,
+        "V2 messages and rejections should migrate cleanly with null Detail."
+    );
+
+    var backupPath = dbPath + ".v2.bak";
+    Check(File.Exists(backupPath), "Migrating messages.sqlite3 from v2 to v3 must create a .v2.bak backup.");
+    Check(
+        infoLogs.Any(log =>
+            log.Contains("v2 backup created", StringComparison.Ordinal)
+            && log.Contains(backupPath, StringComparison.Ordinal)
+        ),
+        "Backup log should record the v2 backup path and rollback instructions."
+    );
+
+    using (var bak = new SqliteConnection($"Data Source={backupPath};Pooling=False"))
+    {
+        bak.Open();
+        using var ver = bak.CreateCommand();
+        ver.CommandText = "PRAGMA user_version;";
+        Check(
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+            "Backup file must remain at v2 schema for rollback."
+        );
+    }
+
+    using (var migrated = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        migrated.Open();
+        using var ver = migrated.CreateCommand();
+        ver.CommandText = "PRAGMA user_version;";
+        Check(
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
+            "Migrated messages.sqlite3 must be at user_version 3."
+        );
+    }
+
+    var systemKind = Enum.ToObject(TypeOf("MessageKind"), 1);
+    const string tradeDetail = "从对方那里收到了巨匠药酒×999。\n\n交给了对方8级暗物质x20。";
+    var tradeId = await (Task<long>)
+        Call(
+            store,
+            "RecordAsync",
+            New("CapturedMessage", session, conv, friend, 4000L, false, "交易完成。", systemKind, tradeDetail),
+            true
+        )!;
+    Check(tradeId > 3, "Migrated v3 MessageStore should persist system messages with detail.");
+
+    var pageAfterTask = (Task)Call(store, "ReadPageAsync", owner, key, null)!;
+    await pageAfterTask;
+    var msgsAfter = ((IEnumerable)Get(Get(pageAfterTask, "Result")!, "Messages")!).Cast<object>().ToArray();
+    Check(
+        msgsAfter.Length == 4 && (string?)Get(msgsAfter[3], "Detail") == tradeDetail,
+        "ReadPageAsync must round-trip persisted message Detail."
+    );
+
+    var convsAfterTask = (Task)Call(store, "ReadConversationsAsync", owner)!;
+    await convsAfterTask;
+    var latestAfter = Get(((IEnumerable)Get(convsAfterTask, "Result")!).Cast<object>().Single(), "Latest")!;
+    Check(
+        (long)Get(latestAfter, "Id")! == tradeId && (string?)Get(latestAfter, "Detail") == tradeDetail,
+        "ReadConversationsAsync must read conversation metadata and message Detail at correct ordinals."
+    );
+
+    var updatesTask = (Task)Call(store, "ReadUpdatesAsync", owner, key, 3L, 3L, false)!;
+    await updatesTask;
+    var updatedMsgs = ((IEnumerable)Get(updatesTask, "Result")!).Cast<object>().ToArray();
+    Check(
+        updatedMsgs.Any(m => (long)Get(m, "Id")! == tradeId && (string?)Get(m, "Detail") == tradeDetail),
+        "ReadUpdatesAsync must round-trip message Detail."
+    );
+
+    var aiCtxTask = (Task)Call(store, "ReadAiContextAsync", owner, key, 10)!;
+    await aiCtxTask;
+    var aiMsgs = ((IEnumerable)Get(aiCtxTask, "Result")!).Cast<object>().ToArray();
+    Check(
+        aiMsgs.Any(m => (long)Get(m, "Id")! == tradeId && (string?)Get(m, "Detail") == tradeDetail),
+        "ReadAiContextAsync must include message Detail."
+    );
 }
 
 async Task VerifyUnknownMessageVersionPreservedAsync(string root)
@@ -382,6 +550,7 @@ void VerifyEmoteCaptureAndResolution()
                 false,
                 Activator.CreateInstance(specType),
                 System.Diagnostics.Stopwatch.GetTimestamp(),
+                null,
             ]
         )!;
 
@@ -553,6 +722,7 @@ void VerifyEmoteCaptureAndResolution()
             true,
             Activator.CreateInstance(specType),
             System.Diagnostics.Stopwatch.GetTimestamp(),
+            null,
         ]
     )!;
     Check(
@@ -562,6 +732,78 @@ void VerifyEmoteCaptureAndResolution()
     Check(
         !(bool)matchesSystemBody.Invoke(null, [tradeEntry, "Something else."])!,
         "FriendTradeComplete MatchesRenderedSystemBody should reject unrelated SystemMessage bodies."
+    );
+
+    // TradeDetailBuffer grouping & ExtractLongestLiteralAnchor & FriendTradeDetail matching.
+    var bufferType = chatCapture.GetNestedType("TradeDetailBuffer", BindingFlags.NonPublic)!;
+    var emptyBuffer = Activator.CreateInstance(bufferType)!;
+    Check(Call(emptyBuffer, "Format") is null, "Empty TradeDetailBuffer must format to null.");
+
+    var mixedBuffer = Activator.CreateInstance(bufferType)!;
+    Call(mixedBuffer, "Add", true, "从对方那里收到了巨匠药酒×999。");
+    Call(mixedBuffer, "Add", true, "从对方那里收到了巨匠药酒×999。");
+    Call(mixedBuffer, "Add", false, "交给了对方8级暗物质x20。");
+    Check(
+        (string?)Call(mixedBuffer, "Format")
+            == "从对方那里收到了巨匠药酒×999。\n从对方那里收到了巨匠药酒×999。\n\n交给了对方8级暗物质x20。",
+        "TradeDetailBuffer must group received lines before handed-over lines with a blank line separator while keeping duplicate stacks verbatim."
+    );
+
+    var recvOnlyBuffer = Activator.CreateInstance(bufferType)!;
+    Call(recvOnlyBuffer, "Add", true, "You receive 10,000 gil.");
+    Check(
+        (string?)Call(recvOnlyBuffer, "Format") == "You receive 10,000 gil.",
+        "Single-direction TradeDetailBuffer must not include extra blank lines."
+    );
+
+    var extractAnchor = chatCapture.GetMethod(
+        "ExtractLongestLiteralAnchor",
+        BindingFlags.Static | BindingFlags.NonPublic
+    )!;
+    var separatorPayload = Activator.CreateInstance(
+        dalamud.GetType("Dalamud.Game.Text.SeStringHandling.Payloads.NewLinePayload", throwOnError: true)!
+    )!;
+    var cnRecvTemplate = MakeReadOnlySeString(
+        Activator.CreateInstance(textPayloadType, ["从对方那里收到了"])!,
+        separatorPayload,
+        Activator.CreateInstance(textPayloadType, ["。"])!
+    );
+    var enHandTemplate = MakeReadOnlySeString(
+        Activator.CreateInstance(textPayloadType, ["You hand over "])!,
+        separatorPayload,
+        Activator.CreateInstance(textPayloadType, ["."])!
+    );
+    var jaRecvTemplate = MakeReadOnlySeString(
+        separatorPayload,
+        Activator.CreateInstance(textPayloadType, ["を受け取りました。"])!
+    );
+    Check(
+        (string?)extractAnchor.Invoke(null, [cnRecvTemplate]) == "从对方那里收到了"
+            && (string?)extractAnchor.Invoke(null, [enHandTemplate]) == "You hand over"
+            && (string?)extractAnchor.Invoke(null, [jaRecvTemplate]) == "を受け取りました。",
+        "ExtractLongestLiteralAnchor must pick the longest literal phrase across client templates."
+    );
+
+    var tradeDetailEntry = Activator.CreateInstance(
+        observedType,
+        [
+            Enum.Parse(categoryEnum, "FriendTradeDetail"),
+            systemMessage,
+            10922U,
+            Activator.CreateInstance(observedPlayerType, ["Trade Partner", (ushort)72]),
+            null,
+            null,
+            "从对方那里收到了",
+            true,
+            Activator.CreateInstance(specType),
+            System.Diagnostics.Stopwatch.GetTimestamp(),
+            mixedBuffer,
+        ]
+    )!;
+    Check(
+        (bool)matchesSystemBody.Invoke(null, [tradeDetailEntry, "从对方那里收到了巨匠药酒×999。"])!
+            && !(bool)matchesSystemBody.Invoke(null, [tradeDetailEntry, "交易完成。"])!,
+        "FriendTradeDetail must match its anchor text and never steal Trade complete."
     );
 
     // MatchesRenderedSystemBody: abbreviated player names.
@@ -578,6 +820,7 @@ void VerifyEmoteCaptureAndResolution()
             false,
             Activator.CreateInstance(specType),
             System.Diagnostics.Stopwatch.GetTimestamp(),
+            null,
         ]
     )!;
     Check(
@@ -604,7 +847,8 @@ void VerifyEmoteCaptureAndResolution()
         1_700_000_000_000L,
         true,
         "You pat Friend Target.",
-        systemKind
+        systemKind,
+        null
     );
     Call(sender, "OnCaptured", outgoingEmote, Task.FromResult(1L));
     var pending = (IList)
@@ -628,9 +872,9 @@ void VerifyAiSystemHandling()
     var friend = Activator.CreateInstance(identityType, 2UL, "Friend One", 1U, "World")!;
     var session = Activator.CreateInstance(sessionType, 1UL, owner)!;
     var descriptor = descriptorType.GetMethod("FromFriend")!.Invoke(null, [friend])!;
-    var messages = Array.CreateInstance(messageType, 4);
+    var messages = Array.CreateInstance(messageType, 5);
     messages.SetValue(
-        Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, friend, "Hi there", null, chatKind),
+        Activator.CreateInstance(messageType, 1L, 1_700_000_000_000L, false, friend, "Hi there", null, chatKind, null),
         0
     );
     messages.SetValue(
@@ -642,12 +886,13 @@ void VerifyAiSystemHandling()
             friend,
             "Friend One pats you.",
             null,
-            systemKind
+            systemKind,
+            null
         ),
         1
     );
     messages.SetValue(
-        Activator.CreateInstance(messageType, 3L, 1_700_000_002_000L, true, owner, "Hello!", null, chatKind),
+        Activator.CreateInstance(messageType, 3L, 1_700_000_002_000L, true, owner, "Hello!", null, chatKind, null),
         2
     );
     messages.SetValue(
@@ -659,9 +904,24 @@ void VerifyAiSystemHandling()
             owner,
             "You pat Friend One.",
             null,
-            systemKind
+            systemKind,
+            null
         ),
         3
+    );
+    messages.SetValue(
+        Activator.CreateInstance(
+            messageType,
+            5L,
+            1_700_000_004_000L,
+            true,
+            owner,
+            "交易完成。",
+            null,
+            systemKind,
+            "从对方那里收到了巨匠药酒×999。\n\n交给了对方8级暗物质x20。"
+        ),
+        4
     );
 
     var buildUserPrompt = aiReplyType.GetMethod("BuildUserPrompt", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -669,8 +929,12 @@ void VerifyAiSystemHandling()
         buildUserPrompt.Invoke(null, [session, descriptor, "World", messages, null, 1_700_000_010_000L, null])!;
     Check(
         prompt.Contains("[System]: Friend One pats you.", StringComparison.Ordinal)
-            && prompt.Contains("[System]: You pat Friend One.", StringComparison.Ordinal),
-        "AI reply prompt should include both incoming and outgoing system emote messages labeled as [System]."
+            && prompt.Contains("[System]: You pat Friend One.", StringComparison.Ordinal)
+            && prompt.Contains(
+                "[System]: 交易完成。 (从对方那里收到了巨匠药酒×999。; 交给了对方8级暗物质x20。)",
+                StringComparison.Ordinal
+            ),
+        "AI reply prompt should include system emote messages and flattened system detail summaries."
     );
 
     var selectWindow = aiReplyType.GetMethod("SelectTranslationWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -689,13 +953,14 @@ void VerifyAiSystemHandling()
     var silentKind = Enum.ToObject(messageKindType, 2);
     var silentMsg = Activator.CreateInstance(
         messageType,
-        5L,
-        1_700_000_004_000L,
+        6L,
+        1_700_000_005_000L,
         false,
         owner,
         "Duty clear 10:12",
         null,
-        silentKind
+        silentKind,
+        null
     )!;
     Check(
         (bool)Get(silentMsg, "IsSystem")!
@@ -747,7 +1012,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 5_000L,
                 false,
                 "The Futures Rewritten (Ultimate) clear time 18:42",
-                silentKind
+                silentKind,
+                null
             ),
             true
         )!;
@@ -772,21 +1038,31 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, friendConv, friend, 1_000L, false, "First line", chatKind),
+            New("CapturedMessage", session, friendConv, friend, 1_000L, false, "First line", chatKind, null),
             true
         )!;
     var silentBetweenId = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, friendConv, friend, 1_100L, false, "Silent notice", silentKind),
+            New("CapturedMessage", session, friendConv, friend, 1_100L, false, "Silent notice", silentKind, null),
             true
         )!;
     var chat2Id = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, friendConv, friend, 1_200L, false, "Second line after silent", chatKind),
+            New(
+                "CapturedMessage",
+                session,
+                friendConv,
+                friend,
+                1_200L,
+                false,
+                "Second line after silent",
+                chatKind,
+                null
+            ),
             true
         )!;
     Check(
@@ -806,7 +1082,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 2_000L,
                 true,
                 "You defeated Friend One in a duel!",
-                systemKind
+                systemKind,
+                null
             ),
             true
         )!;
@@ -822,7 +1099,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 9_000L,
                 true,
                 "Removed from friends.",
-                silentKind
+                silentKind,
+                null
             ),
             true
         )!;
@@ -864,7 +1142,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 9_500L,
                 true,
                 "Removed untouched.",
-                silentKind
+                silentKind,
+                null
             ),
             false
         )!;
@@ -874,7 +1153,17 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
         Call(
             store,
             "RecordExistingOnlyAsync",
-            New("CapturedMessage", session, friendConv, ownerIdentity, 9_600L, true, "Removed existing.", silentKind),
+            New(
+                "CapturedMessage",
+                session,
+                friendConv,
+                ownerIdentity,
+                9_600L,
+                true,
+                "Removed existing.",
+                silentKind,
+                null
+            ),
             false
         )!;
     Check(existingAppendId > trailingSilentId, "RecordExistingOnlyAsync must persist to an existing conversation.");
@@ -892,7 +1181,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 10_000L,
                 false,
                 "FC MOTD: Raid at 8pm",
-                silentKind
+                silentKind,
+                null
             ),
             true
         )!;
@@ -908,7 +1198,8 @@ async Task VerifySilentSystemAndAiExclusionAsync(string root)
                 10_500L,
                 false,
                 "FC MOTD: Raid at 8pm",
-                silentKind
+                silentKind,
+                null
             ),
             true
         )!;
@@ -934,7 +1225,7 @@ async Task VerifyRenameAndTransferNoticesAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, friendConv, friendOld, 1_000L, false, "Hi", chatKind),
+            New("CapturedMessage", session, friendConv, friendOld, 1_000L, false, "Hi", chatKind, null),
             true
         )!;
 
@@ -980,7 +1271,7 @@ async Task VerifyRenameAndTransferNoticesAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, lsPlaceholderConv, ownerIdentity, 3_000L, true, "Hello LS", chatKind),
+            New("CapturedMessage", session, lsPlaceholderConv, ownerIdentity, 3_000L, true, "Hello LS", chatKind, null),
             false
         )!;
 
@@ -1162,6 +1453,38 @@ async Task VerifySystemLogClassificationAndRoutingAsync(string root)
             && k11 == "Tell"
             && m11 == "SilentSystem",
         "Friend removed 12 must classify as SilentSystem."
+    );
+    foreach (var id in new[] { 3408U, 3414U })
+    {
+        Check(
+            Classify(id, "SystemMessage", out var ce, out var ke, out var me)
+                && ce == "FriendSharedEstate"
+                && ke == "Tell"
+                && me == "System",
+            $"Shared estate roommate log {id} must classify as FriendSharedEstate interactive System."
+        );
+    }
+
+    foreach (var id in new[] { 3409U, 3413U, 3479U })
+    {
+        Check(
+            Classify(id, "SystemMessage", out var ce, out var ke, out var me)
+                && ce == "FriendSharedEstate"
+                && ke == "Tell"
+                && me == "SilentSystem",
+            $"Shared estate log {id} must classify as FriendSharedEstate SilentSystem."
+        );
+    }
+
+    var specArgs3410 = new object?[] { 3410U, Enum.Parse(chatTypeEnum, "SystemMessage"), null };
+    Check(
+        (bool)tryClassify.Invoke(null, specArgs3410)!
+            && specArgs3410[2] is { } spec3410
+            && Get(spec3410, "Category")!.ToString() == "FriendSharedEstate"
+            && Get(spec3410, "MessageKind")!.ToString() == "SilentSystem"
+            && (bool)Get(spec3410, "AllowLastKnown")!
+            && (bool)Get(spec3410, "ExistingConversationOnly")!,
+        "Shared estate unshare 3410 must classify as SilentSystem with AllowLastKnown and ExistingConversationOnly."
     );
     Check(!Classify(3085, "FreeCompanyLoginLogout", out _, out _, out _), "FC login/logout must be excluded.");
     Check(!Classify(5255, "SystemMessage", out _, out _, out _), "Pull countdown must be excluded.");

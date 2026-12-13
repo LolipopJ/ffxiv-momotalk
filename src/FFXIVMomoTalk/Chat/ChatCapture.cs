@@ -593,7 +593,8 @@ internal sealed partial class ChatCapture(
             tell.SentAt,
             tell.Outgoing,
             tell.Body,
-            tell.Kind
+            tell.Kind,
+            tell.Detail
         );
         Archive(captured, updateDisplayName: true);
     }
@@ -672,7 +673,8 @@ internal sealed partial class ChatCapture(
         bool AllowLastKnown = false,
         bool QueueUntilResolved = false,
         bool ExistingConversationOnly = false,
-        bool SkipPreDispatchReread = false
+        bool SkipPreDispatchReread = false,
+        string? Detail = null
     );
 
     private sealed record UnresolvedTell(
@@ -680,7 +682,8 @@ internal sealed partial class ChatCapture(
         long SentAt,
         bool Outgoing,
         string Body,
-        MessageKind Kind = MessageKind.Chat
+        MessageKind Kind = MessageKind.Chat,
+        string? Detail = null
     );
 
     private sealed record UnresolvedPartyMessage(

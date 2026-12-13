@@ -72,6 +72,7 @@
   <data name="ContextMinimumHint" xml:space="preserve"><value>发送给 AI 的消息下限，必要时补入更早的消息（0–500）。</value></data>
   <data name="ContextMinutesHint" xml:space="preserve"><value>仅发送最近 N 分钟内的消息（1–1440）。</value></data>
   <data name="ConversationExamples" xml:space="preserve"><value>对话示例</value></data>
+  <data name="CopyDetails" xml:space="preserve"><value>复制详情</value></data>
   <data name="CopyText" xml:space="preserve"><value>复制文本</value></data>
   <data name="CopyToCustom" xml:space="preserve"><value>复制到自定义</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>复制翻译</value></data>

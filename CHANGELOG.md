@@ -9,10 +9,13 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Added
 
 - Add an idle pixel Aemeath roaming animation in the AemeathTalk theme that appears and moves around the window after prolonged inactivity.
+- Record item and gil exchange details on completed friend trades and show them in the hover tooltip, right-click `Copy Details` menu, and AI reply context.
+- Record shared estate and roommate events (setting, adjusting permissions, relocating, and unsharing) in the corresponding friend's chat timeline.
 
 ### Changed
 
 - Make the AemeathTalk theme always unlocked by default.
+- **Breaking:** Upgraded per-character `messages.sqlite3` schema from version 2 to version 3 (`messages.detail`). Existing v2 message databases are automatically backed up via SQLite backup to `messages.sqlite3.v2.bak` before migrating in place while preserving all messages, conversations, and rejections. To downgrade to an earlier plugin version, close the game and replace `messages.sqlite3` with a copy of `messages.sqlite3.v2.bak` (messages recorded after upgrading are not included in the v2 backup).
 
 ## [v1.6.3.0] - 2026-12-11
 

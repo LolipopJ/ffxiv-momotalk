@@ -279,6 +279,36 @@ internal sealed partial class ChatCapture
                             SkipPreDispatchSocialReread: true
                         );
                         return true;
+
+                    case 3408
+                    or 3414:
+                        spec = new SystemLogSpec(
+                            SystemLogCategory.FriendSharedEstate,
+                            ConversationKind.Tell,
+                            MessageKind.System
+                        );
+                        return true;
+
+                    case 3409
+                    or 3413
+                    or 3479:
+                        spec = new SystemLogSpec(
+                            SystemLogCategory.FriendSharedEstate,
+                            ConversationKind.Tell,
+                            MessageKind.SilentSystem
+                        );
+                        return true;
+
+                    case 3410:
+                        spec = new SystemLogSpec(
+                            SystemLogCategory.FriendSharedEstate,
+                            ConversationKind.Tell,
+                            MessageKind.SilentSystem,
+                            AllowLastKnown: true,
+                            ExistingConversationOnly: true,
+                            SkipPreDispatchSocialReread: true
+                        );
+                        return true;
                 }
 
                 break;
@@ -299,9 +329,11 @@ internal sealed partial class ChatCapture
         CrossWorldLinkshellEvent,
         StaticDuty,
         FriendDuelResult,
+        FriendTradeDetail,
         FriendTradeComplete,
         FriendAdded,
         FriendRemoved,
+        FriendSharedEstate,
     }
 
     internal enum ChannelNameSource

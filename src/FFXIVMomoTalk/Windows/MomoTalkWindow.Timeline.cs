@@ -392,6 +392,7 @@ internal sealed partial class MomoTalkWindow
             var showTranslate = !contextMessageIsSystem && config.IsAiReplyConfigured && contextMessageId is not null;
             var isTranslating = translateState.Status == AiTranslationStatus.Loading;
             var copyLabel = Loc.Text("CopyText");
+            var copyDetailsLabel = contextMessageDetail is { Length: > 0 } ? Loc.Text("CopyDetails") : null;
             var copyTransLabel = cachedTranslation is { Length: > 0 } ? Loc.Text("CopyTranslation") : null;
             var translateLabel = showTranslate
                 ? (isTranslating ? Loc.Text("Translating") : Loc.Text("TranslateChat"))
@@ -400,6 +401,11 @@ internal sealed partial class MomoTalkWindow
             var itemFontSize = ImGui.GetFontSize() * 0.96f;
             var menuWidth = 140f * scale;
             menuWidth = MathF.Max(menuWidth, ChatVisuals.CalcTextSize(copyLabel, itemFontSize).X + 24f * scale);
+            if (copyDetailsLabel is not null)
+                menuWidth = MathF.Max(
+                    menuWidth,
+                    ChatVisuals.CalcTextSize(copyDetailsLabel, itemFontSize).X + 24f * scale
+                );
             if (copyTransLabel is not null)
                 menuWidth = MathF.Max(
                     menuWidth,
@@ -413,6 +419,15 @@ internal sealed partial class MomoTalkWindow
 
             if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale))
                 ImGui.SetClipboardText(copyBody);
+
+            if (
+                copyDetailsLabel is not null
+                && contextMessageDetail is { Length: > 0 } copyDetail
+                && ChatVisuals.ContextMenuItem("##ctx-copy-details", copyDetailsLabel, menuWidth, scale)
+            )
+            {
+                ImGui.SetClipboardText(copyDetail);
+            }
 
             if (
                 copyTransLabel is not null
@@ -511,12 +526,28 @@ internal sealed partial class MomoTalkWindow
                 {
                     contextMessageId = message.Id;
                     contextMessageBody = message.Body;
+                    contextMessageDetail = message.Detail;
                     contextMessageIsSystem = true;
                     ImGui.OpenPopup("##message-context-menu");
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))
                 {
-                    ImGui.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
+                    if (!string.IsNullOrWhiteSpace(message.Detail))
+                    {
+                        using var tooltip = ImRaii.Tooltip();
+                        if (tooltip.Alive)
+                        {
+                            ImGui.PushTextWrapPos(360f * scale);
+                            ImGui.TextUnformatted(message.Detail);
+                            ImGui.Separator();
+                            ImGui.TextDisabled(ChatVisuals.FormatFullTime(message.SentAt));
+                            ImGui.PopTextWrapPos();
+                        }
+                    }
+                    else
+                    {
+                        ImGui.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
+                    }
                 }
             }
         }
@@ -706,6 +737,7 @@ internal sealed partial class MomoTalkWindow
                 {
                     contextMessageId = message.Id;
                     contextMessageBody = message.Body;
+                    contextMessageDetail = null;
                     contextMessageIsSystem = false;
                     ImGui.OpenPopup("##message-context-menu");
                 }

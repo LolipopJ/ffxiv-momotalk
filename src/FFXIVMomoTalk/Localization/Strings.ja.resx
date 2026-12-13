@@ -72,6 +72,7 @@
   <data name="ContextMinimumHint" xml:space="preserve"><value>必要に応じて時間範囲より前のメッセージで補う最小件数（0～500件）。</value></data>
   <data name="ContextMinutesHint" xml:space="preserve"><value>直近N分のメッセージに絞ります（1～1440分）。</value></data>
   <data name="ConversationExamples" xml:space="preserve"><value>会話例</value></data>
+  <data name="CopyDetails" xml:space="preserve"><value>詳細をコピー</value></data>
   <data name="CopyText" xml:space="preserve"><value>テキストをコピー</value></data>
   <data name="CopyToCustom" xml:space="preserve"><value>カスタムにコピー</value></data>
   <data name="CopyTranslation" xml:space="preserve"><value>翻訳をコピー</value></data>

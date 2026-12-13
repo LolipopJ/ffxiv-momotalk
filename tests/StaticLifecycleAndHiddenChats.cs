@@ -178,14 +178,14 @@ async Task VerifyMessageStoreStaticReuseAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, staticConv, allyIdentity, 1_000L, false, "Ready for P1?", chatKind),
+            New("CapturedMessage", session, staticConv, allyIdentity, 1_000L, false, "Ready for P1?", chatKind, null),
             true
         )!;
     var msg2Id = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, staticConv, ownerIdentity, 2_000L, true, "Yes, pulling!", chatKind),
+            New("CapturedMessage", session, staticConv, ownerIdentity, 2_000L, true, "Yes, pulling!", chatKind, null),
             true
         )!;
     Check(msg1Id > 0 && msg2Id > msg1Id, "Static messages must persist.");
@@ -234,7 +234,8 @@ async Task VerifyMessageStoreStaticReuseAsync(string root)
                 3_000L,
                 true,
                 "Static \"Never Chatted\" was disbanded.",
-                silentKind
+                silentKind,
+                null
             ),
             false
         )!;
@@ -252,7 +253,8 @@ async Task VerifyMessageStoreStaticReuseAsync(string root)
                 3_500L,
                 true,
                 "Static \"FRU Squad\" was disbanded.",
-                silentKind
+                silentKind,
+                null
             ),
             false
         )!;
@@ -374,21 +376,21 @@ async Task VerifyPermanentConversationDeleteAsync(string root)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, targetConv, allyIdentity, 1_000L, false, "First message", chatKind),
+            New("CapturedMessage", session, targetConv, allyIdentity, 1_000L, false, "First message", chatKind, null),
             true
         )!;
     await (Task<long>)
         Call(
             store,
             "RecordFailedTellAsync",
-            New("CapturedMessage", session, targetConv, ownerIdentity, 2_000L, true, "Failed message", chatKind),
+            New("CapturedMessage", session, targetConv, ownerIdentity, 2_000L, true, "Failed message", chatKind, null),
             "TellRejected"
         )!;
     var otherMsgId = await (Task<long>)
         Call(
             store,
             "RecordAsync",
-            New("CapturedMessage", session, otherConv, otherIdentity, 3_000L, false, "Keep me intact", chatKind),
+            New("CapturedMessage", session, otherConv, otherIdentity, 3_000L, false, "Keep me intact", chatKind, null),
             true
         )!;
 

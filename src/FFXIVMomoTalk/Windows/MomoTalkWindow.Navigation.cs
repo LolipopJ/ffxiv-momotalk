@@ -216,6 +216,7 @@ internal sealed partial class MomoTalkWindow
                     bubbleMeasurements.Clear();
                     contextMessageId = null;
                     contextMessageBody = null;
+                    contextMessageDetail = null;
                     contextMessageIsSystem = false;
                     inputFocused = false;
                     inputFocusedConversation = null;

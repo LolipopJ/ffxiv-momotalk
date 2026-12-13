@@ -6,6 +6,7 @@
 #:include ../src/FFXIVMomoTalk/Chat/ChatModels.cs
 #:include ../src/FFXIVMomoTalk/Chat/CharacterSqliteStore.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V1ToV2.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Messages/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Chat/MessageStore.cs
 #:include ../src/FFXIVMomoTalk/Windows/ConversationHistory.cs
 
