@@ -6,10 +6,27 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Resources;
+using System.Runtime.Loader;
 using System.Text;
 
-var pluginPath = args.Length == 0 ? "src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll" : args[0];
-var assembly = Assembly.LoadFrom(Path.GetFullPath(pluginPath));
+var pluginPath = Path.GetFullPath(args.Length == 0 ? "src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll" : args[0]);
+var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
+    ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "XIVLauncher",
+        "addon",
+        "Hooks",
+        "dev"
+    );
+AssemblyLoadContext.Default.Resolving += (context, name) =>
+{
+    var path = Path.Combine(Path.GetDirectoryName(pluginPath)!, $"{name.Name}.dll");
+    if (!File.Exists(path))
+        path = Path.Combine(dalamudPath, $"{name.Name}.dll");
+    return File.Exists(path) ? context.LoadFromAssemblyPath(Path.GetFullPath(path)) : null;
+};
+
+var assembly = Assembly.LoadFrom(pluginPath);
 var localization = assembly.GetType("FFXIVMomoTalk.Loc", throwOnError: true)!;
 var selectLanguage = localization.GetMethod("SetLanguage")!.CreateDelegate<Action<string, string?>>();
 var text = localization.GetMethod("Text")!.CreateDelegate<Func<string, string>>();
@@ -70,7 +87,94 @@ if (
     throw new InvalidOperationException("Stored rejection reasons did not follow the language selection.");
 }
 
-Console.WriteLine("Six catalogs, client language selection, overrides, and stored rejection reasons passed.");
+foreach (var key in english.Keys)
+{
+    if (key.StartsWith("EggTag", StringComparison.Ordinal) || key.StartsWith("EggTip", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException($"Easter egg internal key '{key}' must not remain in Strings.*.resx.");
+    }
+}
+
+var legacyJsonPath = Path.GetFullPath("src/Data/easter-egg-greetings.json");
+if (File.Exists(legacyJsonPath))
+    throw new InvalidOperationException("Temporary reference file src/Data/easter-egg-greetings.json must be removed.");
+
+var greetingsType = assembly.GetType("FFXIVMomoTalk.Windows.ThemeEasterEggGreetings", throwOnError: true)!;
+var hasAnyLines = greetingsType.GetMethod("HasAnyLines", BindingFlags.Static | BindingFlags.Public)!;
+if ((bool)hasAnyLines.Invoke(null, ["phrenapates"])!)
+    throw new InvalidOperationException("PhrenapatesTalk must stay completely silent with zero lines.");
+
+foreach (
+    var key in new[]
+    {
+        "arona",
+        "plana",
+        "kei-np0241",
+        "kei-np0269",
+        "yuuka-100kg",
+        "doro",
+        "elizabeth",
+        "phoebe",
+        "yuzusoft",
+        "nameless-priests",
+        "my-dearest-one",
+        "aemeath",
+    }
+)
+{
+    if (!(bool)hasAnyLines.Invoke(null, [key])!)
+        throw new InvalidOperationException($"Expected Easter egg theme '{key}' to declare greetings.");
+}
+
+var enumAllTexts = greetingsType.GetMethod("EnumerateAllLocalizedTexts", BindingFlags.Static | BindingFlags.Public)!;
+var localizedCount = 0;
+foreach (var entry in (IEnumerable)enumAllTexts.Invoke(null, null)!)
+{
+    localizedCount++;
+    var entryType = entry.GetType();
+    var isStatic = (bool)entryType.GetProperty("IsStatic")!.GetValue(entry)!;
+    if (isStatic)
+    {
+        var staticText = (string?)entryType.GetProperty("StaticText")!.GetValue(entry);
+        if (string.IsNullOrWhiteSpace(staticText))
+            throw new InvalidOperationException("Static Easter egg text must not be empty.");
+    }
+    else
+    {
+        foreach (var propName in new[] { "En", "Ja", "ZhHans", "ZhHant" })
+        {
+            var val = (string)entryType.GetProperty(propName)!.GetValue(entry)!;
+            if (string.IsNullOrWhiteSpace(val))
+                throw new InvalidOperationException(
+                    $"Missing non-empty {propName} text in code-embedded Easter egg copy."
+                );
+        }
+    }
+}
+if (localizedCount == 0)
+    throw new InvalidOperationException("Expected code-embedded Easter egg texts.");
+
+var chineseGlyphs = (
+    (string)localization.GetMethod("ChineseGlyphs", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, null)!
+).ToHashSet();
+var enumGlyphSources = greetingsType.GetMethod(
+    "EnumerateChineseGlyphSources",
+    BindingFlags.Static | BindingFlags.Public
+)!;
+foreach (string srcText in (IEnumerable)enumGlyphSources.Invoke(null, null)!)
+{
+    foreach (var ch in srcText)
+    {
+        if (ch >= '\u3000' && !chineseGlyphs.Contains(ch))
+            throw new InvalidOperationException(
+                $"Chinese glyph '{ch}' (U+{(int)ch:X4}) missing from Loc.ChineseGlyphs()."
+            );
+    }
+}
+
+Console.WriteLine(
+    "Six catalogs, client language selection, overrides, stored rejection reasons, resx leak guard, 4-language theme copy, and Chinese glyphs passed."
+);
 
 void CheckInterface(string culture, string settings, string appName)
 {

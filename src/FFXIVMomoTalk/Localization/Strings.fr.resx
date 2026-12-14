@@ -316,17 +316,21 @@
   <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>Garantir la vraie fin la prochaine fois</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>Effacer les easter eggs débloqués</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>Par défaut</value></data>
-  <data name="EggTagAemeath" xml:space="preserve"><value>Aemeath règne sur le net</value></data>
-  <data name="EggTipAemeath" xml:space="preserve"><value>Aemeath fait ce qu&apos;elle veut</value></data>
-  <data name="EggTagMyDearestOne" xml:space="preserve"><value>Où es-tu, ma chère Alice ?</value></data>
-  <data name="EggTipMyDearestOne" xml:space="preserve"><value>Ah, il faut vite la retrouver...</value></data>
-  <data name="EggTagKeiNp0269" xml:space="preserve"><value>Ne vous inquiétez pas, je ne disparaîtrai pas</value></data>
-  <data name="EggTipKeiNp0269" xml:space="preserve"><value>Ouaaah ! Prends ça, attaque chatouilles !</value></data>
   <data name="EasterEggThemes" xml:space="preserve"><value>Thèmes Easter Egg</value></data>
-  <data name="EggTagArona" xml:space="preserve"><value>Bon retour, Sensei</value></data>
-  <data name="EggTipArona" xml:space="preserve"><value>Laissez faire Arona !</value></data>
-  <data name="EggTagPlana" xml:space="preserve"><value>Sensei confirmé</value></data>
-  <data name="EggTipPlana" xml:space="preserve"><value>...Le repos est recommandé.</value></data>
-  <data name="EggTagNamelessPriests" xml:space="preserve"><value>Incompréhensible</value></data>
-  <data name="EggTipNamelessPriests" xml:space="preserve"><value>Incompréhensible—Incompréhensible—Incompréhensible—</value></data>
+  <data name="DebugSimulatedTimeSlot" xml:space="preserve"><value>Créneau horaire simulé</value></data>
+  <data name="DebugSimulatedHoliday" xml:space="preserve"><value>Jour férié / spécial simulé</value></data>
+  <data name="DebugSimAuto" xml:space="preserve"><value>Auto (heure système)</value></data>
+  <data name="DebugTimeMorning" xml:space="preserve"><value>Matin (05:00–11:59)</value></data>
+  <data name="DebugTimeAfternoon" xml:space="preserve"><value>Après-midi (12:00–17:59)</value></data>
+  <data name="DebugTimeEvening" xml:space="preserve"><value>Soir (18:00–22:59)</value></data>
+  <data name="DebugTimeLateNight" xml:space="preserve"><value>Nuit tardive (23:00–04:59)</value></data>
+  <data name="DebugHolidayNewYear" xml:space="preserve"><value>Jour de l&apos;An (1/1)</value></data>
+  <data name="DebugHolidayLunarNewYear" xml:space="preserve"><value>Nouvel An lunaire</value></data>
+  <data name="DebugHolidayValentines" xml:space="preserve"><value>Saint-Valentin (14/2)</value></data>
+  <data name="DebugHolidayAprilFools" xml:space="preserve"><value>Poisson d&apos;avril (1/4)</value></data>
+  <data name="DebugHolidayHalloween" xml:space="preserve"><value>Halloween (31/10)</value></data>
+  <data name="DebugHolidayChristmas" xml:space="preserve"><value>Noël (25/12)</value></data>
+  <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>Début/Fin de mois (Yuuka)</value></data>
+  <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>Anniversaire de Schale (4/2)</value></data>
+  <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>Effacer les vues du jour férié</value></data>
 </root>

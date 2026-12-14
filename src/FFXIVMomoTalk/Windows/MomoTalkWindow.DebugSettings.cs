@@ -55,7 +55,15 @@ internal sealed partial class MomoTalkWindow
             labelHeight
             + gridHeight
             + fieldGap
+            + labelHeight
+            + inputHeight
+            + fieldGap
+            + labelHeight
+            + inputHeight
+            + fieldGap
             + (showAliceTrueEndingToggle ? inputHeight + fieldGap : 0f)
+            + inputHeight
+            + fieldGap
             + inputHeight;
         return new DebugSettingsMetrics(
             innerWidth,
@@ -225,6 +233,12 @@ internal sealed partial class MomoTalkWindow
 
         cursorY += m.EggGridHeight + m.FieldGap;
 
+        DrawDebugSimulatedTimeSlotCombo(draw, leftX, cursorY, m, alpha, interactive);
+        cursorY += m.LabelHeight + m.InputHeight + m.FieldGap;
+
+        DrawDebugSimulatedHolidayCombo(draw, leftX, cursorY, m, alpha, interactive);
+        cursorY += m.LabelHeight + m.InputHeight + m.FieldGap;
+
         if (m.ShowAliceTrueEndingToggle)
         {
             var switchWidth = 44f * m.UiScale;
@@ -268,6 +282,29 @@ internal sealed partial class MomoTalkWindow
             cursorY += m.InputHeight + m.FieldGap;
         }
 
+        var canClearHolidaySeen = interactive && config.EasterEggHolidaySeenDates.Count > 0;
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-clear-holiday-seen",
+                Loc.Text("DebugClearHolidaySeenDates"),
+                new Vector2(leftX, cursorY),
+                new Vector2(m.InnerWidth, m.InputHeight),
+                primary: false,
+                enabled: canClearHolidaySeen,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            if (config.ClearEasterEggHolidaySeenDates())
+                saveConfig();
+
+            RefreshActiveEasterEggForDebugSimulation();
+        }
+
+        cursorY += m.InputHeight + m.FieldGap;
+
         var canClear = interactive && (config.UnlockedEasterEggs.Count > 0 || config.ActiveEasterEgg is not null);
         if (
             ChatVisuals.DrawModalButton(
@@ -308,6 +345,142 @@ internal sealed partial class MomoTalkWindow
             egg.BaseThemes.Select(id => Loc.Text(ChatVisuals.FindTheme(id.ToString()).LocKey))
         );
         return $"{themeNames} - {egg.DisplayName}";
+    }
+
+    private void DrawDebugSimulatedTimeSlotCombo(
+        ImDrawListPtr draw,
+        float leftX,
+        float cursorY,
+        DebugSettingsMetrics m,
+        float alpha,
+        bool interactive
+    )
+    {
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            m.LabelFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            Loc.Text("DebugSimulatedTimeSlot"),
+            m.UiScale
+        );
+
+        var preview = debugSimulatedTimeSlot switch
+        {
+            EasterEggTimeSlot.Morning => Loc.Text("DebugTimeMorning"),
+            EasterEggTimeSlot.Afternoon => Loc.Text("DebugTimeAfternoon"),
+            EasterEggTimeSlot.Evening => Loc.Text("DebugTimeEvening"),
+            EasterEggTimeSlot.LateNight => Loc.Text("DebugTimeLateNight"),
+            _ => Loc.Text("DebugSimAuto"),
+        };
+        var comboPos = new Vector2(leftX, cursorY + m.LabelHeight);
+        using var colors = ChatVisuals.PushSettingsComboColors();
+        using var style = ChatVisuals.PushSettingsComboStyle(m.InputHeight, m.UiScale);
+        using var combo = ChatVisuals.BeginSettingsCombo("##debug-sim-timeslot", preview, comboPos, m.InnerWidth);
+        if (!combo || !interactive)
+            return;
+
+        var previous = debugSimulatedTimeSlot;
+        if (ChatVisuals.SelectSettingsOption(Loc.Text("DebugSimAuto"), "auto", previous is null, m.InputHeight))
+            debugSimulatedTimeSlot = null;
+
+        ReadOnlySpan<(EasterEggTimeSlot Slot, string LocKey)> options =
+        [
+            (EasterEggTimeSlot.Morning, "DebugTimeMorning"),
+            (EasterEggTimeSlot.Afternoon, "DebugTimeAfternoon"),
+            (EasterEggTimeSlot.Evening, "DebugTimeEvening"),
+            (EasterEggTimeSlot.LateNight, "DebugTimeLateNight"),
+        ];
+        foreach (var (slot, locKey) in options)
+        {
+            if (ChatVisuals.SelectSettingsOption(Loc.Text(locKey), locKey, previous == slot, m.InputHeight))
+                debugSimulatedTimeSlot = slot;
+        }
+
+        if (debugSimulatedTimeSlot != previous)
+            RefreshActiveEasterEggForDebugSimulation();
+    }
+
+    private void DrawDebugSimulatedHolidayCombo(
+        ImDrawListPtr draw,
+        float leftX,
+        float cursorY,
+        DebugSettingsMetrics m,
+        float alpha,
+        bool interactive
+    )
+    {
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            m.LabelFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            Loc.Text("DebugSimulatedHoliday"),
+            m.UiScale
+        );
+
+        var preview = (debugSimulatedHoliday, debugSimulatedSpecialDate) switch
+        {
+            (EasterEggHolidayKind.NewYear, _) => Loc.Text("DebugHolidayNewYear"),
+            (EasterEggHolidayKind.LunarNewYear, _) => Loc.Text("DebugHolidayLunarNewYear"),
+            (EasterEggHolidayKind.Valentines, _) => Loc.Text("DebugHolidayValentines"),
+            (EasterEggHolidayKind.AprilFools, _) => Loc.Text("DebugHolidayAprilFools"),
+            (EasterEggHolidayKind.Halloween, _) => Loc.Text("DebugHolidayHalloween"),
+            (EasterEggHolidayKind.Christmas, _) => Loc.Text("DebugHolidayChristmas"),
+            (_, EasterEggSpecialDateKind.MonthBoundary) => Loc.Text("DebugSpecialMonthBoundary"),
+            (_, EasterEggSpecialDateKind.SchaleAnniversary) => Loc.Text("DebugSpecialSchaleAnniversary"),
+            _ => Loc.Text("DebugSimAuto"),
+        };
+        var comboPos = new Vector2(leftX, cursorY + m.LabelHeight);
+        using var colors = ChatVisuals.PushSettingsComboColors();
+        using var style = ChatVisuals.PushSettingsComboStyle(m.InputHeight, m.UiScale);
+        using var combo = ChatVisuals.BeginSettingsCombo("##debug-sim-holiday", preview, comboPos, m.InnerWidth);
+        if (!combo || !interactive)
+            return;
+
+        var prevHoliday = debugSimulatedHoliday;
+        var prevSpecial = debugSimulatedSpecialDate;
+        var isAuto = prevHoliday is null && prevSpecial is null;
+        if (ChatVisuals.SelectSettingsOption(Loc.Text("DebugSimAuto"), "auto", isAuto, m.InputHeight))
+        {
+            debugSimulatedHoliday = null;
+            debugSimulatedSpecialDate = null;
+        }
+
+        ReadOnlySpan<(EasterEggHolidayKind Holiday, string LocKey)> holidayOptions =
+        [
+            (EasterEggHolidayKind.NewYear, "DebugHolidayNewYear"),
+            (EasterEggHolidayKind.LunarNewYear, "DebugHolidayLunarNewYear"),
+            (EasterEggHolidayKind.Valentines, "DebugHolidayValentines"),
+            (EasterEggHolidayKind.AprilFools, "DebugHolidayAprilFools"),
+            (EasterEggHolidayKind.Halloween, "DebugHolidayHalloween"),
+            (EasterEggHolidayKind.Christmas, "DebugHolidayChristmas"),
+        ];
+        foreach (var (holiday, locKey) in holidayOptions)
+        {
+            if (ChatVisuals.SelectSettingsOption(Loc.Text(locKey), locKey, prevHoliday == holiday, m.InputHeight))
+            {
+                debugSimulatedHoliday = holiday;
+                debugSimulatedSpecialDate = null;
+            }
+        }
+
+        ReadOnlySpan<(EasterEggSpecialDateKind Special, string LocKey)> specialOptions =
+        [
+            (EasterEggSpecialDateKind.MonthBoundary, "DebugSpecialMonthBoundary"),
+            (EasterEggSpecialDateKind.SchaleAnniversary, "DebugSpecialSchaleAnniversary"),
+        ];
+        foreach (var (special, locKey) in specialOptions)
+        {
+            if (ChatVisuals.SelectSettingsOption(Loc.Text(locKey), locKey, prevSpecial == special, m.InputHeight))
+            {
+                debugSimulatedHoliday = null;
+                debugSimulatedSpecialDate = special;
+            }
+        }
+
+        if (debugSimulatedHoliday != prevHoliday || debugSimulatedSpecialDate != prevSpecial)
+            RefreshActiveEasterEggForDebugSimulation();
     }
 }
 #endif

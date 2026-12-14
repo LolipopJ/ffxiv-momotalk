@@ -55,6 +55,21 @@ internal static class AemeathIdleTheme
     public const int MinPoseChainCount = 1;
     public const int MaxPoseChainCount = 3;
 
+    public static readonly EasterEggGreetingLine DefaultGreeting = new(
+        EasterEggLocalizedText.Localized(
+            "Aemeath rules the internet",
+            "ネットではエイメスが最強",
+            "爱弥斯在网上就是爹",
+            "愛彌斯在網上就是爹"
+        ),
+        EasterEggLocalizedText.Localized(
+            "Aemeath does whatever she wants",
+            "エイメスはやりたいことをやる",
+            "爱弥斯想干什么就干什么",
+            "愛彌斯想幹什麼就幹什麼"
+        )
+    );
+
     // Each row in aemeath-spritesheet.webp (480x975, 8x15 cells of 60x65) is one animation clip
     // with its own valid frame count; trailing empty cells are never sampled.
     public static readonly IReadOnlyList<AemeathSpriteClip> Clips =

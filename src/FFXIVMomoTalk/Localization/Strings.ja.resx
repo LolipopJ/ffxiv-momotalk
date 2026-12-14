@@ -316,17 +316,21 @@
   <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>次回必ずトゥルーエンドを発動</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>解放済みイースターエッグ記録をクリア</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>デフォルト</value></data>
-  <data name="EggTagAemeath" xml:space="preserve"><value>ネットではエイメスが最強</value></data>
-  <data name="EggTipAemeath" xml:space="preserve"><value>エイメスはやりたいことをやる</value></data>
-  <data name="EggTagMyDearestOne" xml:space="preserve"><value>愛しのアリス、どこにいるの？</value></data>
-  <data name="EggTipMyDearestOne" xml:space="preserve"><value>ああ、早く見つけないと......</value></data>
-  <data name="EggTagKeiNp0269" xml:space="preserve"><value>ご心配なく、私は消えたりしません</value></data>
-  <data name="EggTipKeiNp0269" xml:space="preserve"><value>うわああああ！くらえ、こちょこちょ攻撃！</value></data>
   <data name="EasterEggThemes" xml:space="preserve"><value>イースターエッグテーマ</value></data>
-  <data name="EggTagArona" xml:space="preserve"><value>おかえりなさい、先生</value></data>
-  <data name="EggTipArona" xml:space="preserve"><value>ここはアロナにお任せください！</value></data>
-  <data name="EggTagPlana" xml:space="preserve"><value>先生を確認</value></data>
-  <data name="EggTipPlana" xml:space="preserve"><value>……休憩を推奨します。</value></data>
-  <data name="EggTagNamelessPriests" xml:space="preserve"><value>理解不能</value></data>
-  <data name="EggTipNamelessPriests" xml:space="preserve"><value>理解不能――理解不能――理解不能――</value></data>
+  <data name="DebugSimulatedTimeSlot" xml:space="preserve"><value>時間帯シミュレーション</value></data>
+  <data name="DebugSimulatedHoliday" xml:space="preserve"><value>祝日・記念日シミュレーション</value></data>
+  <data name="DebugSimAuto" xml:space="preserve"><value>自動（システム時刻）</value></data>
+  <data name="DebugTimeMorning" xml:space="preserve"><value>朝（05:00–11:59）</value></data>
+  <data name="DebugTimeAfternoon" xml:space="preserve"><value>昼（12:00–17:59）</value></data>
+  <data name="DebugTimeEvening" xml:space="preserve"><value>夜（18:00–22:59）</value></data>
+  <data name="DebugTimeLateNight" xml:space="preserve"><value>深夜（23:00–04:59）</value></data>
+  <data name="DebugHolidayNewYear" xml:space="preserve"><value>元日（1/1）</value></data>
+  <data name="DebugHolidayLunarNewYear" xml:space="preserve"><value>旧正月</value></data>
+  <data name="DebugHolidayValentines" xml:space="preserve"><value>バレンタイン（2/14）</value></data>
+  <data name="DebugHolidayAprilFools" xml:space="preserve"><value>エイプリルフール（4/1）</value></data>
+  <data name="DebugHolidayHalloween" xml:space="preserve"><value>ハロウィン（10/31）</value></data>
+  <data name="DebugHolidayChristmas" xml:space="preserve"><value>クリスマス（12/25）</value></data>
+  <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>月初・月末決算（ユウカ）</value></data>
+  <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>シャーレ記念日（2/4）</value></data>
+  <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>本日の初回祝日・記念日記録をクリア</value></data>
 </root>

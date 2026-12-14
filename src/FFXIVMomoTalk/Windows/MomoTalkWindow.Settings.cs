@@ -947,8 +947,13 @@ internal sealed partial class MomoTalkWindow
 
     private void SyncThemeAnimations(bool triggerPop)
     {
-        var isStandaloneActive = GetActiveEasterEgg()?.IsStandalone == true;
-        var activeId = ChatVisuals.CurrentTheme.Id;
+        var activeEgg = GetActiveEasterEgg();
+        var isStandaloneActive = activeEgg?.IsStandalone == true;
+        var activeId =
+            activeEgg is { IsStandalone: false, BaseTheme: { } eggBase }
+            && !activeEgg.MatchesTheme(ChatVisuals.CurrentTheme.Id)
+                ? eggBase
+                : ChatVisuals.CurrentTheme.Id;
         for (var i = 0; i < ChatVisuals.Themes.Count; i++)
         {
             var isSelected = !isStandaloneActive && ChatVisuals.Themes[i].Id == activeId;
@@ -972,6 +977,10 @@ internal sealed partial class MomoTalkWindow
         var activeTheme = ChatVisuals.CurrentTheme;
         var activeEgg = GetActiveEasterEgg();
         var activeStandalone = activeEgg is { IsStandalone: true } ? activeEgg : null;
+        var displayThemeId =
+            activeEgg is { IsStandalone: false, BaseTheme: { } eggBase } && !activeEgg.MatchesTheme(activeTheme.Id)
+                ? eggBase
+                : activeTheme.Id;
         var unlockedStandalone = GetUnlockedStandaloneEasterEggs();
         var showMoreBtn = unlockedStandalone.Count > 0;
         var slotCount = themes.Count + (showMoreBtn ? 1 : 0);
@@ -1003,7 +1012,7 @@ internal sealed partial class MomoTalkWindow
         for (var i = 0; i < themes.Count; i++)
         {
             var theme = themes[i];
-            var isSelected = activeStandalone is null && theme.Id == activeTheme.Id;
+            var isSelected = activeStandalone is null && theme.Id == displayThemeId;
             var targetSelect = isSelected ? 1f : 0f;
             var step = dt / 0.22f;
             themeSelectAnim[i] =

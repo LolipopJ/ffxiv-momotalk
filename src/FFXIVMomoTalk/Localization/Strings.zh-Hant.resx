@@ -316,17 +316,21 @@
   <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>本次必定觸發真結局</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>清除已觸發的彩蛋主題記錄</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>預設</value></data>
-  <data name="EggTagAemeath" xml:space="preserve"><value>愛彌斯在網上就是爹</value></data>
-  <data name="EggTipAemeath" xml:space="preserve"><value>愛彌斯想幹什麼就幹什麼</value></data>
-  <data name="EggTagMyDearestOne" xml:space="preserve"><value>我心愛的愛麗絲，在哪裡？</value></data>
-  <data name="EggTipMyDearestOne" xml:space="preserve"><value>啊啊，不快點找到可不行......</value></data>
-  <data name="EggTagKeiNp0269" xml:space="preserve"><value>請不要擔心，我是不會消失的</value></data>
-  <data name="EggTipKeiNp0269" xml:space="preserve"><value>嗚啊啊啊啊！看招，搔癢攻擊！</value></data>
   <data name="EasterEggThemes" xml:space="preserve"><value>彩蛋主題</value></data>
-  <data name="EggTagArona" xml:space="preserve"><value>歡迎回來，老師</value></data>
-  <data name="EggTipArona" xml:space="preserve"><value>這裡交給阿洛娜就好！</value></data>
-  <data name="EggTagPlana" xml:space="preserve"><value>確認到老師</value></data>
-  <data name="EggTipPlana" xml:space="preserve"><value>……建議休息。</value></data>
-  <data name="EggTagNamelessPriests" xml:space="preserve"><value>無法理解</value></data>
-  <data name="EggTipNamelessPriests" xml:space="preserve"><value>無法理解——無法理解——無法理解——</value></data>
+  <data name="DebugSimulatedTimeSlot" xml:space="preserve"><value>模擬時段</value></data>
+  <data name="DebugSimulatedHoliday" xml:space="preserve"><value>模擬節日 / 專屬日</value></data>
+  <data name="DebugSimAuto" xml:space="preserve"><value>自動（系統時間）</value></data>
+  <data name="DebugTimeMorning" xml:space="preserve"><value>早晨（05:00–11:59）</value></data>
+  <data name="DebugTimeAfternoon" xml:space="preserve"><value>午間（12:00–17:59）</value></data>
+  <data name="DebugTimeEvening" xml:space="preserve"><value>傍晚（18:00–22:59）</value></data>
+  <data name="DebugTimeLateNight" xml:space="preserve"><value>深夜（23:00–04:59）</value></data>
+  <data name="DebugHolidayNewYear" xml:space="preserve"><value>元旦（1/1）</value></data>
+  <data name="DebugHolidayLunarNewYear" xml:space="preserve"><value>農曆春節</value></data>
+  <data name="DebugHolidayValentines" xml:space="preserve"><value>情人節（2/14）</value></data>
+  <data name="DebugHolidayAprilFools" xml:space="preserve"><value>愚人節（4/1）</value></data>
+  <data name="DebugHolidayHalloween" xml:space="preserve"><value>萬聖節（10/31）</value></data>
+  <data name="DebugHolidayChristmas" xml:space="preserve"><value>聖誕節（12/25）</value></data>
+  <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>月初/月末對帳（優香）</value></data>
+  <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>夏萊週年紀念（2/4）</value></data>
+  <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>清除今日首次節日/專屬日記錄</value></data>
 </root>

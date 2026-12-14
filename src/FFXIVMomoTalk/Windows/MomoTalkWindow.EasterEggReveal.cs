@@ -29,6 +29,11 @@ internal sealed partial class MomoTalkWindow
 
     private bool IsEasterEggRevealRefreshingText => easterEggRevealActive && easterEggRevealElapsed >= RevealFlyEnd;
 
+    private bool IsEasterEggTagRevealStarted =>
+        !easterEggRevealActive || easterEggRevealElapsed >= RevealFlyEnd + RevealTagDelay;
+
+    private void ResetEasterEggTagFadeTimer() => easterEggTagElapsed = 0f;
+
     private void StartEasterEggReveal(string previousTitle, bool fullScreen = false)
     {
         easterEggRevealActive = true;

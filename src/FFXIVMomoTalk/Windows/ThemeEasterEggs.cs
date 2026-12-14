@@ -11,9 +11,6 @@ internal sealed record ThemeEasterEggInfo(
     string? BaseThemeKey,
     string DisplayName,
     string HeaderTitle,
-    string? StaticTagText,
-    string? TagLocKey,
-    string? TooltipLocKey,
     IReadOnlyList<string> IconResourceNames,
     MomoThemePalette? CustomPalette = null,
     bool RandomTrigger = true,
@@ -47,10 +44,6 @@ internal sealed record ThemeEasterEggInfo(
             : IconResourceNames.Concat(SecondaryIconResourceNames);
 
     public MomoThemePalette EffectivePalette => CustomPalette ?? ChatVisuals.FindTheme(BaseThemeKey).Palette;
-
-    public string GetTagText() => StaticTagText ?? (TagLocKey is not null ? Loc.Text(TagLocKey) : string.Empty);
-
-    public string? GetTooltipText() => TooltipLocKey is not null ? Loc.Text(TooltipLocKey) : null;
 }
 
 internal static class ThemeEasterEggs
@@ -91,6 +84,13 @@ internal static class ThemeEasterEggs
         "FFXIVMomoTalk.Assets.bonus.alice-is-here-2.jpg",
         "FFXIVMomoTalk.Assets.bonus.alice-is-here-3.jpg",
     ];
+    public const string DoroKey = "doro";
+    public const string ElizabethKey = "elizabeth";
+    public const string PhoebeKey = "phoebe";
+    public const string YuzuSoftKey = "yuzusoft";
+    public const string YuukaKey = "yuuka-100kg";
+    public const string KeiNp0241Key = "kei-np0241";
+    public const string KeiNp0269Key = "kei-np0269";
     public const string AronaKey = "arona";
     public const string PlanaKey = "plana";
     public const string PhrenapatesKey = "phrenapates";
@@ -99,61 +99,46 @@ internal static class ThemeEasterEggs
     public static readonly IReadOnlyList<ThemeEasterEggInfo> All =
     [
         new(
-            Key: "doro",
+            Key: DoroKey,
             BaseTheme: MomoThemeId.Momoi,
             BaseThemeKey: "momoi",
             DisplayName: "DoroTalk",
             HeaderTitle: "DoroTalk",
-            StaticTagText: null,
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.doro.png"],
             AdditionalBaseThemes: [MomoThemeId.Midori]
         ),
         new(
-            Key: "elizabeth",
+            Key: ElizabethKey,
             BaseTheme: MomoThemeId.Momoi,
             BaseThemeKey: "momoi",
             DisplayName: "ElizabethTalk",
             HeaderTitle: "ElizabethTalk",
-            StaticTagText: null,
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.elizabeth.jpg"],
             AdditionalBaseThemes: [MomoThemeId.Midori]
         ),
         new(
-            Key: "phoebe",
+            Key: PhoebeKey,
             BaseTheme: MomoThemeId.Momoi,
             BaseThemeKey: "momoi",
             DisplayName: "PhoebeTalk",
             HeaderTitle: "PhoebeTalk",
-            StaticTagText: "菲比啾比",
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.phoebe.png"],
             AdditionalBaseThemes: [MomoThemeId.Midori]
         ),
         new(
-            Key: "yuzusoft",
+            Key: YuzuSoftKey,
             BaseTheme: MomoThemeId.Yuzu,
             BaseThemeKey: "yuzu",
             DisplayName: "YuzuTalk (Ciallo)",
             HeaderTitle: "YuzuTalk",
-            StaticTagText: "Ciallo～(∠・ω< )⌒☆",
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.yuzusoft.png"]
         ),
         new(
-            Key: "yuuka-100kg",
+            Key: YuukaKey,
             BaseTheme: MomoThemeId.Yuuka,
             BaseThemeKey: "yuuka",
             DisplayName: "YuukaTalk (100 KG)",
             HeaderTitle: "YuukaTalk",
-            StaticTagText: "100 KG",
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.yuuka-100kg.png"]
         ),
         new(
@@ -162,9 +147,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: "aris",
             DisplayName: "AemeathTalk",
             HeaderTitle: "AemeathTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagAemeath",
-            TooltipLocKey: "EggTipAemeath",
             IconResourceNames: [AemeathSpriteSheetResourceName],
             StartWithFirstIcon: true,
             AlwaysUnlocked: true
@@ -175,9 +157,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: "aris",
             DisplayName: "AliceTalk",
             HeaderTitle: "AliceTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagMyDearestOne",
-            TooltipLocKey: "EggTipMyDearestOne",
             IconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.my-dearest-one.png",
@@ -203,14 +182,11 @@ internal static class ThemeEasterEggs
             ]
         ),
         new(
-            Key: "kei-np0241",
+            Key: KeiNp0241Key,
             BaseTheme: MomoThemeId.Kei,
             BaseThemeKey: "kei",
             DisplayName: "KeiTalk (NP0241)",
             HeaderTitle: "KeiTalk",
-            StaticTagText: "先生を殺して私も死にます！！",
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.NP0241_spr_04.png",
@@ -221,14 +197,11 @@ internal static class ThemeEasterEggs
             ]
         ),
         new(
-            Key: "kei-np0269",
+            Key: KeiNp0269Key,
             BaseTheme: MomoThemeId.Kei,
             BaseThemeKey: "kei",
             DisplayName: "KeiTalk (NP0269)",
             HeaderTitle: "KeiTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagKeiNp0269",
-            TooltipLocKey: "EggTipKeiNp0269",
             IconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.NP0269_spr_03.png",
@@ -245,9 +218,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: null,
             DisplayName: "AronaTalk",
             HeaderTitle: "AronaTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagArona",
-            TooltipLocKey: "EggTipArona",
             IconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.arona_spr_00.png",
@@ -267,9 +237,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: null,
             DisplayName: "PlanaTalk",
             HeaderTitle: "PlanaTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagPlana",
-            TooltipLocKey: "EggTipPlana",
             IconResourceNames:
             [
                 "FFXIVMomoTalk.Assets.bonus.NP0035_spr_01.png",
@@ -289,9 +256,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: null,
             DisplayName: "ΦΡΕΝΑΠΑΤΗΣTalk",
             HeaderTitle: "ΦΡΕΝΑΠΑΤΗΣTalk",
-            StaticTagText: null,
-            TagLocKey: null,
-            TooltipLocKey: null,
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.phrenapates.png"],
             CustomPalette: ChatVisuals.ChromaPalette,
             RandomTrigger: false,
@@ -303,9 +267,6 @@ internal static class ThemeEasterEggs
             BaseThemeKey: null,
             DisplayName: "NamelessPriestsTalk",
             HeaderTitle: "NamelessPriestsTalk",
-            StaticTagText: null,
-            TagLocKey: "EggTagNamelessPriests",
-            TooltipLocKey: "EggTipNamelessPriests",
             IconResourceNames: ["FFXIVMomoTalk.Assets.bonus.nameless-priests.png"],
             CustomPalette: ChatVisuals.NamelessPriestsPalette,
             RandomTrigger: false
@@ -353,12 +314,12 @@ internal static class ThemeEasterEggs
         return list is null ? [] : list;
     }
 
-    public static IReadOnlyList<ThemeEasterEggInfo> GetRandomStandalone()
+    public static IReadOnlyList<ThemeEasterEggInfo> GetRandomUnlockable(Func<string, bool>? isUnlocked = null)
     {
         List<ThemeEasterEggInfo>? list = null;
         foreach (var egg in All)
         {
-            if (egg.IsStandalone && egg.RandomTrigger)
+            if (egg.RandomTrigger && !egg.AlwaysUnlocked && (isUnlocked is null || !isUnlocked(egg.Key)))
                 (list ??= []).Add(egg);
         }
 
@@ -377,66 +338,22 @@ internal static class ThemeEasterEggs
         );
     }
 
-    public static IReadOnlyList<ThemeEasterEggInfo> GetRandomForTheme(MomoThemeId themeId)
-    {
-        List<ThemeEasterEggInfo>? list = null;
-        foreach (var egg in All)
-        {
-            if (egg.AppliesToTheme(themeId) && egg.RandomTrigger && !egg.AlwaysUnlocked)
-                (list ??= []).Add(egg);
-        }
-
-        return list is null ? [] : list;
-    }
-
-    public static ThemeEasterEggInfo? RollForTheme(
-        MomoThemeId themeId,
+    public static ThemeEasterEggInfo? RollOnOpen(
+        Func<string, bool> isUnlocked,
         double randomUnit,
         int pickIndex,
         double triggerChance = MaxTriggerChance
     )
     {
-        if (randomUnit < 0.0 || randomUnit >= triggerChance)
+        if (randomUnit < 0.0 || triggerChance <= 0.0 || randomUnit >= triggerChance)
             return null;
 
-        var candidates = GetRandomForTheme(themeId);
+        var candidates = GetRandomUnlockable(isUnlocked);
         if (candidates.Count == 0)
             return null;
 
         var idx = ((pickIndex % candidates.Count) + candidates.Count) % candidates.Count;
         return candidates[idx];
-    }
-
-    public static ThemeEasterEggInfo? RollOnOpen(
-        MomoThemeId themeId,
-        double randomUnit,
-        int pickIndex,
-        double triggerChance = MaxTriggerChance
-    )
-    {
-        if (randomUnit < 0.0 || triggerChance <= 0.0)
-            return null;
-
-        var slot = 0;
-        var themeCandidates = GetRandomForTheme(themeId);
-        if (themeCandidates.Count > 0)
-        {
-            slot++;
-            if (randomUnit < slot * triggerChance)
-            {
-                var idx = ((pickIndex % themeCandidates.Count) + themeCandidates.Count) % themeCandidates.Count;
-                return themeCandidates[idx];
-            }
-        }
-
-        foreach (var egg in GetRandomStandalone())
-        {
-            slot++;
-            if (randomUnit < slot * triggerChance)
-                return egg;
-        }
-
-        return null;
     }
 
     public static int NextDifferentSpriteIndex(int count, int currentIndex, Random random)

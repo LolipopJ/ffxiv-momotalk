@@ -146,19 +146,51 @@ Check(Math.Abs(Chance(50.0) - 0.0051) < 1e-9, "50s since last open should reach 
 Check(Math.Abs(Chance(99.0) - 0.01) < 1e-9, "99s since last open should reach max 1%.");
 Check(Math.Abs(Chance(250.0) - 0.01) < 1e-9, ">99s since last open should cap at max 1%.");
 
-var roll = eggsType.GetMethod("RollForTheme", BindingFlags.Static | BindingFlags.Public)!;
+var getRandomUnlockable = eggsType.GetMethod("GetRandomUnlockable", BindingFlags.Static | BindingFlags.Public)!;
 var rollOnOpen = eggsType.GetMethod("RollOnOpen", BindingFlags.Static | BindingFlags.Public)!;
 var themeEnum = plugin.GetType("FFXIVMomoTalk.Windows.MomoThemeId", throwOnError: true)!;
-var yuzuId = Enum.Parse(themeEnum, "Yuzu");
 var momoiId = Enum.Parse(themeEnum, "Momoi");
 var midoriId = Enum.Parse(themeEnum, "Midori");
 var getForTheme = eggsType.GetMethod("GetForTheme", BindingFlags.Static | BindingFlags.Public)!;
-Check(roll.Invoke(null, [yuzuId, 0.001, 0, 0.001]) is null, "Roll >= 0.1% should not trigger at min chance.");
-Check(roll.Invoke(null, [yuzuId, 0.0005, 0, 0.001]) is not null, "Roll < 0.1% on Yuzu should trigger at min chance.");
-Check(roll.Invoke(null, [yuzuId, 0.01, 0, 0.01]) is null, "Roll >= 1% should not trigger at max chance.");
-Check(roll.Invoke(null, [yuzuId, 0.005, 0, 0.01]) is not null, "Roll < 1% on Yuzu should trigger at max chance.");
 
 string? EggKey(object? egg) => egg?.GetType().GetProperty("Key")?.GetValue(egg) as string;
+var expectedRandomUnlockable = new[]
+{
+    "doro",
+    "elizabeth",
+    "phoebe",
+    "yuzusoft",
+    "yuuka-100kg",
+    "kei-np0241",
+    "kei-np0269",
+    "arona",
+    "plana",
+};
+var unlockableAll = ((System.Collections.IEnumerable)getRandomUnlockable.Invoke(null, [null])!)
+    .Cast<object>()
+    .Select(EggKey)
+    .ToArray();
+Check(
+    unlockableAll.SequenceEqual(expectedRandomUnlockable),
+    "GetRandomUnlockable(null) should list all 9 probability-unlockable themes and exclude always-unlocked/special-action eggs."
+);
+
+var unlockedSet = new HashSet<string>(StringComparer.Ordinal);
+Func<string, bool> isEggUnlocked = key => unlockedSet.Contains(key);
+Check(
+    rollOnOpen.Invoke(null, [isEggUnlocked, -0.001, 0, 0.01]) is null
+        && rollOnOpen.Invoke(null, [isEggUnlocked, 0.01, 0, 0.01]) is null
+        && rollOnOpen.Invoke(null, [isEggUnlocked, 0.0, 0, 0.0]) is null,
+    "RollOnOpen should return null outside [0, triggerChance)."
+);
+for (var idx = 0; idx < expectedRandomUnlockable.Length; idx++)
+{
+    Check(
+        EggKey(rollOnOpen.Invoke(null, [isEggUnlocked, 0.005, idx, 0.01])) == expectedRandomUnlockable[idx],
+        $"RollOnOpen pickIndex {idx} should select {expectedRandomUnlockable[idx]} regardless of base theme."
+    );
+}
+
 var momoiEggs = ((System.Collections.IEnumerable)getForTheme.Invoke(null, [momoiId])!)
     .Cast<object>()
     .Select(EggKey)
@@ -172,45 +204,24 @@ Check(
         && midoriEggs.SequenceEqual(["doro", "elizabeth", "phoebe"]),
     "Momoi and Midori should share doro, elizabeth, and phoebe Easter eggs."
 );
-var phoebeEgg = findEgg.Invoke(null, ["phoebe"])!;
-var getTagText = phoebeEgg.GetType().GetMethod("GetTagText", BindingFlags.Instance | BindingFlags.Public)!;
-Check((string)getTagText.Invoke(phoebeEgg, null)! == "菲比啾比", "PhoebeTalk tag should display 菲比啾比.");
+var greetingsType = plugin.GetType("FFXIVMomoTalk.Windows.ThemeEasterEggGreetings", throwOnError: true)!;
+var resolveStaticTag = greetingsType.GetMethod("ResolveStaticTag", BindingFlags.Static | BindingFlags.Public)!;
 Check(
-    EggKey(roll.Invoke(null, [momoiId, 0.0005, 0, 0.01])) == "doro"
-        && EggKey(roll.Invoke(null, [momoiId, 0.0005, 1, 0.01])) == "elizabeth"
-        && EggKey(roll.Invoke(null, [momoiId, 0.0005, 2, 0.01])) == "phoebe",
-    "Momoi should roll doro, elizabeth, and phoebe."
+    (string)resolveStaticTag.Invoke(null, ["phoebe", null])! == "菲比啾比",
+    "PhoebeTalk tag should display 菲比啾比."
 );
+
+unlockedSet.Add("doro");
 Check(
-    EggKey(roll.Invoke(null, [midoriId, 0.0005, 0, 0.01])) == "doro"
-        && EggKey(roll.Invoke(null, [midoriId, 0.0005, 1, 0.01])) == "elizabeth"
-        && EggKey(roll.Invoke(null, [midoriId, 0.0005, 2, 0.01])) == "phoebe",
-    "Midori should roll doro, elizabeth, and phoebe."
+    EggKey(rollOnOpen.Invoke(null, [isEggUnlocked, 0.005, 0, 0.01])) == "elizabeth",
+    "Unlocking doro should remove it from RollOnOpen candidates."
 );
+foreach (var key in expectedRandomUnlockable)
+    unlockedSet.Add(key);
 Check(
-    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0005, 0, 0.001])) == "doro",
-    "Momoi [0, 0.1%) should roll shared theme Easter egg at 0s."
+    rollOnOpen.Invoke(null, [isEggUnlocked, 0.0001, 0, 0.01]) is null,
+    "RollOnOpen should return null once all 9 probability-unlockable themes are unlocked, even while special-action themes remain locked."
 );
-Check(
-    EggKey(rollOnOpen.Invoke(null, [midoriId, 0.0005, 2, 0.001])) == "phoebe",
-    "Midori [0, 0.1%) should roll shared theme Easter egg at 0s."
-);
-Check(
-    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0015, 0, 0.001])) == "arona",
-    "Momoi [0.1%, 0.2%) should roll Arona at 0s."
-);
-Check(
-    EggKey(rollOnOpen.Invoke(null, [momoiId, 0.0025, 0, 0.001])) == "plana",
-    "Momoi [0.2%, 0.3%) should roll Plana at 0s."
-);
-Check(rollOnOpen.Invoke(null, [momoiId, 0.003, 0, 0.001]) is null, "Momoi >= 0.3% should not roll at 0s.");
-Check(
-    EggKey(rollOnOpen.Invoke(null, [yuzuId, 0.005, 0, 0.01])) == "yuzusoft",
-    "Yuzu [0, 1%) should roll YuzuSoft at 100s."
-);
-Check(EggKey(rollOnOpen.Invoke(null, [yuzuId, 0.015, 0, 0.01])) == "arona", "Yuzu [1%, 2%) should roll Arona at 100s.");
-Check(EggKey(rollOnOpen.Invoke(null, [yuzuId, 0.025, 0, 0.01])) == "plana", "Yuzu [2%, 3%) should roll Plana at 100s.");
-Check(rollOnOpen.Invoke(null, [yuzuId, 0.03, 0, 0.01]) is null, "Yuzu >= 3% should not roll at 100s.");
 var unlockMethod = configType.GetMethod("UnlockEasterEgg", BindingFlags.Instance | BindingFlags.NonPublic)!;
 var isUnlockedMethod = configType.GetMethod("IsEasterEggUnlocked", BindingFlags.Instance | BindingFlags.NonPublic)!;
 var clearMethod = configType.GetMethod("ClearUnlockedEasterEggs", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -377,10 +388,12 @@ Check(
     (bool)isUnlockedMethod.Invoke((object)cfg, ["aemeath"])!,
     "AemeathTalk should always remain unlocked without collection."
 );
-var arisId = Enum.Parse(themeEnum, "Aris");
 Check(
-    roll.Invoke(null, [arisId, 0.0005, 0, 0.001]) is null,
-    "Always-unlocked Aris Easter eggs should not consume random Aris rolls."
+    !unlockableAll.Contains("my-dearest-one")
+        && !unlockableAll.Contains("aemeath")
+        && !unlockableAll.Contains("phrenapates")
+        && !unlockableAll.Contains("nameless-priests"),
+    "Always-unlocked and special-action Easter eggs must stay excluded from random open rolls."
 );
 var getCornerOpacity = aliceThemeType.GetMethod("GetShakenCornerOpacity", BindingFlags.Static | BindingFlags.Public)!;
 var getCornerDistort = aliceThemeType.GetMethod(

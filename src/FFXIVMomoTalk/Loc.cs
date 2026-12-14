@@ -82,6 +82,7 @@ internal static class Loc
             );
         return new string(
             text.Concat(Languages.Select(language => language.Name))
+                .Concat(Windows.ThemeEasterEggGreetings.EnumerateChineseGlyphSources())
                 .SelectMany(value => value)
                 .Where(character => character >= '\u3000')
                 .Distinct()

@@ -49,6 +49,7 @@ public sealed class Configuration : IPluginConfiguration
     private string? activeEasterEgg;
     private string? debugNextEasterEgg;
     private List<string> unlockedEasterEggs = [];
+    private Dictionary<string, string> easterEggHolidaySeenDates = new(StringComparer.Ordinal);
     private string? llmTranslationLanguage;
     private AiReplyPreset? llmPreset = AiReplyPresets.Default;
     private string llmCustomPrompt = AiReplyPresets.DefaultPrompt;
@@ -136,6 +137,105 @@ public sealed class Configuration : IPluginConfiguration
     {
         unlockedEasterEggs.Clear();
         activeEasterEgg = null;
+    }
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public Dictionary<string, string> EasterEggHolidaySeenDates
+    {
+        get => easterEggHolidaySeenDates;
+        set
+        {
+            easterEggHolidaySeenDates = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (value is null)
+                return;
+
+            foreach (var (rawKey, rawDate) in value)
+            {
+                if (
+                    FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(rawKey) is { } key
+                    && DateOnly.TryParseExact(
+                        rawDate,
+                        "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var date
+                    )
+                )
+                {
+                    easterEggHolidaySeenDates[key] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+            }
+        }
+    }
+
+    internal bool HasSeenHolidayOrSpecialToday(string? key, DateOnly today)
+    {
+        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
+            return false;
+
+        if (!easterEggHolidaySeenDates.TryGetValue(normalized, out var recorded))
+            return false;
+
+        return string.Equals(
+            recorded,
+            today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            StringComparison.Ordinal
+        );
+    }
+
+    internal bool MarkHolidayOrSpecialSeenToday(string? key, DateOnly today)
+    {
+        var changed = PruneExpiredEasterEggHolidayDates(today);
+        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
+            return changed;
+
+        var todayText = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (
+            easterEggHolidaySeenDates.TryGetValue(normalized, out var existing)
+            && string.Equals(existing, todayText, StringComparison.Ordinal)
+        )
+        {
+            return changed;
+        }
+
+        easterEggHolidaySeenDates[normalized] = todayText;
+        return true;
+    }
+
+    internal bool PruneExpiredEasterEggHolidayDates(DateOnly today)
+    {
+        if (easterEggHolidaySeenDates.Count == 0)
+            return false;
+
+        var todayText = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        List<string>? toRemove = null;
+        foreach (var (key, value) in easterEggHolidaySeenDates)
+        {
+            if (
+                FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is null
+                || !string.Equals(value, todayText, StringComparison.Ordinal)
+            )
+            {
+                (toRemove ??= []).Add(key);
+            }
+        }
+
+        if (toRemove is null)
+            return false;
+
+        foreach (var key in toRemove)
+            easterEggHolidaySeenDates.Remove(key);
+
+        return true;
+    }
+
+    internal bool ClearEasterEggHolidaySeenDates()
+    {
+        if (easterEggHolidaySeenDates.Count == 0)
+            return false;
+
+        easterEggHolidaySeenDates.Clear();
+        return true;
     }
 
     public bool ShowFloatingEntry { get; set; } = true;
@@ -323,6 +423,7 @@ public sealed class Configuration : IPluginConfiguration
             throw new JsonSerializationException("Settings do not match the current configuration.");
         }
 
+        config.PruneExpiredEasterEggHolidayDates(DateOnly.FromDateTime(DateTime.Now));
         return config;
     }
 

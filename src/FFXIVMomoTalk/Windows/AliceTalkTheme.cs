@@ -88,6 +88,32 @@ internal static partial class AliceTalkTheme
         "Have you seen her?",
     ];
 
+    public static readonly EasterEggGreetingLine DefaultGreeting = new(
+        EasterEggLocalizedText.Localized(
+            "Where is my dearest Alice?",
+            "愛しのアリス、どこにいるの？",
+            "我心爱的爱丽丝，在哪里？",
+            "我心愛的愛麗絲，在哪裡？"
+        ),
+        EasterEggLocalizedText.Localized(
+            "Ah, I must find her quickly...",
+            "ああ、早く見つけないと......",
+            "啊啊，不快点找到可不行......",
+            "啊啊，不快點找到可不行......"
+        )
+    );
+
+    public static IEnumerable<string> EnumerateInternalChineseTexts()
+    {
+        foreach (var whisper in WhispersZh)
+            yield return whisper;
+
+        yield return "刚才……";
+        yield return "昨天？";
+        yield return "……是谁？";
+        yield return "爱丽丝在哪里？";
+    }
+
     public static AliceSanTier GetTier(int san) =>
         san >= SubmergedMinSan ? AliceSanTier.Submerged
         : san >= ShakenMinSan ? AliceSanTier.Shaken
