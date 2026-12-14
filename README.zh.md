@@ -4,6 +4,9 @@
 
 # FFXIV MomoTalk
 
+[![总下载量](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/total?label=%E6%80%BB%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/LolipopJ/ffxiv-momotalk/releases)
+[![最新版本下载量](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/latest/total?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/LolipopJ/ffxiv-momotalk/releases/latest)
+
 > [!IMPORTANT]
 > 插件目前仅支持**国际服**客户端。
 

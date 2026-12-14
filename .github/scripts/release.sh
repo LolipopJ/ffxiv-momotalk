@@ -119,35 +119,47 @@ for item in data:
   echo "version=${version}" >> "${GITHUB_OUTPUT}"
 }
 
+check_release_asset() {
+  local assets_json="$1"
+  local asset_name="$2"
+  local asset asset_state asset_id
+
+  asset="$(jq -c --arg name "${asset_name}" '.[] | select(.name == $name)' <<< "${assets_json}" | head -n1)"
+  asset_state="$(jq -r '.state // empty' <<< "${asset}")"
+  case "${asset_state}" in
+    uploaded)
+      echo "false"
+      ;;
+    starter)
+      # GitHub can leave an empty placeholder after an interrupted upload.
+      asset_id="$(jq -er '.id' <<< "${asset}")"
+      gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}" >/dev/null
+      echo "true"
+      ;;
+    '')
+      echo "true"
+      ;;
+    *)
+      echo "::error::Unexpected state of ${asset_name}: ${asset_state}." >&2
+      return 1
+      ;;
+  esac
+}
+
 prepare_release() {
-  local release release_id asset asset_state asset_id
+  local release release_id assets_json upload_latest upload_update
   if ! release="$(gh release view "${TAG}" --json databaseId,isDraft)"; then
     gh release create "${TAG}" --title "${TAG}" --draft --verify-tag --generate-notes
     release="$(gh release view "${TAG}" --json databaseId,isDraft)"
   fi
 
   release_id="$(jq -er '.databaseId' <<< "${release}")"
-  asset="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" \
-    --jq '.[] | select(.name == "latest.zip")')"
-  asset_state="$(jq -r '.state // empty' <<< "${asset}")"
-  case "${asset_state}" in
-    uploaded)
-      echo "upload=false" >> "${GITHUB_OUTPUT}"
-      ;;
-    starter)
-      # GitHub can leave an empty placeholder after an interrupted upload.
-      asset_id="$(jq -er '.id' <<< "${asset}")"
-      gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
-      echo "upload=true" >> "${GITHUB_OUTPUT}"
-      ;;
-    '')
-      echo "upload=true" >> "${GITHUB_OUTPUT}"
-      ;;
-    *)
-      echo "::error::Unexpected state of latest.zip: ${asset_state}."
-      exit 1
-      ;;
-  esac
+  assets_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" | jq -s 'add // []')"
+  upload_latest="$(check_release_asset "${assets_json}" "latest.zip")"
+  upload_update="$(check_release_asset "${assets_json}" "update.zip")"
+
+  echo "upload_latest=${upload_latest}" >> "${GITHUB_OUTPUT}"
+  echo "upload_update=${upload_update}" >> "${GITHUB_OUTPUT}"
   echo "draft=$(jq -r '.isDraft' <<< "${release}")" >> "${GITHUB_OUTPUT}"
 }
 
@@ -176,8 +188,14 @@ build_release() {
 }
 
 publish_release() {
-  if [[ "${UPLOAD_ASSET}" == "true" ]]; then
+  local update_zip="${RUNNER_TEMP}/update.zip"
+  if [[ "${UPLOAD_LATEST}" == "true" ]]; then
     gh release upload "${TAG}" "${ZIP_PATH}"
+    cp "${ZIP_PATH}" "${update_zip}"
+    gh release upload --clobber "${TAG}" "${update_zip}"
+  elif [[ "${UPLOAD_UPDATE}" == "true" ]]; then
+    gh release download "${TAG}" -p latest.zip -O "${update_zip}"
+    gh release upload "${TAG}" "${update_zip}"
   fi
 
   local current_notes updated_notes status
@@ -206,16 +224,23 @@ point_tag_to() {
 }
 
 finalize_release() {
-  local icon_url download_url published_zip published_manifest catalog published_at last_update main_commit release_date release_commit
+  local icon_url install_url update_url published_zip published_update_zip published_manifest catalog published_at last_update download_count main_commit release_date release_commit
   icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
-  download_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/latest.zip"
+  install_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/latest.zip"
+  update_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/update.zip"
   published_zip="${RUNNER_TEMP}/published-latest.zip"
+  published_update_zip="${RUNNER_TEMP}/published-update.zip"
   published_manifest="${RUNNER_TEMP}/FFXIVMomoTalk.json"
   catalog="${RUNNER_TEMP}/pluginmaster.json"
 
+  download_count="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" | jq -s '[.[][] | select(.draft | not) | .assets[] | select(.name | endswith(".zip")) | .download_count] | add // 0')"
+
   curl -fsSL --retry 5 --retry-all-errors --retry-max-time 90 --max-time 90 \
-    "${download_url}" -o "${published_zip}"
-  if [[ "${UPLOAD_ASSET}" == "true" ]]; then
+    "${install_url}" -o "${published_zip}"
+  curl -fsSL --retry 5 --retry-all-errors --retry-max-time 90 --max-time 90 \
+    "${update_url}" -o "${published_update_zip}"
+  cmp "${published_zip}" "${published_update_zip}"
+  if [[ "${UPLOAD_LATEST}" == "true" ]]; then
     cmp "${ZIP_PATH}" "${published_zip}"
   fi
   unzip -tq "${published_zip}"
@@ -230,20 +255,23 @@ finalize_release() {
   published_at="$(gh release view "${TAG}" --json publishedAt --jq '.publishedAt')"
   last_update="$(date -d "${published_at}" +%s)"
   jq --arg icon "${icon_url}" \
-     --arg dl "${download_url}" \
+     --arg dl_install "${install_url}" \
+     --arg dl_update "${update_url}" \
+     --argjson downloads "${download_count}" \
      --argjson updated "${last_update}" \
      '[. + {
        IconUrl: $icon,
-       DownloadLinkInstall: $dl,
-       DownloadLinkUpdate: $dl,
-       DownloadLinkTesting: $dl,
+       DownloadCount: $downloads,
+       DownloadLinkInstall: $dl_install,
+       DownloadLinkUpdate: $dl_update,
+       DownloadLinkTesting: $dl_install,
        LastUpdate: $updated
      }]' \
      "${published_manifest}" > "${catalog}"
 
   git fetch origin refs/heads/main
   main_commit="$(git rev-parse FETCH_HEAD)"
-  if git show "${main_commit}:pluginmaster.json" | cmp -s - "${catalog}"; then
+  if cmp -s <(git show "${main_commit}:pluginmaster.json" | jq -S 'map(del(.DownloadCount))') <(jq -S 'map(del(.DownloadCount))' "${catalog}"); then
     if [[ "$(git log -1 --format=%s "${main_commit}")" == "chore(release): ${TAG}" &&
           "$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}" || true)" != "${main_commit}" ]]; then
       point_tag_to "${main_commit}"

@@ -9,6 +9,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Added
 
 - Add a right-click menu on the floating entry button to quickly hide it.
+- Publish plugin download counts in the plugin manifest and display release download badges in the README.
 
 ### Changed
 
