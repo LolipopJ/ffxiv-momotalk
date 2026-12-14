@@ -481,6 +481,121 @@ Check(
         && actCoolTight.OffsetRatio.Y > 0f,
     "AemeathIdleTheme.GetTightFrameUv should trim top blank margin and center ActCool cleanly."
 );
+var getHitRect = aemeathIdleType.GetMethod("GetSpriteHitRect", BindingFlags.Static | BindingFlags.Public)!;
+var boxMin = new Vector2(100f, 100f);
+var boxMax = new Vector2(160f, 165f);
+var superSorryHit = ((Vector2 Min, Vector2 Max))getHitRect.Invoke(null, [boxMin, boxMax, 13, 6f])!;
+var flyRightHit = ((Vector2 Min, Vector2 Max))getHitRect.Invoke(null, [boxMin, boxMax, 1, 6f])!;
+Check(
+    superSorryHit.Min.Y > boxMin.Y
+        && superSorryHit.Min.X >= boxMin.X
+        && superSorryHit.Max.X <= boxMax.X
+        && superSorryHit.Max.Y <= boxMax.Y
+        && flyRightHit.Min.X == boxMin.X
+        && flyRightHit.Min.Y == boxMin.Y
+        && flyRightHit.Max.X == boxMax.X
+        && flyRightHit.Max.Y == boxMax.Y,
+    "AemeathIdleTheme.GetSpriteHitRect should match trimmed sprite content with clamped padding."
+);
+
+var locType = plugin.GetType("FFXIVMomoTalk.Loc", throwOnError: true)!;
+var setLanguage = locType.GetMethod("SetLanguage", BindingFlags.Static | BindingFlags.Public)!;
+var tryGetPeripheralGlitch = aliceThemeType.GetMethod(
+    "TryGetPeripheralGlitch",
+    BindingFlags.Static | BindingFlags.Public
+)!;
+
+long? dividerJustNowTs = null;
+long? dividerYesterdayTs = null;
+setLanguage.Invoke(null, ["en", "en"]);
+for (var ts = 1L; ts <= 200L && (!dividerJustNowTs.HasValue || !dividerYesterdayTs.HasValue); ts++)
+{
+    var val = (string)distortDivider.Invoke(null, ["12:00", ts, 42, 5])!;
+    if (val == "just now...")
+        dividerJustNowTs = ts;
+    else if (val == "yesterday?")
+        dividerYesterdayTs = ts;
+}
+Check(
+    dividerJustNowTs.HasValue && dividerYesterdayTs.HasValue,
+    "AliceTalkTheme.MaybeDistortTimeDivider should produce both 'just now...' and 'yesterday?' variants."
+);
+
+long? whisperMsgId = null;
+for (var id = 1L; id <= 500L; id++)
+{
+    var val = (string)maybeGarble.Invoke(null, [sampleText, id, 42, tierAwakened])!;
+    if (
+        val
+        is "Where is Alice?"
+            or "Who are you looking at?"
+            or "Don't close it."
+            or "Find her."
+            or "Don't look back."
+            or "My dearest Alice..."
+            or "Have you seen her?"
+    )
+    {
+        whisperMsgId = id;
+        break;
+    }
+}
+Check(whisperMsgId.HasValue, "AliceTalkTheme.MaybeGarbleMessage should resolve English whispers.");
+
+int? glitchRowHash = null;
+for (var rowHash = 1; rowHash <= 400; rowHash++)
+{
+    object?[] probeArgs = [rowHash, -60, 0.0, null, null];
+    if ((bool)tryGetPeripheralGlitch.Invoke(null, probeArgs)! && probeArgs[3] is string sub && !sub.Contains('.'))
+    {
+        glitchRowHash = rowHash;
+        break;
+    }
+}
+Check(glitchRowHash.HasValue, "AliceTalkTheme.TryGetPeripheralGlitch should resolve English whisper subtitles.");
+
+foreach (
+    var (lang, expectedShaken, expectedAwakened, expectedJustNow, expectedYesterday) in new[]
+    {
+        ("en", "...who is it?", "Where is Alice?", "just now...", "yesterday?"),
+        ("ja", "……誰？", "アリスはどこにいるの？", "さっき……", "昨日？"),
+        ("zh-Hans", "……是谁？", "爱丽丝在哪里？", "刚才……", "昨天？"),
+        ("zh-Hant", "……是誰？", "愛麗絲在哪裡？", "剛才……", "昨天？"),
+        ("de", "...who is it?", "Where is Alice?", "just now...", "yesterday?"),
+        ("fr", "...who is it?", "Where is Alice?", "just now...", "yesterday?"),
+    }
+)
+{
+    setLanguage.Invoke(null, ["en", lang]);
+    Check(
+        (string)getPlaceholder.Invoke(null, [tierShaken, "Write"])! == expectedShaken
+            && (string)getPlaceholder.Invoke(null, [tierAwakened, "Write"])! == expectedAwakened,
+        $"AliceTalkTheme.GetComposerPlaceholder mismatch for {lang}."
+    );
+    Check(
+        (string)distortDivider.Invoke(null, ["12:00", dividerJustNowTs!.Value, 42, 5])! == expectedJustNow
+            && (string)distortDivider.Invoke(null, ["12:00", dividerYesterdayTs!.Value, 42, 5])! == expectedYesterday,
+        $"AliceTalkTheme.MaybeDistortTimeDivider mismatch for {lang}."
+    );
+
+    var whisperOut = (string)maybeGarble.Invoke(null, [sampleText, whisperMsgId!.Value, 42, tierAwakened])!;
+    object?[] glitchArgs = [glitchRowHash!.Value, -60, 0.0, null, null];
+    var gotGlitch = (bool)tryGetPeripheralGlitch.Invoke(null, glitchArgs)!;
+    var glitchSub = glitchArgs[3] as string;
+    Check(gotGlitch && !string.IsNullOrEmpty(glitchSub), $"Peripheral glitch failed for {lang}.");
+    if (lang is "en" or "de" or "fr")
+    {
+        Check(
+            whisperOut != "爱丽丝在哪？" && whisperOut.All(ch => ch < '\u3000'),
+            $"Whisper should resolve in English for {lang}, got '{whisperOut}'."
+        );
+        Check(
+            glitchSub!.All(ch => ch < '\u3000'),
+            $"Peripheral glitch whisper should resolve in English for {lang}, got '{glitchSub}'."
+        );
+    }
+}
+setLanguage.Invoke(null, ["en", null]);
 Console.WriteLine(
     "All 6 themes, 12 off/on sprites, 13 Easter eggs, 48 bonus sprites + 8 scene assets + Aemeath spritesheet, palettes, animations, and config normalization passed."
 );

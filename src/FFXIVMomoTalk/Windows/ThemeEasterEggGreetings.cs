@@ -421,6 +421,9 @@ internal static class ThemeEasterEggGreetings
         if (AliceTalkTheme.DefaultGreeting.Tooltip is { } aliceTip)
             yield return aliceTip;
 
+        foreach (var internalLocalized in AliceTalkTheme.EnumerateInternalLocalizedTexts())
+            yield return internalLocalized;
+
         yield return AemeathIdleTheme.DefaultGreeting.Tag;
         if (AemeathIdleTheme.DefaultGreeting.Tooltip is { } aemeathTip)
             yield return aemeathTip;
@@ -443,9 +446,6 @@ internal static class ThemeEasterEggGreetings
             foreach (var source in localized.EnumerateGlyphSources())
                 yield return source;
         }
-
-        foreach (var internalText in AliceTalkTheme.EnumerateInternalChineseTexts())
-            yield return internalText;
     }
 
     private static IEnumerable<EasterEggGreetingLine> EnumerateProfileLines(ThemeEasterEggGreetingsProfile profile)

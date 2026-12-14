@@ -68,7 +68,28 @@ internal sealed partial class MomoTalkWindow
         bubbleMeasurements.Clear();
     }
 
-    private void OnNavTabSwitched()
+    private void OnNavTabSwitched() => ApplyAliceSanLoss();
+
+    private void OnAliceIconClicked(ThemeEasterEggInfo egg)
+    {
+        if (
+            !IsAliceTalkActive()
+            || aliceAwakenedTransitionActive
+            || aliceBlackoutActive
+            || windowCollapsed
+            || collapseTransitionActive
+        )
+            return;
+
+        ApplyAliceSanLoss();
+        if (!aliceAwakenedTransitionActive && !aliceBlackoutActive)
+        {
+            AdvanceEasterEggSpriteOnClick(egg);
+            ResetEasterEggTagFadeTimer();
+        }
+    }
+
+    private void ApplyAliceSanLoss()
     {
         if (!IsAliceTalkActive() || aliceAwakenedTransitionActive || aliceBlackoutActive)
             return;

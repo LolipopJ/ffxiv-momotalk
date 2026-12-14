@@ -115,8 +115,10 @@ internal sealed partial class MomoTalkWindow
     {
         if (
             activeEgg is null
-            || activeEgg.Key is ThemeEasterEggs.AliceKey or ThemeEasterEggs.AemeathKey
             || easterEggRevealActive
+            || playingIntro
+            || aliceAwakenedTransitionActive
+            || aliceBlackoutActive
             || settingsOpen
             || staticModalMode != StaticModalMode.None
             || isHoveringEggMenu
@@ -164,6 +166,18 @@ internal sealed partial class MomoTalkWindow
 
     private void OnEasterEggIconClicked(ThemeEasterEggInfo egg)
     {
+        if (egg.Key == ThemeEasterEggs.AemeathKey)
+        {
+            RequestAemeathIconToggle();
+            return;
+        }
+
+        if (egg.Key == ThemeEasterEggs.AliceKey)
+        {
+            OnAliceIconClicked(egg);
+            return;
+        }
+
         if (egg.Key == ThemeEasterEggs.PhrenapatesKey)
         {
             ThemeEasterEggEffects.TriggerIconClick(ref easterEggEffectState, egg.Key);

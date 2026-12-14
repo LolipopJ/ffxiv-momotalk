@@ -273,6 +273,7 @@ internal sealed partial class MomoTalkWindow
         var logoPos = new Vector2(winPos.X + 12f * scale, winPos.Y + (height - logoSize) * 0.5f);
         lastHeaderEggLogoSize = logoSize;
         lastHeaderEggLogoPos = logoPos;
+        HandleEasterEggIconClick(activeEgg, logoPos, logoSize, scale, headerHovered);
         if (
             showEggInHeader
             && activeEgg is not null
@@ -281,7 +282,6 @@ internal sealed partial class MomoTalkWindow
         {
             if (IsEasterEggTagRevealStarted)
                 ThemeEasterEggEffects.Update(ref easterEggEffectState, dt);
-            HandleEasterEggIconClick(activeEgg, logoPos, logoSize, scale, headerHovered);
             var effectTransform = ThemeEasterEggEffects.EvaluateIconTransform(
                 in easterEggEffectState,
                 activeEgg.Key,

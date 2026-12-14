@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 
 namespace FFXIVMomoTalk.Windows;
@@ -55,38 +54,56 @@ internal static partial class AliceTalkTheme
     private const string GarbleAlphabet =
         "锟斤拷烫屯縺繧繝ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ#@%&?!*~/\\|+=;:[]{}<>^■□◆◇※†‡§¶¿¡";
 
-    private static readonly string[] WhispersZh =
+    private static readonly EasterEggLocalizedText[] Whispers =
     [
-        "爱丽丝在哪？",
-        "你在看谁？",
-        "不要关掉",
-        "找到她",
-        "不要回头",
-        "我心爱的爱丽丝……",
-        "你看到她了吗？",
+        EasterEggLocalizedText.Localized("Where is Alice?", "アリスはどこ？", "爱丽丝在哪？", "愛麗絲在哪？"),
+        EasterEggLocalizedText.Localized("Who are you looking at?", "誰を見ているの？", "你在看谁？", "你在看誰？"),
+        EasterEggLocalizedText.Localized("Don't close it.", "閉じないで", "不要关掉", "不要關掉"),
+        EasterEggLocalizedText.Localized("Find her.", "見つけて", "找到她", "找到她"),
+        EasterEggLocalizedText.Localized("Don't look back.", "後ろを見ないで", "不要回头", "不要回頭"),
+        EasterEggLocalizedText.Localized(
+            "My dearest Alice...",
+            "愛しのアリス……",
+            "我心爱的爱丽丝……",
+            "我心愛的愛麗絲……"
+        ),
+        EasterEggLocalizedText.Localized("Have you seen her?", "彼女を見た？", "你看到她了吗？", "你看到她了嗎？"),
     ];
 
-    private static readonly string[] WhispersJa =
-    [
-        "アリスはどこ？",
-        "誰を見ているの？",
-        "閉じないで",
-        "見つけて",
-        "後ろを見ないで",
-        "愛しのアリス……",
-        "彼女を見た？",
-    ];
+    private static readonly EasterEggLocalizedText TimeDividerEllipsis = EasterEggLocalizedText.Localized(
+        "...",
+        "……",
+        "……",
+        "……"
+    );
 
-    private static readonly string[] WhispersEn =
-    [
+    private static readonly EasterEggLocalizedText TimeDividerJustNow = EasterEggLocalizedText.Localized(
+        "just now...",
+        "さっき……",
+        "刚才……",
+        "剛才……"
+    );
+
+    private static readonly EasterEggLocalizedText TimeDividerYesterday = EasterEggLocalizedText.Localized(
+        "yesterday?",
+        "昨日？",
+        "昨天？",
+        "昨天？"
+    );
+
+    private static readonly EasterEggLocalizedText ShakenComposerPlaceholder = EasterEggLocalizedText.Localized(
+        "...who is it?",
+        "……誰？",
+        "……是谁？",
+        "……是誰？"
+    );
+
+    private static readonly EasterEggLocalizedText AwakenedComposerPlaceholder = EasterEggLocalizedText.Localized(
         "Where is Alice?",
-        "Who are you looking at?",
-        "Don't close it.",
-        "Find her.",
-        "Don't look back.",
-        "My dearest Alice...",
-        "Have you seen her?",
-    ];
+        "アリスはどこにいるの？",
+        "爱丽丝在哪里？",
+        "愛麗絲在哪裡？"
+    );
 
     public static readonly EasterEggGreetingLine DefaultGreeting = new(
         EasterEggLocalizedText.Localized(
@@ -103,15 +120,16 @@ internal static partial class AliceTalkTheme
         )
     );
 
-    public static IEnumerable<string> EnumerateInternalChineseTexts()
+    public static IEnumerable<EasterEggLocalizedText> EnumerateInternalLocalizedTexts()
     {
-        foreach (var whisper in WhispersZh)
+        foreach (var whisper in Whispers)
             yield return whisper;
 
-        yield return "刚才……";
-        yield return "昨天？";
-        yield return "……是谁？";
-        yield return "爱丽丝在哪里？";
+        yield return TimeDividerEllipsis;
+        yield return TimeDividerJustNow;
+        yield return TimeDividerYesterday;
+        yield return ShakenComposerPlaceholder;
+        yield return AwakenedComposerPlaceholder;
     }
 
     public static AliceSanTier GetTier(int san) =>
@@ -190,22 +208,11 @@ internal static partial class AliceTalkTheme
         if (unit >= chance)
             return label;
 
-        var lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         return ((h >> 4) % 3UL) switch
         {
-            0 => $"{label}……",
-            1 => lang switch
-            {
-                "zh" => "刚才……",
-                "ja" => "さっき……",
-                _ => "just now...",
-            },
-            _ => lang switch
-            {
-                "zh" => "昨天？",
-                "ja" => "昨日？",
-                _ => "yesterday?",
-            },
+            0 => $"{label}{TimeDividerEllipsis.Resolve()}",
+            1 => TimeDividerJustNow.Resolve(),
+            _ => TimeDividerYesterday.Resolve(),
         };
     }
 
@@ -223,22 +230,13 @@ internal static partial class AliceTalkTheme
         return FormatSanTag(san);
     }
 
-    public static string GetComposerPlaceholder(AliceSanTier tier, string defaultHint)
-    {
-        if (tier == AliceSanTier.Submerged)
-            return defaultHint;
-
-        var lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        return (tier, lang) switch
+    public static string GetComposerPlaceholder(AliceSanTier tier, string defaultHint) =>
+        tier switch
         {
-            (AliceSanTier.Shaken, "zh") => "……是谁？",
-            (AliceSanTier.Shaken, "ja") => "……誰？",
-            (AliceSanTier.Shaken, _) => "...who is it?",
-            (AliceSanTier.Awakened, "zh") => "爱丽丝在哪里？",
-            (AliceSanTier.Awakened, "ja") => "アリスはどこにいるの？",
-            _ => "Where is Alice?",
+            AliceSanTier.Shaken => ShakenComposerPlaceholder.Resolve(),
+            AliceSanTier.Awakened => AwakenedComposerPlaceholder.Resolve(),
+            _ => defaultHint,
         };
-    }
 
     public static int RollTabSanLoss(Random random) => random.Next(MinTabSanLoss, MaxTabSanLoss + 1);
 
@@ -272,9 +270,8 @@ internal static partial class AliceTalkTheme
         // In Awakened tier, a fraction of corrupted messages become eerie Alice whispers.
         if (tier == AliceSanTier.Awakened && unit < chance * AwakenedWhisperRatio)
         {
-            var whispers = GetLocalizedWhispers();
-            var wIdx = (int)(Mix64(rollState ^ 0x7137449123EF65CDUL) % (ulong)whispers.Length);
-            return whispers[wIdx];
+            var wIdx = (int)(Mix64(rollState ^ 0x7137449123EF65CDUL) % (ulong)Whispers.Length);
+            return Whispers[wIdx].Resolve();
         }
 
         return GarbleText(text, rollState ^ ((ulong)tier * 0xBF58476D1CE4E5B9UL));
@@ -312,10 +309,9 @@ internal static partial class AliceTalkTheme
             return false;
 
         glitchedTag = ((h >> 5) & 1UL) == 0UL ? "??:??" : "NaN";
-        var whispers = GetLocalizedWhispers();
         glitchedSubtitle =
             ((h >> 7) & 3UL) == 0UL
-                ? whispers[(int)((h >> 10) % (ulong)whispers.Length)]
+                ? Whispers[(int)((h >> 10) % (ulong)Whispers.Length)].Resolve()
                 : GarbleText("............", h ^ 0xB5C0FBCFEC4D3B2FUL);
         return true;
     }
@@ -341,14 +337,6 @@ internal static partial class AliceTalkTheme
         var mag = (2.2f + ((h >> 6) & 7UL) * 0.45f) * scale;
         return new Vector2(dir * mag, 0f);
     }
-
-    private static string[] GetLocalizedWhispers() =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-        {
-            "zh" => WhispersZh,
-            "ja" => WhispersJa,
-            _ => WhispersEn,
-        };
 
     private static string GarbleText(string text, ulong seed)
     {

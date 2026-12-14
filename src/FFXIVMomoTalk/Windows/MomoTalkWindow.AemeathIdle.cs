@@ -26,10 +26,23 @@ internal sealed partial class MomoTalkWindow
     private Vector2 aemeathLastWinPos;
     private Vector2 aemeathLastWinSize;
     private bool aemeathTrackingInitialized;
+    private bool aemeathManualActive;
+    private bool aemeathIconToggleRequested;
+    private bool aemeathSpritePressTracking;
+    private Vector2 aemeathSpritePressPos;
+    private Vector2 aemeathLastHitMin;
+    private Vector2 aemeathLastHitMax;
+    private bool aemeathHasLastHitRect;
 
     private bool IsAemeathTalkActive() => GetActiveEasterEgg()?.Key == ThemeEasterEggs.AemeathKey;
 
     private bool IsAemeathOutOfHeader() => IsAemeathTalkActive() && aemeathMode != AemeathIdleMode.Hidden;
+
+    private void RequestAemeathIconToggle()
+    {
+        if (IsAemeathTalkActive() && !windowCollapsed && !collapseTransitionActive)
+            aemeathIconToggleRequested = true;
+    }
 
     private void ResetAemeathIdleState()
     {
@@ -42,6 +55,11 @@ internal sealed partial class MomoTalkWindow
         aemeathPoseRemaining = 0f;
         aemeathPoseChainRemaining = 0;
         aemeathTrackingInitialized = false;
+        aemeathManualActive = false;
+        aemeathIconToggleRequested = false;
+        aemeathSpritePressTracking = false;
+        aemeathSpritePressPos = Vector2.Zero;
+        aemeathHasLastHitRect = false;
     }
 
     private bool DetectAemeathWindowActivity(Vector2 winPos, Vector2 winSize)
@@ -155,7 +173,12 @@ internal sealed partial class MomoTalkWindow
         aemeathPoseChainRemaining = Math.Max(0, aemeathPoseChainRemaining - 1);
     }
 
-    private void StartAemeathFlight(Vector2 winPos, Vector2 winSize, float headerH, float scale)
+    private static (float MinX, float MaxX, float MinY, float MaxY) ComputeAemeathBounds(
+        Vector2 winPos,
+        Vector2 winSize,
+        float headerH,
+        float scale
+    )
     {
         var spriteH = AemeathIdleTheme.SpriteHeight * scale;
         var halfW = spriteH * AemeathIdleTheme.CellAspect * 0.5f;
@@ -165,6 +188,70 @@ internal sealed partial class MomoTalkWindow
         var maxX = MathF.Max(minX, winPos.X + winSize.X - marginX - halfW);
         var minY = winPos.Y + headerH + 14f * scale + halfH;
         var maxY = MathF.Max(minY, winPos.Y + winSize.Y - AemeathIdleTheme.BottomMargin * scale - halfH);
+        return (minX, maxX, minY, maxY);
+    }
+
+    private bool HandleAemeathSpriteClick(float scale)
+    {
+        if (
+            !aemeathHasLastHitRect
+            || aemeathMode is not (AemeathIdleMode.Launching or AemeathIdleMode.Flying or AemeathIdleMode.Posing)
+            || easterEggIconPressTracking
+            || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup)
+        )
+        {
+            aemeathSpritePressTracking = false;
+            return false;
+        }
+
+        var io = ImGui.GetIO();
+        var mousePos = io.MousePos;
+        var inSprite =
+            mousePos.X >= aemeathLastHitMin.X
+            && mousePos.X <= aemeathLastHitMax.X
+            && mousePos.Y >= aemeathLastHitMin.Y
+            && mousePos.Y <= aemeathLastHitMax.Y;
+        var inHeaderIcon =
+            lastHeaderEggLogoSize > 1f
+            && mousePos.X >= lastHeaderEggLogoPos.X
+            && mousePos.X <= lastHeaderEggLogoPos.X + lastHeaderEggLogoSize
+            && mousePos.Y >= lastHeaderEggLogoPos.Y
+            && mousePos.Y <= lastHeaderEggLogoPos.Y + lastHeaderEggLogoSize;
+        var threshold = 4f * scale;
+        var thresholdSq = threshold * threshold;
+
+        if (
+            inSprite
+            && !inHeaderIcon
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
+            && ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
+        )
+        {
+            aemeathSpritePressTracking = true;
+            aemeathSpritePressPos = mousePos;
+        }
+
+        if (!aemeathSpritePressTracking)
+            return false;
+
+        if (ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            if ((mousePos - aemeathSpritePressPos).LengthSquared() > thresholdSq)
+                aemeathSpritePressTracking = false;
+            return false;
+        }
+
+        var wasClick =
+            ImGui.IsMouseReleased(ImGuiMouseButton.Left)
+            && (mousePos - aemeathSpritePressPos).LengthSquared() <= thresholdSq;
+        aemeathSpritePressTracking = false;
+        return wasClick;
+    }
+
+    private void StartAemeathFlight(Vector2 winPos, Vector2 winSize, float headerH, float scale)
+    {
+        var spriteH = AemeathIdleTheme.SpriteHeight * scale;
+        var (minX, maxX, minY, maxY) = ComputeAemeathBounds(winPos, winSize, headerH, scale);
 
         var targetX = minX + (float)Random.Shared.NextDouble() * (maxX - minX);
         var targetY = minY + (float)Random.Shared.NextDouble() * (maxY - minY);
@@ -222,16 +309,90 @@ internal sealed partial class MomoTalkWindow
             aemeathIdleSeconds = 0.0;
             if (aemeathMode != AemeathIdleMode.Hidden)
                 aemeathMode = AemeathIdleMode.Hidden;
+            aemeathManualActive = false;
+            aemeathIconToggleRequested = false;
+            aemeathSpritePressTracking = false;
+            aemeathHasLastHitRect = false;
             aemeathTrackingInitialized = false;
             return;
         }
 
+        var wasTracking = aemeathTrackingInitialized;
+        var prevWinPos = aemeathLastWinPos;
+        var prevWinSize = aemeathLastWinSize;
         var hasActivity = DetectAemeathWindowActivity(winPos, winSize);
-        if (hasActivity)
+
+        if (wasTracking && aemeathMode != AemeathIdleMode.Hidden)
+        {
+            var winDelta = winPos - prevWinPos;
+            if (winDelta.LengthSquared() > 0.0001f)
+            {
+                aemeathCenter += winDelta;
+                aemeathFlightStart += winDelta;
+                aemeathFlightControl += winDelta;
+                aemeathFlightEnd += winDelta;
+                if (aemeathHasLastHitRect)
+                {
+                    aemeathLastHitMin += winDelta;
+                    aemeathLastHitMax += winDelta;
+                }
+            }
+
+            if ((winSize - prevWinSize).LengthSquared() > 1f && aemeathMode == AemeathIdleMode.Flying)
+            {
+                var (minX, maxX, minY, maxY) = ComputeAemeathBounds(winPos, winSize, headerH, scale);
+                aemeathFlightEnd = new Vector2(
+                    Math.Clamp(aemeathFlightEnd.X, minX, maxX),
+                    Math.Clamp(aemeathFlightEnd.Y, minY, maxY)
+                );
+                aemeathFlightControl = new Vector2(
+                    Math.Clamp(aemeathFlightControl.X, minX, maxX),
+                    Math.Clamp(aemeathFlightControl.Y, minY, maxY)
+                );
+            }
+        }
+
+        if (aemeathIconToggleRequested)
+        {
+            aemeathIconToggleRequested = false;
+            if (aemeathMode == AemeathIdleMode.Hidden)
+            {
+                aemeathManualActive = true;
+                aemeathIdleSeconds = 0.0;
+                aemeathSpritePressTracking = false;
+                aemeathHasLastHitRect = false;
+                BeginAemeathLaunch(winPos, winSize, headerH, scale);
+            }
+            else if (aemeathMode is AemeathIdleMode.Launching or AemeathIdleMode.Flying or AemeathIdleMode.Posing)
+            {
+                aemeathManualActive = false;
+                aemeathIdleSeconds = 0.0;
+                aemeathSpritePressTracking = false;
+                aemeathHasLastHitRect = false;
+                BeginAemeathReturn(winPos, scale);
+            }
+        }
+        else if (HandleAemeathSpriteClick(scale))
+        {
+            aemeathManualActive = false;
+            aemeathIdleSeconds = 0.0;
+            aemeathHasLastHitRect = false;
+            BeginAemeathReturn(winPos, scale);
+        }
+
+        if (aemeathManualActive)
+        {
+            aemeathIdleSeconds = 0.0;
+        }
+        else if (hasActivity)
         {
             aemeathIdleSeconds = 0.0;
             if (aemeathMode is AemeathIdleMode.Launching or AemeathIdleMode.Flying or AemeathIdleMode.Posing)
+            {
+                aemeathHasLastHitRect = false;
+                easterEggIconPressTracking = false;
                 BeginAemeathReturn(winPos, scale);
+            }
         }
         else if (aemeathMode != AemeathIdleMode.Returning)
         {
@@ -274,6 +435,11 @@ internal sealed partial class MomoTalkWindow
                 if (aemeathMode == AemeathIdleMode.Returning)
                 {
                     aemeathMode = AemeathIdleMode.Hidden;
+                    aemeathManualActive = false;
+                    aemeathIdleSeconds = 0.0;
+                    aemeathHasLastHitRect = false;
+                    aemeathSpritePressTracking = false;
+                    easterEggSpriteTimer.Restart();
                     return;
                 }
 
@@ -283,13 +449,7 @@ internal sealed partial class MomoTalkWindow
         else if (aemeathMode == AemeathIdleMode.Posing)
         {
             var spriteH = AemeathIdleTheme.SpriteHeight * scale;
-            var halfW = spriteH * AemeathIdleTheme.CellAspect * 0.5f;
-            var halfH = spriteH * 0.5f;
-            var marginX = AemeathIdleTheme.EdgeMargin * scale;
-            var minX = winPos.X + marginX + halfW;
-            var maxX = MathF.Max(minX, winPos.X + winSize.X - marginX - halfW);
-            var minY = winPos.Y + headerH + 14f * scale + halfH;
-            var maxY = MathF.Max(minY, winPos.Y + winSize.Y - AemeathIdleTheme.BottomMargin * scale - halfH);
+            var (minX, maxX, minY, maxY) = ComputeAemeathBounds(winPos, winSize, headerH, scale);
             aemeathCenter = new Vector2(
                 Math.Clamp(aemeathCenter.X, minX, maxX),
                 Math.Clamp(aemeathCenter.Y, minY, maxY)
@@ -311,7 +471,10 @@ internal sealed partial class MomoTalkWindow
             !easterEggTextures.TryGetStaticTexture(ThemeEasterEggs.AemeathSpriteSheetResourceName, out var sheetWrap)
             || sheetWrap is null
         )
+        {
+            aemeathHasLastHitRect = false;
             return;
+        }
 
         var clip = AemeathIdleTheme.GetClip(aemeathClipRow);
         var frameIdx = AemeathIdleTheme.GetFrameIndex(clip, aemeathClipElapsed);
@@ -333,6 +496,18 @@ internal sealed partial class MomoTalkWindow
         var draw = ImGui.GetForegroundDrawList();
         var clipMin = isHeaderTransition ? winPos : new Vector2(winPos.X, winPos.Y + headerH);
         var clipMax = winPos + winSize;
+        if (aemeathMode is AemeathIdleMode.Launching or AemeathIdleMode.Flying or AemeathIdleMode.Posing)
+        {
+            var (hitMin, hitMax) = AemeathIdleTheme.GetSpriteHitRect(posMin, posMax, clip.Row, 6f * scale);
+            aemeathLastHitMin = Vector2.Clamp(hitMin, clipMin, clipMax);
+            aemeathLastHitMax = Vector2.Clamp(hitMax, clipMin, clipMax);
+            aemeathHasLastHitRect =
+                aemeathLastHitMax.X > aemeathLastHitMin.X && aemeathLastHitMax.Y > aemeathLastHitMin.Y;
+        }
+        else
+        {
+            aemeathHasLastHitRect = false;
+        }
         draw.PushClipRect(clipMin, clipMax, true);
         draw.AddImage(sheetWrap.Handle, posMin, posMax, uv0, uv1, ChatVisuals.Color(ChatVisuals.White));
         draw.PopClipRect();

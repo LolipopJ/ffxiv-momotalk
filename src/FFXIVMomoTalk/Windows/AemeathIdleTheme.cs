@@ -176,6 +176,24 @@ internal static class AemeathIdleTheme
         return (uv0, uv1, offsetRatio, sizeRatio);
     }
 
+    public static (Vector2 Min, Vector2 Max) GetSpriteHitRect(Vector2 posMin, Vector2 posMax, int row, float padding)
+    {
+        var clip = GetClip(row);
+        var size = posMax - posMin;
+        var scaleX = size.X / CellWidth;
+        var scaleY = size.Y / CellHeight;
+        var pad = MathF.Max(0f, padding);
+        var min = new Vector2(
+            MathF.Max(posMin.X, posMin.X + clip.ContentX * scaleX - pad),
+            MathF.Max(posMin.Y, posMin.Y + clip.ContentY * scaleY - pad)
+        );
+        var max = new Vector2(
+            MathF.Min(posMax.X, posMin.X + (clip.ContentX + clip.ContentW) * scaleX + pad),
+            MathF.Min(posMax.Y, posMin.Y + (clip.ContentY + clip.ContentH) * scaleY + pad)
+        );
+        return (min, max);
+    }
+
     public static int PickNextNonFlightRow(int currentRow, Random random)
     {
         var count = NonFlightRows.Count;
