@@ -30,8 +30,12 @@ internal static class AiTranslationParser
             return true;
         }
 
+        var braceIndex = cleaned.IndexOf('{');
+        var bracketIndex = cleaned.IndexOf('[');
         if (
-            AiReplyParser.TrySliceJsonSpan(cleaned, '[', ']', out var arraySlice)
+            bracketIndex >= 0
+            && (braceIndex < 0 || bracketIndex < braceIndex)
+            && AiReplyParser.TrySliceJsonSpan(cleaned, '[', ']', out var arraySlice)
             && TryExtractFromJson(arraySlice, sourceMessages, translations)
         )
         {
@@ -67,10 +71,6 @@ internal static class AiTranslationParser
                 return false;
             }
 
-            var arrayLength = items.GetArrayLength();
-            if (arrayLength == 0)
-                return true;
-
             var matchedCount = 0;
             foreach (var item in items.EnumerateArray())
             {
@@ -80,9 +80,12 @@ internal static class AiTranslationParser
                 if (!TryReadItemId(item, out var promptId) || promptId < 1 || promptId > sourceMessages.Count)
                     continue;
 
+                if (!TryReadTranslationText(item, out var rawText))
+                    continue;
+
                 var source = sourceMessages[promptId - 1];
                 string? normalized = null;
-                if (TryReadTranslationText(item, out var rawText) && !string.IsNullOrWhiteSpace(rawText))
+                if (!string.IsNullOrWhiteSpace(rawText))
                 {
                     var cleanedText = NormalizeMultiline(rawText);
                     var normalizedSource = NormalizeMultiline(source.Body);
@@ -128,15 +131,6 @@ internal static class AiTranslationParser
         if (AiReplyParser.TryGetPropertyIgnoreCase(root, "items", out array) && array.ValueKind == JsonValueKind.Array)
         {
             return true;
-        }
-
-        foreach (var property in root.EnumerateObject())
-        {
-            if (property.Value.ValueKind == JsonValueKind.Array)
-            {
-                array = property.Value;
-                return true;
-            }
         }
 
         array = default;

@@ -442,6 +442,29 @@ try
         "Legacy string-array responses should remain supported with null translations."
     );
 
+    string[] rejectedPayloads =
+    [
+        """{"replies":[],"warnings":["quota"]}""",
+        """{"replies":["partial""",
+        """{"warnings":["quota"]}""",
+        "```json\n{\"replies\":[\"partial\n```",
+    ];
+    foreach (var badPayload in rejectedPayloads)
+    {
+        var badCandidates = ((IEnumerable)parseCandidates.Invoke(null, [badPayload])!).Cast<object>().ToArray();
+        Check(badCandidates.Length == 0, $"Malformed or unrelated JSON payload should be rejected: {badPayload}");
+    }
+
+    var plainTextCandidates = ((IEnumerable)parseCandidates.Invoke(null, ["[1] Hello\n[2] World"])!)
+        .Cast<object>()
+        .ToArray();
+    Check(
+        plainTextCandidates.Length == 2
+            && OptionText(plainTextCandidates[0]) == "Hello"
+            && OptionText(plainTextCandidates[1]) == "World",
+        "Genuine numbered plain-text replies should remain supported."
+    );
+
     const string privateText = "Synthetic private chat sentence";
     const string apiKey = "synthetic-secret";
     var errorBody = JsonSerializer.Serialize(

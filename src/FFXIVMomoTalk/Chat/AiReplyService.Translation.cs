@@ -126,7 +126,11 @@ internal sealed partial class AiReplyService
             if (message.IsSystem)
                 continue;
 
-            if (message.Id == anchorMessageId)
+            var isAnchor = message.Id == anchorMessageId;
+            if (message.Rejection is not null && !isAnchor)
+                continue;
+
+            if (isAnchor)
                 anchorIndex = translatable.Count;
 
             translatable.Add(message);

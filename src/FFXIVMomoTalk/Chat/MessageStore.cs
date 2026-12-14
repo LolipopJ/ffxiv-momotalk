@@ -203,19 +203,56 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             return messageId;
         });
 
-    public Task RecordRejectionAsync(ulong owner, Task<long> echo, string reason) => Enqueue(owner, connection =>
+    public Task<bool> RecordRejectionAsync(ulong owner, Task<long> echo, CapturedMessage original, string reason) =>
+        Enqueue(owner, connection =>
         {
             if (!echo.IsCompletedSuccessfully)
                 return false;
 
-            if (InsertRejection(connection, echo.Result, reason))
-            {
-                Interlocked.Increment(ref rejectionRevision);
-                Interlocked.Increment(ref revision);
-            }
+            var messageId = echo.Result;
+            if (messageId <= 0 || !original.Outgoing || original.Kind != MessageKind.Chat)
+                return false;
 
+            if (!InsertVerifiedRejection(connection, messageId, original, reason))
+                return false;
+
+            Interlocked.Increment(ref rejectionRevision);
+            Interlocked.Increment(ref revision);
             return true;
         });
+
+    private static bool InsertVerifiedRejection(
+        SqliteConnection connection,
+        long messageId,
+        CapturedMessage original,
+        string reason
+    )
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO message_rejections (message_id, reason)
+            SELECT m.id, $reason
+            FROM messages m
+            JOIN conversations c ON c.id = m.conversation_id
+            WHERE m.id = $message
+              AND c.kind = $kind
+              AND c.stable_key = $stableKey
+              AND m.outgoing = 1
+              AND m.kind = $chatKind
+              AND m.sent_at = $sentAt
+              AND m.sender_content_id = $senderCid
+              AND m.body = $body
+            ON CONFLICT (message_id) DO NOTHING
+            """;
+        command.Parameters.AddWithValue("$reason", reason);
+        command.Parameters.AddWithValue("$message", messageId);
+        BindConversationKey(command, original.Conversation.Key);
+        command.Parameters.AddWithValue("$chatKind", (int)MessageKind.Chat);
+        command.Parameters.AddWithValue("$sentAt", original.SentAt);
+        BindContentId(command, "$senderCid", original.Sender.ContentId);
+        command.Parameters.AddWithValue("$body", original.Body);
+        return command.ExecuteNonQuery() != 0;
+    }
 
     private static bool InsertRejection(
         SqliteConnection connection,
@@ -311,7 +348,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         ConversationKey key,
         long afterId,
         long latestDisplayedId,
-        bool includeRejections
+        long? rejectionMinId
     ) => Enqueue<IReadOnlyList<ChatMessage>>(owner, connection =>
         {
             using var command = connection.CreateCommand();
@@ -322,13 +359,23 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                 + "\nUNION ALL\n"
                 + SelectMessages
                 + "\nAND m.id <= $after AND m.id IN ($displayed, c.last_message_id)";
-            if (includeRejections)
+            if (rejectionMinId is { } minRejectionId && minRejectionId <= afterId)
             {
                 command.CommandText +=
                     "\nUNION ALL\n"
-                    + SelectMessages
-                    + "\nAND m.id <= $after AND r.message_id IS NOT NULL"
-                    + "\nAND m.id NOT IN ($displayed, c.last_message_id)";
+                    + """
+                        SELECT m.id, m.sent_at, m.outgoing,
+                               m.sender_content_id, m.sender_name, m.sender_world_id, m.sender_world_name,
+                               m.body, r.reason, m.kind, m.detail
+                        FROM message_rejections r
+                        JOIN messages m ON m.id = r.message_id
+                        JOIN conversations c ON c.id = m.conversation_id
+                        WHERE c.kind = $kind AND c.stable_key = $stableKey
+                          AND r.message_id >= $minRejectionId AND r.message_id <= $after
+                          AND m.id >= $minRejectionId AND m.id <= $after
+                          AND m.id NOT IN ($displayed, c.last_message_id)
+                        """;
+                command.Parameters.AddWithValue("$minRejectionId", minRejectionId);
             }
 
             BindConversationKey(command, key);

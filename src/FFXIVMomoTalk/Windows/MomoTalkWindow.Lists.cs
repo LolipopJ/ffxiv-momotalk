@@ -590,6 +590,14 @@ internal sealed partial class MomoTalkWindow
             ImGui.SetCursorPosX(12f * scale);
             if (ImGui.SmallButton($"{Loc.Text("Retry")}###retry-conversations"))
             {
+                if (messages.HasMigrationFailure(session!.ContentId))
+                {
+                    ObserveStoreTask(
+                        messages.RetryMigrationAsync(session.ContentId),
+                        "Failed to retry message history migration."
+                    );
+                }
+
                 summaryFailed = false;
                 summaryRevision = -1;
             }

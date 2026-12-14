@@ -74,14 +74,31 @@ internal sealed class ChatSender(
 
     public SendWarning? TakeWarning() => warnings.TryDequeue(out var warning) ? warning : null;
 
+    public void InvalidateConversation(PlayerSession session, ConversationKey conversation)
+    {
+        if (disposed)
+            return;
+
+        if (framework.IsInFrameworkUpdateThread)
+            RemovePendingConversation(session, conversation);
+        else
+            _ = framework.RunOnFrameworkThread(() => RemovePendingConversation(session, conversation));
+    }
+
     public void Update(PlayerSession? session)
     {
         for (var index = pending.Count - 1; index >= 0; index--)
         {
             var request = pending[index];
+            if (request.Invalidated)
+            {
+                pending.RemoveAt(index);
+                continue;
+            }
+
             var rejectedWithoutEcho =
                 request.Conversation.Kind == ConversationKind.Tell
-                && request.Echo is null
+                && !request.EchoObserved
                 && request.Rejection is not null;
             if (!rejectedWithoutEcho && IsActive(request, session))
                 continue;
@@ -89,7 +106,7 @@ internal sealed class ChatSender(
             if (
                 !SaveFailedTell(request)
                 && ReferenceEquals(request.Session, session)
-                && request.Echo is null
+                && !request.EchoObserved
                 && request.Rejection is null
             )
             {
@@ -215,7 +232,7 @@ internal sealed class ChatSender(
         }
     }
 
-    private void OnCaptured(CapturedMessage captured, Task<long> archive)
+    private void OnCaptured(CapturedMessage captured, Task<long>? archive)
     {
         if (!captured.Outgoing || captured.Kind != MessageKind.Chat)
             return;
@@ -231,7 +248,7 @@ internal sealed class ChatSender(
         if (request is null)
         {
             // Track Tells sent directly from the native in-game chat box so server rejections still attach.
-            if (captured.Conversation.ToTellPeer() is { } tellPeer)
+            if (archive is not null && captured.Conversation.ToTellPeer() is { } tellPeer)
             {
                 var target = new SendTarget(
                     captured.Conversation.Key,
@@ -241,7 +258,9 @@ internal sealed class ChatSender(
                 pending.Add(
                     new PendingMessage(captured.Session, target, body)
                     {
+                        EchoObserved = true,
                         Echo = archive,
+                        EchoMessage = captured,
                         StartedAt = Stopwatch.GetTimestamp(),
                     }
                 );
@@ -250,11 +269,14 @@ internal sealed class ChatSender(
             return;
         }
 
+        request.EchoObserved = true;
         request.Echo = archive;
+        request.EchoMessage = captured;
         AttachRejection(request);
 
         bool MatchesEcho(PendingMessage candidate) =>
-            candidate.Echo is null
+            !candidate.Invalidated
+            && !candidate.EchoObserved
             && IsActive(candidate, captured.Session)
             && candidate.Conversation == captured.Conversation.Key
             && candidate.Body == body;
@@ -516,7 +538,7 @@ internal sealed class ChatSender(
 
     private void Reject(PendingMessage request, string reason)
     {
-        if (request.Rejection is not null)
+        if (request.Invalidated || request.Rejection is not null)
             return;
 
         request.Rejection = new SendWarning(request.Session, request.Conversation, reason);
@@ -528,29 +550,62 @@ internal sealed class ChatSender(
 
     private void AttachRejection(PendingMessage request)
     {
-        if (request.Echo is not { } echo || request.Rejection is not { } rejection)
+        if (
+            request.Invalidated
+            || request.Echo is not { } echo
+            || request.EchoMessage is not { } echoMessage
+            || request.Rejection is not { } rejection
+        )
+        {
             return;
+        }
 
-        capture.RecordRejection(request.Session, echo, rejection.Message);
+        capture.RecordRejection(request.Session, echo, echoMessage, rejection.Message);
         rejection.AttachedToMessage = true;
     }
 
     private bool SaveFailedTell(PendingMessage request)
     {
-        if (request.Echo is not null || request.Target.TellPeer is not { } peer)
+        if (request.Invalidated || request.EchoObserved || request.Target.TellPeer is not { } peer)
             return false;
 
         var rejection = request.Rejection;
-        capture.RecordFailedTell(
-            request.Session,
-            peer,
-            request.SentAt,
-            request.Body,
-            rejection?.Message ?? FallbackTellRejection
-        );
-        rejection?.AttachedToMessage = true;
+        if (
+            !capture.RecordFailedTell(
+                request.Session,
+                peer,
+                request.SentAt,
+                request.Body,
+                rejection?.Message ?? FallbackTellRejection
+            )
+        )
+        {
+            return false;
+        }
 
+        rejection?.AttachedToMessage = true;
         return true;
+    }
+
+    private void RemovePendingConversation(PlayerSession session, ConversationKey conversation)
+    {
+        if (disposed)
+            return;
+
+        if (submitting is { } active && ReferenceEquals(active.Session, session) && active.Conversation == conversation)
+        {
+            active.Invalidated = true;
+        }
+
+        for (var index = pending.Count - 1; index >= 0; index--)
+        {
+            var request = pending[index];
+            if (ReferenceEquals(request.Session, session) && request.Conversation == conversation)
+            {
+                request.Invalidated = true;
+                pending.RemoveAt(index);
+            }
+        }
     }
 
     private void Warn(PendingMessage request, string reason) =>
@@ -572,6 +627,12 @@ internal sealed class ChatSender(
         public string Body { get; } = body;
 
         public Task<long>? Echo { get; set; }
+
+        public CapturedMessage? EchoMessage { get; set; }
+
+        public bool EchoObserved { get; set; }
+
+        public bool Invalidated { get; set; }
 
         public SendWarning? Rejection { get; set; }
 

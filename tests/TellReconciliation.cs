@@ -106,6 +106,103 @@ try
     Check(Get(active, "Rejection") is not null, "A matching native world ID must still resolve a pending Tell.");
     SetField(sender, "submitting", null);
 
+    // Filtered outgoing echo and filtered failed Tell must not save failed messages to disk.
+    var filterConfig = Activator.CreateInstance(plugin.GetType("FFXIVMomoTalk.Configuration", throwOnError: true)!)!;
+    filterConfig.GetType().GetProperty("MessageFilterRegex")!.SetValue(filterConfig, "^private");
+    var filteredCapture = New("ChatCapture", null, null, null, store, null, null, filterConfig, null);
+    var filteredSender = New("ChatSender", null, null, social, filteredCapture, null, null);
+    var filteredPending = (IList)
+        filteredSender
+            .GetType()
+            .GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(filteredSender)!;
+    var filteredAttempt = Activator.CreateInstance(pendingType, session, target, "private secret")!;
+    filteredAttempt.GetType().GetProperty("StartedAt")!.SetValue(filteredAttempt, Stopwatch.GetTimestamp());
+    filteredAttempt
+        .GetType()
+        .GetProperty("SentAt")!
+        .SetValue(filteredAttempt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    filteredPending.Add(filteredAttempt);
+    var filteredOutgoing = New(
+        "CapturedMessage",
+        session,
+        conversation,
+        owner,
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        true,
+        "private secret",
+        Enum.ToObject(TypeOf("MessageKind"), 0),
+        null
+    );
+    Call(filteredSender, "OnCaptured", filteredOutgoing, null);
+    filteredAttempt
+        .GetType()
+        .GetProperty("StartedAt")!
+        .SetValue(filteredAttempt, Stopwatch.GetTimestamp() - 6 * Stopwatch.Frequency);
+    Call(filteredSender, "Update", session);
+    Check(
+        (await ReadHistoryAsync()).All(row => (string)Get(row, "Body")! != "private secret"),
+        "Filtered outgoing echo must not fall back to saving a failed message."
+    );
+    var filteredUnacked = Activator.CreateInstance(pendingType, session, target, "private unacked")!;
+    filteredUnacked
+        .GetType()
+        .GetProperty("StartedAt")!
+        .SetValue(filteredUnacked, Stopwatch.GetTimestamp() - 6 * Stopwatch.Frequency);
+    filteredUnacked
+        .GetType()
+        .GetProperty("SentAt")!
+        .SetValue(filteredUnacked, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    filteredPending.Add(filteredUnacked);
+    Call(filteredSender, "Update", session);
+    Check(
+        (await ReadHistoryAsync()).All(row => (string)Get(row, "Body")! != "private unacked"),
+        "Filtered failed Tell without echo must not be persisted."
+    );
+
+    // Deleting a conversation must prevent delayed rejections from attaching to reused SQLite row IDs.
+    var deleteOk = await (Task<bool>)Call(store, "DeleteConversationAsync", 1UL, key)!;
+    Check(deleteOk, "DeleteConversationAsync should delete conversation.");
+    var peer2 = New("PlayerIdentity", 3UL, "Other Friend", 1U, "World A");
+    var conv2 = TypeOf("ConversationDescriptor").GetMethod("FromFriend")!.Invoke(null, [peer2])!;
+    var key2 = Get(conv2, "Key")!;
+    var incoming2 = New(
+        "CapturedMessage",
+        session,
+        conv2,
+        peer2,
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        false,
+        "reused id",
+        Enum.ToObject(TypeOf("MessageKind"), 0),
+        null
+    );
+    var reusedId = await (Task<long>)Call(store, "RecordAsync", incoming2, true)!;
+    Check(reusedId == 1L, "SQLite should reuse ID 1 after deleting the only conversation.");
+    var staleTask = Task.FromResult(reusedId);
+    var staleAttached = await (Task<bool>)Call(store, "RecordRejectionAsync", 1UL, staleTask, outgoing, busy)!;
+    Check(!staleAttached, "Delayed rejection must not attach to a different conversation or incoming message.");
+    var loadConv2 = (Task)Call(store, "ReadPageAsync", 1UL, key2, null)!;
+    await loadConv2;
+    var conv2Msgs = ((IEnumerable)Get(Get(loadConv2, "Result")!, "Messages")!).Cast<object>().ToArray();
+    Check(Get(conv2Msgs.Single(), "Rejection") is null, "Reused message ID must remain unrejected.");
+
+    // Incomplete party rosters must be treated as unresolved by SocialDirectory.ResolveActiveParty.
+    var dictIdentityType = typeof(Dictionary<,>).MakeGenericType(typeof(ulong), TypeOf("PlayerIdentity"));
+    var twoMembers = Activator.CreateInstance(dictIdentityType)!;
+    Call(twoMembers, "Add", 1UL, owner);
+    Call(twoMembers, "Add", 2UL, peer);
+    var mainComplete = Activator.CreateInstance(TypeOf("SocialDirectory+PartyReadResult"), 2, twoMembers, false)!;
+    var crossIncomplete = Activator.CreateInstance(TypeOf("SocialDirectory+PartyReadResult"), 3, null, true)!;
+    var resolveParty = TypeOf("SocialDirectory")
+        .GetMethod("ResolveActiveParty", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var resolvePartyArgs = new object?[] { session, mainComplete, crossIncomplete, false };
+    var resolvedParty = resolveParty.Invoke(null, resolvePartyArgs);
+    Check(
+        resolvedParty is null && (bool)resolvePartyArgs[3]!,
+        "Incomplete cross-realm roster must keep party unresolved even when main party has 2 members."
+    );
+
     Console.WriteLine("Tell echo priority, failed-attempt history, and rejection world matching passed.");
 
     object Submit()

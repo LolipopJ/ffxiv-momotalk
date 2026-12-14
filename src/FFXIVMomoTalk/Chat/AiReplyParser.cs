@@ -13,9 +13,11 @@ internal static partial class AiReplyParser
         if (string.IsNullOrWhiteSpace(rawContent))
             return [];
 
-        var unfenced = CleanResponseContent(rawContent);
+        var cleaned = ThinkBlockRegex().Replace(rawContent, string.Empty).Trim();
+        var hadJsonFence = HasJsonCodeFence(cleaned);
+        var unfenced = StripCodeFences(cleaned);
 
-        var jsonCandidates = TryParseJsonCandidates(unfenced, out var stopFallback);
+        var jsonCandidates = TryParseJsonCandidates(unfenced, hadJsonFence, out var stopFallback);
         if (stopFallback)
             return jsonCandidates;
 
@@ -26,6 +28,16 @@ internal static partial class AiReplyParser
     {
         var cleaned = ThinkBlockRegex().Replace(rawContent, string.Empty).Trim();
         return StripCodeFences(cleaned);
+    }
+
+    private static bool HasJsonCodeFence(string trimmed)
+    {
+        if (!trimmed.StartsWith("```", StringComparison.Ordinal))
+            return false;
+
+        var firstNewLine = trimmed.IndexOf('\n');
+        var header = (firstNewLine < 0 ? trimmed[3..] : trimmed[3..firstNewLine]).Trim();
+        return header.Equals("json", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string StripCodeFences(string text)
@@ -46,7 +58,7 @@ internal static partial class AiReplyParser
         return inner.Trim();
     }
 
-    private static List<AiReplyOption> TryParseJsonCandidates(string text, out bool stopFallback)
+    private static List<AiReplyOption> TryParseJsonCandidates(string text, bool hadJsonFence, out bool stopFallback)
     {
         if (TryExtractFromJson(text, out var isNonStringJson, out _, out var parsed))
         {
@@ -62,21 +74,25 @@ internal static partial class AiReplyParser
 
         if (TrySliceJsonSpan(text, '{', '}', out var objectSlice))
         {
-            if (TryExtractFromJson(objectSlice, out _, out var hasKnownKey, out parsed))
+            if (TryExtractFromJson(objectSlice, out var sliceIsNonStringJson, out var hasKnownKey, out parsed))
             {
                 stopFallback = true;
                 return parsed;
             }
 
-            if (hasKnownKey)
+            if (hasKnownKey || sliceIsNonStringJson)
             {
                 stopFallback = true;
                 return [];
             }
         }
 
+        var braceIndex = text.IndexOf('{');
+        var bracketIndex = text.IndexOf('[');
         if (
-            TrySliceJsonSpan(text, '[', ']', out var arraySlice)
+            bracketIndex >= 0
+            && (braceIndex < 0 || bracketIndex < braceIndex)
+            && TrySliceJsonSpan(text, '[', ']', out var arraySlice)
             && TryExtractFromJson(arraySlice, out _, out _, out parsed)
         )
         {
@@ -84,8 +100,20 @@ internal static partial class AiReplyParser
             return parsed;
         }
 
+        if (hadJsonFence || LooksLikeMalformedJson(text))
+        {
+            stopFallback = true;
+            return [];
+        }
+
         stopFallback = false;
         return [];
+    }
+
+    private static bool LooksLikeMalformedJson(string text)
+    {
+        var trimmed = text.TrimStart();
+        return trimmed.StartsWith('{') || StructuredJsonStartRegex().IsMatch(text);
     }
 
     internal static bool TrySliceJsonSpan(string text, char open, char close, out string slice)
@@ -149,16 +177,6 @@ internal static partial class AiReplyParser
                     if (candidates.Count > 0)
                         return true;
                 }
-            }
-
-            foreach (var prop in root.EnumerateObject())
-            {
-                if (prop.Value.ValueKind != JsonValueKind.Array)
-                    continue;
-
-                CollectReplyItems(prop.Value, candidates);
-                if (candidates.Count > 0)
-                    return true;
             }
 
             return false;
@@ -340,4 +358,7 @@ internal static partial class AiReplyParser
 
     [GeneratedRegex(@"^\s*(?:[-*•]+|\(\d+\)|\[\d+\]|\d+[.)、])\s*")]
     private static partial Regex LeadingListPrefixRegex();
+
+    [GeneratedRegex(@"(?:^\s*\{|\{\s*""|\[\s*(?:""|\{))", RegexOptions.Multiline)]
+    private static partial Regex StructuredJsonStartRegex();
 }

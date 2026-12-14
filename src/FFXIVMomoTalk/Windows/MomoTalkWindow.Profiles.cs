@@ -285,12 +285,48 @@ internal sealed partial class MomoTalkWindow
 
     private ProfileNoteLayout MeasureProfileNote(ConversationKey key, float maxCardTextWidth, float scale)
     {
-        var note = notes.GetValueOrDefault(key);
-        var isEditing = editingNoteFor == key;
         var noteFontSize = ImGui.GetFontSize() * 0.98f;
         var maxNoteWidth = MathF.Min(280f * scale, maxCardTextWidth);
         var notePad = new Vector2(12f, 6f) * scale;
         var wrapWidth = MathF.Max(40f * scale, maxNoteWidth - notePad.X * 2f);
+        if (!notesLoaded)
+        {
+            var loadingOrError = notesLoadFailed ? Loc.Text("ReadNotesFailed") : Loc.Text("LoadingNotes");
+            var loadingTextSize = ChatVisuals.CalcTextSize(loadingOrError, noteFontSize, wrapWidth);
+            var loadingBoxSize = new Vector2(
+                MathF.Min(maxNoteWidth, loadingTextSize.X + notePad.X * 2f),
+                loadingTextSize.Y + notePad.Y * 2f
+            );
+            var retryButtonSize = Vector2.Zero;
+            var retryGap = 0f;
+            if (notesLoadFailed)
+            {
+                var retryFontSize = ImGui.GetFontSize() * 0.86f;
+                var retryTextSize = ChatVisuals.CalcTextSize(Loc.Text("Retry"), retryFontSize);
+                retryButtonSize = retryTextSize + new Vector2(18f, 6f) * scale;
+                retryGap = 4f * scale;
+            }
+
+            var loadingHeight = loadingBoxSize.Y + (notesLoadFailed ? retryGap + retryButtonSize.Y : 0f);
+            return new ProfileNoteLayout(
+                null,
+                loadingOrError,
+                noteFontSize,
+                wrapWidth,
+                loadingTextSize,
+                loadingBoxSize,
+                IsEditing: false,
+                CanEdit: false,
+                LoadFailed: notesLoadFailed,
+                Status: null,
+                RetryButtonSize: retryButtonSize,
+                RetryGap: retryGap,
+                Height: loadingHeight
+            );
+        }
+
+        var note = notes.GetValueOrDefault(key);
+        var isEditing = editingNoteFor == key;
         var displayNote = string.IsNullOrEmpty(note) ? Loc.Text("AddNote") : note;
         var noteTextSize = ChatVisuals.CalcTextSize(displayNote, noteFontSize, wrapWidth);
         var noteBoxSize = isEditing
@@ -310,7 +346,11 @@ internal sealed partial class MomoTalkWindow
             noteTextSize,
             noteBoxSize,
             isEditing,
+            CanEdit: true,
+            LoadFailed: false,
             status,
+            Vector2.Zero,
+            0f,
             height
         );
     }
@@ -392,6 +432,57 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        if (!layout.CanEdit)
+        {
+            var statusOrigin = new Vector2(
+                notePos.X + (noteBoxSize.X - layout.TextSize.X) * 0.5f,
+                notePos.Y + (noteBoxSize.Y - layout.TextSize.Y) * 0.5f
+            );
+            ChatVisuals.AddText(
+                draw,
+                statusOrigin,
+                layout.FontSize,
+                ChatVisuals.Color(layout.LoadFailed ? ChatVisuals.AlertText : ChatVisuals.Placeholder),
+                layout.DisplayNote,
+                layout.WrapWidth
+            );
+
+            if (layout.LoadFailed)
+            {
+                var retryLabel = Loc.Text("Retry");
+                var retryFontSize = ImGui.GetFontSize() * 0.86f;
+                var retrySize = layout.RetryButtonSize;
+                var retryPos = new Vector2(
+                    notePos.X + (noteBoxSize.X - retrySize.X) * 0.5f,
+                    notePos.Y + noteBoxSize.Y + layout.RetryGap
+                );
+                ImGui.SetCursorScreenPos(retryPos);
+                if (ImGui.InvisibleButton($"##note-retry-{key.StorageId}", retrySize))
+                    RetryNotesLoad();
+
+                var hovered = ImGui.IsItemHovered();
+                var active = ImGui.IsItemActive();
+                if (hovered)
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+
+                var bg =
+                    active ? ChatVisuals.BadgeBorder
+                    : hovered ? ChatVisuals.InputBorder
+                    : ChatVisuals.SystemBg;
+                draw.AddRectFilled(retryPos, retryPos + retrySize, ChatVisuals.Color(bg), retrySize.Y * 0.5f);
+                var retryTextSize = ChatVisuals.CalcTextSize(retryLabel, retryFontSize);
+                ChatVisuals.AddText(
+                    draw,
+                    retryPos + (retrySize - retryTextSize) * 0.5f,
+                    retryFontSize,
+                    ChatVisuals.Color(ChatVisuals.SystemText),
+                    retryLabel
+                );
+            }
+
+            return;
+        }
+
         ImGui.SetCursorScreenPos(notePos);
         if (ImGui.InvisibleButton($"##note-btn-{key.StorageId}", noteBoxSize))
         {
@@ -429,13 +520,18 @@ internal sealed partial class MomoTalkWindow
             notesQuery = null;
             if (completed.IsCompletedSuccessfully)
             {
+                notesLoaded = true;
+                notesLoadFailed = false;
                 notes.Clear();
                 foreach (var (key, value) in completed.Result)
                     notes[key] = value;
             }
-            else if (completed.Exception is { } exception)
+            else
             {
-                log.Error(exception, "Failed to read notes.");
+                if (completed.Exception is { } exception)
+                    log.Error(exception, "Failed to read notes.");
+                if (!notesLoaded)
+                    notesLoadFailed = true;
             }
         }
 
@@ -467,17 +563,38 @@ internal sealed partial class MomoTalkWindow
                 editingNoteFor = null;
         }
 
-        if (notesRevision != notesStore.Revision)
+        if (!notesLoadFailed && notesRevision != notesStore.Revision)
         {
             notesRevision = notesStore.Revision;
             notesQuery = notesStore.ReadNotesAsync(session!.ContentId);
         }
     }
 
+    private void RetryNotesLoad()
+    {
+        if (session is null || notesQuery is not null)
+            return;
+
+        notesLoadFailed = false;
+        if (notesStore.HasMigrationFailure(session.ContentId))
+        {
+            ObserveStoreTask(notesStore.RetryMigrationAsync(session.ContentId), "Failed to retry notes migration.");
+        }
+
+        notesRevision = notesStore.Revision;
+        notesQuery = notesStore.ReadNotesAsync(session.ContentId);
+    }
+
     private void CommitActiveNote()
     {
         if (editingNoteFor is not { } noteKey)
             return;
+
+        if (!notesLoaded)
+        {
+            editingNoteFor = null;
+            return;
+        }
 
         var edit = noteEdits[noteKey];
         if (!edit.Failed)
@@ -487,7 +604,7 @@ internal sealed partial class MomoTalkWindow
 
     private void SaveNote(ConversationKey key, NoteEdit edit)
     {
-        if (session is null || edit.Write is not null)
+        if (session is null || !notesLoaded || edit.Write is not null)
             return;
 
         var trimmed = edit.Text.Trim();
@@ -512,7 +629,11 @@ internal sealed partial class MomoTalkWindow
         Vector2 TextSize,
         Vector2 BoxSize,
         bool IsEditing,
+        bool CanEdit,
+        bool LoadFailed,
         string? Status,
+        Vector2 RetryButtonSize,
+        float RetryGap,
         float Height
     );
 

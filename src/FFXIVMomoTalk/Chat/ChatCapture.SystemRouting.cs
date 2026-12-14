@@ -229,6 +229,7 @@ internal sealed partial class ChatCapture
 
                 if (
                     snapshot.Party is null
+                    && !snapshot.PartyUnresolved
                     && incoming.AllowLastKnown
                     && lastMatchedStatic is { } recentStatic
                     && (snapshot.Statics is null || snapshot.Statics.ContainsKey(recentStatic.Group.StableKey))

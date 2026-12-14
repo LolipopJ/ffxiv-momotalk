@@ -46,9 +46,17 @@ internal sealed class FriendProfileStore(string charactersDirectory)
         Span<char> buffer = stackalloc char[MaxTagLength];
         var length = 0;
         var pendingSpace = false;
-        foreach (var ch in raw)
+        var remaining = raw.AsSpan();
+        while (!remaining.IsEmpty)
         {
-            if (char.IsWhiteSpace(ch) || char.IsControl(ch))
+            var elementLen = StringInfo.GetNextTextElementLength(remaining);
+            if (elementLen <= 0)
+                elementLen = 1;
+
+            var element = remaining[..elementLen];
+            remaining = remaining[elementLen..];
+
+            if (IsWhitespaceOrControlElement(element))
             {
                 if (length > 0)
                     pendingSpace = true;
@@ -56,22 +64,56 @@ internal sealed class FriendProfileStore(string charactersDirectory)
                 continue;
             }
 
+            if (ContainsUnpairedSurrogate(element))
+                continue;
+
+            var needed = element.Length + (pendingSpace ? 1 : 0);
+            if (length + needed > MaxTagLength)
+                break;
+
             if (pendingSpace)
             {
-                if (length >= MaxTagLength)
-                    break;
-
                 buffer[length++] = ' ';
                 pendingSpace = false;
             }
 
-            if (length >= MaxTagLength)
-                break;
-
-            buffer[length++] = ch;
+            element.CopyTo(buffer[length..]);
+            length += element.Length;
         }
 
         return length == 0 ? string.Empty : new string(buffer[..length]).TrimEnd();
+    }
+
+    private static bool IsWhitespaceOrControlElement(ReadOnlySpan<char> element)
+    {
+        foreach (var ch in element)
+        {
+            if (!char.IsWhiteSpace(ch) && !char.IsControl(ch))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool ContainsUnpairedSurrogate(ReadOnlySpan<char> element)
+    {
+        for (var i = 0; i < element.Length; i++)
+        {
+            var ch = element[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 >= element.Length || !char.IsLowSurrogate(element[i + 1]))
+                    return true;
+
+                i++;
+            }
+            else if (char.IsLowSurrogate(ch))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool TryParseHexColor(string input, bool allowShortForm, out uint rgb)

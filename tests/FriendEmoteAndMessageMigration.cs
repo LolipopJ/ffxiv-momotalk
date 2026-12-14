@@ -435,12 +435,48 @@ async Task VerifyV2ToV3MigrationWithBackupAsync(string root)
         "ReadConversationsAsync must read conversation metadata and message Detail at correct ordinals."
     );
 
-    var updatesTask = (Task)Call(store, "ReadUpdatesAsync", owner, key, 3L, 3L, false)!;
+    var updatesTask = (Task)Call(store, "ReadUpdatesAsync", owner, key, 3L, 3L, (long?)null)!;
     await updatesTask;
     var updatedMsgs = ((IEnumerable)Get(updatesTask, "Result")!).Cast<object>().ToArray();
     Check(
         updatedMsgs.Any(m => (long)Get(m, "Id")! == tradeId && (string?)Get(m, "Detail") == tradeDetail),
         "ReadUpdatesAsync must round-trip message Detail."
+    );
+
+    // Bounded rejection refresh (rejectionMinId) must return rejections >= minId and omit older ones.
+    var chatKind = Enum.ToObject(TypeOf("MessageKind"), 0);
+    var oldOutgoing = New("CapturedMessage", session, conv, ownerIdentity, 900L, true, "old outgoing", chatKind, null);
+    var oldEchoTask = (Task<long>)Call(store, "RecordAsync", oldOutgoing, true)!;
+    await oldEchoTask;
+    var recentOutgoing = New(
+        "CapturedMessage",
+        session,
+        conv,
+        ownerIdentity,
+        2900L,
+        true,
+        "recent outgoing",
+        chatKind,
+        null
+    );
+    var recentEchoTask = (Task<long>)Call(store, "RecordAsync", recentOutgoing, true)!;
+    await recentEchoTask;
+    var oldRejOk = await (Task<bool>)
+        Call(store, "RecordRejectionAsync", owner, oldEchoTask, oldOutgoing, "TellFailed")!;
+    var recentRejOk = await (Task<bool>)
+        Call(store, "RecordRejectionAsync", owner, recentEchoTask, recentOutgoing, "TellFailed")!;
+    Check(oldRejOk && recentRejOk, "Verified rejections should record for matching outgoing messages.");
+
+    var boundedUpdatesTask = (Task)
+        Call(store, "ReadUpdatesAsync", owner, key, recentEchoTask.Result + 1L, 0L, (long?)recentEchoTask.Result)!;
+    await boundedUpdatesTask;
+    var boundedIds = ((IEnumerable)Get(boundedUpdatesTask, "Result")!)
+        .Cast<object>()
+        .Select(m => (long)Get(m, "Id")!)
+        .ToArray();
+    Check(
+        boundedIds.Contains(recentEchoTask.Result) && !boundedIds.Contains(oldEchoTask.Result),
+        "Bounded rejection refresh must omit unloaded rejections below rejectionMinId."
     );
 
     var aiCtxTask = (Task)Call(store, "ReadAiContextAsync", owner, key, 10)!;

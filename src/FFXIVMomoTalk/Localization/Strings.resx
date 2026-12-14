@@ -165,6 +165,7 @@
   <data name="LoadingConversations" xml:space="preserve"><value>Loading conversations...</value></data>
   <data name="LoadingEarlierMessages" xml:space="preserve"><value>Loading earlier messages...</value></data>
   <data name="LoadingHistory" xml:space="preserve"><value>Loading history...</value></data>
+  <data name="LoadingNotes" xml:space="preserve"><value>Loading notes...</value></data>
   <data name="LoginToViewChats" xml:space="preserve"><value>Log in to view your conversations.</value></data>
   <data name="MatchedMemberCount" xml:space="preserve"><value>Members: {0} · Party matched</value></data>
   <data name="Maximum" xml:space="preserve"><value>Max</value></data>
@@ -204,6 +205,7 @@
   <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>Could not delete the chat history. Try again.</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>Failed to read conversations.</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>History could not be read.</value></data>
+  <data name="ReadNotesFailed" xml:space="preserve"><value>Failed to read notes.</value></data>
   <data name="Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>Rename Group</value></data>

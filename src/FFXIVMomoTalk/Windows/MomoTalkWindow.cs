@@ -81,6 +81,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private bool hiddenLoaded;
     private bool summariesLoaded;
     private bool summaryFailed;
+    private bool notesLoaded;
+    private bool notesLoadFailed;
     private bool sortByRecent = true;
     private bool sortAscending;
     private bool narrowShowingDetail;
@@ -168,6 +170,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private long lastReplyGenerationId;
     private long lastTranslationRevision;
     private string? dismissedUnavailableStores;
+    private (ulong Owner, List<Task> Tasks)? migrationRetry;
 
     public MomoTalkWindow(
         SocialDirectory directory,
@@ -345,6 +348,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         ApplySendWarnings();
         if (session is not null)
         {
+            UpdateMigrationRetry();
             SyncLiveState(snapshot);
             UpdateHidden(snapshot);
             UpdatePinned(snapshot);
@@ -408,7 +412,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         }
         else
         {
-            if (GetUnavailableStores(session.ContentId) is { } unavailableStores)
+            if (GetUnavailableStores(session.ContentId, out var hasMigrationFailure) is { } unavailableStores)
             {
                 if (!StringComparer.Ordinal.Equals(unavailableStores, dismissedUnavailableStores))
                 {
@@ -418,9 +422,14 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                         bodyPos,
                         bodySize.X,
                         storageError,
+                        hasMigrationFailure,
+                        migrationRetry is not null,
                         scale,
+                        out var retryStorage,
                         out var dismissed
                     );
+                    if (retryStorage)
+                        StartMigrationRetry(session.ContentId);
                     if (dismissed)
                         dismissedUnavailableStores = unavailableStores;
                     bodyPos.Y += barHeight;

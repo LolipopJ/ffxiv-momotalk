@@ -27,17 +27,23 @@ internal sealed partial class ChatCapture(
     private ulong failedWriteOwner;
     private bool disposed;
 
-    public event Action<CapturedMessage, Task<long>>? Captured;
+    public event Action<CapturedMessage, Task<long>?>? Captured;
 
     public ulong FailedWriteOwner => Volatile.Read(ref failedWriteOwner);
 
     public void ClearFailedWrite(ulong contentId) => Interlocked.CompareExchange(ref failedWriteOwner, 0, contentId);
 
-    public void RecordRejection(PlayerSession session, Task<long> echo, string reason) =>
-        _ = ObserveWriteAsync(session.ContentId, messages.RecordRejectionAsync(session.ContentId, echo, reason));
+    public void RecordRejection(PlayerSession session, Task<long> echo, CapturedMessage original, string reason) =>
+        _ = ObserveWriteAsync(
+            session.ContentId,
+            messages.RecordRejectionAsync(session.ContentId, echo, original, reason)
+        );
 
-    public void RecordFailedTell(PlayerSession session, PlayerIdentity peer, long sentAt, string body, string reason)
+    public bool RecordFailedTell(PlayerSession session, PlayerIdentity peer, long sentAt, string body, string reason)
     {
+        if (ShouldFilterFailedTell(config, session, peer, body))
+            return false;
+
         var attempt = new CapturedMessage(
             session,
             ConversationDescriptor.FromFriend(peer),
@@ -47,6 +53,7 @@ internal sealed partial class ChatCapture(
             body
         );
         _ = ObserveWriteAsync(session.ContentId, messages.RecordFailedTellAsync(attempt, reason));
+        return true;
     }
 
     public void Attach()
@@ -130,6 +137,35 @@ internal sealed partial class ChatCapture(
             {
                 return true;
             }
+        }
+
+        return config.CompiledMessageFilterRegex is { } messageRegex && IsRegexMatch(messageRegex, body);
+    }
+
+    internal static bool ShouldFilterFailedTell(
+        Configuration? config,
+        PlayerSession session,
+        PlayerIdentity peer,
+        string body
+    )
+    {
+        if (config is null)
+            return false;
+
+        if (config.CompiledSenderFilterRegex is { } senderRegex)
+        {
+            if (IsRegexMatch(senderRegex, peer.Name))
+                return true;
+
+            var crossWorld =
+                !string.IsNullOrEmpty(peer.World)
+                && (
+                    peer.WorldId != 0 && session.Player.WorldId != 0
+                        ? peer.WorldId != session.Player.WorldId
+                        : !StringComparer.OrdinalIgnoreCase.Equals(peer.World, session.Player.World)
+                );
+            if (crossWorld && IsRegexMatch(senderRegex, $"{peer.Name}@{peer.World}"))
+                return true;
         }
 
         return config.CompiledMessageFilterRegex is { } messageRegex && IsRegexMatch(messageRegex, body);
@@ -428,7 +464,8 @@ internal sealed partial class ChatCapture(
         if (peer is null)
             return;
 
-        if (ShouldFilterMessage(config, senderSeString, peer, body))
+        var filtered = ShouldFilterMessage(config, senderSeString, peer, body);
+        if (filtered && message.LogKind == XivChatType.TellIncoming)
             return;
 
         DispatchIncoming(
@@ -439,7 +476,9 @@ internal sealed partial class ChatCapture(
                 peer,
                 message.LogKind == XivChatType.TellOutgoing,
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                body
+                body,
+                SkipPreDispatchReread: filtered,
+                Filtered: filtered
             )
         );
     }
@@ -485,7 +524,8 @@ internal sealed partial class ChatCapture(
                 incoming.SentAt,
                 incoming.TellOutgoing,
                 incoming.Body,
-                incoming.MessageKind
+                incoming.MessageKind,
+                Filtered: incoming.Filtered
             );
             if (snapshot.Friends is not null)
             {
@@ -508,6 +548,9 @@ internal sealed partial class ChatCapture(
             return;
         }
 
+        if (incoming.Filtered && !outgoing)
+            return;
+
         switch (incoming.Kind)
         {
             case ConversationKind.FreeCompany:
@@ -521,7 +564,8 @@ internal sealed partial class ChatCapture(
                             outgoing,
                             incoming.Body
                         ),
-                        fc.HasRealName
+                        fc.HasRealName,
+                        filtered: incoming.Filtered
                     );
                 break;
 
@@ -536,7 +580,8 @@ internal sealed partial class ChatCapture(
                             outgoing,
                             incoming.Body
                         ),
-                        ls.HasRealName
+                        ls.HasRealName,
+                        filtered: incoming.Filtered
                     );
                 break;
 
@@ -551,7 +596,8 @@ internal sealed partial class ChatCapture(
                             outgoing,
                             incoming.Body
                         ),
-                        cwls.HasRealName
+                        cwls.HasRealName,
+                        filtered: incoming.Filtered
                     );
                 break;
 
@@ -564,7 +610,8 @@ internal sealed partial class ChatCapture(
                     sender,
                     incoming.SentAt,
                     outgoing,
-                    incoming.Body
+                    incoming.Body,
+                    Filtered: incoming.Filtered
                 );
                 if (snapshot.Statics is not null)
                 {
@@ -596,7 +643,7 @@ internal sealed partial class ChatCapture(
             tell.Kind,
             tell.Detail
         );
-        Archive(captured, updateDisplayName: true);
+        Archive(captured, updateDisplayName: true, filtered: tell.Filtered);
     }
 
     private void ArchiveIfMatchedStatic(SocialSnapshot snapshot, UnresolvedPartyMessage message)
@@ -619,11 +666,23 @@ internal sealed partial class ChatCapture(
             message.Body,
             message.Kind
         );
-        Archive(captured, updateDisplayName: true);
+        Archive(captured, updateDisplayName: true, filtered: message.Filtered);
     }
 
-    private void Archive(CapturedMessage captured, bool updateDisplayName, bool onlyIfConversationExists = false)
+    private void Archive(
+        CapturedMessage captured,
+        bool updateDisplayName,
+        bool onlyIfConversationExists = false,
+        bool filtered = false
+    )
     {
+        if (filtered)
+        {
+            if (captured.Outgoing)
+                Captured?.Invoke(captured, null);
+            return;
+        }
+
         var write = onlyIfConversationExists
             ? messages.RecordExistingOnlyAsync(captured, updateDisplayName)
             : messages.RecordAsync(captured, updateDisplayName);
@@ -674,7 +733,8 @@ internal sealed partial class ChatCapture(
         bool QueueUntilResolved = false,
         bool ExistingConversationOnly = false,
         bool SkipPreDispatchReread = false,
-        string? Detail = null
+        string? Detail = null,
+        bool Filtered = false
     );
 
     private sealed record UnresolvedTell(
@@ -683,7 +743,8 @@ internal sealed partial class ChatCapture(
         bool Outgoing,
         string Body,
         MessageKind Kind = MessageKind.Chat,
-        string? Detail = null
+        string? Detail = null,
+        bool Filtered = false
     );
 
     private sealed record UnresolvedPartyMessage(
@@ -692,6 +753,7 @@ internal sealed partial class ChatCapture(
         long SentAt,
         bool Outgoing,
         string Body,
-        MessageKind Kind = MessageKind.Chat
+        MessageKind Kind = MessageKind.Chat,
+        bool Filtered = false
     );
 }

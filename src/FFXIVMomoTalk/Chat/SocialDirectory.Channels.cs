@@ -112,7 +112,7 @@ internal sealed unsafe partial class SocialDirectory
         var canReadMembership = ui is not null && ui->IsUIReady() && !IsInCrossWorldDuty();
         var readHomeWorld = canReadMembership && IsOnHomeWorld();
         var readHomeDataCenter = canReadMembership && IsOnHomeDataCenter();
-        var party = ReadActiveParty(owner);
+        var party = ReadActiveParty(owner, out var partyUnresolved);
 
         var snapshot = Current;
         if (!ReferenceEquals(snapshot.Session, owner))
@@ -175,8 +175,22 @@ internal sealed unsafe partial class SocialDirectory
             }
         }
 
-        if (snapshot.LiveChannels != liveChannels || changed || PartyChanged(snapshot.Party, party))
-            Publish(nextSnapshot with { Party = party, LiveChannels = liveChannels });
+        if (
+            snapshot.LiveChannels != liveChannels
+            || changed
+            || PartyChanged(snapshot.Party, party)
+            || snapshot.PartyUnresolved != partyUnresolved
+        )
+        {
+            Publish(
+                nextSnapshot with
+                {
+                    Party = party,
+                    PartyUnresolved = partyUnresolved,
+                    LiveChannels = liveChannels,
+                }
+            );
+        }
 
         if (toPersist is not null)
         {

@@ -18,6 +18,7 @@ internal sealed class ConversationHistory
     private long historyRevision;
     private const long LoadingPlaceholderDelayMs = 150;
     private long initialLoadStartedAt;
+    private long minLoadedId;
     private long latestId;
     private long rejectionRevision;
 
@@ -79,6 +80,8 @@ internal sealed class ConversationHistory
 
                 if (added.Count > 0)
                 {
+                    foreach (var message in added)
+                        TrackLoadedId(message.Id);
                     messages.InsertRange(0, added);
                     RebuildBubbles();
                 }
@@ -117,13 +120,9 @@ internal sealed class ConversationHistory
             historyRevision = store.Revision;
             var currentRejectionRevision = store.RejectionRevision;
             var latestDisplayedId = bubbles.Count == 0 ? 0 : bubbles[^1].Id;
-            updates = store.ReadUpdatesAsync(
-                owner,
-                conversation,
-                latestId,
-                latestDisplayedId,
-                currentRejectionRevision != rejectionRevision
-            );
+            long? rejectionMinId =
+                currentRejectionRevision != rejectionRevision && messages.Count > 0 ? minLoadedId : null;
+            updates = store.ReadUpdatesAsync(owner, conversation, latestId, latestDisplayedId, rejectionMinId);
             rejectionRevision = currentRejectionRevision;
         }
     }
@@ -163,6 +162,7 @@ internal sealed class ConversationHistory
 
             if (loadedIds.Add(message.Id))
             {
+                TrackLoadedId(message.Id);
                 messages.Add(message);
             }
             else
@@ -211,4 +211,6 @@ internal sealed class ConversationHistory
             bubbles.Add(mergedBody is null ? first : first with { Body = mergedBody.ToString() });
         }
     }
+
+    private void TrackLoadedId(long id) => minLoadedId = minLoadedId == 0 ? id : Math.Min(minLoadedId, id);
 }

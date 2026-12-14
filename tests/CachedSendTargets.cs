@@ -108,6 +108,27 @@ if (
     throw new InvalidOperationException("Live read should retain cached real channel name when slot shifts.");
 }
 
+// 6. Unresolved or incomplete party rosters must block static matching and /p authorization.
+var rosterKey = ConversationKey.BuildStaticRosterKey([owner.ContentId, friend.ContentId]);
+var staticGroup = new StaticGroup(rosterKey, "Raid Static", 1_000L, [owner.Player, friend]);
+var confirmedParty = new ActiveParty(rosterKey, [owner.Player, friend]);
+var incompleteParty = new ActiveParty(rosterKey, [owner.Player, friend with { Name = "" }]);
+var staticSnapshot = cached with
+{
+    Statics = new Dictionary<string, StaticGroup>(StringComparer.Ordinal) { [rosterKey] = staticGroup },
+    Party = confirmedParty,
+};
+ExpectTarget(staticSnapshot, staticGroup.Key, "/p");
+ExpectUnavailable(staticSnapshot with { PartyUnresolved = true }, staticGroup.Key, "StaticNeedsFullParty");
+ExpectUnavailable(staticSnapshot with { Party = incompleteParty }, staticGroup.Key, "StaticNeedsFullParty");
+if (
+    (staticSnapshot with { PartyUnresolved = true }).FindMatchedStatic() is not null
+    || (staticSnapshot with { Party = incompleteParty }).FindMatchedStatic() is not null
+)
+{
+    throw new InvalidOperationException("Unresolved or incomplete party must not match a saved static.");
+}
+
 Console.WriteLine("Cached send targets, updated slots, missing memberships, and empty-poll guards verified.");
 
 static void ExpectTarget(SocialSnapshot snapshot, ConversationKey key, string prefix)

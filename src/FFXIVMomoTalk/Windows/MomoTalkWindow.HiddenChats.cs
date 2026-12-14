@@ -502,6 +502,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             staticSaveFailed = false;
+            sender.InvalidateConversation(session!, conv.Key);
             deleteChatTask = messages.DeleteConversationAsync(session!.ContentId, conv.Key);
             ObserveStoreTask(deleteChatTask, "Failed to delete conversation.");
             return;
@@ -520,6 +521,7 @@ internal sealed partial class MomoTalkWindow
 
     private void CompletePermanentDeleteChat(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
     {
+        sender.InvalidateConversation(session!, conversationDesc.Key);
         hidden.Remove(conversationDesc.Key);
         if (cache.IncompatibleOwner != session!.ContentId)
         {

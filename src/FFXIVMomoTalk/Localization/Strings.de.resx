@@ -165,6 +165,7 @@
   <data name="LoadingConversations" xml:space="preserve"><value>Chats werden geladen…</value></data>
   <data name="LoadingEarlierMessages" xml:space="preserve"><value>Ältere Nachrichten werden geladen…</value></data>
   <data name="LoadingHistory" xml:space="preserve"><value>Chatverlauf wird geladen…</value></data>
+  <data name="LoadingNotes" xml:space="preserve"><value>Notizen werden geladen…</value></data>
   <data name="LoginToViewChats" xml:space="preserve"><value>Melde dich mit einem Charakter an, um deine Chats zu sehen.</value></data>
   <data name="MatchedMemberCount" xml:space="preserve"><value>Mitglieder: {0} · Gruppe vollständig</value></data>
   <data name="Maximum" xml:space="preserve"><value>Max.</value></data>
@@ -204,6 +205,7 @@
   <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>Der Chatverlauf konnte nicht gelöscht werden. Versuche es erneut.</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>Chats konnten nicht geladen werden.</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>Der Chatverlauf konnte nicht geladen werden.</value></data>
+  <data name="ReadNotesFailed" xml:space="preserve"><value>Notizen konnten nicht geladen werden.</value></data>
   <data name="Remove" xml:space="preserve"><value>Entfernen</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Tag entfernen</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>Gruppe umbenennen</value></data>

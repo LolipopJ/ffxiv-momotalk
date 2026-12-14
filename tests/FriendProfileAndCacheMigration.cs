@@ -232,9 +232,22 @@ static async Task VerifyFailedMigrationRollbackAndRetryAsync(string root)
             throw new InvalidOperationException("Rolled-back migration left partial DDL changes behind.");
     }
 
+    if (!store.HasMigrationFailure(owner))
+        throw new InvalidOperationException("Failed migration should record HasMigrationFailure for the owner.");
+
+    try
+    {
+        await store.PingAsync(owner);
+        throw new InvalidOperationException("Automatic retry should remain paused after migration failure.");
+    }
+    catch (InvalidOperationException) { }
+
+    await store.RetryMigrationAsync(owner);
     var kept = await store.PingAsync(owner);
-    if (kept != "keep")
-        throw new InvalidOperationException("Retry after migration failure did not preserve existing data.");
+    if (kept != "keep" || store.HasMigrationFailure(owner))
+        throw new InvalidOperationException(
+            "Explicit retry after migration failure did not preserve data or clear failure state."
+        );
 }
 
 static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
@@ -290,11 +303,22 @@ static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
             throw new InvalidOperationException("Rolled-back backup migration did not preserve user_version 1.");
     }
 
-    var kept = await store.PingAsync(owner);
+    try
+    {
+        await store.PingAsync(owner);
+        throw new InvalidOperationException("Automatic retry should remain paused without creating extra backups.");
+    }
+    catch (InvalidOperationException) { }
+
     var secondBak = dbPath + ".v1.bak.1";
+    if (File.Exists(secondBak))
+        throw new InvalidOperationException("Paused migration failure must not create additional backups.");
+
+    await store.RetryMigrationAsync(owner);
+    var kept = await store.PingAsync(owner);
     if (kept != "keep-bak" || !File.Exists(secondBak) || !File.Exists(firstBak))
         throw new InvalidOperationException(
-            "Retry after backup migration failure did not preserve original backup or complete."
+            "Explicit retry after backup migration failure did not preserve original backup or complete."
         );
 }
 
@@ -305,6 +329,16 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
 
     if (FriendProfileStore.NormalizeTag(new string('A', 40)).Length != FriendProfileStore.MaxTagLength)
         throw new InvalidOperationException("Tag length clamping failed.");
+
+    var emojiFit = new string('A', 30) + "😀";
+    var emojiCut = new string('A', 31) + "😀";
+    if (
+        FriendProfileStore.NormalizeTag(emojiFit) != emojiFit
+        || FriendProfileStore.NormalizeTag(emojiCut) != new string('A', 31)
+    )
+    {
+        throw new InvalidOperationException("NormalizeTag must truncate on complete Unicode character boundaries.");
+    }
 
     if (
         !FriendProfileStore.TryParseHexColor("#4a8ac6", allowShortForm: false, out var hex6)
@@ -336,8 +370,13 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
         throw new InvalidOperationException("FriendProfileStore ReadAllAsync did not return saved tags and color.");
     }
 
+    var afterEmoji = await store.AddTagAsync(owner, friendId, emojiCut);
+    var reloadedEmoji = await store.ReadAllAsync(owner);
+    if (afterEmoji[^1] != new string('A', 31) || reloadedEmoji.Tags[friendId][^1] != new string('A', 31))
+        throw new InvalidOperationException("Saved truncated tag must not corrupt surrogate pairs.");
+
     var afterRemove = await store.RemoveTagAsync(owner, friendId, "STATIC MEMBER");
-    if (afterRemove is not ["Mentor"])
+    if (afterRemove is not ["Mentor", _])
         throw new InvalidOperationException("Case-insensitive tag removal failed.");
 
     await store.SaveColorAsync(owner, friendId, null);

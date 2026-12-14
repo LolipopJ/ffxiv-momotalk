@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Threading.Channels;
 using Microsoft.Data.Sqlite;
@@ -26,6 +27,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         new UnboundedChannelOptions { SingleReader = true }
     );
     private readonly Task worker;
+    private readonly ConcurrentDictionary<ulong, string> failedMigrations = new();
     private SqliteConnection? database;
     private ulong openedCharacter;
     private ulong failedOwner;
@@ -59,13 +61,23 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     public ulong IncompatibleOwner => Volatile.Read(ref incompatibleOwner);
 
+    public bool HasMigrationFailure(ulong owner) => failedMigrations.ContainsKey(owner);
+
+    public bool IsFailedFor(ulong owner) =>
+        Volatile.Read(ref failedOwner) == owner || failedMigrations.ContainsKey(owner);
+
+    public Task RetryMigrationAsync(ulong owner) => EnqueueCore(owner, allowMigrationRetry: true, static _ => true);
+
     public async ValueTask DisposeAsync()
     {
         requests.Writer.TryComplete();
         await worker.ConfigureAwait(false);
     }
 
-    protected Task<T> Enqueue<T>(ulong owner, Func<SqliteConnection, T> operation)
+    protected Task<T> Enqueue<T>(ulong owner, Func<SqliteConnection, T> operation) =>
+        EnqueueCore(owner, allowMigrationRetry: false, operation);
+
+    private Task<T> EnqueueCore<T>(ulong owner, bool allowMigrationRetry, Func<SqliteConnection, T> operation)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (
@@ -73,9 +85,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
             {
                 try
                 {
-                    var result = operation(OpenDatabase(owner));
-                    if (Volatile.Read(ref failedOwner) == owner)
-                        Volatile.Write(ref failedOwner, 0);
+                    var result = operation(OpenDatabase(owner, allowMigrationRetry));
+                    Interlocked.CompareExchange(ref failedOwner, 0, owner);
                     completion.SetResult(result);
                 }
                 catch (Exception exception)
@@ -117,10 +128,21 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         }
     }
 
-    private SqliteConnection OpenDatabase(ulong owner)
+    private SqliteConnection OpenDatabase(ulong owner, bool allowMigrationRetry)
     {
         if (database is not null && openedCharacter == owner)
             return database;
+
+        if (allowMigrationRetry)
+        {
+            failedMigrations.TryRemove(owner, out _);
+        }
+        else if (failedMigrations.TryGetValue(owner, out var migrationError))
+        {
+            throw new InvalidOperationException(
+                $"{migrationError} Automatic migration retries are paused for this character until retried or the plugin is reloaded."
+            );
+        }
 
         database?.Dispose();
         database = null;
@@ -165,7 +187,17 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
                     string? backupPath = null;
                     if (migration.BackupBeforeMigrate)
-                        backupPath = BackupDatabase(next, path, migration);
+                    {
+                        try
+                        {
+                            backupPath = BackupDatabase(next, path, migration);
+                        }
+                        catch (Exception exception)
+                        {
+                            failedMigrations[owner] = exception.Message;
+                            throw;
+                        }
+                    }
 
                     try
                     {
@@ -181,10 +213,10 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                     catch (Exception exception)
                     {
                         var backupNote = backupPath is not null ? $" Backup path: '{backupPath}'." : string.Empty;
-                        throw new InvalidOperationException(
-                            $"Failed to migrate {storeName} database at '{path}' from v{migration.FromVersion} to v{migration.ToVersion} during '{migration.Step}'. Existing file was preserved at v{version}.{backupNote}",
-                            exception
-                        );
+                        var message =
+                            $"Failed to migrate {storeName} database at '{path}' from v{migration.FromVersion} to v{migration.ToVersion} during '{migration.Step}'. Existing file was preserved at v{version}.{backupNote}";
+                        failedMigrations[owner] = message;
+                        throw new InvalidOperationException(message, exception);
                     }
                 }
 

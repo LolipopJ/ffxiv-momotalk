@@ -275,7 +275,26 @@ internal readonly record struct StaticPartyMatchState(
     public bool HasMultiplePresent => PresentCount >= 2;
 }
 
-internal sealed record ActiveParty(string RosterKey, IReadOnlyList<PlayerIdentity> Members);
+internal sealed record ActiveParty(string RosterKey, IReadOnlyList<PlayerIdentity> Members)
+{
+    public bool HasConfirmedRoster
+    {
+        get
+        {
+            if (Members.Count < 2)
+                return false;
+
+            var seen = new HashSet<ulong>(Members.Count);
+            foreach (var member in Members)
+            {
+                if (member.ContentId == 0 || string.IsNullOrWhiteSpace(member.Name) || !seen.Add(member.ContentId))
+                    return false;
+            }
+
+            return StringComparer.Ordinal.Equals(RosterKey, ConversationKey.BuildStaticRosterKey(seen));
+        }
+    }
+}
 
 internal sealed record SendTarget(ConversationKey Key, string CommandPrefix, PlayerIdentity? TellPeer = null);
 
@@ -297,7 +316,8 @@ internal sealed record SocialSnapshot(
     IReadOnlyDictionary<string, StaticGroup>? Statics,
     ActiveParty? Party,
     ChannelAvailability LiveChannels = ChannelAvailability.None,
-    IReadOnlyDictionary<ulong, long>? FriendAddedAt = null
+    IReadOnlyDictionary<ulong, long>? FriendAddedAt = null,
+    bool PartyUnresolved = false
 )
 {
     public static SocialSnapshot Empty(PlayerSession? session) =>
@@ -379,7 +399,11 @@ internal sealed record SocialSnapshot(
                     return null;
                 }
 
-                if (Party is not { } party || !StringComparer.Ordinal.Equals(party.RosterKey, group.StableKey))
+                if (
+                    PartyUnresolved
+                    || Party is not { HasConfirmedRoster: true } party
+                    || !StringComparer.Ordinal.Equals(party.RosterKey, group.StableKey)
+                )
                 {
                     unavailable = "StaticNeedsFullParty";
                     return null;
@@ -422,10 +446,17 @@ internal sealed record SocialSnapshot(
     }
 
     public StaticGroup? FindMatchedStatic() =>
-        Party is { } party && Statics is not null && Statics.TryGetValue(party.RosterKey, out var group) ? group : null;
+        !PartyUnresolved
+        && Party is { HasConfirmedRoster: true } party
+        && Statics is not null
+        && Statics.TryGetValue(party.RosterKey, out var group)
+            ? group
+            : null;
 
     public bool IsStaticMatched(string stableKey) =>
-        Party is { } party && StringComparer.Ordinal.Equals(party.RosterKey, stableKey);
+        !PartyUnresolved
+        && Party is { HasConfirmedRoster: true } party
+        && StringComparer.Ordinal.Equals(party.RosterKey, stableKey);
 
     public bool IsMemberInCurrentParty(ulong contentId) =>
         contentId != 0 && Party is { } party && party.Members.Any(m => m.ContentId == contentId);
@@ -433,7 +464,7 @@ internal sealed record SocialSnapshot(
     public StaticPartyMatchState EvaluateStaticParty(StaticGroup group)
     {
         var totalCount = group.Members.Count;
-        if (Party is not { } party)
+        if (PartyUnresolved || Party is not { HasConfirmedRoster: true } party)
             return new StaticPartyMatchState(0, totalCount, 0, false);
 
         var presentCount = 0;

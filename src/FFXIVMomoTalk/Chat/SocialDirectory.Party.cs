@@ -7,15 +7,65 @@ namespace FFXIVMomoTalk.Chat;
 
 internal sealed unsafe partial class SocialDirectory
 {
-    private ActiveParty? ReadActiveParty(PlayerSession session)
+    internal readonly record struct PartyReadResult(
+        int ReportedCount,
+        IReadOnlyDictionary<ulong, PlayerIdentity>? Members,
+        bool IsUnresolved
+    );
+
+    private ActiveParty? ReadActiveParty(PlayerSession session, out bool unresolved)
     {
         var worlds = data.GetExcelSheet<World>();
-        var mainMembers = ReadMainGroupParty(session, worlds);
-        var crossMembers = InfoProxyCrossRealm.IsCrossRealmParty() ? ReadCrossRealmParty(session, worlds) : null;
+        var main = ReadMainGroupParty(session, worlds);
+        PartyReadResult? cross = InfoProxyCrossRealm.IsCrossRealmParty() ? ReadCrossRealmParty(session, worlds) : null;
+        return ResolveActiveParty(session, main, cross, out unresolved);
+    }
 
-        var selected = crossMembers is not null && crossMembers.Count > mainMembers.Count ? crossMembers : mainMembers;
+    internal static ActiveParty? ResolveActiveParty(
+        PlayerSession session,
+        PartyReadResult main,
+        PartyReadResult? cross,
+        out bool unresolved
+    )
+    {
+        if (main.IsUnresolved || cross is { IsUnresolved: true })
+        {
+            unresolved = true;
+            return null;
+        }
 
-        if (selected.Count < 2 || !selected.ContainsKey(session.ContentId))
+        IReadOnlyDictionary<ulong, PlayerIdentity>? selected;
+        if (cross is { ReportedCount: > 0 } crossParty)
+        {
+            if (main.ReportedCount > crossParty.ReportedCount)
+            {
+                selected = main.Members;
+            }
+            else if (crossParty.ReportedCount > main.ReportedCount)
+            {
+                selected = crossParty.Members;
+            }
+            else if (
+                main.Members is { } mainMembers
+                && crossParty.Members is { } crossMembers
+                && !HasSameMemberIds(mainMembers, crossMembers)
+            )
+            {
+                unresolved = true;
+                return null;
+            }
+            else
+            {
+                selected = crossParty.Members ?? main.Members;
+            }
+        }
+        else
+        {
+            selected = main.Members;
+        }
+
+        unresolved = false;
+        if (selected is null || selected.Count < 2 || !selected.ContainsKey(session.ContentId))
             return null;
 
         var ordered = selected
@@ -26,88 +76,110 @@ internal sealed unsafe partial class SocialDirectory
         return new ActiveParty(ConversationKey.BuildStaticRosterKey(selected.Keys), ordered);
     }
 
-    private static Dictionary<ulong, PlayerIdentity> ReadMainGroupParty(PlayerSession session, ExcelSheet<World> worlds)
+    private static bool HasSameMemberIds(
+        IReadOnlyDictionary<ulong, PlayerIdentity> left,
+        IReadOnlyDictionary<ulong, PlayerIdentity> right
+    )
     {
-        var members = new Dictionary<ulong, PlayerIdentity>();
+        if (left.Count != right.Count)
+            return false;
+
+        foreach (var id in left.Keys)
+        {
+            if (!right.ContainsKey(id))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static PartyReadResult ReadMainGroupParty(PlayerSession session, ExcelSheet<World> worlds)
+    {
         var groupManager = GroupManager.Instance();
         if (groupManager is null)
-            return members;
+            return new PartyReadResult(0, null, IsUnresolved: false);
 
         var group = groupManager->GetGroup();
         if (group is null || group->MemberCount == 0)
-            return members;
+            return new PartyReadResult(0, null, IsUnresolved: false);
 
-        var count = Math.Min((int)group->MemberCount, group->PartyMembers.Length);
-        for (var i = 0; i < count; i++)
+        var reportedCount = (int)group->MemberCount;
+        if (reportedCount > group->PartyMembers.Length)
+            return new PartyReadResult(reportedCount, null, IsUnresolved: true);
+
+        var members = new Dictionary<ulong, PlayerIdentity>(reportedCount);
+        for (var i = 0; i < reportedCount; i++)
         {
             ref var member = ref group->PartyMembers[i];
             if (member.ContentId == 0)
-                continue;
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             if (member.ContentId == session.ContentId)
             {
-                members[session.ContentId] = session.Player;
+                if (!members.TryAdd(session.ContentId, session.Player))
+                    return new PartyReadResult(reportedCount, null, IsUnresolved: true);
                 continue;
             }
 
             var name = member.NameString.Trim();
             if (name.Length == 0)
-                continue;
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             var worldId = (uint)member.HomeWorld;
-            members[member.ContentId] = new PlayerIdentity(
-                member.ContentId,
-                name,
-                worldId,
-                ResolveWorldName(worlds, worldId)
-            );
+            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            if (!members.TryAdd(member.ContentId, identity))
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
         }
 
-        return members;
+        if (reportedCount >= 2 && !members.ContainsKey(session.ContentId))
+            return new PartyReadResult(reportedCount, null, IsUnresolved: true);
+
+        return new PartyReadResult(reportedCount, members, IsUnresolved: false);
     }
 
-    private static Dictionary<ulong, PlayerIdentity> ReadCrossRealmParty(
-        PlayerSession session,
-        ExcelSheet<World> worlds
-    )
+    private static PartyReadResult ReadCrossRealmParty(PlayerSession session, ExcelSheet<World> worlds)
     {
-        var members = new Dictionary<ulong, PlayerIdentity>();
         var crossRealm = InfoProxyCrossRealm.Instance();
         if (crossRealm is null)
-            return members;
+            return new PartyReadResult(0, null, IsUnresolved: true);
 
         var groupIndex = crossRealm->LocalPlayerGroupIndex;
         if (groupIndex >= crossRealm->CrossRealmGroups.Length)
-            return members;
+            return new PartyReadResult(0, null, IsUnresolved: true);
 
         ref var group = ref crossRealm->CrossRealmGroups[groupIndex];
-        var count = Math.Min((int)group.GroupMemberCount, group.GroupMembers.Length);
-        for (var i = 0; i < count; i++)
+        var reportedCount = (int)group.GroupMemberCount;
+        if (reportedCount == 0 || reportedCount > group.GroupMembers.Length)
+            return new PartyReadResult(reportedCount, null, IsUnresolved: true);
+
+        var members = new Dictionary<ulong, PlayerIdentity>(reportedCount);
+        for (var i = 0; i < reportedCount; i++)
         {
             ref var member = ref group.GroupMembers[i];
             if (member.ContentId == 0)
-                continue;
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             if (member.ContentId == session.ContentId)
             {
-                members[session.ContentId] = session.Player;
+                if (!members.TryAdd(session.ContentId, session.Player))
+                    return new PartyReadResult(reportedCount, null, IsUnresolved: true);
                 continue;
             }
 
             var name = member.NameString.Trim();
             if (name.Length == 0)
-                continue;
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             var worldId = member.HomeWorld > 0 ? (uint)(ushort)member.HomeWorld : 0u;
-            members[member.ContentId] = new PlayerIdentity(
-                member.ContentId,
-                name,
-                worldId,
-                ResolveWorldName(worlds, worldId)
-            );
+            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            if (!members.TryAdd(member.ContentId, identity))
+                return new PartyReadResult(reportedCount, null, IsUnresolved: true);
         }
 
-        return members;
+        if (reportedCount >= 2 && !members.ContainsKey(session.ContentId))
+            return new PartyReadResult(reportedCount, null, IsUnresolved: true);
+
+        return new PartyReadResult(reportedCount, members, IsUnresolved: false);
     }
 
     private void SyncPartyMembers(PlayerSession owner, ActiveParty party)

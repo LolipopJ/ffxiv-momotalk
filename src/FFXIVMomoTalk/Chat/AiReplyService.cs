@@ -253,7 +253,7 @@ internal sealed partial class AiReplyService(
         shutdown.Dispose();
     }
 
-    private void OnCaptured(CapturedMessage captured, Task<long> _)
+    private void OnCaptured(CapturedMessage captured, Task<long>? _)
     {
         if (!captured.Outgoing || captured.Kind != MessageKind.Chat)
             return;

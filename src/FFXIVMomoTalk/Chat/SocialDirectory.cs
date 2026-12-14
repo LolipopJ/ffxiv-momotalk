@@ -64,9 +64,12 @@ internal sealed unsafe partial class SocialDirectory(
     private long lastFriendsRead;
     private long lastSocialRead;
     private bool loggedOut;
+    private volatile bool staticsReloadRequested;
     private readonly Dictionary<ulong, PlayerIdentity> syncedPartyMembers = new();
 
     public SocialSnapshot Current => Volatile.Read(ref current);
+
+    public void ReloadStatics() => staticsReloadRequested = true;
 
     public bool IsPlayerReady(PlayerSession session) =>
         playerState.IsLoaded
@@ -127,8 +130,19 @@ internal sealed unsafe partial class SocialDirectory(
                 channel.ConfirmedEmptyFor = null;
 
             var snapshot = Current;
-            if (snapshot.LiveChannels != ChannelAvailability.None || snapshot.Party is not null)
-                Publish(snapshot with { LiveChannels = ChannelAvailability.None, Party = null });
+            if (
+                snapshot.LiveChannels != ChannelAvailability.None
+                || snapshot.Party is not null
+                || snapshot.PartyUnresolved
+            )
+                Publish(
+                    snapshot with
+                    {
+                        LiveChannels = ChannelAvailability.None,
+                        Party = null,
+                        PartyUnresolved = false,
+                    }
+                );
 
             lastSocialRead = 0;
             return Current;
@@ -219,6 +233,7 @@ internal sealed unsafe partial class SocialDirectory(
         cachedChannelsQueryFor = session;
         cachedChannelsQuery = session is not null ? cache.ReadCachedChannelsAsync(session.ContentId) : null;
         staticsQueryFor = session;
+        staticsReloadRequested = false;
         staticsRevision = statics.Revision;
         staticsQuery = session is not null ? statics.ReadStaticsAsync(session.ContentId) : null;
         Publish(SocialSnapshot.Empty(session));

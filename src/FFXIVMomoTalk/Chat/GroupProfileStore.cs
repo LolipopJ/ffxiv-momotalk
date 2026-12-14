@@ -38,65 +38,13 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
           AND avatar_icon_color_rgb IS NULL
         """;
 
-    public static IReadOnlyList<GroupAvatarIcon> SelectableIcons { get; } =
-    [
-        GroupAvatarIcon.Shield,
-        GroupAvatarIcon.CrossWorld,
-        GroupAvatarIcon.Linkshell,
-        GroupAvatarIcon.Groups,
-        GroupAvatarIcon.Home,
-        GroupAvatarIcon.Chat,
-        GroupAvatarIcon.Crown,
-        GroupAvatarIcon.Trophy,
-        GroupAvatarIcon.Flag,
-        GroupAvatarIcon.Star,
-        GroupAvatarIcon.Sparkle,
-        GroupAvatarIcon.Diamond,
-        GroupAvatarIcon.Sword,
-        GroupAvatarIcon.Axe,
-        GroupAvatarIcon.Bow,
-        GroupAvatarIcon.Skull,
-        GroupAvatarIcon.Potion,
-        GroupAvatarIcon.Crystal,
-        GroupAvatarIcon.Gear,
-        GroupAvatarIcon.Hammer,
-        GroupAvatarIcon.Pickaxe,
-        GroupAvatarIcon.Palette,
-        GroupAvatarIcon.Rocket,
-        GroupAvatarIcon.Envelope,
-        GroupAvatarIcon.Compass,
-        GroupAvatarIcon.Anchor,
-        GroupAvatarIcon.Key,
-        GroupAvatarIcon.Book,
-        GroupAvatarIcon.Hourglass,
-        GroupAvatarIcon.Lantern,
-        GroupAvatarIcon.Sun,
-        GroupAvatarIcon.Moon,
-        GroupAvatarIcon.Cloud,
-        GroupAvatarIcon.Lightning,
-        GroupAvatarIcon.Flame,
-        GroupAvatarIcon.Droplet,
-        GroupAvatarIcon.Snowflake,
-        GroupAvatarIcon.Umbrella,
-        GroupAvatarIcon.Leaf,
-        GroupAvatarIcon.Clover,
-        GroupAvatarIcon.Flower,
-        GroupAvatarIcon.Feather,
-        GroupAvatarIcon.Paw,
-        GroupAvatarIcon.Fish,
-        GroupAvatarIcon.Heart,
-        GroupAvatarIcon.Ribbon,
-        GroupAvatarIcon.Gift,
-        GroupAvatarIcon.Cake,
-        GroupAvatarIcon.Coffee,
-        GroupAvatarIcon.Music,
-        GroupAvatarIcon.Camera,
-        GroupAvatarIcon.Gamepad,
-        GroupAvatarIcon.Dice,
-        GroupAvatarIcon.Bell,
-    ];
+    private static readonly GroupAvatarIcon[] AllIcons = Enum.GetValues<GroupAvatarIcon>();
+    private static readonly Dictionary<GroupAvatarIcon, string> KeysByIcon = BuildIconKeys();
+    private static readonly Dictionary<string, GroupAvatarIcon> IconsByKey = BuildIconsByKey();
 
     private long revision;
+
+    public static IReadOnlyList<GroupAvatarIcon> SelectableIcons => AllIcons;
 
     public long Revision => Interlocked.Read(ref revision);
 
@@ -111,235 +59,37 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
         };
 
     public static string FormatIconKey(GroupAvatarIcon icon) =>
-        icon switch
-        {
-            GroupAvatarIcon.Shield => "shield",
-            GroupAvatarIcon.CrossWorld => "cross_world",
-            GroupAvatarIcon.Linkshell => "linkshell",
-            GroupAvatarIcon.Groups => "groups",
-            GroupAvatarIcon.Home => "home",
-            GroupAvatarIcon.Chat => "chat",
-            GroupAvatarIcon.Crown => "crown",
-            GroupAvatarIcon.Trophy => "trophy",
-            GroupAvatarIcon.Flag => "flag",
-            GroupAvatarIcon.Star => "star",
-            GroupAvatarIcon.Sparkle => "sparkle",
-            GroupAvatarIcon.Diamond => "diamond",
-            GroupAvatarIcon.Sword => "sword",
-            GroupAvatarIcon.Axe => "axe",
-            GroupAvatarIcon.Bow => "bow",
-            GroupAvatarIcon.Skull => "skull",
-            GroupAvatarIcon.Potion => "potion",
-            GroupAvatarIcon.Crystal => "crystal",
-            GroupAvatarIcon.Gear => "gear",
-            GroupAvatarIcon.Hammer => "hammer",
-            GroupAvatarIcon.Pickaxe => "pickaxe",
-            GroupAvatarIcon.Palette => "palette",
-            GroupAvatarIcon.Rocket => "rocket",
-            GroupAvatarIcon.Envelope => "envelope",
-            GroupAvatarIcon.Compass => "compass",
-            GroupAvatarIcon.Anchor => "anchor",
-            GroupAvatarIcon.Key => "key",
-            GroupAvatarIcon.Book => "book",
-            GroupAvatarIcon.Hourglass => "hourglass",
-            GroupAvatarIcon.Lantern => "lantern",
-            GroupAvatarIcon.Sun => "sun",
-            GroupAvatarIcon.Moon => "moon",
-            GroupAvatarIcon.Cloud => "cloud",
-            GroupAvatarIcon.Lightning => "lightning",
-            GroupAvatarIcon.Flame => "flame",
-            GroupAvatarIcon.Droplet => "droplet",
-            GroupAvatarIcon.Snowflake => "snowflake",
-            GroupAvatarIcon.Umbrella => "umbrella",
-            GroupAvatarIcon.Leaf => "leaf",
-            GroupAvatarIcon.Clover => "clover",
-            GroupAvatarIcon.Flower => "flower",
-            GroupAvatarIcon.Feather => "feather",
-            GroupAvatarIcon.Paw => "paw",
-            GroupAvatarIcon.Fish => "fish",
-            GroupAvatarIcon.Heart => "heart",
-            GroupAvatarIcon.Ribbon => "ribbon",
-            GroupAvatarIcon.Gift => "gift",
-            GroupAvatarIcon.Cake => "cake",
-            GroupAvatarIcon.Coffee => "coffee",
-            GroupAvatarIcon.Music => "music",
-            GroupAvatarIcon.Camera => "camera",
-            GroupAvatarIcon.Gamepad => "gamepad",
-            GroupAvatarIcon.Dice => "dice",
-            GroupAvatarIcon.Bell => "bell",
-            _ => throw new ArgumentOutOfRangeException(nameof(icon), icon, "Unknown group avatar icon."),
-        };
+        KeysByIcon.TryGetValue(icon, out var key)
+            ? key
+            : throw new ArgumentOutOfRangeException(nameof(icon), icon, "Unknown group avatar icon.");
 
     public static bool TryParseIconKey(string? value, out GroupAvatarIcon icon)
     {
-        switch (value?.Trim().ToLowerInvariant())
+        if (!string.IsNullOrWhiteSpace(value))
+            return IconsByKey.TryGetValue(value.Trim(), out icon);
+
+        icon = default;
+        return false;
+    }
+
+    private static Dictionary<GroupAvatarIcon, string> BuildIconKeys()
+    {
+        var map = new Dictionary<GroupAvatarIcon, string>(AllIcons.Length);
+        foreach (var icon in AllIcons)
         {
-            case "shield":
-                icon = GroupAvatarIcon.Shield;
-                return true;
-            case "cross_world":
-                icon = GroupAvatarIcon.CrossWorld;
-                return true;
-            case "linkshell":
-                icon = GroupAvatarIcon.Linkshell;
-                return true;
-            case "groups":
-                icon = GroupAvatarIcon.Groups;
-                return true;
-            case "home":
-                icon = GroupAvatarIcon.Home;
-                return true;
-            case "chat":
-                icon = GroupAvatarIcon.Chat;
-                return true;
-            case "crown":
-                icon = GroupAvatarIcon.Crown;
-                return true;
-            case "trophy":
-                icon = GroupAvatarIcon.Trophy;
-                return true;
-            case "flag":
-                icon = GroupAvatarIcon.Flag;
-                return true;
-            case "star":
-                icon = GroupAvatarIcon.Star;
-                return true;
-            case "sparkle":
-                icon = GroupAvatarIcon.Sparkle;
-                return true;
-            case "diamond":
-                icon = GroupAvatarIcon.Diamond;
-                return true;
-            case "sword":
-                icon = GroupAvatarIcon.Sword;
-                return true;
-            case "axe":
-                icon = GroupAvatarIcon.Axe;
-                return true;
-            case "bow":
-                icon = GroupAvatarIcon.Bow;
-                return true;
-            case "skull":
-                icon = GroupAvatarIcon.Skull;
-                return true;
-            case "potion":
-                icon = GroupAvatarIcon.Potion;
-                return true;
-            case "crystal":
-                icon = GroupAvatarIcon.Crystal;
-                return true;
-            case "gear":
-                icon = GroupAvatarIcon.Gear;
-                return true;
-            case "hammer":
-                icon = GroupAvatarIcon.Hammer;
-                return true;
-            case "pickaxe":
-                icon = GroupAvatarIcon.Pickaxe;
-                return true;
-            case "palette":
-                icon = GroupAvatarIcon.Palette;
-                return true;
-            case "rocket":
-                icon = GroupAvatarIcon.Rocket;
-                return true;
-            case "envelope":
-                icon = GroupAvatarIcon.Envelope;
-                return true;
-            case "compass":
-                icon = GroupAvatarIcon.Compass;
-                return true;
-            case "anchor":
-                icon = GroupAvatarIcon.Anchor;
-                return true;
-            case "key":
-                icon = GroupAvatarIcon.Key;
-                return true;
-            case "book":
-                icon = GroupAvatarIcon.Book;
-                return true;
-            case "hourglass":
-                icon = GroupAvatarIcon.Hourglass;
-                return true;
-            case "lantern":
-                icon = GroupAvatarIcon.Lantern;
-                return true;
-            case "sun":
-                icon = GroupAvatarIcon.Sun;
-                return true;
-            case "moon":
-                icon = GroupAvatarIcon.Moon;
-                return true;
-            case "cloud":
-                icon = GroupAvatarIcon.Cloud;
-                return true;
-            case "lightning":
-                icon = GroupAvatarIcon.Lightning;
-                return true;
-            case "flame":
-                icon = GroupAvatarIcon.Flame;
-                return true;
-            case "droplet":
-                icon = GroupAvatarIcon.Droplet;
-                return true;
-            case "snowflake":
-                icon = GroupAvatarIcon.Snowflake;
-                return true;
-            case "umbrella":
-                icon = GroupAvatarIcon.Umbrella;
-                return true;
-            case "leaf":
-                icon = GroupAvatarIcon.Leaf;
-                return true;
-            case "clover":
-                icon = GroupAvatarIcon.Clover;
-                return true;
-            case "flower":
-                icon = GroupAvatarIcon.Flower;
-                return true;
-            case "feather":
-                icon = GroupAvatarIcon.Feather;
-                return true;
-            case "paw":
-                icon = GroupAvatarIcon.Paw;
-                return true;
-            case "fish":
-                icon = GroupAvatarIcon.Fish;
-                return true;
-            case "heart":
-                icon = GroupAvatarIcon.Heart;
-                return true;
-            case "ribbon":
-                icon = GroupAvatarIcon.Ribbon;
-                return true;
-            case "gift":
-                icon = GroupAvatarIcon.Gift;
-                return true;
-            case "cake":
-                icon = GroupAvatarIcon.Cake;
-                return true;
-            case "coffee":
-                icon = GroupAvatarIcon.Coffee;
-                return true;
-            case "music":
-                icon = GroupAvatarIcon.Music;
-                return true;
-            case "camera":
-                icon = GroupAvatarIcon.Camera;
-                return true;
-            case "gamepad":
-                icon = GroupAvatarIcon.Gamepad;
-                return true;
-            case "dice":
-                icon = GroupAvatarIcon.Dice;
-                return true;
-            case "bell":
-                icon = GroupAvatarIcon.Bell;
-                return true;
-            default:
-                icon = default;
-                return false;
+            map[icon] = icon == GroupAvatarIcon.CrossWorld ? "cross_world" : icon.ToString().ToLowerInvariant();
         }
+
+        return map;
+    }
+
+    private static Dictionary<string, GroupAvatarIcon> BuildIconsByKey()
+    {
+        var map = new Dictionary<string, GroupAvatarIcon>(KeysByIcon.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (icon, key) in KeysByIcon)
+            map[key] = icon;
+
+        return map;
     }
 
     public static uint GenerateAvatarColorRgb(string? groupName, ConversationKind kind)

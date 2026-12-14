@@ -72,7 +72,7 @@ internal sealed partial class MomoTalkWindow
             )
         )
         {
-            RestoreHiddenConversation(snapshot, currentConv, openInChats: true);
+            RestoreHiddenConversation(snapshot, currentConv, openInChats: false);
         }
         view.Update();
 

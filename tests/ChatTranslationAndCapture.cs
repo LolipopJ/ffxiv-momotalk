@@ -193,6 +193,35 @@ Check(
     "Near-end anchor should clamp following messages cleanly (IDs 9..15)."
 );
 
+var mixedMessages = new[]
+{
+    Activator.CreateInstance(messageType, 1L, 1_700_000_001_000L, true, speaker, "Normal 1", null, chatKind, null),
+    Activator.CreateInstance(
+        messageType,
+        2L,
+        1_700_000_002_000L,
+        true,
+        speaker,
+        "Failed 2",
+        "TellFailed",
+        chatKind,
+        null
+    ),
+    Activator.CreateInstance(messageType, 3L, 1_700_000_003_000L, false, speaker, "Normal 3", null, chatKind, null),
+};
+var mixedArr = Array.CreateInstance(messageType, 3);
+Array.Copy(mixedMessages, mixedArr, 3);
+var normalAnchorWindow = ((IEnumerable)selectWindow.Invoke(null, [mixedArr, 3L])!).Cast<object>().ToArray();
+Check(
+    normalAnchorWindow.Select(m => (long)GetProp(m, "Id")!).SequenceEqual([1L, 3L]),
+    "SelectTranslationWindow must exclude neighboring rejected messages when translating a normal message."
+);
+var failedAnchorWindow = ((IEnumerable)selectWindow.Invoke(null, [mixedArr, 2L])!).Cast<object>().ToArray();
+Check(
+    failedAnchorWindow.Select(m => (long)GetProp(m, "Id")!).SequenceEqual([1L, 2L, 3L]),
+    "SelectTranslationWindow must include a rejected message only when explicitly selected as anchor."
+);
+
 // 4. Translation prompt & parser
 var buildSystemPrompt = aiReplyType.GetMethod(
     "BuildTranslationSystemPrompt",
@@ -242,6 +271,20 @@ Check(
 
 var badArgs = new object?[] { "Not JSON at all", headWindowRaw, null };
 Check(!(bool)tryParse.Invoke(null, badArgs)!, "Non-JSON response should fail parsing.");
+
+var emptyTranslationsArgs = new object?[] { """{"translations":[]}""", headWindowRaw, null };
+Check(!(bool)tryParse.Invoke(null, emptyTranslationsArgs)!, "Empty translations array should fail parsing.");
+
+var missingFieldArgs = new object?[] { """{"translations":[{"id":2}]}""", headWindowRaw, null };
+Check(!(bool)tryParse.Invoke(null, missingFieldArgs)!, "Item without a translation field should fail parsing.");
+
+var explicitNullArgs = new object?[] { """{"translations":[{"id":2,"translation":null}]}""", headWindowRaw, null };
+Check(
+    (bool)tryParse.Invoke(null, explicitNullArgs)!
+        && ((Dictionary<long, string?>)explicitNullArgs[2]!).TryGetValue(2L, out var nullTrans)
+        && nullTrans is null,
+    "Explicit null translation should remain valid."
+);
 
 // 5. Bounded 1000-entry in-memory translation cache
 var cacheType = plugin.GetType("FFXIVMomoTalk.Chat.ChatTranslationCache", throwOnError: true)!;

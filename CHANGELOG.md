@@ -25,6 +25,18 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Fixed
 
 - Fix broken white border segments at the rounded corners of the expanded MomoTalk window while keeping the rounded white outer border intact.
+- Prevent outgoing or failed private messages matching the configured regex filters from being saved as failed messages.
+- Exclude failed messages from neighboring AI chat translation context while still allowing direct translation of a selected failed message.
+- Require every party member's identity to be resolved before matching a saved static or sending `/p` messages.
+- Prevent delayed rejection notices from attaching to unrelated messages or reused IDs after deleting a conversation.
+- Disable note editing until the initial note read succeeds and provide a retry button when loading notes fails.
+- Pause automatic database migration retries and repeated backups after a migration failure while allowing manual retry from the error banner.
+- Reject malformed or unrelated JSON structures in AI reply parsing instead of presenting error metadata or partial JSON as reply suggestions.
+- Require matching message IDs and an explicit translation field (including explicit `null`) before accepting or overwriting AI translations.
+- Truncate long friend tags on complete Unicode character boundaries so multi-unit characters and emojis are not corrupted.
+- Keep the Hidden Chats preview header's restore button on the Hidden Chats tab and clear the restored preview instead of switching tabs.
+- Normalize version inputs and enforce strictly increasing versions in the release script to prevent duplicate assembly releases.
+- Limit rejection update queries to the loaded message range in open conversations.
 
 ## [v1.6.3.0] - 2026-12-11
 

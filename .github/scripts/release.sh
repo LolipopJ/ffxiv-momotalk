@@ -4,19 +4,73 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_PY="${SCRIPT_DIR}/release_tools.py"
 
+normalize_version() {
+  local raw trimmed stripped p0 p1 p2 p3 part
+  local -a parts
+  raw="${1}"
+  trimmed="${raw#"${raw%%[![:space:]]*}"}"
+  trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+  stripped="${trimmed#v}"
+  if [[ ! "${stripped}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]]; then
+    return 1
+  fi
+
+  parts=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-0}")
+  for i in 0 1 2 3; do
+    part="${parts[i]#"${parts[i]%%[!0]*}"}"
+    part="${part:-0}"
+    if (( ${#part} > 5 || part > 65535 )); then
+      return 1
+    fi
+    parts[i]="${part}"
+  done
+
+  printf '%s.%s.%s.%s\n' "${parts[0]}" "${parts[1]}" "${parts[2]}" "${parts[3]}"
+}
+
+compare_versions() {
+  local -a a b
+  local i
+  IFS='.' read -r -a a <<< "$1"
+  IFS='.' read -r -a b <<< "$2"
+  for i in 0 1 2 3; do
+    if (( a[i] < b[i] )); then
+      echo -1
+      return 0
+    elif (( a[i] > b[i] )); then
+      echo 1
+      return 0
+    fi
+  done
+  echo 0
+}
+
 validate_version() {
   if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
     echo "::error::Release workflow must be run from the 'main' branch (got '${GITHUB_REF}')."
     exit 1
   fi
 
-  local raw version tag tag_commit tag_parent head_parent
-  raw="${INPUT_VERSION#"${INPUT_VERSION%%[![:space:]]*}"}"
-  raw="${raw%"${raw##*[![:space:]]}"}"
-  version="${raw#v}"
-  if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-    echo "::error::Version '${INPUT_VERSION}' is not a valid numeric version (expected e.g. 0.1.1 or 0.1.1.0)."
+  local version tag tag_commit tag_parent head_parent published_raw published_version="" cmp
+  if ! version="$(normalize_version "${INPUT_VERSION}")"; then
+    echo "::error::Version '${INPUT_VERSION}' is not a valid numeric version (expected e.g. 0.1.1 or 0.1.1.0, each part <= 65535)."
     exit 1
+  fi
+
+  if [[ -f pluginmaster.json ]]; then
+    published_raw="$(python3 -c 'import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+for item in data:
+    if item.get("InternalName") == "FFXIVMomoTalk":
+        print(item.get("AssemblyVersion", ""))
+        break
+' pluginmaster.json)"
+    if [[ -n "${published_raw}" ]]; then
+      if ! published_version="$(normalize_version "${published_raw}")"; then
+        echo "::error::Published AssemblyVersion '${published_raw}' in pluginmaster.json is invalid."
+        exit 1
+      fi
+    fi
   fi
 
   tag="v${version}"
@@ -41,7 +95,22 @@ validate_version() {
         exit 1
       fi
     fi
+
+    if [[ -n "${published_version}" ]]; then
+      cmp="$(compare_versions "${version}" "${published_version}")"
+      if (( cmp < 0 )); then
+        echo "::error::Cannot resume '${tag}' because it is older than the published catalog version '${published_version}'."
+        exit 1
+      fi
+    fi
   else
+    if [[ -n "${published_version}" ]]; then
+      cmp="$(compare_versions "${version}" "${published_version}")"
+      if (( cmp <= 0 )); then
+        echo "::error::New release version '${version}' must be greater than the published catalog version '${published_version}'."
+        exit 1
+      fi
+    fi
     git tag "${tag}" "${GITHUB_SHA}"
     git push origin "refs/tags/${tag}"
   fi

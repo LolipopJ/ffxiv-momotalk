@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
@@ -38,6 +39,9 @@ internal sealed partial class MomoTalkWindow
         hiddenLoaded = false;
         summariesLoaded = false;
         summaryFailed = false;
+        notesLoaded = false;
+        notesLoadFailed = false;
+        migrationRetry = null;
         summaries = [];
         rows = [];
         hiddenRows = [];
@@ -345,14 +349,21 @@ internal sealed partial class MomoTalkWindow
         Reorder(snapshot);
     }
 
-    private string? GetUnavailableStores(ulong owner)
+    private string? GetUnavailableStores(ulong owner, out bool hasMigrationFailure)
     {
-        var msgFail = messages.FailedOwner == owner;
-        var notesFail = notesStore.FailedOwner == owner;
-        var staticsFail = staticsStore.FailedOwner == owner;
-        var cacheFail = cache.FailedOwner == owner;
-        var profilesFail = friendProfileStore.FailedOwner == owner;
-        var groupProfilesFail = groupProfileStore.FailedOwner == owner;
+        var msgFail = messages.IsFailedFor(owner);
+        var notesFail = notesStore.IsFailedFor(owner);
+        var staticsFail = staticsStore.IsFailedFor(owner);
+        var cacheFail = cache.IsFailedFor(owner);
+        var profilesFail = friendProfileStore.IsFailedFor(owner);
+        var groupProfilesFail = groupProfileStore.IsFailedFor(owner);
+        hasMigrationFailure =
+            messages.HasMigrationFailure(owner)
+            || notesStore.HasMigrationFailure(owner)
+            || staticsStore.HasMigrationFailure(owner)
+            || cache.HasMigrationFailure(owner)
+            || friendProfileStore.HasMigrationFailure(owner)
+            || groupProfileStore.HasMigrationFailure(owner);
         if (!msgFail && !notesFail && !staticsFail && !cacheFail && !profilesFail && !groupProfilesFail)
             return null;
 
@@ -373,12 +384,90 @@ internal sealed partial class MomoTalkWindow
         return string.Join(", ", failed);
     }
 
+    private void StartMigrationRetry(ulong owner)
+    {
+        if (migrationRetry is not null)
+            return;
+
+        var tasks = new List<Task>(6);
+        TryQueueMigrationRetry(messages);
+        TryQueueMigrationRetry(notesStore);
+        TryQueueMigrationRetry(staticsStore);
+        TryQueueMigrationRetry(cache);
+        TryQueueMigrationRetry(friendProfileStore);
+        TryQueueMigrationRetry(groupProfileStore);
+
+        if (tasks.Count > 0)
+            migrationRetry = (owner, tasks);
+
+        void TryQueueMigrationRetry(CharacterSqliteStore store)
+        {
+            if (!store.HasMigrationFailure(owner))
+                return;
+
+            var task = store.RetryMigrationAsync(owner);
+            ObserveStoreTask(task, $"Failed to retry {store.FileName} migration.");
+            tasks.Add(task);
+        }
+    }
+
+    private void UpdateMigrationRetry()
+    {
+        if (migrationRetry is not { } pending || session is null || pending.Owner != session.ContentId)
+            return;
+
+        foreach (var task in pending.Tasks)
+        {
+            if (!task.IsCompleted)
+                return;
+        }
+
+        var owner = pending.Owner;
+        migrationRetry = null;
+        if (!messages.IsFailedFor(owner))
+        {
+            capture.ClearFailedWrite(owner);
+            summaryFailed = false;
+            summaryRevision = -1;
+            if (selected is { } currentConv)
+            {
+                conversation = new ConversationHistory(messages, owner, currentConv.Key);
+                bubbleMeasurements.Clear();
+                ResetTimelineScrollState();
+            }
+        }
+
+        if (!notesStore.IsFailedFor(owner))
+        {
+            notesLoadFailed = false;
+            notesRevision = -1;
+        }
+
+        if (!staticsStore.IsFailedFor(owner))
+            directory.ReloadStatics();
+
+        if (!cache.IsFailedFor(owner))
+        {
+            hiddenRevision = -1;
+            pinnedRevision = -1;
+        }
+
+        if (!friendProfileStore.IsFailedFor(owner))
+            friendProfilesRevision = -1;
+
+        if (!groupProfileStore.IsFailedFor(owner))
+            groupProfilesRevision = -1;
+    }
+
     private static float DrawStorageErrorBar(
         ImDrawListPtr draw,
         Vector2 pos,
         float width,
         string text,
+        bool showRetry,
+        bool retryDisabled,
         float scale,
+        out bool retryClicked,
         out bool dismissed
     )
     {
@@ -386,9 +475,15 @@ internal sealed partial class MomoTalkWindow
         var pad = new Vector2(12f * scale, 6f * scale);
         var closeBtnSize = 18f * scale;
         var closeGap = 8f * scale;
-        var maxTextWidth = MathF.Max(40f * scale, width - pad.X * 2f - closeBtnSize - closeGap);
+        var retryLabel = Loc.Text("Retry");
+        var retryFontSize = ImGui.GetFontSize() * 0.84f;
+        var retryTextSize = showRetry ? ChatVisuals.CalcTextSize(retryLabel, retryFontSize) : Vector2.Zero;
+        var retrySize = showRetry ? retryTextSize + new Vector2(14f, 5f) * scale : Vector2.Zero;
+        var retryReserve = showRetry ? retrySize.X + closeGap : 0f;
+        var maxTextWidth = MathF.Max(40f * scale, width - pad.X * 2f - closeBtnSize - closeGap - retryReserve);
         var textSize = ChatVisuals.CalcTextSize(text, fontSize, maxTextWidth);
-        var height = MathF.Round(MathF.Max(closeBtnSize + pad.Y, textSize.Y + pad.Y * 2f));
+        var controlsHeight = showRetry ? MathF.Max(closeBtnSize, retrySize.Y) : closeBtnSize;
+        var height = MathF.Round(MathF.Max(controlsHeight + pad.Y, textSize.Y + pad.Y * 2f));
 
         draw.AddRectFilled(pos, pos + new Vector2(width, height), ChatVisuals.Color(ChatVisuals.SystemBg));
         draw.AddLine(
@@ -408,6 +503,41 @@ internal sealed partial class MomoTalkWindow
 
         var btnPos = new Vector2(pos.X + width - pad.X - closeBtnSize, pos.Y + (height - closeBtnSize) * 0.5f);
         var cursorBackup = ImGui.GetCursorScreenPos();
+        retryClicked = false;
+        if (showRetry)
+        {
+            var retryPos = new Vector2(btnPos.X - closeGap - retrySize.X, pos.Y + (height - retrySize.Y) * 0.5f);
+            ImGui.SetCursorScreenPos(retryPos);
+            using (ImRaii.Disabled(retryDisabled))
+                retryClicked = ImGui.InvisibleButton("##retry-storage-error", retrySize);
+
+            var retryHovered = !retryDisabled && ImGui.IsItemHovered();
+            var retryActive = !retryDisabled && ImGui.IsItemActive();
+            if (retryHovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+
+            var retryBg =
+                retryActive ? ChatVisuals.BadgeBorder
+                : retryHovered ? ChatVisuals.ListHover
+                : ChatVisuals.White;
+            draw.AddRectFilled(retryPos, retryPos + retrySize, ChatVisuals.Color(retryBg), 5f * scale);
+            draw.AddRect(
+                retryPos,
+                retryPos + retrySize,
+                ChatVisuals.Color(ChatVisuals.InputBorder),
+                5f * scale,
+                ImDrawFlags.None,
+                1f
+            );
+            ChatVisuals.AddText(
+                draw,
+                retryPos + (retrySize - retryTextSize) * 0.5f,
+                retryFontSize,
+                ChatVisuals.Color(retryDisabled ? ChatVisuals.Muted : ChatVisuals.Ink),
+                retryLabel
+            );
+        }
+
         ImGui.SetCursorScreenPos(btnPos);
         dismissed = ImGui.InvisibleButton("##dismiss-storage-error", new Vector2(closeBtnSize));
         var hovered = ImGui.IsItemHovered();

@@ -231,7 +231,18 @@ internal sealed partial class MomoTalkWindow
         if (view.ReadFailed)
         {
             DrawTimelineBanner(Loc.Text("ReadHistoryFailed"), isAlert: true, availWidth, scale);
-            DrawCenteredPillButton(Loc.Text("Retry"), "##retry-history", availWidth, scale, view.Retry);
+            DrawCenteredPillButton(Loc.Text("Retry"), "##retry-history", availWidth, scale, () =>
+            {
+                if (messages.HasMigrationFailure(session!.ContentId))
+                {
+                    ObserveStoreTask(
+                        messages.RetryMigrationAsync(session.ContentId),
+                        "Failed to retry message history migration."
+                    );
+                }
+
+                view.Retry();
+            });
         }
         else if (view.HasOlder)
         {

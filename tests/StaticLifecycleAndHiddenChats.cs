@@ -483,7 +483,19 @@ void VerifySocialSnapshotAndFriendDates()
     }
 
     // Statics is null -> StaticUnavailable
-    var snapNullStatics = New("SocialSnapshot", session, null, null, emptyLs, emptyCwls, null, null, availNone, null);
+    var snapNullStatics = New(
+        "SocialSnapshot",
+        session,
+        null,
+        null,
+        emptyLs,
+        emptyCwls,
+        null,
+        null,
+        availNone,
+        null,
+        false
+    );
     Check(
         CheckUnavailable(snapNullStatics, staticConvKey) == "StaticUnavailable",
         "FindSendTarget must return StaticUnavailable when Statics is null."
@@ -504,7 +516,8 @@ void VerifySocialSnapshotAndFriendDates()
         emptyStatics,
         null,
         availNone,
-        null
+        null,
+        false
     );
     Check(
         CheckUnavailable(snapEmptyStatics, staticConvKey) == "StaticDisbandedNotice",
@@ -522,7 +535,19 @@ void VerifySocialSnapshotAndFriendDates()
     object MakePartySnap(params object[] partyMembers)
     {
         if (partyMembers.Length == 0)
-            return New("SocialSnapshot", session, null, null, emptyLs, emptyCwls, loadedStatics, null, availNone, null);
+            return New(
+                "SocialSnapshot",
+                session,
+                null,
+                null,
+                emptyLs,
+                emptyCwls,
+                loadedStatics,
+                null,
+                availNone,
+                null,
+                false
+            );
 
         var cids = partyMembers.Select(m => (ulong)Get(m, "ContentId")!).ToArray();
         var partyKey = BuildRosterKey(cids);
@@ -538,7 +563,8 @@ void VerifySocialSnapshotAndFriendDates()
             loadedStatics,
             activeParty,
             availNone,
-            null
+            null,
+            false
         );
     }
 

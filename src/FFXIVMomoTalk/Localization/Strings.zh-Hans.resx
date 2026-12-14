@@ -165,6 +165,7 @@
   <data name="LoadingConversations" xml:space="preserve"><value>正在加载会话…</value></data>
   <data name="LoadingEarlierMessages" xml:space="preserve"><value>正在加载更早的消息…</value></data>
   <data name="LoadingHistory" xml:space="preserve"><value>正在加载聊天记录…</value></data>
+  <data name="LoadingNotes" xml:space="preserve"><value>正在加载备注…</value></data>
   <data name="LoginToViewChats" xml:space="preserve"><value>登录角色后即可查看会话。</value></data>
   <data name="MatchedMemberCount" xml:space="preserve"><value>{0} 名成员 · 小队已匹配</value></data>
   <data name="Maximum" xml:space="preserve"><value>最多</value></data>
@@ -204,6 +205,7 @@
   <data name="PermanentlyDeleteChatFailed" xml:space="preserve"><value>无法删除会话历史记录，请重试。</value></data>
   <data name="ReadConversationsFailed" xml:space="preserve"><value>无法读取会话。</value></data>
   <data name="ReadHistoryFailed" xml:space="preserve"><value>无法读取聊天记录。</value></data>
+  <data name="ReadNotesFailed" xml:space="preserve"><value>无法读取备注。</value></data>
   <data name="Remove" xml:space="preserve"><value>删除</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>移除标签</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>重命名群组</value></data>

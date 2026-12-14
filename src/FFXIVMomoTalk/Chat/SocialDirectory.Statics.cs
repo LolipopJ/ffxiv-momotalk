@@ -208,6 +208,12 @@ internal sealed partial class SocialDirectory
             Publish(snapshot with { Statics = next });
         }
 
+        if (staticsReloadRequested)
+        {
+            staticsReloadRequested = false;
+            staticsRevision = -1;
+        }
+
         if (staticsQuery is null && staticsRevision != statics.Revision)
         {
             staticsRevision = statics.Revision;
