@@ -40,6 +40,7 @@ internal static partial class ChatVisuals
     public static readonly Vector4 SystemBg = Hex(0xE1E7EC);
     public static readonly Vector4 SystemText = Hex(0x5D6B7A);
     public static readonly Vector4 AlertText = Hex(0xA6324C);
+    public static readonly Vector4 NotificationDot = Hex(0xE8455A);
     public static readonly Vector4 DangerHoverBg = Hex(0xFDECEF);
     public static readonly Vector4 DangerButton = Hex(0xC9445E);
     public static readonly Vector4 DangerButtonHover = Hex(0xB33850);

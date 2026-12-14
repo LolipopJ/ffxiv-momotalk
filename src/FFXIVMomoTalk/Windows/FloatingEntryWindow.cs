@@ -11,6 +11,7 @@ namespace FFXIVMomoTalk.Windows;
 internal sealed class FloatingEntryWindow : Window
 {
     private const string EntryResourceName = "FFXIVMomoTalk.Assets.entry.png";
+    private const string ContextMenuId = "##momotalk-entry-menu";
     private const float BaseHeight = 64f;
     private const float AspectRatio = 197f / 256f;
     private const float HoverPadding = 6f;
@@ -101,6 +102,12 @@ internal sealed class FloatingEntryWindow : Window
         var clicked = ImGui.InvisibleButton("##momotalk-entry-btn", imageSize);
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
+        var menuOpen = ImGui.IsPopupOpen(ContextMenuId);
+        if (!dragging && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+        {
+            ImGui.OpenPopup(ContextMenuId);
+            menuOpen = true;
+        }
 
         if (ImGui.IsItemActivated())
         {
@@ -137,8 +144,25 @@ internal sealed class FloatingEntryWindow : Window
         if (clicked && !wasDragging)
             onToggleMain();
 
-        if (hovered && !dragging)
+        if (hovered && !dragging && !menuOpen)
             ImGui.SetTooltip(Loc.Text("AppName"));
+
+        using (var menu = ChatVisuals.BeginContextMenu(ContextMenuId, scale))
+        {
+            if (
+                menu.IsOpen
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-hide-floating-entry",
+                    Loc.Text("HideFloatingEntry"),
+                    140f * scale,
+                    scale
+                )
+            )
+            {
+                config.ShowFloatingEntry = false;
+                saveConfig();
+            }
+        }
 
         if (entryTexture.GetWrapOrDefault() is not { } wrap)
             return;

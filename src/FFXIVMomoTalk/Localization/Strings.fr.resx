@@ -152,6 +152,7 @@
   <data name="HiddenChatsEmpty" xml:space="preserve"><value>Aucune discussion masquée.</value></data>
   <data name="Hide" xml:space="preserve"><value>Masquer</value></data>
   <data name="HideChat" xml:space="preserve"><value>Masquer la discussion</value></data>
+  <data name="HideFloatingEntry" xml:space="preserve"><value>Masquer le bouton flottant</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Saisissez un code couleur hexadécimal à 3 ou 6 chiffres (ex. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Expression régulière invalide : {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Langue</value></data>

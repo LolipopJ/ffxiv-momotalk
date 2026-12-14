@@ -152,6 +152,7 @@
   <data name="HiddenChatsEmpty" xml:space="preserve"><value>Keine ausgeblendeten Chats.</value></data>
   <data name="Hide" xml:space="preserve"><value>Ausblenden</value></data>
   <data name="HideChat" xml:space="preserve"><value>Chat ausblenden</value></data>
+  <data name="HideFloatingEntry" xml:space="preserve"><value>Schwebende Schaltfläche ausblenden</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Gib einen 3- oder 6-stelligen Hex-Farbwert ein (z. B. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Ungültiger regulärer Ausdruck: {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Sprache</value></data>

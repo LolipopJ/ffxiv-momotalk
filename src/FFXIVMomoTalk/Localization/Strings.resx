@@ -152,6 +152,7 @@
   <data name="HiddenChatsEmpty" xml:space="preserve"><value>No hidden chats.</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide</value></data>
   <data name="HideChat" xml:space="preserve"><value>Hide Chat</value></data>
+  <data name="HideFloatingEntry" xml:space="preserve"><value>Hide Floating Entry</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>Enter a 3- or 6-digit hex color (e.g. #4A8AC6).</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>Invalid regular expression: {0}</value></data>
   <data name="Language" xml:space="preserve"><value>Language</value></data>

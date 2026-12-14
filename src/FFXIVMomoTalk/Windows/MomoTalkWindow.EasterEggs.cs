@@ -176,6 +176,28 @@ internal sealed partial class MomoTalkWindow
         return result;
     }
 
+    private bool HasUnseenEasterEggs(MomoThemeId themeId)
+    {
+        foreach (var egg in ThemeEasterEggs.GetForTheme(themeId))
+        {
+            if (config.IsEasterEggUnseen(egg.Key))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool HasUnseenStandaloneEasterEggs()
+    {
+        foreach (var egg in ThemeEasterEggs.GetStandalone())
+        {
+            if (config.IsEasterEggUnseen(egg.Key))
+                return true;
+        }
+
+        return false;
+    }
+
     private static void DrawEasterEggFrame(
         ImDrawListPtr draw,
         EasterEggRenderFrame frame,
@@ -601,8 +623,9 @@ internal sealed partial class MomoTalkWindow
         foreach (var egg in unlocked)
             maxTextW = MathF.Max(maxTextW, ChatVisuals.CalcTextSize(egg.DisplayName, fontSize).X);
 
+        var anyUnseen = unlocked.Any(egg => config.IsEasterEggUnseen(egg.Key));
         var rowCount = isStandaloneMenu ? unlocked.Count : 1 + unlocked.Count;
-        var menuW = MathF.Max(144f * scale, maxTextW + padX * 2f + 18f * scale);
+        var menuW = MathF.Max(144f * scale, maxTextW + padX * 2f + 18f * scale + (anyUnseen ? 14f * scale : 0f));
         var menuH = padY * 2f + headerH + rowH * rowCount;
         var anchorCenterX = (hoveredThemeEggBtnMin.X + hoveredThemeEggBtnMax.X) * 0.5f;
         var menuX = Math.Clamp(
@@ -747,6 +770,7 @@ internal sealed partial class MomoTalkWindow
                         )
                     );
                 var rowAccent = isStandaloneMenu ? egg.EffectivePalette.Accent : baseTheme!.Palette.Accent;
+                var showRedDot = config.IsEasterEggUnseen(egg.Key);
                 if (
                     DrawEggMenuRow(
                         menuDraw,
@@ -760,7 +784,8 @@ internal sealed partial class MomoTalkWindow
                         isEggActive,
                         rowAccent,
                         scale,
-                        alpha
+                        alpha,
+                        showRedDot
                     )
                 )
                 {
@@ -771,6 +796,7 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     config.ActiveEasterEgg = egg.Key;
+                    config.MarkEasterEggSeen(egg.Key);
                     ActivateEasterEgg(egg, playReveal: true);
                     SyncThemeAnimations(triggerPop: true);
                     saveConfig();
@@ -799,7 +825,8 @@ internal sealed partial class MomoTalkWindow
         bool active,
         Vector4 accent,
         float scale,
-        float alpha
+        float alpha,
+        bool showRedDot = false
     )
     {
         var min = new Vector2(x, y);
@@ -840,6 +867,17 @@ internal sealed partial class MomoTalkWindow
                 ChatVisuals.Color(ChatVisuals.ScaleAlpha(textCol, alpha)),
                 label
             );
+
+        if (showRedDot)
+        {
+            var redDotCenter = new Vector2(x + w - 9f * scale, y + h * 0.5f);
+            draw.AddCircleFilled(
+                redDotCenter,
+                2.6f * scale,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.NotificationDot, alpha)),
+                12
+            );
+        }
 
         return clicked;
     }

@@ -305,7 +305,13 @@ internal sealed partial class MomoTalkWindow
 
         cursorY += m.InputHeight + m.FieldGap;
 
-        var canClear = interactive && (config.UnlockedEasterEggs.Count > 0 || config.ActiveEasterEgg is not null);
+        var canClear =
+            interactive
+            && (
+                config.UnlockedEasterEggs.Count > 0
+                || config.UnseenEasterEggs.Count > 0
+                || config.ActiveEasterEgg is not null
+            );
         if (
             ChatVisuals.DrawModalButton(
                 draw,

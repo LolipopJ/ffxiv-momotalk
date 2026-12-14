@@ -6,6 +6,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add a right-click menu on the floating entry button to quickly hide it.
+
+### Changed
+
+- Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
+
 ## [v1.7.0.0] - 2026-12-14
 
 ### Added

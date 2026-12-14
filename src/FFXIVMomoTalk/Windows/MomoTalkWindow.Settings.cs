@@ -1138,22 +1138,8 @@ internal sealed partial class MomoTalkWindow
                     pillH * 0.5f
                 );
             }
-            if (hasUnlockedEggs)
-            {
-                var starPos = new Vector2(btnMax.X - 3.5f * scale, btnPos.Y + 3.5f * scale);
-                draw.AddCircleFilled(
-                    starPos,
-                    3.2f * scale,
-                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
-                    12
-                );
-                draw.AddCircleFilled(
-                    starPos,
-                    2.0f * scale,
-                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(theme.Palette.InputFocus, alpha)),
-                    12
-                );
-            }
+            if (HasUnseenEasterEggs(theme.Id))
+                DrawThemeCornerRedDot(draw, btnPos, btnMax, scale, alpha);
         }
 
         if (showMoreBtn)
@@ -1248,7 +1234,33 @@ internal sealed partial class MomoTalkWindow
             draw.AddCircleFilled(new Vector2(moreCenter.X - dotSpacing, moreCenter.Y), dotRadius, dotU32, 12);
             draw.AddCircleFilled(moreCenter, dotRadius, dotU32, 12);
             draw.AddCircleFilled(new Vector2(moreCenter.X + dotSpacing, moreCenter.Y), dotRadius, dotU32, 12);
+
+            if (HasUnseenStandaloneEasterEggs())
+                DrawThemeCornerRedDot(draw, morePos, moreMax, scale, alpha);
         }
+    }
+
+    private static void DrawThemeCornerRedDot(
+        ImDrawListPtr draw,
+        Vector2 btnPos,
+        Vector2 btnMax,
+        float scale,
+        float alpha
+    )
+    {
+        var dotPos = new Vector2(btnMax.X - 3.5f * scale, btnPos.Y + 3.5f * scale);
+        draw.AddCircleFilled(
+            dotPos,
+            3.4f * scale,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+            12
+        );
+        draw.AddCircleFilled(
+            dotPos,
+            2.2f * scale,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.NotificationDot, alpha)),
+            12
+        );
     }
 
     private void DrawLanguageSetting(

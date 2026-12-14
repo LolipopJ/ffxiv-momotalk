@@ -49,6 +49,7 @@ public sealed class Configuration : IPluginConfiguration
     private string? activeEasterEgg;
     private string? debugNextEasterEgg;
     private List<string> unlockedEasterEggs = [];
+    private List<string> unseenEasterEggs = [];
     private Dictionary<string, string> easterEggHolidaySeenDates = new(StringComparer.Ordinal);
     private string? llmTranslationLanguage;
     private AiReplyPreset? llmPreset = AiReplyPresets.Default;
@@ -102,9 +103,40 @@ public sealed class Configuration : IPluginConfiguration
         }
     }
 
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public List<string> UnseenEasterEggs
+    {
+        get => unseenEasterEggs;
+        set
+        {
+            unseenEasterEggs = [];
+            if (value is null)
+                return;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in value)
+            {
+                if (
+                    FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(item) is { AlwaysUnlocked: false } egg
+                    && seen.Add(egg.Key)
+                )
+                    unseenEasterEggs.Add(egg.Key);
+            }
+        }
+    }
+
     internal bool IsEasterEggUnlocked(string key) =>
         FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is { } egg
         && (egg.AlwaysUnlocked || unlockedEasterEggs.Contains(egg.Key));
+
+    internal bool IsEasterEggUnseen(string key) =>
+        FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is { AlwaysUnlocked: false } egg
+        && unlockedEasterEggs.Contains(egg.Key)
+        && unseenEasterEggs.Contains(egg.Key);
+
+    internal bool MarkEasterEggSeen(string key) =>
+        FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is { } normalized
+        && unseenEasterEggs.Remove(normalized);
 
     internal bool UnlockEasterEgg(string key)
     {
@@ -115,17 +147,21 @@ public sealed class Configuration : IPluginConfiguration
         if (!egg.AlwaysUnlocked && !unlockedEasterEggs.Contains(egg.Key))
         {
             unlockedEasterEggs.Add(egg.Key);
+            if (!unseenEasterEggs.Contains(egg.Key))
+                unseenEasterEggs.Add(egg.Key);
             changed = true;
         }
 
         foreach (var companionKey in egg.CompanionUnlockKeys)
         {
             if (
-                FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(companionKey) is { } normalizedCompanion
-                && !unlockedEasterEggs.Contains(normalizedCompanion)
+                FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(companionKey) is { AlwaysUnlocked: false } companion
+                && !unlockedEasterEggs.Contains(companion.Key)
             )
             {
-                unlockedEasterEggs.Add(normalizedCompanion);
+                unlockedEasterEggs.Add(companion.Key);
+                if (!unseenEasterEggs.Contains(companion.Key))
+                    unseenEasterEggs.Add(companion.Key);
                 changed = true;
             }
         }
@@ -136,8 +172,11 @@ public sealed class Configuration : IPluginConfiguration
     internal void ClearUnlockedEasterEggs()
     {
         unlockedEasterEggs.Clear();
+        unseenEasterEggs.Clear();
         activeEasterEgg = null;
     }
+
+    private void PruneUnseenEasterEggs() => unseenEasterEggs.RemoveAll(key => !unlockedEasterEggs.Contains(key));
 
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public Dictionary<string, string> EasterEggHolidaySeenDates
@@ -423,6 +462,7 @@ public sealed class Configuration : IPluginConfiguration
             throw new JsonSerializationException("Settings do not match the current configuration.");
         }
 
+        config.PruneUnseenEasterEggs();
         config.PruneExpiredEasterEggHolidayDates(DateOnly.FromDateTime(DateTime.Now));
         return config;
     }

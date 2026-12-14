@@ -224,14 +224,38 @@ Check(
 );
 var unlockMethod = configType.GetMethod("UnlockEasterEgg", BindingFlags.Instance | BindingFlags.NonPublic)!;
 var isUnlockedMethod = configType.GetMethod("IsEasterEggUnlocked", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var isUnseenMethod = configType.GetMethod("IsEasterEggUnseen", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var markSeenMethod = configType.GetMethod("MarkEasterEggSeen", BindingFlags.Instance | BindingFlags.NonPublic)!;
 var clearMethod = configType.GetMethod("ClearUnlockedEasterEggs", BindingFlags.Instance | BindingFlags.NonPublic)!;
 Check((bool)unlockMethod.Invoke((object)cfg, ["YuzuSoft"])!, "First unlock should return true.");
+Check((bool)isUnseenMethod.Invoke((object)cfg, ["yuzusoft"])!, "First unlock should mark egg unseen.");
 Check(!(bool)unlockMethod.Invoke((object)cfg, ["yuzusoft"])!, "Duplicate unlock should return false.");
 Check((bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])!, "Unlocked egg should report unlocked.");
 Check((bool)unlockMethod.Invoke((object)cfg, ["phrenapates"])!, "Unlocking Phrenapates should succeed.");
 Check(
     (bool)isUnlockedMethod.Invoke((object)cfg, ["nameless-priests"])!,
     "Unlocking Phrenapates should also unlock Nameless Priests."
+);
+Check(
+    (bool)isUnseenMethod.Invoke((object)cfg, ["phrenapates"])!
+        && (bool)isUnseenMethod.Invoke((object)cfg, ["nameless-priests"])!,
+    "Unlocking Phrenapates should mark both Phrenapates and Nameless Priests unseen."
+);
+Check(
+    !(bool)isUnseenMethod.Invoke((object)cfg, ["aemeath"])!
+        && !(bool)isUnseenMethod.Invoke((object)cfg, ["my-dearest-one"])!,
+    "Always-unlocked themes must never report unseen."
+);
+Check((bool)markSeenMethod.Invoke((object)cfg, ["YuzuSoft"])!, "Marking unseen egg seen should return true.");
+Check(!(bool)isUnseenMethod.Invoke((object)cfg, ["yuzusoft"])!, "Seen egg should no longer report unseen.");
+Check(
+    (bool)isUnseenMethod.Invoke((object)cfg, ["phrenapates"])!,
+    "Marking one egg seen should not clear other unseen eggs."
+);
+Check(!(bool)unlockMethod.Invoke((object)cfg, ["yuzusoft"])!, "Duplicate unlock should still return false.");
+Check(
+    !(bool)isUnseenMethod.Invoke((object)cfg, ["yuzusoft"])!,
+    "Duplicate unlock must not mark a seen egg unseen again."
 );
 cfg.ActiveEasterEgg = "yuzusoft";
 cfg.DebugNextEasterEgg = "kei-np0269";
@@ -241,8 +265,37 @@ Check(
 );
 clearMethod.Invoke((object)cfg, null);
 Check(
-    !(bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])! && cfg.ActiveEasterEgg is null,
-    "Clear should reset unlocked eggs and active egg."
+    !(bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])!
+        && !(bool)isUnseenMethod.Invoke((object)cfg, ["phrenapates"])!
+        && cfg.UnseenEasterEggs.Count == 0
+        && cfg.ActiveEasterEgg is null,
+    "Clear should reset unlocked eggs, unseen eggs, and active egg."
+);
+Check((bool)unlockMethod.Invoke((object)cfg, ["yuzusoft"])!, "Re-unlock after clear should succeed.");
+Check((bool)isUnseenMethod.Invoke((object)cfg, ["yuzusoft"])!, "Re-unlock after clear should mark egg unseen again.");
+clearMethod.Invoke((object)cfg, null);
+
+var deserializeCurrent = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
+var jObjectParse = deserializeCurrent
+    .GetParameters()[0]
+    .ParameterType.GetMethod("Parse", BindingFlags.Static | BindingFlags.Public, [typeof(string)])!;
+var legacyV2Json = jObjectParse.Invoke(null, ["""{"Version":2,"Theme":"momoi","UnlockedEasterEggs":["arona"]}"""])!;
+dynamic cfgLegacy = deserializeCurrent.Invoke(null, [legacyV2Json])!;
+Check(
+    cfgLegacy.UnseenEasterEggs.Count == 0 && !(bool)isUnseenMethod.Invoke((object)cfgLegacy, ["arona"])!,
+    "Legacy v2 config without UnseenEasterEggs should default to no unseen eggs."
+);
+var mixedUnseenJson = jObjectParse.Invoke(
+    null,
+    ["""{"Version":2,"UnseenEasterEggs":["Doro","aemeath","my-dearest-one","plana"],"UnlockedEasterEggs":["doro"]}"""]
+)!;
+dynamic cfgMixedUnseen = deserializeCurrent.Invoke(null, [mixedUnseenJson])!;
+Check(
+    cfgMixedUnseen.UnseenEasterEggs.Count == 1
+        && cfgMixedUnseen.UnseenEasterEggs[0] == "doro"
+        && (bool)isUnseenMethod.Invoke((object)cfgMixedUnseen, ["doro"])!
+        && !(bool)isUnseenMethod.Invoke((object)cfgMixedUnseen, ["plana"])!,
+    "DeserializeCurrent should prune locked or always-unlocked keys from UnseenEasterEggs regardless of JSON property order."
 );
 
 var aliceEgg = findEgg.Invoke(null, ["my-dearest-one"])!;

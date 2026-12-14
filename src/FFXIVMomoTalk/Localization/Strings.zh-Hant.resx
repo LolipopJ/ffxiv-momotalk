@@ -152,6 +152,7 @@
   <data name="HiddenChatsEmpty" xml:space="preserve"><value>目前沒有已隱藏的對話。</value></data>
   <data name="Hide" xml:space="preserve"><value>隱藏</value></data>
   <data name="HideChat" xml:space="preserve"><value>隱藏對話</value></data>
+  <data name="HideFloatingEntry" xml:space="preserve"><value>隱藏浮動按鈕</value></data>
   <data name="InvalidHexColor" xml:space="preserve"><value>請輸入 3 位或 6 位十六進位色值（例如 #4A8AC6）。</value></data>
   <data name="InvalidRegex" xml:space="preserve"><value>無效的正規表達式：{0}</value></data>
   <data name="Language" xml:space="preserve"><value>語言</value></data>
