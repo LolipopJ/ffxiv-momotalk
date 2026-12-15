@@ -163,7 +163,7 @@
 - **THEN** 插件以最新列表覆盖更新缓存并同步展示名称，同时为缺少真实名称的同稳定标识频道保留先前缓存的真实名称
 
 ### Requirement: 群聊本地历史隔离与格式校验
-插件 SHALL 按登录角色目录（`characters/{ContentId}/`）隔离并分域存储五类群聊相关独立 SQLite 数据库：聊天记录库（`messages.sqlite3`）、用户备注库（`notes.sqlite3`）、群组样式库（`group_profiles.sqlite3`）、固定队配置库（`statics.sqlite3`）与可重建缓存/界面状态库（`cache.sqlite3`），各库独立校验 `PRAGMA user_version`；当任一数据库遇到无法识别的版本时，SHALL 明确报告错误并保留原文件不覆盖，同时不丢失也不阻塞其余独立数据库的读写。
+插件 SHALL 按登录角色目录（`characters/{ContentId}/`）隔离并分域存储五类群聊相关独立 SQLite 数据库：聊天记录库（`messages.sqlite3`）、用户备注库（`notes.sqlite3`）、群组样式库（`group_profiles.sqlite3`）、固定队配置库（`statics.sqlite3`）与可重建缓存/界面状态库（`cache.sqlite3`），各库独立校验 `PRAGMA user_version` 并按域在事务内执行已发布升级步骤；群组样式库升级前 MUST 创建不覆盖既有备份的一致性 SQLite 快照；当任一数据库遇到无法识别的版本时，SHALL 明确报告错误并保留原文件不覆盖，同时不丢失也不阻塞其余独立数据库的读写。
 
 #### Scenario: 换角时群聊与固定队数据完全隔离
 - **WHEN** 玩家切换至同一账号下的另一名角色登录
@@ -172,6 +172,10 @@
 #### Scenario: 缓存或单个分库 schema 不兼容时隔离报错且不牵连其他高价值数据
 - **WHEN** 某一分库（如 `cache.sqlite3`）存在当前版本无法识别的 schema 版本，而其他分库（如 `messages.sqlite3`、`notes.sqlite3`、`statics.sqlite3`）版本匹配
 - **THEN** 插件明确报告该不兼容数据库的读取错误并保持原文件不被修改或清空，同时正常读写其余分库中的聊天记录、用户备注与固定队数据
+
+#### Scenario: 群组样式库 v1 升级至 v2 并保留既有样式
+- **WHEN** 玩家加载包含既有群组名称颜色与头像背景色的 v1 `group_profiles.sqlite3`
+- **THEN** 插件在迁移前生成一致性快照 `group_profiles.sqlite3.v1.bak`（同名备份已存在时使用递增后缀且不覆盖），随后在同一事务内新增可空 `avatar_icon` 与 `avatar_icon_color_rgb` 列并将 `user_version` 写为 2，完整保留既有群组名称颜色与头像背景色；迁移失败时回滚事务并保留 v1 数据库供重试；未知版本文件保留原状并隔离报错
 
 ### Requirement: 极速连续消息合并
 插件 SHALL 在部队、通讯贝、跨服通讯贝与固定队群聊中，将同一发言者在同一会话内连续发出、相邻发送间隔小于 500 ms 的未拒发消息在同一气泡内以 `\n` 分隔展示。每条出站回显 MUST 独立存储，使拒发原因能够精确关联对应回显。入站消息合并存储时，发言者一致性优先按 `ContentId` 匹配，未解析到 `ContentId` 时按所属服务器与角色名匹配。
