@@ -336,4 +336,16 @@
   <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>Début/Fin de mois (Yuuka)</value></data>
   <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>Anniversaire de Schale (4/2)</value></data>
   <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>Effacer les vues du jour férié</value></data>
+  <data name="DebugWindowPresets" xml:space="preserve"><value>Tailles par défaut</value></data>
+  <data name="DebugResetWideSize" xml:space="preserve"><value>Large (840×560)</value></data>
+  <data name="DebugResetNarrowSize" xml:space="preserve"><value>Étroit (400×600)</value></data>
+  <data name="DebugReplayIntro" xml:space="preserve"><value>Rejouer l&apos;animation d&apos;intro</value></data>
+  <data name="DebugScreenshotSection" xml:space="preserve"><value>Capture de fenêtre</value></data>
+  <data name="DebugScreenshotHint" xml:space="preserve"><value>Appuyez sur Ctrl+Maj+F12 avec la fenêtre ouverte pour enregistrer un PNG transparent à coins arrondis (sans chevauchement).</value></data>
+  <data name="DebugOpenScreenshotsFolder" xml:space="preserve"><value>Ouvrir le dossier de captures</value></data>
+  <data name="DebugScreenshotSaved" xml:space="preserve"><value>Capture enregistrée : {0}</value></data>
+  <data name="DebugScreenshotFailed" xml:space="preserve"><value>Échec de la capture : {0}</value></data>
+  <data name="DebugShowcaseMode" xml:space="preserve"><value>Mode Showcase (démo isolée)</value></data>
+  <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Ouvrir le dossier des avatars</value></data>
+  <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Actualiser les avatars</value></data>
 </root>

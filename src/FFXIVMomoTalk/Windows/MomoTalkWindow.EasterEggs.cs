@@ -465,7 +465,10 @@ internal sealed partial class MomoTalkWindow
         }
 
 #if DEBUG
-        if (DrawHeaderTag(draw, "DEV", tagCursorX, winPos.Y, height, tagMaxX, scale, 1f, out _, out var devMax))
+        if (
+            !(debugPromoController?.IsShowcaseActive ?? false)
+            && DrawHeaderTag(draw, "DEV", tagCursorX, winPos.Y, height, tagMaxX, scale, 1f, out _, out var devMax)
+        )
             tagCursorX = devMax.X + 6f * scale;
 #endif
         if (showEggInHeader && activeEgg is not null)

@@ -8,6 +8,9 @@ using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using FFXIVMomoTalk.Chat;
 using FFXIVMomoTalk.Windows;
+#if DEBUG
+using FFXIVMomoTalk.Debug;
+#endif
 
 namespace FFXIVMomoTalk;
 
@@ -73,6 +76,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly GameContextMenu gameContextMenu;
     private readonly MomoTalkWindow mainWindow;
     private readonly FloatingEntryWindow entryWindow;
+#if DEBUG
+    private readonly DebugPromoController debugPromo;
+#endif
     private bool attached;
 
     public Plugin()
@@ -129,6 +135,20 @@ public sealed class Plugin : IAsyncDalamudPlugin
             mainWindow.OpenStaticConversation
         );
         entryWindow = new FloatingEntryWindow(directory, config, SaveConfig, Textures, ToggleMainWindow);
+#if DEBUG
+        debugPromo = new DebugPromoController(
+            root,
+            windows,
+            mainWindow,
+            config,
+            SaveConfig,
+            Textures,
+            Framework,
+            PluginInterface.UiBuilder,
+            Log
+        );
+        mainWindow.AttachDebugPromoController(debugPromo);
+#endif
     }
 
     public Task LoadAsync(CancellationToken cancellationToken) =>
@@ -175,6 +195,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
                     groupProfiles.DisposeAsync().AsTask(),
                     avatars.DisposeAsync().AsTask(),
                     aiReply.DisposeAsync().AsTask()
+#if DEBUG
+                    ,
+                    debugPromo.DisposeAsync().AsTask()
+#endif
                 )
                 .ConfigureAwait(false);
         }
@@ -189,6 +213,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
         CommandManager.RemoveHandler(CommandName);
+#if DEBUG
+        debugPromo.Detach();
+#endif
         windows.RemoveAllWindows();
         mainWindow.Dispose();
         uiFont?.Dispose();
@@ -212,23 +239,34 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void OnCommand(string command, string arguments) => ToggleMainWindow();
 
-    private void ToggleMainWindow() => mainWindow.Toggle();
+    private MomoTalkWindow ActiveMainWindow =>
+#if DEBUG
+        debugPromo.ActiveMainWindow;
+#else
+        mainWindow;
+#endif
+
+    private void ToggleMainWindow() => ActiveMainWindow.Toggle();
 
     private void OpenMainUi()
     {
-        mainWindow.IsOpen = true;
-        mainWindow.BringToFront();
+        var window = ActiveMainWindow;
+        window.IsOpen = true;
+        window.BringToFront();
     }
 
-    private void OpenConfigUi() => mainWindow.OpenSettings();
+    private void OpenConfigUi() => ActiveMainWindow.OpenSettings();
 
     private static IFontHandle CreateUiFont()
     {
-        var glyphs = new FluentGlyphRangeBuilder()
+        var builder = new FluentGlyphRangeBuilder()
             .WithLanguage("zh-Hans")
             .WithLanguage("zh-Hant")
-            .With(Loc.ChineseGlyphs())
-            .BuildExact();
+            .With(Loc.ChineseGlyphs());
+#if DEBUG
+        builder = builder.With(ShowcaseDataset.EnumerateExtraDebugGlyphs());
+#endif
+        var glyphs = builder.BuildExact();
 
         var uiBuilder = PluginInterface.UiBuilder;
         return uiBuilder.FontAtlas.NewDelegateFontHandle(toolkit =>
@@ -248,6 +286,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void Draw()
     {
+#if DEBUG
+        debugPromo.ProcessPresentThreadWork();
+#endif
         using var font = uiFont?.Push();
         windows.Draw();
     }
@@ -256,6 +297,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
     {
         Loc.SetLanguage(clientLanguage, config.UiLanguage);
         commandInfo.HelpMessage = Loc.Text("CommandHelp");
+#if DEBUG
+        debugPromo.OnLanguageChanged(Loc.Culture.Name);
+#endif
     }
 
     private void SaveConfig()

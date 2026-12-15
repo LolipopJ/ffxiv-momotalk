@@ -690,7 +690,7 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     cursorY += inputHeight + 10f * uiScale;
-                    var canTestConnection = interactive && config.IsAiReplyConfigured && !isTestingConnection;
+                    var canTestConnection = interactive && aiReply.IsConfigured && !isTestingConnection;
                     if (
                         ChatVisuals.DrawModalButton(
                             bodyDraw,
@@ -1439,7 +1439,7 @@ internal sealed partial class MomoTalkWindow
     {
         saveConfig();
         aiReply.ResetConnectionTest();
-        if (!config.IsAiReplyConfigured)
+        if (!aiReply.IsConfigured)
             aiReply.ClearAll();
     }
 

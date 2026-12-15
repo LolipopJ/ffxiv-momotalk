@@ -95,6 +95,28 @@ foreach (var key in english.Keys)
     }
 }
 
+foreach (
+    var debugKey in new[]
+    {
+        "DebugWindowPresets",
+        "DebugResetWideSize",
+        "DebugResetNarrowSize",
+        "DebugReplayIntro",
+        "DebugScreenshotSection",
+        "DebugScreenshotHint",
+        "DebugOpenScreenshotsFolder",
+        "DebugScreenshotSaved",
+        "DebugScreenshotFailed",
+        "DebugShowcaseMode",
+        "DebugOpenShowcaseAvatars",
+        "DebugRefreshShowcaseAvatars",
+    }
+)
+{
+    if (!english.ContainsKey(debugKey))
+        throw new InvalidOperationException($"Missing required Debug localization key '{debugKey}'.");
+}
+
 var legacyJsonPath = Path.GetFullPath("src/Data/easter-egg-greetings.json");
 if (File.Exists(legacyJsonPath))
     throw new InvalidOperationException("Temporary reference file src/Data/easter-egg-greetings.json must be removed.");

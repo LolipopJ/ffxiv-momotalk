@@ -19,17 +19,17 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private const float IntroTotalDuration = 0.84f;
     private const float SettingsTransitionDuration = 0.20f;
 
-    private readonly SocialDirectory directory;
+    private readonly ISocialDirectory directory;
     private readonly MessageStore messages;
     private readonly NotesStore notesStore;
     private readonly StaticStore staticsStore;
     private readonly CacheStore cache;
     private readonly FriendProfileStore friendProfileStore;
     private readonly GroupProfileStore groupProfileStore;
-    private readonly ChatCapture capture;
-    private readonly ChatSender sender;
-    private readonly AvatarCache avatars;
-    private readonly AiReplyService aiReply;
+    private readonly IChatWriteStatus capture;
+    private readonly IChatSender sender;
+    private readonly IAvatarProvider avatars;
+    private readonly IAiReplyService aiReply;
     private readonly Configuration config;
     private readonly Action saveConfig;
     private readonly IPluginLog log;
@@ -173,17 +173,17 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private (ulong Owner, List<Task> Tasks)? migrationRetry;
 
     public MomoTalkWindow(
-        SocialDirectory directory,
+        ISocialDirectory directory,
         MessageStore messages,
         NotesStore notesStore,
         StaticStore staticsStore,
         CacheStore cache,
         FriendProfileStore friendProfileStore,
         GroupProfileStore groupProfileStore,
-        ChatCapture capture,
-        ChatSender sender,
-        AvatarCache avatars,
-        AiReplyService aiReply,
+        IChatWriteStatus capture,
+        IChatSender sender,
+        IAvatarProvider avatars,
+        IAiReplyService aiReply,
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
@@ -340,6 +340,14 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var winPos = ImGui.GetWindowPos();
         var winSize = ImGui.GetWindowSize();
         var draw = ImGui.GetWindowDrawList();
+        DrawWindowContent(draw, winPos, winSize, scale);
+#if DEBUG
+        UpdateDebugPromoTools(draw, winPos, winSize, scale);
+#endif
+    }
+
+    private void DrawWindowContent(ImDrawListPtr draw, Vector2 winPos, Vector2 winSize, float scale)
+    {
         SyncExpandedWindowSize(winSize, scale);
         currentWindowBottom = winPos.Y + winSize.Y;
 

@@ -687,9 +687,9 @@ internal sealed partial class MomoTalkWindow
     {
         var pad = 16f * scale;
         ImGui.SetCursorPos(new Vector2(pad, pad));
-        ImGui.PushTextWrapPos(ImGui.GetContentRegionAvail().X - pad);
-        ImGui.TextColored(ChatVisuals.Muted, message);
-        ImGui.PopTextWrapPos();
+        var wrapWidth = MathF.Max(40f * scale, ImGui.GetContentRegionAvail().X - pad);
+        var wrapped = ChatVisuals.WrapText(message, ImGui.GetFont(), ImGui.GetFontSize(), wrapWidth);
+        ImGui.TextColored(ChatVisuals.Muted, wrapped);
     }
 
     private void DrawListSyncButtons(PlayerSession? owner, float scale, ReadOnlySpan<ConversationKind> kinds)

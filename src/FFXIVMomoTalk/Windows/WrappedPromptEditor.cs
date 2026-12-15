@@ -240,7 +240,7 @@ internal sealed class WrappedPromptEditor
             var line = newline < 0 ? remaining : remaining[..newline];
             while (!line.IsEmpty)
             {
-                var take = Math.Clamp(font.CalcWordWrapPositionA(fontScale, line, wrapWidth), 1, line.Length);
+                var take = Math.Clamp(ChatVisuals.FindUtf8WrapLength(font, fontScale, line, wrapWidth), 1, line.Length);
                 // An over-wide first glyph still belongs to one complete UTF-8 sequence.
                 while (take < line.Length && (line[take] & 0xC0) == 0x80)
                     take++;

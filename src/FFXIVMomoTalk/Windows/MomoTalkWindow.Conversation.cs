@@ -100,8 +100,8 @@ internal sealed partial class MomoTalkWindow
                 or "LinkshellLeft"
                 or "CrossWorldLinkshellUnavailable"
                 or "CrossWorldLinkshellLeft";
-        var replyState = config.IsAiReplyConfigured ? aiReply.GetState(currentConv.Key) : AiReplySnapshot.Idle;
-        var translateState = config.IsAiReplyConfigured
+        var replyState = aiReply.IsConfigured ? aiReply.GetState(currentConv.Key) : AiReplySnapshot.Idle;
+        var translateState = aiReply.IsConfigured
             ? aiReply.GetTranslationState(currentConv.Key)
             : AiTranslationSnapshot.Idle;
         var warning = draft.Warning is { AttachedToMessage: false } local ? local : unassignedWarning;
@@ -477,7 +477,7 @@ internal sealed partial class MomoTalkWindow
         var pillY = pos.Y + (size.Y - pillH) * 0.5f;
         var sendSize = 34f * scale;
         var sendGap = 8f * scale;
-        var showAiButton = config.IsAiReplyConfigured;
+        var showAiButton = aiReply.IsConfigured;
         var aiSize = showAiButton ? sendSize : 0f;
         var aiGap = showAiButton ? 6f * scale : 0f;
         var pillWidth = MathF.Max(60f * scale, size.X - padX * 2f - sendSize - sendGap - aiSize - aiGap);

@@ -8,7 +8,7 @@ internal static partial class ChatVisuals
 {
     public static void Avatar(
         ImDrawListPtr draw,
-        AvatarCache avatars,
+        IAvatarProvider avatars,
         PlayerIdentity player,
         Vector2 position,
         float size,

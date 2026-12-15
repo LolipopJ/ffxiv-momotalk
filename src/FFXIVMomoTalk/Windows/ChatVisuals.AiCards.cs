@@ -204,9 +204,9 @@ internal static partial class ChatVisuals
                 using var tooltip = ImRaii.Tooltip();
                 if (tooltip.Alive)
                 {
-                    ImGui.PushTextWrapPos(MathF.Max(160f * scale, MathF.Min(maxCardWidth, 360f * scale)));
-                    ImGui.TextUnformatted(translation);
-                    ImGui.PopTextWrapPos();
+                    var tipWrapWidth = MathF.Max(160f * scale, MathF.Min(maxCardWidth, 360f * scale));
+                    var wrapped = WrapText(translation, ImGui.GetFont(), ImGui.GetFontSize(), tipWrapWidth);
+                    ImGui.TextUnformatted(wrapped);
                 }
             }
 

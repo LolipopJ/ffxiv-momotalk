@@ -22,7 +22,7 @@ internal sealed class ChatSender(
     ChatCapture capture,
     IPluginLog log,
     ISeStringEvaluator? evaluator = null
-) : IDisposable
+) : IChatSender, IDisposable
 {
     internal const int MaxCommandBytes = 500;
     private const uint ErrorMessageLogKind = 60;

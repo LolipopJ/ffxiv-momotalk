@@ -19,7 +19,7 @@ internal sealed unsafe partial class SocialDirectory(
     StaticStore statics,
     MessageStore messages,
     IPluginLog log
-) : IDisposable
+) : ISocialDirectory, IDisposable
 {
     private SocialSnapshot current = SocialSnapshot.Empty(null);
     private PlayerSession? requestedFor;

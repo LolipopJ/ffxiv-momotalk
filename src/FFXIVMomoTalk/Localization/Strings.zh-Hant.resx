@@ -336,4 +336,16 @@
   <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>月初/月末對帳（優香）</value></data>
   <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>夏萊週年紀念（2/4）</value></data>
   <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>清除今日首次節日/專屬日記錄</value></data>
+  <data name="DebugWindowPresets" xml:space="preserve"><value>視窗預設尺寸</value></data>
+  <data name="DebugResetWideSize" xml:space="preserve"><value>寬螢幕預設（840×560）</value></data>
+  <data name="DebugResetNarrowSize" xml:space="preserve"><value>窄螢幕預設（400×600）</value></data>
+  <data name="DebugReplayIntro" xml:space="preserve"><value>重播開屏動畫</value></data>
+  <data name="DebugScreenshotSection" xml:space="preserve"><value>主視窗截圖</value></data>
+  <data name="DebugScreenshotHint" xml:space="preserve"><value>主視窗開啟時按 Ctrl+Shift+F12 擷取透明圓角 PNG（請確認無其他視窗遮擋）。</value></data>
+  <data name="DebugOpenScreenshotsFolder" xml:space="preserve"><value>開啟截圖資料夾</value></data>
+  <data name="DebugScreenshotSaved" xml:space="preserve"><value>已儲存截圖：{0}</value></data>
+  <data name="DebugScreenshotFailed" xml:space="preserve"><value>截圖失敗：{0}</value></data>
+  <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase 模式（隔離展示）</value></data>
+  <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>開啟頭像資料夾</value></data>
+  <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>重新整理頭像</value></data>
 </root>

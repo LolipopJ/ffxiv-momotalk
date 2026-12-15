@@ -11,6 +11,10 @@ internal sealed partial class MomoTalkWindow
     private const float MinExpandedHeight = 360f;
     private const float DefaultExpandedWidth = 840f;
     private const float DefaultExpandedHeight = 560f;
+#if DEBUG
+    private const float DefaultNarrowWidth = 400f;
+    private const float DefaultNarrowHeight = 600f;
+#endif
     private const float CollapseTransitionDuration = 0.24f;
     private const ImGuiWindowFlags BaseWindowFlags =
         ImGuiWindowFlags.NoTitleBar
@@ -164,6 +168,17 @@ internal sealed partial class MomoTalkWindow
         collapseAnim = 0f;
         applyRestoredSizeOnce = hasObservedWindowSize;
     }
+
+#if DEBUG
+    private void ResetLogicalSize(float width, float height)
+    {
+        ExpandWindowImmediate();
+        lastLogicalWidth = MathF.Max(MinExpandedWidth, width);
+        expandedLogicalHeight = MathF.Max(MinExpandedHeight, height);
+        hasObservedWindowSize = true;
+        applyRestoredSizeOnce = true;
+    }
+#endif
 
     private void ResetCollapseOnClose()
     {

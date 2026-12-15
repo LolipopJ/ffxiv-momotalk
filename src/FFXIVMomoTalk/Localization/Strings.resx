@@ -336,4 +336,16 @@
   <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>Month Boundary (Yuuka)</value></data>
   <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>Schale Anniversary (2/4)</value></data>
   <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>Clear Today&apos;s Seen Holiday Records</value></data>
+  <data name="DebugWindowPresets" xml:space="preserve"><value>Window Size Presets</value></data>
+  <data name="DebugResetWideSize" xml:space="preserve"><value>Wide Default (840×560)</value></data>
+  <data name="DebugResetNarrowSize" xml:space="preserve"><value>Narrow Default (400×600)</value></data>
+  <data name="DebugReplayIntro" xml:space="preserve"><value>Replay Intro Animation</value></data>
+  <data name="DebugScreenshotSection" xml:space="preserve"><value>Window Screenshot</value></data>
+  <data name="DebugScreenshotHint" xml:space="preserve"><value>Press Ctrl+Shift+F12 while the main window is open to save a rounded transparent PNG (make sure no other window overlaps it).</value></data>
+  <data name="DebugOpenScreenshotsFolder" xml:space="preserve"><value>Open Screenshots Folder</value></data>
+  <data name="DebugScreenshotSaved" xml:space="preserve"><value>Saved screenshot: {0}</value></data>
+  <data name="DebugScreenshotFailed" xml:space="preserve"><value>Screenshot failed: {0}</value></data>
+  <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase Mode (Isolated Demo)</value></data>
+  <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Open Avatars Folder</value></data>
+  <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Refresh Avatars</value></data>
 </root>

@@ -336,4 +336,16 @@
   <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>Monatswechsel (Yuuka)</value></data>
   <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>Schale-Jubiläum (4.2.)</value></data>
   <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>Heutige Feiertags-Einträge löschen</value></data>
+  <data name="DebugWindowPresets" xml:space="preserve"><value>Standard-Fenstergrößen</value></data>
+  <data name="DebugResetWideSize" xml:space="preserve"><value>Breit (840×560)</value></data>
+  <data name="DebugResetNarrowSize" xml:space="preserve"><value>Schmal (400×600)</value></data>
+  <data name="DebugReplayIntro" xml:space="preserve"><value>Intro-Animation wiederholen</value></data>
+  <data name="DebugScreenshotSection" xml:space="preserve"><value>Fenster-Screenshot</value></data>
+  <data name="DebugScreenshotHint" xml:space="preserve"><value>Drücke Strg+Umschalt+F12 bei geöffnetem Hauptfenster für ein transparentes PNG mit abgerundeten Ecken (keine Überlappung).</value></data>
+  <data name="DebugOpenScreenshotsFolder" xml:space="preserve"><value>Screenshot-Ordner öffnen</value></data>
+  <data name="DebugScreenshotSaved" xml:space="preserve"><value>Screenshot gespeichert: {0}</value></data>
+  <data name="DebugScreenshotFailed" xml:space="preserve"><value>Screenshot fehlgeschlagen: {0}</value></data>
+  <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase-Modus (Isolierte Demo)</value></data>
+  <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Avatar-Ordner öffnen</value></data>
+  <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Avatare aktualisieren</value></data>
 </root>

@@ -100,7 +100,9 @@ internal static partial class ChatVisuals
         if (string.IsNullOrEmpty(text))
             return new Vector2(0, fontSize);
 
-        return ImGui.CalcTextSizeA(ImGui.GetFont(), fontSize, float.MaxValue, wrapWidth, text, out _);
+        var font = ImGui.GetFont();
+        var display = wrapWidth > 0f ? WrapText(text, font, fontSize, wrapWidth) : text;
+        return ImGui.CalcTextSizeA(font, fontSize, float.MaxValue, 0f, display, out _);
     }
 
     public static void AddText(
@@ -110,7 +112,12 @@ internal static partial class ChatVisuals
         uint col,
         string text,
         float wrapWidth = 0f
-    ) => draw.AddText(ImGui.GetFont(), fontSize, pos, col, text, wrapWidth);
+    )
+    {
+        var font = ImGui.GetFont();
+        var display = wrapWidth > 0f ? WrapText(text, font, fontSize, wrapWidth) : text;
+        draw.AddText(font, fontSize, pos, col, display, 0f);
+    }
 
     public static void AddBoldText(ImDrawListPtr draw, Vector2 pos, float fontSize, uint col, string text, float scale)
     {

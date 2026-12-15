@@ -472,7 +472,7 @@ internal sealed partial class MomoTalkWindow
                 !contextMessageIsSystem && contextMessageId is { } msgId && session is not null
                     ? aiReply.GetTranslation(session.ContentId, msgId, copyBody)
                     : null;
-            var showTranslate = !contextMessageIsSystem && config.IsAiReplyConfigured && contextMessageId is not null;
+            var showTranslate = !contextMessageIsSystem && aiReply.IsConfigured && contextMessageId is not null;
             var isTranslating = translateState.Status == AiTranslationStatus.Loading;
             var copyLabel = Loc.Text("CopyText");
             var copyDetailsLabel = contextMessageDetail is { Length: > 0 } ? Loc.Text("CopyDetails") : null;
@@ -620,11 +620,15 @@ internal sealed partial class MomoTalkWindow
                         using var tooltip = ImRaii.Tooltip();
                         if (tooltip.Alive)
                         {
-                            ImGui.PushTextWrapPos(360f * scale);
-                            ImGui.TextUnformatted(message.Detail);
+                            var wrapped = ChatVisuals.WrapText(
+                                message.Detail,
+                                ImGui.GetFont(),
+                                ImGui.GetFontSize(),
+                                360f * scale
+                            );
+                            ImGui.TextUnformatted(wrapped);
                             ImGui.Separator();
                             ImGui.TextDisabled(ChatVisuals.FormatFullTime(message.SentAt));
-                            ImGui.PopTextWrapPos();
                         }
                     }
                     else

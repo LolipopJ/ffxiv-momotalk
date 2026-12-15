@@ -10,7 +10,9 @@ using NetStone.Search.Character;
 
 namespace FFXIVMomoTalk.Chat;
 
-internal sealed class AvatarCache(string directory, ITextureProvider textures, IPluginLog log) : IAsyncDisposable
+internal sealed class AvatarCache(string directory, ITextureProvider textures, IPluginLog log)
+    : IAvatarProvider,
+        IAsyncDisposable
 {
     private static readonly TimeSpan CacheAge = TimeSpan.FromDays(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(5);

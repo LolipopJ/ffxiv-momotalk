@@ -54,7 +54,7 @@ internal sealed partial class AiReplyService(
     ChatCapture capture,
     MessageStore messageStore,
     IPluginLog log
-) : IAsyncDisposable
+) : IAiReplyService, IAsyncDisposable
 {
     private const int MaxErrorPreviewLength = 140;
     private static readonly AiNotice InvalidEndpointMessage = new("AiInvalidEndpoint");
@@ -84,6 +84,8 @@ internal sealed partial class AiReplyService(
     private CancellationTokenSource? connectionTestCts;
     private bool attached;
     private bool disposed;
+
+    public bool IsConfigured => config.IsAiReplyConfigured;
 
     public void Attach()
     {

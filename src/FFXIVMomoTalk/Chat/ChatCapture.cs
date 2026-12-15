@@ -17,7 +17,7 @@ internal sealed partial class ChatCapture(
     IPluginLog log,
     Configuration? config = null,
     ISeStringEvaluator? evaluator = null
-) : IDisposable
+) : IChatWriteStatus, IDisposable
 {
     private const int PendingLimit = 128;
     private static readonly PlayerIdentity SystemSender = new(0, string.Empty, 0, string.Empty);

@@ -15,6 +15,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 - Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
 
+### Fixed
+
+- Fix premature line breaks before Chinese/Japanese text when wrapping notes, chat bubbles, translations, and tooltips containing numbers or mixed scripts.
+
 ## [v1.7.0.0] - 2026-12-14
 
 ### Added

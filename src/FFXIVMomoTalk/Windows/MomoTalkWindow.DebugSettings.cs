@@ -8,6 +8,7 @@ internal sealed partial class MomoTalkWindow
 {
     private const int DebugEggGridColumns = 5;
     private float debugForceAliceTrueEndingAnim;
+    private float debugShowcaseSwitchAnim;
     private static readonly Vector4 DebugUnlockedBg = new(0.831f, 0.949f, 0.875f, 1f);
     private static readonly Vector4 DebugUnlockedHoverBg = new(0.749f, 0.918f, 0.816f, 1f);
     private static readonly Vector4 DebugUnlockedSelectedBg = new(0.706f, 0.902f, 0.784f, 1f);
@@ -20,6 +21,10 @@ internal sealed partial class MomoTalkWindow
         float InputHeight,
         float FieldGap,
         float UiScale,
+        float DividerHeight,
+        string ScreenshotHintText,
+        float ScreenshotHintFontSize,
+        float ScreenshotHintHeight,
         float EggButtonSize,
         float EggButtonGap,
         float EggGridHeight,
@@ -50,9 +55,29 @@ internal sealed partial class MomoTalkWindow
         var gap = 8f * uiScale;
         var btnSize = MathF.Min(48f * uiScale, MathF.Max(28f * uiScale, (innerWidth - (cols - 1) * gap) / cols));
         var gridHeight = rows * btnSize + Math.Max(0, rows - 1) * gap;
+        var dividerHeight = 16f * uiScale;
+        var screenshotHintText = Loc.Text("DebugScreenshotHint");
+        var screenshotHintFontSize = labelFontSize * 0.90f;
+        var screenshotHintHeight = ChatVisuals.CalcTextSize(screenshotHintText, screenshotHintFontSize, innerWidth).Y;
+        var promoHeight =
+            inputHeight
+            + fieldGap
+            + inputHeight
+            + fieldGap
+            + labelHeight
+            + inputHeight
+            + fieldGap
+            + inputHeight
+            + fieldGap
+            + labelHeight
+            + screenshotHintHeight
+            + 6f * uiScale
+            + inputHeight
+            + dividerHeight;
         var showAliceTrueEndingToggle = ShouldShowDebugAliceTrueEndingToggle();
         var bodyHeight =
-            labelHeight
+            promoHeight
+            + labelHeight
             + gridHeight
             + fieldGap
             + labelHeight
@@ -72,6 +97,10 @@ internal sealed partial class MomoTalkWindow
             inputHeight,
             fieldGap,
             uiScale,
+            dividerHeight,
+            screenshotHintText,
+            screenshotHintFontSize,
+            screenshotHintHeight,
             btnSize,
             gap,
             gridHeight,
@@ -89,6 +118,17 @@ internal sealed partial class MomoTalkWindow
         bool interactive
     )
     {
+        cursorY = DrawDebugPromoSection(draw, leftX, cursorY, m, alpha, interactive);
+
+        var dividerY = MathF.Round(cursorY + m.DividerHeight * 0.5f);
+        draw.AddLine(
+            new Vector2(leftX, dividerY),
+            new Vector2(leftX + m.InnerWidth, dividerY),
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, alpha)),
+            MathF.Max(1f, m.UiScale)
+        );
+        cursorY += m.DividerHeight;
+
         ChatVisuals.AddBoldText(
             draw,
             new Vector2(leftX, cursorY),
@@ -487,6 +527,198 @@ internal sealed partial class MomoTalkWindow
 
         if (debugSimulatedHoliday != prevHoliday || debugSimulatedSpecialDate != prevSpecial)
             RefreshActiveEasterEggForDebugSimulation();
+    }
+
+    private float DrawDebugPromoSection(
+        ImDrawListPtr draw,
+        float leftX,
+        float cursorY,
+        DebugSettingsMetrics m,
+        float alpha,
+        bool interactive
+    )
+    {
+        var colGap = 8f * m.UiScale;
+        var halfW = MathF.Max(60f * m.UiScale, (m.InnerWidth - colGap) * 0.5f);
+
+        var showcaseActive = debugPromoController?.IsShowcaseActive ?? false;
+        var showcaseInteractive =
+            interactive && debugPromoController is not null && !debugPromoController.IsShowcaseTransitioning;
+        var switchWidth = 44f * m.UiScale;
+        var switchHeight = 24f * m.UiScale;
+        var showcaseLabelMaxW = MathF.Max(40f * m.UiScale, m.InnerWidth - switchWidth - 14f * m.UiScale);
+        var showcaseLabel = ChatVisuals.TruncateSingleLine(
+            Loc.Text("DebugShowcaseMode"),
+            m.LabelFontSize,
+            showcaseLabelMaxW
+        );
+        var showcaseLabelSize = ChatVisuals.CalcTextSize(showcaseLabel, m.LabelFontSize);
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY + (m.InputHeight - showcaseLabelSize.Y) * 0.5f),
+            m.LabelFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            showcaseLabel,
+            m.UiScale
+        );
+        var showcaseSwitchPos = new Vector2(
+            leftX + m.InnerWidth - switchWidth,
+            cursorY + (m.InputHeight - switchHeight) * 0.5f
+        );
+        if (
+            ChatVisuals.DrawToggleSwitch(
+                draw,
+                "##debug-showcase-mode",
+                showcaseSwitchPos,
+                showcaseActive,
+                ref debugShowcaseSwitchAnim,
+                m.UiScale,
+                alpha,
+                showcaseInteractive
+            )
+        )
+        {
+            debugPromoController!.SetShowcaseEnabled(!showcaseActive);
+        }
+        cursorY += m.InputHeight + m.FieldGap;
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-open-showcase-avatars",
+                Loc.Text("DebugOpenShowcaseAvatars"),
+                new Vector2(leftX, cursorY),
+                new Vector2(halfW, m.InputHeight),
+                primary: false,
+                enabled: interactive && debugPromoController is not null,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            debugPromoController!.OpenAvatarFolder();
+        }
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-refresh-showcase-avatars",
+                Loc.Text("DebugRefreshShowcaseAvatars"),
+                new Vector2(leftX + halfW + colGap, cursorY),
+                new Vector2(m.InnerWidth - halfW - colGap, m.InputHeight),
+                primary: false,
+                enabled: interactive && showcaseActive && debugPromoController is not null,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            debugPromoController!.RefreshAvatars();
+        }
+        cursorY += m.InputHeight + m.FieldGap;
+
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            m.LabelFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            Loc.Text("DebugWindowPresets"),
+            m.UiScale
+        );
+        cursorY += m.LabelHeight;
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-size-wide",
+                Loc.Text("DebugResetWideSize"),
+                new Vector2(leftX, cursorY),
+                new Vector2(halfW, m.InputHeight),
+                primary: false,
+                enabled: interactive,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            ResetLogicalSize(DefaultExpandedWidth, DefaultExpandedHeight);
+        }
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-size-narrow",
+                Loc.Text("DebugResetNarrowSize"),
+                new Vector2(leftX + halfW + colGap, cursorY),
+                new Vector2(m.InnerWidth - halfW - colGap, m.InputHeight),
+                primary: false,
+                enabled: interactive,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            ResetLogicalSize(DefaultNarrowWidth, DefaultNarrowHeight);
+        }
+        cursorY += m.InputHeight + m.FieldGap;
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-replay-intro",
+                Loc.Text("DebugReplayIntro"),
+                new Vector2(leftX, cursorY),
+                new Vector2(m.InnerWidth, m.InputHeight),
+                primary: false,
+                enabled: interactive,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            ReplayIntroAnimation();
+        }
+        cursorY += m.InputHeight + m.FieldGap;
+
+        ChatVisuals.AddBoldText(
+            draw,
+            new Vector2(leftX, cursorY),
+            m.LabelFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            Loc.Text("DebugScreenshotSection"),
+            m.UiScale
+        );
+        cursorY += m.LabelHeight;
+
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(leftX, cursorY),
+            m.ScreenshotHintFontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha)),
+            m.ScreenshotHintText,
+            m.InnerWidth
+        );
+        cursorY += m.ScreenshotHintHeight + 6f * m.UiScale;
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##debug-open-screenshots",
+                Loc.Text("DebugOpenScreenshotsFolder"),
+                new Vector2(leftX, cursorY),
+                new Vector2(m.InnerWidth, m.InputHeight),
+                primary: false,
+                enabled: interactive && debugPromoController is not null,
+                m.UiScale,
+                alpha
+            )
+        )
+        {
+            debugPromoController!.OpenScreenshotsFolder();
+        }
+        cursorY += m.InputHeight;
+
+        return cursorY;
     }
 }
 #endif

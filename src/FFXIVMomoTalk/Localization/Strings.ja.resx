@@ -336,4 +336,16 @@
   <data name="DebugSpecialMonthBoundary" xml:space="preserve"><value>月初・月末決算（ユウカ）</value></data>
   <data name="DebugSpecialSchaleAnniversary" xml:space="preserve"><value>シャーレ記念日（2/4）</value></data>
   <data name="DebugClearHolidaySeenDates" xml:space="preserve"><value>本日の初回祝日・記念日記録をクリア</value></data>
+  <data name="DebugWindowPresets" xml:space="preserve"><value>ウィンドウ既定サイズ</value></data>
+  <data name="DebugResetWideSize" xml:space="preserve"><value>ワイド既定 (840×560)</value></data>
+  <data name="DebugResetNarrowSize" xml:space="preserve"><value>ナロー既定 (400×600)</value></data>
+  <data name="DebugReplayIntro" xml:space="preserve"><value>起動アニメーションを再生</value></data>
+  <data name="DebugScreenshotSection" xml:space="preserve"><value>ウィンドウ撮影</value></data>
+  <data name="DebugScreenshotHint" xml:space="preserve"><value>メインウィンドウ表示中に Ctrl+Shift+F12 で角丸透過 PNG を保存（他ウィンドウが重ならないようにしてください）。</value></data>
+  <data name="DebugOpenScreenshotsFolder" xml:space="preserve"><value>スクリーンショットフォルダを開く</value></data>
+  <data name="DebugScreenshotSaved" xml:space="preserve"><value>スクリーンショットを保存しました：{0}</value></data>
+  <data name="DebugScreenshotFailed" xml:space="preserve"><value>撮影に失敗しました：{0}</value></data>
+  <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase モード（隔離デモ）</value></data>
+  <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>アバターフォルダを開く</value></data>
+  <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>アバターを再読み込み</value></data>
 </root>
