@@ -10,11 +10,14 @@ internal sealed partial class MomoTalkWindow
     public void OpenCreateStaticFromFriendsModal()
     {
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (session is null || HasPendingStaticModalTask)
             return;
+
+        ClearComposerFocus();
 
         staticModalMode = StaticModalMode.CreateFromFriends;
         createStaticParty = null;

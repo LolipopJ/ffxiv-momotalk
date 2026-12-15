@@ -262,9 +262,9 @@ static async Task VerifyUnknownVersionPreservedAsync(string root)
     }
     catch (InvalidDataException)
     {
-        if (store.IncompatibleOwner != owner)
+        if (!store.IsIncompatibleFor(owner))
             throw new InvalidOperationException(
-                "IncompatibleOwner was not set for unrecognized group profiles version."
+                "IsIncompatibleFor was not set for unrecognized group profiles version."
             );
     }
 

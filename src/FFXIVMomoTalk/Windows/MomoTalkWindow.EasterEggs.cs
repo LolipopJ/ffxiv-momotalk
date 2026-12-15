@@ -343,7 +343,6 @@ internal sealed partial class MomoTalkWindow
             else
             {
                 previousEasterEggSpriteIndex = -1;
-                pendingEasterEggSpriteIndex = -1;
                 DrawEasterEggFrame(
                     draw,
                     currentFrame,

@@ -137,13 +137,13 @@ internal sealed unsafe partial class SocialDirectory
         Dictionary<ulong, long> friendAddedAt
     )
     {
-        if (cache.IncompatibleOwner != owner)
+        if (!cache.IsIncompatibleFor(owner))
             CacheFriends(owner, friends.Values, friendAddedAt);
 
         if (friends.Count > 0)
         {
             var identities = friends.Values.ToArray();
-            if (statics.IncompatibleOwner != owner)
+            if (!statics.IsIncompatibleFor(owner))
                 ObserveTask(
                     statics.SyncMemberIdentitiesAsync(owner, identities),
                     "Failed to update static member names."

@@ -57,6 +57,7 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
+                _ = colorDone.Exception;
                 colorSaveFailed = true;
                 friendProfilesRevision = -1;
             }

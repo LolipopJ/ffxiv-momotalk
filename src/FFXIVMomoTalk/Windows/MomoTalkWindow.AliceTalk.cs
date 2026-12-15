@@ -44,6 +44,17 @@ internal sealed partial class MomoTalkWindow
         return egg.IconResourceNames;
     }
 
+    private void CancelAliceCinematics()
+    {
+        aliceAwakenedTransitionActive = false;
+        aliceAwakenedTransitionElapsed = 0f;
+        aliceBlackoutActive = false;
+        aliceBlackoutElapsed = 0f;
+        aliceEndingKind = AliceEndingKind.None;
+        aliceTrueEndingRestored = false;
+        aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
+    }
+
     private void ResetAliceTalkState()
     {
         aliceSan = AliceTalkTheme.InitialSan;

@@ -145,9 +145,7 @@ internal sealed partial class MomoTalkWindow
             CloseSettings(immediate: true);
             CloseStaticModal();
             ResetAemeathIdleState();
-            inputFocused = false;
-            inputFocusedConversation = null;
-            wasShowingTyping = false;
+            ClearComposerFocus();
         }
 
         windowCollapsed = collapsed;

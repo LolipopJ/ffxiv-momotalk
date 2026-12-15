@@ -431,6 +431,9 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
     public void Preload()
     {
+        if (disposed)
+            return;
+
         foreach (var texture in staticTextures.Values)
             _ = texture?.GetWrapOrDefault();
 
@@ -440,6 +443,9 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
     public void Preload(ThemeEasterEggInfo egg)
     {
+        if (disposed)
+            return;
+
         foreach (var resName in egg.AllIconResourceNames)
         {
             if (staticTextures.TryGetValue(resName, out var texture))
@@ -512,6 +518,9 @@ internal sealed class ThemeEasterEggTextures : IDisposable
     public bool TryGetStaticTexture(string resName, out IDalamudTextureWrap? wrap)
     {
         wrap = null;
+        if (disposed)
+            return false;
+
         if (staticTextures.TryGetValue(resName, out var tex) && tex?.GetWrapOrDefault() is { } resolved)
         {
             if (resolved.Width > 0 && resolved.Height > 0)
@@ -527,6 +536,8 @@ internal sealed class ThemeEasterEggTextures : IDisposable
     public bool TryGetFrame(string resName, double elapsedSeconds, out EasterEggRenderFrame frame)
     {
         frame = default;
+        if (disposed)
+            return false;
 
         if (animatedTextures.TryGetValue(resName, out var seq))
         {

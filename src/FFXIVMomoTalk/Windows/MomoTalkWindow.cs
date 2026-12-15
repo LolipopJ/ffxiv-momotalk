@@ -272,9 +272,12 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     {
         playingIntro = false;
         introWaitingCover = false;
+        suppressNextIntro = false;
         introTimer.Reset();
-        aliceBlackoutActive = false;
-        aliceBlackoutElapsed = 0f;
+#if DEBUG
+        screenshotCaptureNextFrame = false;
+#endif
+        CancelAliceCinematics();
         ResetAemeathIdleState();
         ResetCollapseOnClose();
         CloseSettings(immediate: true);
@@ -283,9 +286,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             CloseStaticModal();
         CommitActiveNote();
         CommitPendingColor();
-        inputFocused = false;
-        inputFocusedConversation = null;
-        wasShowingTyping = false;
+        ClearComposerFocus();
     }
 
     public override void PreDraw()
@@ -566,23 +567,24 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         ImGui.SetCursorScreenPos(settingsPos);
         if (ImGui.InvisibleButton("##window-settings", new Vector2(btnSize)))
         {
-            CommitActiveNote();
-            CommitPendingColor();
-            CloseStaticModal();
-            if (windowCollapsed)
+            if (settingsOpen || !HasPendingStaticModalTask)
             {
-                SetWindowCollapsed(false);
-                settingsOpen = true;
-                settingsOpenedThisFrame = true;
-            }
-            else if (settingsOpen)
-            {
-                CloseSettings();
-            }
-            else
-            {
-                settingsOpen = true;
-                settingsOpenedThisFrame = true;
+                CommitActiveNote();
+                CommitPendingColor();
+                CloseStaticModal();
+                if (windowCollapsed)
+                {
+                    SetWindowCollapsed(false);
+                    BeginOpenSettings();
+                }
+                else if (settingsOpen)
+                {
+                    CloseSettings();
+                }
+                else
+                {
+                    BeginOpenSettings();
+                }
             }
         }
 

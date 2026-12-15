@@ -22,13 +22,23 @@ internal sealed partial class MomoTalkWindow
 
     public void OpenSettings()
     {
+        if (HasPendingStaticModalTask)
+            return;
+
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseStaticModal();
+        BeginOpenSettings();
+    }
+
+    private void BeginOpenSettings()
+    {
         settingsOpen = true;
         settingsOpenedThisFrame = true;
         SyncThemeAnimations(triggerPop: true);
         showApiKey = false;
+        ClearComposerFocus();
     }
 
     private void CloseSettings(bool immediate = false)

@@ -38,6 +38,7 @@ var sessionType = plugin.GetType("FFXIVMomoTalk.Chat.PlayerSession", throwOnErro
 var owner = Activator.CreateInstance(identityType, ownerId, "Local Player", 1U, "World A")!;
 var session = Activator.CreateInstance(sessionType, ownerId, owner)!;
 var failedMigrationsType = typeof(ConcurrentDictionary<,>).MakeGenericType(typeof(ulong), typeof(string));
+var ownerSetType = typeof(ConcurrentDictionary<,>).MakeGenericType(typeof(ulong), typeof(byte));
 var retryMapType = typeof(Dictionary<,>).MakeGenericType(characterStoreType, typeof(Task));
 
 // 1. Successful retry clears the stale write-failure banner and summary failure state.
@@ -74,7 +75,11 @@ object CreateMessageStore(ulong failedOwner = 0)
 {
     var store = RuntimeHelpers.GetUninitializedObject(messageStoreType);
     SetBaseField(store, "failedMigrations", Activator.CreateInstance(failedMigrationsType)!);
-    SetBaseField(store, "failedOwner", failedOwner);
+    var failedOwners = (IDictionary)Activator.CreateInstance(ownerSetType)!;
+    if (failedOwner != 0)
+        failedOwners.Add(failedOwner, (byte)0);
+    SetBaseField(store, "failedOwners", failedOwners);
+    SetBaseField(store, "incompatibleOwners", Activator.CreateInstance(ownerSetType)!);
     return store;
 }
 

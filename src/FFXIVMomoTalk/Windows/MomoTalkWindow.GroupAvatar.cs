@@ -477,7 +477,7 @@ internal sealed partial class MomoTalkWindow
 
     private void SaveGroupAvatarIcon(ConversationKey groupKey, GroupAvatarIcon? icon)
     {
-        if (session is null || groupColorSaveTask is not null)
+        if (session is null)
             return;
 
         colorSaveFailed = false;
@@ -486,8 +486,9 @@ internal sealed partial class MomoTalkWindow
         else
             groupAvatarIcons.Remove(groupKey);
 
-        groupColorSaveTask = groupProfileStore.SaveAvatarIconAsync(session.ContentId, groupKey, icon);
-        ObserveStoreTask(groupColorSaveTask, "Failed to save group avatar icon.");
+        var next = groupProfileStore.SaveAvatarIconAsync(session.ContentId, groupKey, icon);
+        ObserveStoreTask(next, "Failed to save group avatar icon.");
+        groupColorSaveTask = ChainSaveTask(groupColorSaveTask, next);
     }
 
     private enum GroupAvatarTab

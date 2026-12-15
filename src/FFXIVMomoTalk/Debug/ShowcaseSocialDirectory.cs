@@ -11,6 +11,7 @@ internal sealed class ShowcaseSocialDirectory(
 {
     private readonly Lock staticGate = new();
     private SocialSnapshot current = initialSnapshot;
+    private long staticMutationGeneration;
 
     public SocialSnapshot Current => Volatile.Read(ref current);
 
@@ -29,6 +30,7 @@ internal sealed class ShowcaseSocialDirectory(
         if (snapshot.Session is not { } owner)
             return;
 
+        var expectedGen = Volatile.Read(ref staticMutationGeneration);
         _ = statics
             .ReadStaticsAsync(owner.ContentId)
             .ContinueWith(
@@ -40,7 +42,7 @@ internal sealed class ShowcaseSocialDirectory(
                     lock (staticGate)
                     {
                         var latest = Current;
-                        if (!ReferenceEquals(latest.Session, owner))
+                        if (!ReferenceEquals(latest.Session, owner) || staticMutationGeneration != expectedGen)
                             return;
 
                         var map = completed.Result.ToDictionary(g => g.StableKey, StringComparer.Ordinal);
@@ -97,6 +99,7 @@ internal sealed class ShowcaseSocialDirectory(
 
         lock (staticGate)
         {
+            staticMutationGeneration++;
             var latest = Current;
             if (ReferenceEquals(latest.Session, owner))
             {
@@ -141,8 +144,13 @@ internal sealed class ShowcaseSocialDirectory(
 
         lock (staticGate)
         {
+            staticMutationGeneration++;
             var latest = Current;
-            if (ReferenceEquals(latest.Session, owner) && latest.Statics is not null)
+            if (
+                ReferenceEquals(latest.Session, owner)
+                && latest.Statics is not null
+                && latest.Statics.ContainsKey(stableKey)
+            )
             {
                 var nextStatics = new Dictionary<string, StaticGroup>(latest.Statics, StringComparer.Ordinal)
                 {
@@ -185,6 +193,7 @@ internal sealed class ShowcaseSocialDirectory(
 
         lock (staticGate)
         {
+            staticMutationGeneration++;
             var latest = Current;
             if (ReferenceEquals(latest.Session, owner) && latest.Statics is not null)
             {

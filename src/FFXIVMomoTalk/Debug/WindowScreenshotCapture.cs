@@ -17,8 +17,10 @@ internal sealed class WindowScreenshotCapture(
 ) : IAsyncDisposable
 {
     private const int DxgiFormatB8G8R8A8Unorm = 87;
+    private readonly Lock gate = new();
     private readonly CancellationTokenSource disposeCts = new();
     private Task activeCapture = Task.CompletedTask;
+    private bool disposed;
 
     public void OpenScreenshotsFolder()
     {
@@ -42,30 +44,43 @@ internal sealed class WindowScreenshotCapture(
         Action<ScreenshotResult> onCompleted
     )
     {
-        if (!activeCapture.IsCompleted || disposeCts.IsCancellationRequested)
-            return;
-
-        var args = new ImGuiViewportTextureArgs
+        lock (gate)
         {
-            ViewportId = viewportId,
-            AutoUpdate = false,
-            TakeBeforeImGuiRender = false,
-            KeepTransparency = false,
-            Uv0 = uv0,
-            Uv1 = uv1,
-        };
-        activeCapture = CaptureAsync(
-            args,
-            logicalCornerRadiusPx / MathF.Max(1f, windowPixelWidth),
-            onCompleted,
-            disposeCts.Token
-        );
+            if (disposed || !activeCapture.IsCompleted)
+                return;
+
+            var args = new ImGuiViewportTextureArgs
+            {
+                ViewportId = viewportId,
+                AutoUpdate = false,
+                TakeBeforeImGuiRender = false,
+                KeepTransparency = false,
+                Uv0 = uv0,
+                Uv1 = uv1,
+            };
+            activeCapture = CaptureAsync(
+                args,
+                logicalCornerRadiusPx / MathF.Max(1f, windowPixelWidth),
+                onCompleted,
+                disposeCts.Token
+            );
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
-        disposeCts.Cancel();
-        await activeCapture.ConfigureAwait(false);
+        Task pending;
+        lock (gate)
+        {
+            if (disposed)
+                return;
+
+            disposed = true;
+            pending = activeCapture;
+            disposeCts.Cancel();
+        }
+
+        await pending.ConfigureAwait(false);
         disposeCts.Dispose();
     }
 

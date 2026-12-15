@@ -353,7 +353,7 @@ internal sealed unsafe partial class SocialDirectory
         IReadOnlyDictionary<ConversationKey, string>? previousNames = null
     )
     {
-        if (cache.IncompatibleOwner != owner)
+        if (!cache.IsIncompatibleFor(owner))
             ObserveTask(
                 cache.SyncCachedChannelsAsync(owner, kind, channels),
                 "Failed to update cached group channels."

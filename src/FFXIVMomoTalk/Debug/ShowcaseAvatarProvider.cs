@@ -6,16 +6,21 @@ using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Debug;
 
-internal sealed class ShowcaseAvatarProvider(string directory, ITextureProvider textures, IPluginLog log)
-    : IAvatarProvider,
-        IDisposable
+internal sealed class ShowcaseAvatarProvider(
+    string directory,
+    ITextureProvider textures,
+    IFramework? framework,
+    IPluginLog log
+) : IAvatarProvider, IDisposable
 {
     private static readonly string[] SupportedExtensions = [".png", ".jpg", ".jpeg", ".webp"];
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, SlotEntry> slots = new(StringComparer.Ordinal);
+    private readonly List<IDalamudTextureWrap> retiredWraps = new();
     private CancellationTokenSource reloadCts = new();
     private int generation;
+    private bool retiredDisposeScheduled;
     private bool disposed;
 
     public static string? ResolveAvatarFilePath(string avatarsDirectory, string slotName)
@@ -89,7 +94,8 @@ internal sealed class ShowcaseAvatarProvider(string directory, ITextureProvider 
     public void Reload()
     {
         CancellationTokenSource oldCts;
-        List<IDalamudTextureWrap> wrapsToDispose;
+        List<IDalamudTextureWrap>? immediateDispose = null;
+        var scheduleDeferredDispose = false;
 
         lock (gate)
         {
@@ -99,13 +105,35 @@ internal sealed class ShowcaseAvatarProvider(string directory, ITextureProvider 
             generation++;
             oldCts = reloadCts;
             reloadCts = new CancellationTokenSource();
-            wrapsToDispose = DrainWrapsLocked();
+            var wraps = DrainWrapsLocked();
+            if (wraps.Count > 0)
+            {
+                if (framework is not null)
+                {
+                    retiredWraps.AddRange(wraps);
+                    if (!retiredDisposeScheduled)
+                    {
+                        retiredDisposeScheduled = true;
+                        scheduleDeferredDispose = true;
+                    }
+                }
+                else
+                {
+                    immediateDispose = wraps;
+                }
+            }
         }
 
         oldCts.Cancel();
         oldCts.Dispose();
-        foreach (var wrap in wrapsToDispose)
-            wrap.Dispose();
+        if (scheduleDeferredDispose && framework is not null)
+            _ = framework.RunOnTick(DisposeRetiredWraps);
+
+        if (immediateDispose is not null)
+        {
+            foreach (var wrap in immediateDispose)
+                wrap.Dispose();
+        }
     }
 
     public IDalamudTextureWrap? GetTexture(PlayerIdentity player)
@@ -132,7 +160,7 @@ internal sealed class ShowcaseAvatarProvider(string directory, ITextureProvider 
                 entry.Requested = true;
                 var currentGen = generation;
                 var token = reloadCts.Token;
-                _ = LoadSlotAsync(slotName, currentGen, token);
+                _ = Task.Run(() => LoadSlotAsync(slotName, currentGen, token));
             }
 
             return null;
@@ -159,10 +187,33 @@ internal sealed class ShowcaseAvatarProvider(string directory, ITextureProvider 
             generation++;
             oldCts = reloadCts;
             wrapsToDispose = DrainWrapsLocked();
+            if (retiredWraps.Count > 0)
+            {
+                wrapsToDispose.AddRange(retiredWraps);
+                retiredWraps.Clear();
+            }
+            retiredDisposeScheduled = false;
         }
 
         oldCts.Cancel();
         oldCts.Dispose();
+        foreach (var wrap in wrapsToDispose)
+            wrap.Dispose();
+    }
+
+    private void DisposeRetiredWraps()
+    {
+        List<IDalamudTextureWrap> wrapsToDispose;
+        lock (gate)
+        {
+            retiredDisposeScheduled = false;
+            if (retiredWraps.Count == 0)
+                return;
+
+            wrapsToDispose = [.. retiredWraps];
+            retiredWraps.Clear();
+        }
+
         foreach (var wrap in wrapsToDispose)
             wrap.Dispose();
     }

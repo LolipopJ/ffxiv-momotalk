@@ -175,9 +175,21 @@ static async Task VerifyUnknownVersionPreservedAsync(string root)
     }
     catch (InvalidDataException)
     {
-        if (cache.IncompatibleOwner != owner)
-            throw new InvalidOperationException("IncompatibleOwner was not set for unrecognized version.");
+        if (!cache.IsIncompatibleFor(owner))
+            throw new InvalidOperationException("IsIncompatibleFor was not set for unrecognized version.");
     }
+
+    const ulong healthyOwner = 0x3004UL;
+    if (await cache.ReadCachedFriendsAsync(healthyOwner) is not null)
+        throw new InvalidOperationException("Expected uncached friends for healthy character.");
+
+    if (!cache.IsIncompatibleFor(owner) || !cache.IsFailedFor(owner))
+        throw new InvalidOperationException(
+            "Opening a healthy character must not clear another character's incompatible store state."
+        );
+
+    if (cache.IsIncompatibleFor(healthyOwner) || cache.IsFailedFor(healthyOwner))
+        throw new InvalidOperationException("Healthy character must not be marked failed or incompatible.");
 
     using var verify = new SqliteConnection($"Data Source={dbPath};Pooling=False");
     verify.Open();
@@ -212,9 +224,9 @@ static async Task VerifyFailedMigrationRollbackAndRetryAsync(string root)
     }
     catch (InvalidOperationException)
     {
-        if (store.IncompatibleOwner != 0)
+        if (store.IsIncompatibleFor(owner))
             throw new InvalidOperationException(
-                "Failed migration should allow retry without marking IncompatibleOwner."
+                "Failed migration should allow retry without marking IsIncompatibleFor."
             );
     }
 
@@ -279,13 +291,13 @@ static async Task VerifyFailedBackupMigrationRollbackAndRetryAsync(string root)
     catch (InvalidOperationException ex)
     {
         if (
-            store.IncompatibleOwner != 0
+            store.IsIncompatibleFor(owner)
             || !ex.Message.Contains("v1", StringComparison.Ordinal)
             || !ex.Message.Contains("Backup path:", StringComparison.Ordinal)
         )
         {
             throw new InvalidOperationException(
-                "Failed backup-enabled migration should report step and backup path without setting IncompatibleOwner."
+                "Failed backup-enabled migration should report step and backup path without setting IsIncompatibleFor."
             );
         }
     }

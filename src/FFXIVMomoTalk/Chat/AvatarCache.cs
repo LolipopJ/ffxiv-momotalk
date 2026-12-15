@@ -26,9 +26,13 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     };
 
     private Task<LodestoneClient>? client;
+    private int disposed;
 
     public IDalamudTextureWrap? GetTexture(PlayerIdentity player)
     {
+        if (Volatile.Read(ref disposed) != 0)
+            return null;
+
         if (
             player.ContentId == 0
             && (string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World))
@@ -42,15 +46,30 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             lookups.Add(key, lookup);
         }
 
-        if (lookup.Work is { IsCompletedSuccessfully: true } completed)
+        if (lookup.Work is { IsCompleted: true } completed)
         {
-            var result = completed.Result;
-            lookup.Publish(result.Path, result.LodestoneId);
-            lookup.RefreshAfter = result.RefreshAfter;
             lookup.Work = null;
+            if (completed.IsCompletedSuccessfully)
+            {
+                var result = completed.Result;
+                lookup.Publish(result.Path, result.LodestoneId);
+                lookup.RefreshAfter = result.RefreshAfter;
+            }
+            else
+            {
+                if (completed.Exception is { } exception)
+                {
+                    log.Debug(
+                        "Lodestone avatar lookup faulted ({FailureType}).",
+                        exception.InnerException?.GetType().Name ?? exception.GetType().Name
+                    );
+                }
+
+                lookup.RefreshAfter = DateTimeOffset.UtcNow + RetryDelay;
+            }
         }
 
-        if (lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
+        if (Volatile.Read(ref disposed) == 0 && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
             lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
 
         return lookup.Path is { } path ? textures.GetFromFileAbsolute(path).GetWrapOrDefault() : null;
@@ -67,15 +86,28 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
     public async ValueTask DisposeAsync()
     {
-        await shutdown.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(lookups.Values.Select(lookup => lookup.Work ?? Task.FromResult(default(CacheResult))))
-            .ConfigureAwait(false);
-        images.Dispose();
-        requests.Dispose();
-        shutdown.Dispose();
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
 
-        if (client is not null)
-            _ = DisposeClientAsync(client);
+        await shutdown.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(lookups.Values.Select(lookup => lookup.Work ?? Task.FromResult(default(CacheResult))))
+                .ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Lookup faults/cancellations must not skip disposing HTTP and synchronization resources.
+        }
+        finally
+        {
+            images.Dispose();
+            requests.Dispose();
+            shutdown.Dispose();
+
+            if (client is not null)
+                _ = DisposeClientAsync(client);
+        }
     }
 
     internal static bool Matches(PlayerIdentity player, string name, string server)
@@ -125,6 +157,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                             current,
                             currentImagePath,
                             avatar,
+                            lookup,
                             timeout.Token
                         )
                         .ConfigureAwait(false);
@@ -149,6 +182,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         CacheEntry? current,
         string? currentImagePath,
         AvatarMatch avatar,
+        Lookup lookup,
         CancellationToken token
     )
     {
@@ -209,6 +243,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         );
         await WriteMetadataAsync(metadataPath, metadata, token).ConfigureAwait(false);
 
+        lookup.Publish(nextImagePath, avatar.Id);
         if (currentImagePath is not null && !StringComparer.OrdinalIgnoreCase.Equals(currentImagePath, nextImagePath))
             TryDeleteOldImage(currentImagePath);
 

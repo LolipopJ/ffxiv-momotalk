@@ -687,7 +687,7 @@ internal sealed partial class ChatCapture(
             ? messages.RecordExistingOnlyAsync(captured, updateDisplayName)
             : messages.RecordAsync(captured, updateDisplayName);
         _ = ObserveWriteAsync(captured.Session.ContentId, write);
-        if (!captured.IsSilentSystem && cache.IncompatibleOwner != captured.Session.ContentId)
+        if (!captured.IsSilentSystem && !cache.IsIncompatibleFor(captured.Session.ContentId))
             _ = ObserveCacheAsync(cache.UnhideConversationAsync(captured.Session.ContentId, captured.Conversation.Key));
         Captured?.Invoke(captured, write);
     }

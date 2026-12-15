@@ -231,7 +231,7 @@ internal sealed partial class MomoTalkWindow
         if (willPin)
             pinned.Add(pinKey);
 
-        if (cache.IncompatibleOwner != session.ContentId)
+        if (!cache.IsIncompatibleFor(session.ContentId))
         {
             ObserveStoreTask(
                 willPin
@@ -304,7 +304,7 @@ internal sealed partial class MomoTalkWindow
             return;
 
         hidden.Add(conversationDesc.Key);
-        if (cache.IncompatibleOwner != session.ContentId)
+        if (!cache.IsIncompatibleFor(session.ContentId))
         {
             ObserveStoreTask(
                 cache.HideConversationAsync(session.ContentId, conversationDesc.Key),

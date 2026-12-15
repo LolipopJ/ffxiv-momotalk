@@ -209,6 +209,7 @@ internal sealed class ChatSender(
             return;
         }
 
+        var submitted = false;
         try
         {
             // Match the native chat input filter before submitting the original text.
@@ -224,6 +225,18 @@ internal sealed class ChatSender(
             request.StartedAt = Stopwatch.GetTimestamp();
             request.SentAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             ui->ProcessChatBoxEntry(input);
+            submitted = true;
+        }
+        catch
+        {
+            if (!submitted && !request.EchoObserved)
+            {
+                pending.Remove(request);
+                request.StartedAt = 0;
+                request.SentAt = 0;
+            }
+
+            throw;
         }
         finally
         {

@@ -9,14 +9,20 @@ internal sealed partial class MomoTalkWindow
 {
     private StaticModalMode staticModalMode;
 
+    private bool HasPendingStaticModalTask =>
+        staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null;
+
     public void OpenCreateStaticModal(ActiveParty party)
     {
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (session is null || HasPendingStaticModalTask)
             return;
+
+        ClearComposerFocus();
 
         staticModalMode = StaticModalMode.Create;
         createStaticParty = party;
@@ -38,6 +44,7 @@ internal sealed partial class MomoTalkWindow
     public void OpenStaticConversation(StaticGroup group)
     {
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseSettings(immediate: true);
         CloseStaticModal();
@@ -51,11 +58,14 @@ internal sealed partial class MomoTalkWindow
     public void OpenDisbandStaticModal(StaticGroup group)
     {
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (session is null || HasPendingStaticModalTask)
             return;
+
+        ClearComposerFocus();
 
         staticModalMode = StaticModalMode.Disband;
         disbandStaticGroup = group;
@@ -76,11 +86,13 @@ internal sealed partial class MomoTalkWindow
 
     private void OpenRenameStaticModal(string stableKey, string currentName)
     {
-        if (session is null || staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (session is null || HasPendingStaticModalTask)
             return;
 
         CommitActiveNote();
+        CommitPendingColor();
         CloseSettings(immediate: true);
+        ClearComposerFocus();
         staticModalMode = StaticModalMode.Rename;
         createStaticParty = null;
         renameStaticKey = stableKey;
@@ -100,7 +112,7 @@ internal sealed partial class MomoTalkWindow
 
     private void CloseStaticModal()
     {
-        if (staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (HasPendingStaticModalTask)
             return;
 
         staticModalMode = StaticModalMode.None;

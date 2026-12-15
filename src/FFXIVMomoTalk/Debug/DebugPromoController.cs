@@ -31,6 +31,9 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
     private ShowcaseHost? activeHost;
     private Task transition = Task.CompletedTask;
     private readonly CancellationTokenSource shutdown = new();
+    private int detached;
+    private bool targetShowcaseEnabled;
+    private string? queuedShowcaseLanguage;
     private bool screenshotHotkeyDown;
     private long lastHotkeyPollAt;
     private string toastMessage = string.Empty;
@@ -63,7 +66,12 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
             readback,
             log
         );
-        showcaseAvatars = new ShowcaseAvatarProvider(Path.Combine(configDirectory, "showcase-avatars"), textures, log);
+        showcaseAvatars = new ShowcaseAvatarProvider(
+            Path.Combine(configDirectory, "showcase-avatars"),
+            textures,
+            framework,
+            log
+        );
 
         _ = Task.Run(CleanupStaleSandboxes);
     }
@@ -189,24 +197,45 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
 
     public void SetShowcaseEnabled(bool enabled)
     {
-        if (shutdown.IsCancellationRequested || IsShowcaseTransitioning || enabled == IsShowcaseActive)
+        if (
+            Volatile.Read(ref detached) != 0
+            || shutdown.IsCancellationRequested
+            || IsShowcaseTransitioning
+            || enabled == IsShowcaseActive
+        )
             return;
 
+        Volatile.Write(ref targetShowcaseEnabled, enabled);
+        Volatile.Write(ref queuedShowcaseLanguage, null);
         transition = SwitchShowcaseAsync(enabled ? Loc.Culture.Name : null);
     }
 
     public void OnLanguageChanged(string languageCode)
     {
-        if (shutdown.IsCancellationRequested || IsShowcaseTransitioning || activeHost is null)
+        if (Volatile.Read(ref detached) != 0 || shutdown.IsCancellationRequested)
             return;
 
         var language = ShowcaseDataset.NormalizeLanguage(languageCode);
+        if (IsShowcaseTransitioning)
+        {
+            if (Volatile.Read(ref targetShowcaseEnabled))
+                Volatile.Write(ref queuedShowcaseLanguage, language);
+            return;
+        }
+
+        if (activeHost is null)
+            return;
+
         if (language != activeHost.Language)
             transition = SwitchShowcaseAsync(language);
     }
 
     public void Detach()
     {
+        if (Interlocked.Exchange(ref detached, 1) != 0)
+            return;
+
+        Volatile.Write(ref queuedShowcaseLanguage, null);
         shutdown.Cancel();
         if (activeHost is { } host)
         {
@@ -217,6 +246,7 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Detach();
         try
         {
             await Task.WhenAll(transition, screenshotCapture.DisposeAsync().AsTask()).ConfigureAwait(false);
@@ -228,38 +258,62 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         }
     }
 
-    private async Task SwitchShowcaseAsync(string? language)
+    private async Task SwitchShowcaseAsync(string? initialLanguage)
     {
-        ShowcaseHost? pending = null;
-        try
+        var nextLanguage = initialLanguage;
+        while (true)
         {
-            if (language is not null)
+            ShowcaseHost? pending = null;
+            try
             {
-                pending = await Task.Run(() => ShowcaseHost.CreateAndSeedAsync(language, showcaseAvatars))
+                if (nextLanguage is not null)
+                {
+                    pending = await Task.Run(() => ShowcaseHost.CreateAndSeedAsync(nextLanguage, showcaseAvatars))
+                        .ConfigureAwait(false);
+                }
+
+                await framework
+                    .RunOnTick(
+                        () =>
+                        {
+                            var next = pending;
+                            pending = null;
+                            return ReplaceWindowAsync(next);
+                        },
+                        cancellationToken: shutdown.Token
+                    )
                     .ConfigureAwait(false);
             }
+            catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                log.Error(exception, "Failed to switch Showcase mode.");
+                Volatile.Write(ref queuedShowcaseLanguage, null);
+                return;
+            }
+            finally
+            {
+                if (pending is not null)
+                    await pending.DisposeAsync().ConfigureAwait(false);
+            }
 
-            await framework
-                .RunOnTick(
-                    () =>
-                    {
-                        var next = pending;
-                        pending = null;
-                        return ReplaceWindowAsync(next);
-                    },
-                    cancellationToken: shutdown.Token
-                )
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { }
-        catch (Exception exception)
-        {
-            log.Error(exception, "Failed to switch Showcase mode.");
-        }
-        finally
-        {
-            if (pending is not null)
-                await pending.DisposeAsync().ConfigureAwait(false);
+            if (
+                !shutdown.IsCancellationRequested
+                && Volatile.Read(ref targetShowcaseEnabled)
+                && activeHost is { } host
+                && Interlocked.Exchange(ref queuedShowcaseLanguage, null) is { } queued
+                && queued != host.Language
+            )
+            {
+                nextLanguage = queued;
+                continue;
+            }
+
+            Volatile.Write(ref queuedShowcaseLanguage, null);
+            return;
         }
     }
 

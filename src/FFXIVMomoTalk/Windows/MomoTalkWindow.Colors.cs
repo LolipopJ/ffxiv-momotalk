@@ -67,6 +67,7 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
+                _ = colorDone.Exception;
                 colorSaveFailed = true;
                 groupProfilesRevision = -1;
             }
@@ -675,41 +676,38 @@ internal sealed partial class MomoTalkWindow
         switch (target.Kind)
         {
             case ColorPickerKind.FriendName:
-                if (friendColorSaveTask is not null)
-                    return;
-
                 colorSaveFailed = false;
                 if (colorRgb is { } friendRgb)
                     friendColors[target.FriendContentId] = friendRgb & 0xFFFFFF;
                 else
                     friendColors.Remove(target.FriendContentId);
 
-                friendColorSaveTask = friendProfileStore.SaveColorAsync(
+                var nextFriendColorSave = friendProfileStore.SaveColorAsync(
                     session.ContentId,
                     target.FriendContentId,
                     colorRgb
                 );
-                ObserveStoreTask(friendColorSaveTask, "Failed to save friend name color.");
+                ObserveStoreTask(nextFriendColorSave, "Failed to save friend name color.");
+                friendColorSaveTask = ChainSaveTask(friendColorSaveTask, nextFriendColorSave);
                 break;
 
             case ColorPickerKind.GroupName:
-                if (groupColorSaveTask is not null)
-                    return;
-
                 colorSaveFailed = false;
                 if (colorRgb is { } groupNameRgb)
                     groupNameColors[target.GroupKey] = groupNameRgb & 0xFFFFFF;
                 else
                     groupNameColors.Remove(target.GroupKey);
 
-                groupColorSaveTask = groupProfileStore.SaveNameColorAsync(session.ContentId, target.GroupKey, colorRgb);
-                ObserveStoreTask(groupColorSaveTask, "Failed to save group name color.");
+                var nextGroupNameSave = groupProfileStore.SaveNameColorAsync(
+                    session.ContentId,
+                    target.GroupKey,
+                    colorRgb
+                );
+                ObserveStoreTask(nextGroupNameSave, "Failed to save group name color.");
+                groupColorSaveTask = ChainSaveTask(groupColorSaveTask, nextGroupNameSave);
                 break;
 
             case ColorPickerKind.GroupAvatar:
-                if (groupColorSaveTask is not null)
-                    return;
-
                 colorSaveFailed = false;
                 if (groupAvatarTab == GroupAvatarTab.IconColor)
                 {
@@ -718,12 +716,13 @@ internal sealed partial class MomoTalkWindow
                     else
                         groupAvatarIconColors.Remove(target.GroupKey);
 
-                    groupColorSaveTask = groupProfileStore.SaveAvatarIconColorAsync(
+                    var nextIconColorSave = groupProfileStore.SaveAvatarIconColorAsync(
                         session.ContentId,
                         target.GroupKey,
                         colorRgb
                     );
-                    ObserveStoreTask(groupColorSaveTask, "Failed to save group avatar icon color.");
+                    ObserveStoreTask(nextIconColorSave, "Failed to save group avatar icon color.");
+                    groupColorSaveTask = ChainSaveTask(groupColorSaveTask, nextIconColorSave);
                 }
                 else
                 {
@@ -732,16 +731,20 @@ internal sealed partial class MomoTalkWindow
                     else
                         groupAvatarColors.Remove(target.GroupKey);
 
-                    groupColorSaveTask = groupProfileStore.SaveAvatarColorAsync(
+                    var nextAvatarColorSave = groupProfileStore.SaveAvatarColorAsync(
                         session.ContentId,
                         target.GroupKey,
                         colorRgb
                     );
-                    ObserveStoreTask(groupColorSaveTask, "Failed to save group avatar color.");
+                    ObserveStoreTask(nextAvatarColorSave, "Failed to save group avatar color.");
+                    groupColorSaveTask = ChainSaveTask(groupColorSaveTask, nextAvatarColorSave);
                 }
                 break;
         }
     }
+
+    private static Task ChainSaveTask(Task? existing, Task next) =>
+        existing is not null ? Task.WhenAll(existing, next) : next;
 
     private static Vector3 RgbToVec3(uint rgb) =>
         new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);

@@ -491,7 +491,7 @@ internal sealed partial class ChatCapture
     )
     {
         var ownerId = cacheKey.Owner;
-        var useCacheStore = cache.IncompatibleOwner != ownerId;
+        var useCacheStore = !cache.IsIncompatibleFor(ownerId);
         if (useCacheStore)
         {
             try

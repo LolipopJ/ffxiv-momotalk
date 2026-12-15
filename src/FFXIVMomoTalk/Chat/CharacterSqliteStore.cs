@@ -28,10 +28,10 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     );
     private readonly Task worker;
     private readonly ConcurrentDictionary<ulong, string> failedMigrations = new();
+    private readonly ConcurrentDictionary<ulong, byte> failedOwners = new();
+    private readonly ConcurrentDictionary<ulong, byte> incompatibleOwners = new();
     private SqliteConnection? database;
     private ulong openedCharacter;
-    private ulong failedOwner;
-    private ulong incompatibleOwner;
 
     protected CharacterSqliteStore(
         string charactersDirectory,
@@ -57,12 +57,12 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     public string FileName => fileName;
 
-    public ulong IncompatibleOwner => Volatile.Read(ref incompatibleOwner);
+    public bool IsIncompatibleFor(ulong owner) => incompatibleOwners.ContainsKey(owner);
 
     public bool HasMigrationFailure(ulong owner) => failedMigrations.ContainsKey(owner);
 
     public bool IsFailedFor(ulong owner) =>
-        Volatile.Read(ref failedOwner) == owner || failedMigrations.ContainsKey(owner);
+        failedOwners.ContainsKey(owner) || incompatibleOwners.ContainsKey(owner) || failedMigrations.ContainsKey(owner);
 
     public Task RetryMigrationAsync(ulong owner) => EnqueueCore(owner, allowMigrationRetry: true, static _ => true);
 
@@ -84,12 +84,12 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 try
                 {
                     var result = operation(OpenDatabase(owner, allowMigrationRetry));
-                    Interlocked.CompareExchange(ref failedOwner, 0, owner);
+                    failedOwners.TryRemove(owner, out _);
                     completion.SetResult(result);
                 }
                 catch (Exception exception)
                 {
-                    Volatile.Write(ref failedOwner, owner);
+                    failedOwners[owner] = 0;
                     completion.SetException(exception);
                 }
             })
@@ -166,7 +166,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 var version = Convert.ToInt32(versionCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
                 if (version < 1 || version > schemaVersion)
                 {
-                    Volatile.Write(ref incompatibleOwner, owner);
+                    incompatibleOwners[owner] = 0;
                     throw new InvalidDataException(
                         $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved."
                     );
@@ -177,7 +177,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                     var step = FindMigration(version);
                     if (step is not { } migration)
                     {
-                        Volatile.Write(ref incompatibleOwner, owner);
+                        incompatibleOwners[owner] = 0;
                         throw new InvalidDataException(
                             $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved."
                         );
@@ -235,7 +235,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 transaction.Commit();
             }
 
-            Volatile.Write(ref incompatibleOwner, 0);
+            incompatibleOwners.TryRemove(owner, out _);
             openedCharacter = owner;
             database = next;
             return next;

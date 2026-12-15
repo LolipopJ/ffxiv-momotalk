@@ -66,6 +66,8 @@ internal sealed class ShowcaseHost : IAsyncDisposable
 
     public IChatWriteStatus WriteStatus { get; } = new ShowcaseWriteStatus();
 
+    private int disposed;
+
     public static async Task<ShowcaseHost> CreateAndSeedAsync(
         string? languageCode,
         IAvatarProvider avatars,
@@ -197,6 +199,9 @@ internal sealed class ShowcaseHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+
         Window?.Dispose();
         AiReply.Dispose();
         await DisposeStoresAsync(Messages, Notes, Statics, Cache, FriendProfiles, GroupProfiles).ConfigureAwait(false);

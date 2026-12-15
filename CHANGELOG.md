@@ -24,6 +24,9 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Clear stale message-save failure notices and reload cached friends and group channels after a successful storage migration retry.
 - Only offer Hide Chat for conversations stored in the chat list so hidden entries can always be restored.
 - Keep the prefilled group name synchronized when the active party changes before the player edits it.
+- Isolate storage failure tracking per character so switching characters does not mask or carry over database errors.
+- Prevent pending color edits, inline prompt undo/redo inputs, and modal or window state transitions from being dropped or left stale.
+- Improve reliability of Lodestone avatar retries, easter-egg sprite rotation, and outgoing chat/trade tracking edge cases.
 
 ## [v1.7.0.0] - 2026-12-14
 

@@ -528,7 +528,7 @@ static void VerifyShowcaseAvatarResolution(Assembly assembly)
             throw new InvalidOperationException("Expected .png to take highest priority.");
 
         var avatarDir = Path.Combine(tempDir.FullName, "avatars-sub");
-        var instance = Activator.CreateInstance(providerType, [avatarDir, null!, null!])!;
+        var instance = Activator.CreateInstance(providerType, [avatarDir, null!, null!, null!])!;
         ensureReadme.Invoke(instance, null);
         var readmePath = Path.Combine(avatarDir, "README.txt");
         if (!File.Exists(readmePath))
@@ -568,7 +568,7 @@ static async Task VerifyShowcaseHostAndServicesAsync(Assembly assembly)
     {
         var avatarProvider = Activator.CreateInstance(
             avatarProviderType,
-            [Path.Combine(tempBase.FullName, "avatars"), null!, null!]
+            [Path.Combine(tempBase.FullName, "avatars"), null!, null!, null!]
         )!;
 
         setLang.Invoke(null, ["en", "zh-Hans"]);

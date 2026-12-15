@@ -514,8 +514,8 @@ async Task VerifyUnknownMessageVersionPreservedAsync(string root)
     catch (InvalidDataException)
     {
         Check(
-            (ulong)Get(store, "IncompatibleOwner")! == owner,
-            "IncompatibleOwner must be set for unrecognized messages.sqlite3 version."
+            (bool)Call(store, "IsIncompatibleFor", owner)!,
+            "IsIncompatibleFor must be set for unrecognized messages.sqlite3 version."
         );
     }
 

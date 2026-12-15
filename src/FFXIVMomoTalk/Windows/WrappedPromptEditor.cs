@@ -118,13 +118,18 @@ internal sealed class WrappedPromptEditor
                 ? ReadEdit(buffer, displayPosition)
                 : new EditState(layout.Text, displayPosition.ToOriginal(layout));
 
-        if (undoRequested && undo.Count > 0)
+        var doUndo = undoRequested;
+        var doRedo = redoRequested;
+        undoRequested = false;
+        redoRequested = false;
+
+        if (doUndo && undo.Count > 0)
         {
             Remember(redo, previous);
             edit = undo[^1];
             undo.RemoveAt(undo.Count - 1);
         }
-        else if (redoRequested && redo.Count > 0)
+        else if (doRedo && redo.Count > 0)
         {
             Remember(undo, previous);
             edit = redo[^1];

@@ -279,11 +279,13 @@ internal sealed partial class MomoTalkWindow
 
     private void OpenDeleteChatModal(ConversationDescriptor conversationDesc)
     {
-        if (session is null || staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null)
+        if (session is null || HasPendingStaticModalTask)
             return;
 
         CommitActiveNote();
+        CommitPendingColor();
         CloseSettings(immediate: true);
+        ClearComposerFocus();
         staticModalMode = StaticModalMode.DeleteChat;
         deleteChatTarget = conversationDesc;
         createStaticParty = null;

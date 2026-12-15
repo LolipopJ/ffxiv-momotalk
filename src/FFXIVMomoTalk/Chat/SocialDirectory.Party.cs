@@ -195,7 +195,7 @@ internal sealed unsafe partial class SocialDirectory
             changed.Add(member);
         }
 
-        if (changed is null || statics.IncompatibleOwner == owner.ContentId)
+        if (changed is null || statics.IsIncompatibleFor(owner.ContentId))
             return;
 
         ObserveTask(statics.SyncMemberIdentitiesAsync(owner.ContentId, changed), "Failed to sync static member names.");

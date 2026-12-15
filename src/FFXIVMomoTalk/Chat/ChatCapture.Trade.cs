@@ -66,6 +66,7 @@ internal sealed partial class ChatCapture
                 {
                     lock (observedLogGate)
                     {
+                        PruneObservedLogsLocked();
                         var outgoing =
                             activeTrade is { } existing
                             && existing.Partner.WorldId == waitingPartner.WorldId
@@ -81,6 +82,7 @@ internal sealed partial class ChatCapture
             or 37:
                 lock (observedLogGate)
                 {
+                    PruneObservedLogsLocked();
                     if (activeTrade is { } existing)
                         activeTrade = existing with { Details = new TradeDetailBuffer(), UpdatedAt = now };
                 }

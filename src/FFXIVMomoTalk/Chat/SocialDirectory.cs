@@ -23,6 +23,7 @@ internal sealed unsafe partial class SocialDirectory(
 {
     private SocialSnapshot current = SocialSnapshot.Empty(null);
     private PlayerSession? requestedFor;
+    private bool inFriendRequestData;
     private PlayerSession? loadedFor;
     private PlayerSession? cachedQueryFor;
     private Task<IReadOnlyList<CachedFriend>?>? cachedFriendsQuery;
@@ -398,7 +399,8 @@ internal sealed unsafe partial class SocialDirectory(
         hook.Original(self);
         if (self == friendProxy)
         {
-            requestedFor = null;
+            if (!inFriendRequestData)
+                requestedFor = null;
             loadedFor = null;
         }
         else if (FindChannelByProxy(self) is { } channel)
@@ -418,7 +420,8 @@ internal sealed unsafe partial class SocialDirectory(
         hook.Original(self, packet);
         if (self == friendProxy)
         {
-            requestedFor = null;
+            if (!inFriendRequestData)
+                requestedFor = null;
             loadedFor = null;
         }
         else if (FindChannelByProxy(self) is { } channel)
@@ -437,8 +440,18 @@ internal sealed unsafe partial class SocialDirectory(
             var previousLoad = loadedFor;
             requestedFor = session;
             loadedFor = null;
+            inFriendRequestData = true;
 
-            var sent = hook.Original(self);
+            bool sent;
+            try
+            {
+                sent = hook.Original(self);
+            }
+            finally
+            {
+                inFriendRequestData = false;
+            }
+
             if (!sent && ReferenceEquals(requestedFor, session))
             {
                 requestedFor = previousRequest;

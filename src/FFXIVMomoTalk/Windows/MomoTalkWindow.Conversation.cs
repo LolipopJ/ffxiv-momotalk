@@ -354,6 +354,7 @@ internal sealed partial class MomoTalkWindow
             {
                 CommitActiveNote();
                 CommitPendingColor();
+                ClearComposerFocus();
                 narrowShowingDetail = false;
             }
 
@@ -658,6 +659,7 @@ internal sealed partial class MomoTalkWindow
     public void OpenFriendConversation(PlayerIdentity friend)
     {
         CommitActiveNote();
+        CommitPendingColor();
         OpenImmediate();
         CloseSettings(immediate: true);
         CloseStaticModal();
@@ -679,7 +681,7 @@ internal sealed partial class MomoTalkWindow
     private void UnhideConversation(ConversationKey key)
     {
         hidden.Remove(key);
-        if (cache.IncompatibleOwner != session!.ContentId)
+        if (!cache.IsIncompatibleFor(session!.ContentId))
             ObserveStoreTask(cache.UnhideConversationAsync(session.ContentId, key), "Failed to unhide conversation.");
     }
 
@@ -698,9 +700,7 @@ internal sealed partial class MomoTalkWindow
         bubbleMeasurements.Clear();
         contextMessage = null;
         lastTranslationRevision = aiReply.TranslationRevision;
-        inputFocused = false;
-        inputFocusedConversation = null;
-        wasShowingTyping = false;
+        ClearComposerFocus();
         ResetTimelineScrollState();
         drafts.TryAdd(conversationDesc.Key, new Draft());
     }
@@ -712,10 +712,15 @@ internal sealed partial class MomoTalkWindow
         bubbleMeasurements.Clear();
         contextMessage = null;
         narrowShowingDetail = false;
+        ClearComposerFocus();
+        ResetTimelineScrollState();
+    }
+
+    private void ClearComposerFocus()
+    {
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
-        ResetTimelineScrollState();
     }
 
     private void SubmitDraft(SendTarget target, Draft draft)

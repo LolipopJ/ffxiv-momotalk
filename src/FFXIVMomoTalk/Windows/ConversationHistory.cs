@@ -49,10 +49,11 @@ internal sealed class ConversationHistory
 
     public void LoadPage()
     {
-        if (page is not null)
+        if (page is not null || updates is not null)
             return;
 
         ReadFailed = false;
+        updateFailed = false;
         if (!initialized)
         {
             initialLoadStartedAt = Environment.TickCount64;
