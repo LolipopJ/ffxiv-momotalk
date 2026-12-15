@@ -51,6 +51,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService]
     internal static ITextureProvider Textures { get; private set; } = null!;
 
+#if DEBUG
+    [PluginService]
+    internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
+#endif
+
     [PluginService]
     internal static IPluginLog Log { get; private set; } = null!;
 
@@ -144,7 +149,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             SaveConfig,
             Textures,
             Framework,
-            PluginInterface.UiBuilder,
+            TextureReadback,
             Log
         );
         mainWindow.AttachDebugPromoController(debugPromo);
@@ -213,10 +218,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
         CommandManager.RemoveHandler(CommandName);
+        windows.RemoveAllWindows();
 #if DEBUG
         debugPromo.Detach();
 #endif
-        windows.RemoveAllWindows();
         mainWindow.Dispose();
         uiFont?.Dispose();
         uiFont = null;
@@ -286,9 +291,6 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void Draw()
     {
-#if DEBUG
-        debugPromo.ProcessPresentThreadWork();
-#endif
         using var font = uiFont?.Push();
         windows.Draw();
     }

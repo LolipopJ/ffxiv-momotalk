@@ -4,9 +4,7 @@
 #:package Microsoft.Data.Sqlite@10.0.8
 #:package SQLitePCLRaw.bundle_e_sqlite3@3.0.3
 
-using System.Buffers.Binary;
 using System.Collections;
-using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -31,7 +29,7 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 
 var assembly = Assembly.LoadFrom(pluginPath);
 
-VerifyPngEncoder(assembly);
+VerifyScreenshotCorners(assembly);
 VerifyTextWrapping(assembly);
 VerifyScreenshotHotkeyEvaluation(assembly);
 VerifyShowcaseDatasetAndGlyphs(assembly);
@@ -39,19 +37,19 @@ VerifyShowcaseAvatarResolution(assembly);
 await VerifyShowcaseHostAndServicesAsync(assembly).ConfigureAwait(false);
 
 Console.WriteLine(
-    "PngEncoder, CJK/mixed-script wrapping, expanded ShowcaseDataset (32 friends, 8 groups, 20 conversations x 10-40 msgs), avatar resolution, 6-store sandbox seeding, 2s AI loading delay, and cleanup passed."
+    "Screenshot corners, CJK/mixed-script wrapping, expanded ShowcaseDataset (32 friends, 8 groups, 20 conversations x 10-40 msgs), avatar resolution, 6-store sandbox seeding, 2s AI loading delay, and cleanup passed."
 );
 
-static void VerifyPngEncoder(Assembly assembly)
+static void VerifyScreenshotCorners(Assembly assembly)
 {
-    var encoder = assembly.GetType("FFXIVMomoTalk.Debug.PngEncoder", throwOnError: true)!;
-    var applyRounded = encoder.GetMethod("ApplyRoundedCornersAlpha", BindingFlags.Static | BindingFlags.Public)!;
-    var encodeRgba = encoder.GetMethod("EncodeRgba", BindingFlags.Static | BindingFlags.Public)!;
+    var capture = assembly.GetType("FFXIVMomoTalk.Debug.WindowScreenshotCapture", throwOnError: true)!;
+    var applyRounded = capture.GetMethod("ApplyRoundedCornersAlpha", BindingFlags.Static | BindingFlags.NonPublic)!;
 
     const int width = 64;
     const int height = 48;
     const float radius = 10f;
-    var pixels = new byte[width * height * 4];
+    const int pitch = width * 4 + 16; // Readback rows can contain padding.
+    var pixels = new byte[pitch * height];
     for (var i = 0; i < pixels.Length; i += 4)
     {
         pixels[i] = 250;
@@ -60,18 +58,18 @@ static void VerifyPngEncoder(Assembly assembly)
         pixels[i + 3] = 255;
     }
 
-    applyRounded.Invoke(null, [pixels, width, height, radius]);
+    applyRounded.Invoke(null, [pixels, width, height, pitch, radius]);
 
     // Four outer corners must be fully transparent with RGB cleared to zero.
     foreach (var (x, y) in new[] { (0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1) })
     {
-        var idx = (y * width + x) * 4;
+        var idx = y * pitch + x * 4;
         if (pixels[idx] != 0 || pixels[idx + 1] != 0 || pixels[idx + 2] != 0 || pixels[idx + 3] != 0)
             throw new InvalidOperationException($"Corner ({x},{y}) was not cleared to transparent zero.");
     }
 
     // Center pixel must remain opaque with original RGB.
-    var centerIdx = ((height / 2) * width + (width / 2)) * 4;
+    var centerIdx = (height / 2) * pitch + (width / 2) * 4;
     if (
         pixels[centerIdx] != 250
         || pixels[centerIdx + 1] != 120
@@ -88,7 +86,7 @@ static void VerifyPngEncoder(Assembly assembly)
     {
         for (var x = 0; x < 12; x++)
         {
-            var a = pixels[(y * width + x) * 4 + 3];
+            var a = pixels[y * pitch + x * 4 + 3];
             if (a is > 0 and < 255)
                 hasAntiAliasedAlpha = true;
         }
@@ -96,89 +94,6 @@ static void VerifyPngEncoder(Assembly assembly)
 
     if (!hasAntiAliasedAlpha)
         throw new InvalidOperationException("Expected anti-aliased intermediate alpha values along rounded arc.");
-
-    var encode = encodeRgba.CreateDelegate<EncodeRgbaFn>();
-    var png = encode(pixels, width, height);
-
-    ReadOnlySpan<byte> expectedSig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-    if (png.Length < 8 || !png.AsSpan(0, 8).SequenceEqual(expectedSig))
-        throw new InvalidOperationException("Encoded PNG signature mismatch.");
-
-    var offset = 8;
-    var ihdrSeen = false;
-    var iendSeen = false;
-    using var idatStream = new MemoryStream();
-    while (offset < png.Length)
-    {
-        var length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset, 4));
-        var typeSpan = png.AsSpan(offset + 4, 4);
-        var dataSpan = png.AsSpan(offset + 8, length);
-        var actualCrc = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset + 8 + length, 4));
-        var computedCrc = ComputePngCrc(typeSpan, dataSpan);
-        if (actualCrc != computedCrc)
-            throw new InvalidOperationException("PNG chunk CRC32 mismatch.");
-
-        if (typeSpan.SequenceEqual("IHDR"u8))
-        {
-            ihdrSeen = true;
-            var w = BinaryPrimitives.ReadInt32BigEndian(dataSpan[..4]);
-            var h = BinaryPrimitives.ReadInt32BigEndian(dataSpan.Slice(4, 4));
-            if (w != width || h != height || dataSpan[8] != 8 || dataSpan[9] != 6)
-                throw new InvalidOperationException("PNG IHDR dimensions or color format mismatch.");
-        }
-        else if (typeSpan.SequenceEqual("IDAT"u8))
-        {
-            idatStream.Write(dataSpan);
-        }
-        else if (typeSpan.SequenceEqual("IEND"u8))
-        {
-            iendSeen = true;
-        }
-
-        offset += 12 + length;
-    }
-
-    if (!ihdrSeen || !iendSeen || offset != png.Length)
-        throw new InvalidOperationException("PNG chunk structure incomplete.");
-
-    idatStream.Position = 0;
-    using var zlib = new ZLibStream(idatStream, CompressionMode.Decompress);
-    using var raw = new MemoryStream();
-    zlib.CopyTo(raw);
-    var scanlines = raw.ToArray();
-    var expectedScanlineBytes = height * (1 + width * 4);
-    if (scanlines.Length != expectedScanlineBytes)
-        throw new InvalidOperationException(
-            $"Decompressed PNG scanlines length {scanlines.Length} != expected {expectedScanlineBytes}."
-        );
-
-    for (var y = 0; y < height; y++)
-    {
-        var rowStart = y * (1 + width * 4);
-        if (scanlines[rowStart] != 0)
-            throw new InvalidOperationException("Expected filter type 0.");
-
-        if (!scanlines.AsSpan(rowStart + 1, width * 4).SequenceEqual(pixels.AsSpan(y * width * 4, width * 4)))
-            throw new InvalidOperationException("Decompressed PNG pixels do not match source RGBA buffer.");
-    }
-}
-
-static uint ComputePngCrc(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
-{
-    var crc = 0xFFFFFFFFu;
-    foreach (var b in type)
-        crc = UpdateByte(crc, b);
-    foreach (var b in data)
-        crc = UpdateByte(crc, b);
-    return crc ^ 0xFFFFFFFFu;
-
-    static uint UpdateByte(uint c, byte b)
-    {
-        c ^= b;
-        for (var i = 0; i < 8; i++)
-            c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-        return c;
-    }
 }
 
 static void VerifyTextWrapping(Assembly assembly)
@@ -882,8 +797,6 @@ static async Task VerifyShowcaseHostAndServicesAsync(Assembly assembly)
             tempBase.Delete(recursive: true);
     }
 }
-
-internal delegate byte[] EncodeRgbaFn(ReadOnlySpan<byte> rgba, int width, int height);
 
 internal delegate int FindUtf8WrapLengthCoreFn(ReadOnlySpan<byte> line, float wrapWidth, Func<Rune, float> measureRune);
 

@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using FFXIVMomoTalk.Windows;
@@ -28,13 +27,10 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
     private readonly WindowScreenshotCapture screenshotCapture;
     private readonly ShowcaseAvatarProvider showcaseAvatars;
     private readonly Lock toastGate = new();
-    private readonly Lock retireGate = new();
-    private readonly List<Task> retiringHosts = [];
 
     private ShowcaseHost? activeHost;
-    private MomoTalkWindow? showcaseWindow;
-    private volatile bool showcaseTransitioning;
-    private volatile bool disposed;
+    private Task transition = Task.CompletedTask;
+    private readonly CancellationTokenSource shutdown = new();
     private bool screenshotHotkeyDown;
     private long lastHotkeyPollAt;
     private string toastMessage = string.Empty;
@@ -49,7 +45,7 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         Action saveConfig,
         ITextureProvider textures,
         IFramework framework,
-        IUiBuilder uiBuilder,
+        ITextureReadbackProvider readback,
         IPluginLog log
     )
     {
@@ -64,7 +60,7 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         screenshotCapture = new WindowScreenshotCapture(
             Path.Combine(configDirectory, "screenshots"),
             textures,
-            uiBuilder,
+            readback,
             log
         );
         showcaseAvatars = new ShowcaseAvatarProvider(Path.Combine(configDirectory, "showcase-avatars"), textures, log);
@@ -72,13 +68,11 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         _ = Task.Run(CleanupStaleSandboxes);
     }
 
-    public bool IsShowcaseActive => showcaseWindow is not null;
+    public bool IsShowcaseActive => activeHost is not null;
 
-    public bool IsShowcaseTransitioning => showcaseTransitioning;
+    public bool IsShowcaseTransitioning => !transition.IsCompleted;
 
-    public MomoTalkWindow ActiveMainWindow => showcaseWindow ?? realMainWindow;
-
-    public void ProcessPresentThreadWork() => screenshotCapture.ProcessPresentThreadWork();
+    public MomoTalkWindow ActiveMainWindow => activeHost?.Window ?? realMainWindow;
 
     public void OpenScreenshotsFolder() => screenshotCapture.OpenScreenshotsFolder();
 
@@ -150,7 +144,7 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         Vector2 uv1,
         float windowPixelWidth,
         float logicalCornerRadiusPx
-    ) => screenshotCapture.TryBeginCapture(viewportId, uv0, uv1, windowPixelWidth, logicalCornerRadiusPx, result =>
+    ) => screenshotCapture.BeginCapture(viewportId, uv0, uv1, windowPixelWidth, logicalCornerRadiusPx, result =>
         {
             lock (toastGate)
             {
@@ -195,203 +189,105 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
 
     public void SetShowcaseEnabled(bool enabled)
     {
-        if (disposed || showcaseTransitioning || enabled == IsShowcaseActive)
+        if (shutdown.IsCancellationRequested || IsShowcaseTransitioning || enabled == IsShowcaseActive)
             return;
 
-        if (!enabled)
-        {
-            DisableShowcaseOnFrameworkThread();
-            return;
-        }
-
-        showcaseTransitioning = true;
-        var language = Loc.Culture.Name;
-        _ = EnableShowcaseAsync(language);
+        transition = SwitchShowcaseAsync(enabled ? Loc.Culture.Name : null);
     }
 
     public void OnLanguageChanged(string languageCode)
     {
-        if (disposed || showcaseTransitioning || showcaseWindow is null || activeHost is null)
+        if (shutdown.IsCancellationRequested || IsShowcaseTransitioning || activeHost is null)
             return;
 
-        var targetLanguage = ShowcaseDataset.NormalizeLanguage(languageCode);
-        if (StringComparer.Ordinal.Equals(targetLanguage, activeHost.Language))
-            return;
-
-        showcaseTransitioning = true;
-        _ = RebuildShowcaseForLanguageAsync(targetLanguage);
+        var language = ShowcaseDataset.NormalizeLanguage(languageCode);
+        if (language != activeHost.Language)
+            transition = SwitchShowcaseAsync(language);
     }
 
     public void Detach()
     {
-        disposed = true;
-        showcaseTransitioning = false;
-        screenshotCapture.CancelPending();
-        if (showcaseWindow is { } window)
+        shutdown.Cancel();
+        if (activeHost is { } host)
         {
-            showcaseWindow = null;
-            RemoveWindowIfPresent(window);
-            window.Dispose();
+            activeHost = null;
+            transition = Task.WhenAll(transition, host.DisposeAsync().AsTask());
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        disposed = true;
-        await screenshotCapture.DisposeAsync().ConfigureAwait(false);
-        if (activeHost is { } current)
-        {
-            activeHost = null;
-            TrackRetiringHost(current.DisposeAsync().AsTask());
-        }
-
-        Task[] pendingRetire;
-        lock (retireGate)
-            pendingRetire = [.. retiringHosts];
-
-        if (pendingRetire.Length > 0)
-            await Task.WhenAll(pendingRetire).ConfigureAwait(false);
-
-        showcaseAvatars.Dispose();
-    }
-
-    private async Task EnableShowcaseAsync(string language)
-    {
-        ShowcaseHost? nextHost = null;
         try
         {
-            nextHost = await ShowcaseHost.CreateAndSeedAsync(language, showcaseAvatars).ConfigureAwait(false);
-            await framework
-                .RunOnFrameworkThread(() =>
-                {
-                    if (disposed || showcaseWindow is not null)
-                    {
-                        TrackRetiringHost(nextHost.DisposeAsync().AsTask());
-                        nextHost = null;
-                        showcaseTransitioning = false;
-                        return;
-                    }
-
-                    var nextWindow = nextHost.CreateWindow(config, saveConfig, textures, log);
-                    nextWindow.AttachDebugPromoController(this);
-                    nextWindow.PreloadAssets();
-
-                    var state = realMainWindow.CaptureDebugWindowState();
-                    realMainWindow.PrepareForShowcaseHandoff();
-                    RemoveWindowIfPresent(realMainWindow);
-                    windows.AddWindow(nextWindow);
-
-                    activeHost = nextHost;
-                    showcaseWindow = nextWindow;
-                    nextHost = null;
-
-                    nextWindow.ApplyDebugWindowState(state, preserveNavigation: false);
-                    showcaseTransitioning = false;
-                })
-                .ConfigureAwait(false);
+            await Task.WhenAll(transition, screenshotCapture.DisposeAsync().AsTask()).ConfigureAwait(false);
         }
-        catch (Exception exception)
+        finally
         {
-            log.Error(exception, "Failed to start Showcase demo mode.");
-            if (nextHost is not null)
-                TrackRetiringHost(nextHost.DisposeAsync().AsTask());
-            showcaseTransitioning = false;
+            shutdown.Dispose();
+            showcaseAvatars.Dispose();
         }
     }
 
-    private void DisableShowcaseOnFrameworkThread()
+    private async Task SwitchShowcaseAsync(string? language)
     {
-        var oldWindow = showcaseWindow;
-        var oldHost = activeHost;
-        if (oldWindow is null)
-            return;
-
-        var state = oldWindow.CaptureDebugWindowState();
-        oldWindow.PrepareForShowcaseHandoff();
-        RemoveWindowIfPresent(oldWindow);
-        windows.AddWindow(realMainWindow);
-
-        showcaseWindow = null;
-        activeHost = null;
-        realMainWindow.ApplyDebugWindowState(state, preserveNavigation: false);
-        oldWindow.Dispose();
-
-        if (oldHost is not null)
-            TrackRetiringHost(oldHost.DisposeAsync().AsTask());
-    }
-
-    private async Task RebuildShowcaseForLanguageAsync(string targetLanguage)
-    {
-        ShowcaseHost? nextHost = null;
+        ShowcaseHost? pending = null;
         try
         {
-            nextHost = await ShowcaseHost.CreateAndSeedAsync(targetLanguage, showcaseAvatars).ConfigureAwait(false);
-            await framework
-                .RunOnFrameworkThread(() =>
-                {
-                    var oldWindow = showcaseWindow;
-                    var oldHost = activeHost;
-                    if (disposed || oldWindow is null || oldHost is null)
-                    {
-                        TrackRetiringHost(nextHost.DisposeAsync().AsTask());
-                        nextHost = null;
-                        showcaseTransitioning = false;
-                        return;
-                    }
-
-                    var nextWindow = nextHost.CreateWindow(config, saveConfig, textures, log);
-                    nextWindow.AttachDebugPromoController(this);
-                    nextWindow.PreloadAssets();
-
-                    var state = oldWindow.CaptureDebugWindowState();
-                    oldWindow.PrepareForShowcaseHandoff();
-                    RemoveWindowIfPresent(oldWindow);
-                    windows.AddWindow(nextWindow);
-
-                    activeHost = nextHost;
-                    showcaseWindow = nextWindow;
-                    nextHost = null;
-
-                    nextWindow.ApplyDebugWindowState(state, preserveNavigation: true);
-                    oldWindow.Dispose();
-                    TrackRetiringHost(oldHost.DisposeAsync().AsTask());
-                    showcaseTransitioning = false;
-                })
-                .ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            log.Error(exception, "Failed to rebuild Showcase sandbox for language change.");
-            if (nextHost is not null)
-                TrackRetiringHost(nextHost.DisposeAsync().AsTask());
-            showcaseTransitioning = false;
-        }
-    }
-
-    private void RemoveWindowIfPresent(Window window)
-    {
-        if (windows.Windows.Contains(window))
-            windows.RemoveWindow(window);
-    }
-
-    private void TrackRetiringHost(Task disposeTask)
-    {
-        lock (retireGate)
-            retiringHosts.Add(disposeTask);
-
-        _ = disposeTask.ContinueWith(
-            completed =>
+            if (language is not null)
             {
-                if (completed.Exception is { } ex)
-                    log.Debug("Showcase sandbox cleanup encountered an error ({FailureType}).", ex.GetType().Name);
+                pending = await Task.Run(() => ShowcaseHost.CreateAndSeedAsync(language, showcaseAvatars))
+                    .ConfigureAwait(false);
+            }
 
-                lock (retireGate)
-                    retiringHosts.Remove(completed);
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default
-        );
+            await framework
+                .RunOnTick(
+                    () =>
+                    {
+                        var next = pending;
+                        pending = null;
+                        return ReplaceWindowAsync(next);
+                    },
+                    cancellationToken: shutdown.Token
+                )
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            log.Error(exception, "Failed to switch Showcase mode.");
+        }
+        finally
+        {
+            if (pending is not null)
+                await pending.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task ReplaceWindowAsync(ShowcaseHost? next)
+    {
+        // The incoming host owns its window even if preparation fails.
+        var retiring = next;
+        try
+        {
+            if (shutdown.IsCancellationRequested)
+                return;
+
+            var current = ActiveMainWindow;
+            var target = next?.CreateWindow(config, saveConfig, textures, log, this) ?? realMainWindow;
+            var state = current.CaptureDebugWindowState();
+            current.PrepareForShowcaseHandoff();
+
+            windows.RemoveWindow(current);
+            windows.AddWindow(target);
+            retiring = activeHost;
+            activeHost = next;
+            target.ApplyDebugWindowState(state, preserveNavigation: retiring is not null && next is not null);
+        }
+        finally
+        {
+            if (retiring is not null)
+                await retiring.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private static void CleanupStaleSandboxes()

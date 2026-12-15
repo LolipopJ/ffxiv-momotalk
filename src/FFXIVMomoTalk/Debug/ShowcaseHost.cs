@@ -12,7 +12,6 @@ internal sealed class ShowcaseHost : IAsyncDisposable
     private ShowcaseHost(
         string language,
         string sandboxRoot,
-        ShowcaseDataset.ShowcaseData data,
         MessageStore messages,
         NotesStore notes,
         StaticStore statics,
@@ -27,7 +26,6 @@ internal sealed class ShowcaseHost : IAsyncDisposable
     {
         Language = language;
         SandboxRoot = sandboxRoot;
-        Data = data;
         Messages = messages;
         Notes = notes;
         Statics = statics;
@@ -44,7 +42,7 @@ internal sealed class ShowcaseHost : IAsyncDisposable
 
     public string SandboxRoot { get; }
 
-    public ShowcaseDataset.ShowcaseData Data { get; }
+    public MomoTalkWindow? Window { get; private set; }
 
     public MessageStore Messages { get; }
 
@@ -146,7 +144,6 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             return new ShowcaseHost(
                 normalizedLanguage,
                 sandboxRoot,
-                data,
                 messages,
                 notes,
                 statics,
@@ -172,9 +169,11 @@ internal sealed class ShowcaseHost : IAsyncDisposable
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
-        IPluginLog log
-    ) =>
-        new(
+        IPluginLog log,
+        DebugPromoController controller
+    )
+    {
+        Window = new MomoTalkWindow(
             Directory,
             Messages,
             Notes,
@@ -191,9 +190,14 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             textures,
             log
         );
+        Window.AttachDebugPromoController(controller);
+        Window.PreloadAssets();
+        return Window;
+    }
 
     public async ValueTask DisposeAsync()
     {
+        Window?.Dispose();
         AiReply.Dispose();
         await DisposeStoresAsync(Messages, Notes, Statics, Cache, FriendProfiles, GroupProfiles).ConfigureAwait(false);
         await DeleteDirectoryWithRetryAsync(SandboxRoot).ConfigureAwait(false);
