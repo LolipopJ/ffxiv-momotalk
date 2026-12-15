@@ -222,17 +222,7 @@ internal sealed partial class MomoTalkWindow
                     )
                 )
                 {
-                    selected = null;
-                    conversation = null;
-                    bubbleMeasurements.Clear();
-                    contextMessageId = null;
-                    contextMessageBody = null;
-                    contextMessageDetail = null;
-                    contextMessageIsSystem = false;
-                    inputFocused = false;
-                    inputFocusedConversation = null;
-                    wasShowingTyping = false;
-                    ResetTimelineScrollState();
+                    ClearConversationSelection();
                 }
             }
 

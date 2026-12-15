@@ -126,6 +126,8 @@ internal sealed partial class MomoTalkWindow
         {
             staticHistoryQueryKey = rosterKey;
             staticHistoryInfo = null;
+            if (!staticNameUserEdited)
+                staticNameDraft = string.Empty;
             staticHistoryQuery =
                 rosterKey is not null && session is not null
                     ? messages.ReadStaticHistoryInfoAsync(session.ContentId, rosterKey)
@@ -142,7 +144,7 @@ internal sealed partial class MomoTalkWindow
             )
             {
                 staticHistoryInfo = info;
-                if (!staticNameUserEdited && string.IsNullOrWhiteSpace(staticNameDraft))
+                if (!staticNameUserEdited)
                     staticNameDraft = info.DisplayName;
             }
         }

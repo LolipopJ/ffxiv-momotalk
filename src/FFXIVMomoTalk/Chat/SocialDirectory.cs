@@ -65,11 +65,14 @@ internal sealed unsafe partial class SocialDirectory(
     private long lastSocialRead;
     private bool loggedOut;
     private volatile bool staticsReloadRequested;
+    private volatile bool cacheReloadRequested;
     private readonly Dictionary<ulong, PlayerIdentity> syncedPartyMembers = new();
 
     public SocialSnapshot Current => Volatile.Read(ref current);
 
     public void ReloadStatics() => staticsReloadRequested = true;
+
+    public void ReloadCachedLists() => cacheReloadRequested = true;
 
     public bool IsPlayerReady(PlayerSession session) =>
         playerState.IsLoaded
@@ -119,6 +122,15 @@ internal sealed unsafe partial class SocialDirectory(
         var session = UpdateSession();
         if (session is null)
             return Current;
+
+        if (cacheReloadRequested)
+        {
+            cacheReloadRequested = false;
+            if (Current.Friends is { } friends)
+                CacheFriends(session.ContentId, friends.Values, Current.FriendAddedAt);
+
+            LoadCachedLists(session);
+        }
 
         PollCachedFriends(session);
         PollCachedChannels(session);
@@ -228,15 +240,21 @@ internal sealed unsafe partial class SocialDirectory(
         foreach (var channel in channels)
             channel.Reset();
         syncedPartyMembers.Clear();
-        cachedQueryFor = session;
-        cachedFriendsQuery = session is not null ? cache.ReadCachedFriendsAsync(session.ContentId) : null;
-        cachedChannelsQueryFor = session;
-        cachedChannelsQuery = session is not null ? cache.ReadCachedChannelsAsync(session.ContentId) : null;
+        cacheReloadRequested = false;
+        LoadCachedLists(session);
         staticsQueryFor = session;
         staticsReloadRequested = false;
         staticsRevision = statics.Revision;
         staticsQuery = session is not null ? statics.ReadStaticsAsync(session.ContentId) : null;
         Publish(SocialSnapshot.Empty(session));
+    }
+
+    private void LoadCachedLists(PlayerSession? session)
+    {
+        cachedQueryFor = session;
+        cachedFriendsQuery = session is not null ? cache.ReadCachedFriendsAsync(session.ContentId) : null;
+        cachedChannelsQueryFor = session;
+        cachedChannelsQuery = session is not null ? cache.ReadCachedChannelsAsync(session.ContentId) : null;
     }
 
     private static bool IsInCrossWorldDuty()

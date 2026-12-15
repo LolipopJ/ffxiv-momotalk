@@ -352,9 +352,8 @@ static void VerifyShowcaseDatasetAndGlyphs(Assembly assembly)
     }
 
     // Static group must match active party 100%.
-    var staticKey = (string)firstStatic.GetType().GetProperty("StableKey")!.GetValue(firstStatic)!;
-    var isStaticMatched = (bool)enSnapshot.GetType().GetMethod("IsStaticMatched")!.Invoke(enSnapshot, [staticKey])!;
-    if (!isStaticMatched)
+    var matchedStatic = enSnapshot.GetType().GetMethod("FindMatchedStatic")!.Invoke(enSnapshot, null);
+    if (!Equals(matchedStatic, firstStatic))
         throw new InvalidOperationException("Showcase static group must be a full match with ActiveParty.");
 
     // Showcase mode keeps only chat-list pins and no friend/group list pins.

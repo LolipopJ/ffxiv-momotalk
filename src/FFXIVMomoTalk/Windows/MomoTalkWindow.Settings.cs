@@ -7,6 +7,17 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
+    private static readonly (SettingsTab Tab, string Id, string Label)[] SettingsTabs =
+    [
+        (SettingsTab.General, "##settings-tab-general", "General"),
+        (SettingsTab.AiSettings, "##settings-tab-aisettings", "AiSettings"),
+        (SettingsTab.Advanced, "##settings-tab-advanced", "Advanced"),
+        (SettingsTab.About, "##settings-tab-about", "About"),
+#if DEBUG
+        (SettingsTab.Debug, "##settings-tab-debug", "DebugTab"),
+#endif
+    ];
+
     private SettingsTab settingsTab = SettingsTab.General;
 
     public void OpenSettings()
@@ -273,136 +284,32 @@ internal sealed partial class MomoTalkWindow
             MathF.Max(1f, uiScale)
         );
 
-#if DEBUG
-        var tabCount = 5;
-#else
-        var tabCount = 4;
-#endif
-        var tabW = MathF.Floor(cardWidth / tabCount);
-        var tabX = cardPos.X;
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-general",
-                Loc.Text("General"),
-                new Vector2(tabX, dividerY),
-                new Vector2(tabW, tabBarHeight),
-                shownTab == SettingsTab.General,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
-            )
-        )
+        var tabW = MathF.Floor(cardWidth / SettingsTabs.Length);
+        for (var i = 0; i < SettingsTabs.Length; i++)
         {
-            settingsTab = SettingsTab.General;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
-        }
-        tabX += tabW;
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-aisettings",
-                Loc.Text("AiSettings"),
-                new Vector2(tabX, dividerY),
-                new Vector2(tabW, tabBarHeight),
-                shownTab == SettingsTab.AiSettings,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
+            var (tab, id, label) = SettingsTabs[i];
+            var offset = tabW * i;
+            var width = i == SettingsTabs.Length - 1 ? cardWidth - offset : tabW;
+            if (
+                DrawSettingsTab(
+                    draw,
+                    id,
+                    Loc.Text(label),
+                    new Vector2(cardPos.X + offset, dividerY),
+                    new Vector2(width, tabBarHeight),
+                    shownTab == tab,
+                    uiScale,
+                    cardScale,
+                    eased,
+                    interactive
+                )
             )
-        )
-        {
-            settingsTab = SettingsTab.AiSettings;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
+            {
+                settingsTab = tab;
+                ClearHoveredEggMenu();
+                ResetAboutLogoClicks();
+            }
         }
-        tabX += tabW;
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-advanced",
-                Loc.Text("Advanced"),
-                new Vector2(tabX, dividerY),
-                new Vector2(tabW, tabBarHeight),
-                shownTab == SettingsTab.Advanced,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
-            )
-        )
-        {
-            settingsTab = SettingsTab.Advanced;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
-        }
-        tabX += tabW;
-#if DEBUG
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-about",
-                Loc.Text("About"),
-                new Vector2(tabX, dividerY),
-                new Vector2(tabW, tabBarHeight),
-                shownTab == SettingsTab.About,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
-            )
-        )
-        {
-            settingsTab = SettingsTab.About;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
-        }
-        tabX += tabW;
-        var lastTabW = cardPos.X + cardWidth - tabX;
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-debug",
-                Loc.Text("DebugTab"),
-                new Vector2(tabX, dividerY),
-                new Vector2(lastTabW, tabBarHeight),
-                shownTab == SettingsTab.Debug,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
-            )
-        )
-        {
-            settingsTab = SettingsTab.Debug;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
-        }
-#else
-        var lastTabW = cardPos.X + cardWidth - tabX;
-        if (
-            DrawSettingsTab(
-                draw,
-                "##settings-tab-about",
-                Loc.Text("About"),
-                new Vector2(tabX, dividerY),
-                new Vector2(lastTabW, tabBarHeight),
-                shownTab == SettingsTab.About,
-                uiScale,
-                cardScale,
-                eased,
-                interactive
-            )
-        )
-        {
-            settingsTab = SettingsTab.About;
-            ClearHoveredEggMenu();
-            ResetAboutLogoClicks();
-        }
-#endif
 
         var tabBottomY = dividerY + tabBarHeight;
         draw.AddLine(
@@ -1333,7 +1240,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.LlmTranslationLanguage != selected)
-            saveConfig();
+            SaveAiConfig();
     }
 
     private static bool DrawSettingsTab(

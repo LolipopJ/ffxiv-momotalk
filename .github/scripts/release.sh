@@ -19,7 +19,7 @@ normalize_version() {
   for i in 0 1 2 3; do
     part="${parts[i]#"${parts[i]%%[!0]*}"}"
     part="${part:-0}"
-    if (( ${#part} > 5 || part > 65535 )); then
+    if (( ${#part} > 5 || part > 65534 )); then
       return 1
     fi
     parts[i]="${part}"
@@ -53,7 +53,7 @@ validate_version() {
 
   local version tag tag_commit tag_parent head_parent published_raw published_version="" cmp
   if ! version="$(normalize_version "${INPUT_VERSION}")"; then
-    echo "::error::Version '${INPUT_VERSION}' is not a valid numeric version (expected e.g. 0.1.1 or 0.1.1.0, each part <= 65535)."
+    echo "::error::Version '${INPUT_VERSION}' is not a valid numeric version (expected e.g. 0.1.1 or 0.1.1.0, each part <= 65534)."
     exit 1
   fi
 
@@ -182,7 +182,7 @@ build_release() {
   local icon_url
   icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
   dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
-  dotnet build "${CSPROJ_PATH}" -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${icon_url}"
+  dotnet build "${CSPROJ_PATH}" --no-restore -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${icon_url}"
   python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}" --changelog-zh "${CHANGELOG_ZH_PATH}"
   unzip -tq "${ZIP_PATH}"
 }

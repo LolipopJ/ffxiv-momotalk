@@ -27,10 +27,27 @@ internal sealed partial class AiReplyService
     internal const int TranslationMessagesBefore = 5;
     internal const int TranslationMessagesAfter = 4;
 
+    private string? translationLanguage;
+
+    public void SyncTranslationLanguage()
+    {
+        var language = config.EffectiveTranslationLanguage;
+        lock (gate)
+        {
+            if (translationLanguage == language)
+                return;
+
+            translationLanguage = language;
+            CancelAllTranslationStatesLocked();
+            translationCache.Clear();
+            Interlocked.Increment(ref translationRevision);
+        }
+    }
+
     public long TranslationRevision => Interlocked.Read(ref translationRevision);
 
-    public string? GetTranslation(ulong ownerContentId, long messageId, string currentBody) =>
-        translationCache.TryGet(ownerContentId, messageId, currentBody);
+    public string? GetTranslation(ulong ownerContentId, ChatMessage message) =>
+        translationCache.TryGet(ownerContentId, message);
 
     public AiTranslationSnapshot GetTranslationState(ConversationKey key)
     {
@@ -107,6 +124,7 @@ internal sealed partial class AiReplyService
                 model,
                 targetLanguage,
                 window,
+                anchorMessageId,
                 generationId,
                 requestCts
             );
@@ -118,35 +136,30 @@ internal sealed partial class AiReplyService
 
     internal static ChatMessage[] SelectTranslationWindow(IReadOnlyList<ChatMessage> messages, long anchorMessageId)
     {
-        var translatable = new List<ChatMessage>(messages.Count);
-        var anchorIndex = -1;
-        for (var i = 0; i < messages.Count; i++)
-        {
-            var message = messages[i];
-            if (message.IsSystem)
-                continue;
+        var anchor = messages.Count - 1;
+        while (anchor >= 0 && messages[anchor].Id != anchorMessageId)
+            anchor--;
 
-            var isAnchor = message.Id == anchorMessageId;
-            if (message.Rejection is not null && !isAnchor)
-                continue;
-
-            if (isAnchor)
-                anchorIndex = translatable.Count;
-
-            translatable.Add(message);
-        }
-
-        if (anchorIndex < 0)
+        if (anchor < 0 || messages[anchor].IsSystem)
             return [];
 
-        var start = Math.Max(0, anchorIndex - TranslationMessagesBefore);
-        var end = Math.Min(translatable.Count - 1, anchorIndex + TranslationMessagesAfter);
-        var count = end - start + 1;
-        var window = new ChatMessage[count];
-        for (var i = 0; i < count; i++)
-            window[i] = translatable[start + i];
+        var window = new List<ChatMessage>(TranslationMessagesBefore + 1 + TranslationMessagesAfter);
+        for (var i = anchor - 1; i >= 0 && window.Count < TranslationMessagesBefore; i--)
+        {
+            if (messages[i] is { IsSystem: false, Rejection: null } previous)
+                window.Add(previous);
+        }
 
-        return window;
+        window.Reverse();
+        window.Add(messages[anchor]);
+        var limit = window.Count + TranslationMessagesAfter;
+        for (var i = anchor + 1; i < messages.Count && window.Count < limit; i++)
+        {
+            if (messages[i] is { IsSystem: false, Rejection: null } next)
+                window.Add(next);
+        }
+
+        return window.ToArray();
     }
 
     internal static string BuildTranslationSystemPrompt(string? targetLanguageCode)
@@ -255,7 +268,10 @@ internal sealed partial class AiReplyService
                 )
                 .ConfigureAwait(false);
 
-            if (!AiTranslationParser.TryParse(rawContent, request.Messages, out var parsed))
+            if (
+                !AiTranslationParser.TryParse(rawContent, request.Messages, out var parsed)
+                || !parsed.ContainsKey(request.AnchorMessageId)
+            )
             {
                 CommitTranslationError(
                     request.Session,
@@ -351,9 +367,9 @@ internal sealed partial class AiReplyService
                     continue;
 
                 if (translation is not null)
-                    translationCache.Set(request.Session.ContentId, message.Id, message.Body, translation);
+                    translationCache.Set(request.Session.ContentId, message, translation);
                 else
-                    translationCache.Remove(request.Session.ContentId, message.Id);
+                    translationCache.Remove(request.Session.ContentId, message.Cursor);
             }
 
             Interlocked.Increment(ref translationRevision);
@@ -404,6 +420,7 @@ internal sealed partial class AiReplyService
         string Model,
         string TargetLanguage,
         ChatMessage[] Messages,
+        long AnchorMessageId,
         long GenerationId,
         CancellationTokenSource Cts
     );

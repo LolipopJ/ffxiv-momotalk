@@ -111,11 +111,24 @@ internal sealed unsafe partial class SocialDirectory
             return;
         }
 
-        var previous = Current.Friends;
-        Publish(Current with { Friends = friends, FriendAddedAt = friendAddedAt });
+        var changed = FriendsChanged(Current.Friends, previousAddedAt, friends, friendAddedAt);
+        if (changed)
+            Publish(Current with { Friends = friends, FriendAddedAt = friendAddedAt });
 
-        if (forcePersist || FriendsChanged(previous, previousAddedAt, friends, friendAddedAt))
+        if (forcePersist || changed)
             PersistFriends(owner.ContentId, friends, friendAddedAt);
+    }
+
+    private void CacheFriends(
+        ulong owner,
+        IEnumerable<PlayerIdentity> friends,
+        IReadOnlyDictionary<ulong, long>? addedAt
+    )
+    {
+        var cached = friends
+            .Select(friend => new CachedFriend(friend, addedAt?.GetValueOrDefault(friend.ContentId) ?? 0))
+            .ToArray();
+        ObserveTask(cache.SyncFriendsAsync(owner, cached), "Failed to update cached friends list.");
     }
 
     private void PersistFriends(
@@ -125,12 +138,7 @@ internal sealed unsafe partial class SocialDirectory
     )
     {
         if (cache.IncompatibleOwner != owner)
-        {
-            var cachedFriends = friends
-                .Values.Select(friend => new CachedFriend(friend, friendAddedAt.GetValueOrDefault(friend.ContentId)))
-                .ToArray();
-            ObserveTask(cache.SyncFriendsAsync(owner, cachedFriends), "Failed to update cached friends list.");
-        }
+            CacheFriends(owner, friends.Values, friendAddedAt);
 
         if (friends.Count > 0)
         {

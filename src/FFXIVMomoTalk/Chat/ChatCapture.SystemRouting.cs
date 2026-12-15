@@ -15,6 +15,7 @@ internal sealed partial class ChatCapture
     private readonly Dictionary<ConversationKey, ChannelInfo> lastKnownCrossWorldLinkshells = new();
     private readonly Lock fcAnnouncementGate = new();
     private readonly Dictionary<(ulong Owner, string StableKey), string> lastRecordedFcAnnouncements = new();
+    private SocialSnapshot? lastTrackedSnapshot;
     private ChannelInfo? lastKnownFreeCompany;
     private (StaticGroup Group, long ObservedAt)? lastMatchedStatic;
 
@@ -22,6 +23,7 @@ internal sealed partial class ChatCapture
     {
         waitingNewFriends.Clear();
         waitingGroupSystem.Clear();
+        lastTrackedSnapshot = null;
         lastKnownFriends.Clear();
         lastKnownFreeCompany = null;
         lastKnownLinkshells.Clear();
@@ -33,28 +35,32 @@ internal sealed partial class ChatCapture
 
     private void TrackLastKnownState(SocialSnapshot snapshot)
     {
-        if (snapshot.Friends is { Count: > 0 } friends)
+        if (!ReferenceEquals(snapshot, lastTrackedSnapshot))
         {
-            foreach (var (cid, friend) in friends)
-                lastKnownFriends[cid] = friend;
-        }
+            lastTrackedSnapshot = snapshot;
+            if (snapshot.Friends is { } friends)
+            {
+                foreach (var (cid, friend) in friends)
+                    lastKnownFriends[cid] = friend;
+            }
 
-        if (snapshot.FreeCompany is { } fc)
-            lastKnownFreeCompany = fc;
+            if (snapshot.FreeCompany is { } fc)
+                lastKnownFreeCompany = fc;
 
-        foreach (var ls in snapshot.Linkshells.Values)
-            lastKnownLinkshells[ls.Key] = ls;
+            foreach (var ls in snapshot.Linkshells.Values)
+                lastKnownLinkshells[ls.Key] = ls;
 
-        foreach (var cwls in snapshot.CrossWorldLinkshells.Values)
-            lastKnownCrossWorldLinkshells[cwls.Key] = cwls;
+            foreach (var cwls in snapshot.CrossWorldLinkshells.Values)
+                lastKnownCrossWorldLinkshells[cwls.Key] = cwls;
 
-        if (
-            lastMatchedStatic is { } tracked
-            && snapshot.Statics is not null
-            && !snapshot.Statics.ContainsKey(tracked.Group.StableKey)
-        )
-        {
-            lastMatchedStatic = null;
+            if (
+                lastMatchedStatic is { } tracked
+                && snapshot.Statics is not null
+                && !snapshot.Statics.ContainsKey(tracked.Group.StableKey)
+            )
+            {
+                lastMatchedStatic = null;
+            }
         }
 
         if (snapshot.FindMatchedStatic() is { } matched)

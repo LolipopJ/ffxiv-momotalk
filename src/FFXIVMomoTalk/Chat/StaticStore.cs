@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace FFXIVMomoTalk.Chat;
 
 internal sealed class StaticStore(string charactersDirectory)
-    : CharacterSqliteStore(charactersDirectory, "statics.sqlite3", "static groups", SchemaVersion, Schema)
+    : CharacterSqliteStore(charactersDirectory, "statics.sqlite3", "static groups", SchemaVersion, Schema, Indexes)
 {
     private const int SchemaVersion = 1;
 
@@ -22,6 +22,10 @@ internal sealed class StaticStore(string charactersDirectory)
             world_name TEXT NOT NULL,
             PRIMARY KEY (static_key, content_id)
         );
+        """;
+
+    private const string Indexes = """
+        CREATE INDEX IF NOT EXISTS static_members_by_content_id ON static_members (content_id);
         """;
 
     private long revision;

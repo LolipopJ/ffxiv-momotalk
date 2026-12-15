@@ -157,10 +157,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private ConversationDescriptor? contextGroup;
     private StaticGroup? contextStatic;
     private PlayerIdentity? contextStaticMember;
-    private long? contextMessageId;
-    private string? contextMessageBody;
-    private string? contextMessageDetail;
-    private bool contextMessageIsSystem;
+    private ChatMessage? contextMessage;
     private ConversationKey? inputFocusedConversation;
     private bool inputFocused;
     private bool wasShowingTyping;
@@ -172,7 +169,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private long lastReplyGenerationId;
     private long lastTranslationRevision;
     private string? dismissedUnavailableStores;
-    private (ulong Owner, List<Task> Tasks)? migrationRetry;
+    private readonly CharacterSqliteStore[] stores;
+    private readonly Dictionary<CharacterSqliteStore, Task> migrationRetries = new();
 
     public MomoTalkWindow(
         ISocialDirectory directory,
@@ -199,6 +197,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         this.staticsStore = staticsStore;
         this.cache = cache;
         this.friendProfileStore = friendProfileStore;
+        stores = [messages, notesStore, staticsStore, cache, friendProfileStore, groupProfileStore];
         this.groupProfileStore = groupProfileStore;
         this.capture = capture;
         this.sender = sender;
@@ -433,7 +432,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                         bodySize.X,
                         storageError,
                         hasMigrationFailure,
-                        migrationRetry is not null,
+                        migrationRetries.Count != 0,
                         scale,
                         out var retryStorage,
                         out var dismissed

@@ -19,6 +19,11 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Fixed
 
 - Fix premature line breaks before Chinese/Japanese text when wrapping notes, chat bubbles, translations, and tooltips containing numbers or mixed scripts.
+- Clear cached chat translations and cancel in-flight translations when the effective translation language changes.
+- Match chats and hidden chats by friend custom tags in the search box.
+- Clear stale message-save failure notices and reload cached friends and group channels after a successful storage migration retry.
+- Only offer Hide Chat for conversations stored in the chat list so hidden entries can always be restored.
+- Keep the prefilled group name synchronized when the active party changes before the player edits it.
 
 ## [v1.7.0.0] - 2026-12-14
 

@@ -581,7 +581,7 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(Vector2.Zero);
     }
 
-    private void DrawChatsList(SocialSnapshot snapshot, float scale)
+    private void DrawSummaryError(float scale)
     {
         if (summaryFailed)
         {
@@ -604,9 +604,15 @@ internal sealed partial class MomoTalkWindow
 
             ImGui.Spacing();
         }
+    }
 
+    private void DrawChatsList(SocialSnapshot snapshot, float scale)
+    {
+        DrawSummaryError(scale);
         if (rows.Length == 0)
         {
+            if (summaryFailed)
+                return;
             var loading = summaryQuery is not null || (!hiddenLoaded && hiddenQuery is not null);
             DrawListNotice(loading ? Loc.Text("LoadingConversations") : Loc.Text("ChatsEmpty"), scale);
             return;
@@ -678,7 +684,10 @@ internal sealed partial class MomoTalkWindow
                     OpenRenameStaticModal(menuConv.Key.StableKey, menuConv.DisplayName);
             }
 
-            if (ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale))
+            if (
+                summaries.Any(row => row.Conversation.Key == menuConv.Key)
+                && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale)
+            )
                 HideChatFromList(snapshot, menuConv);
         }
     }
@@ -686,7 +695,7 @@ internal sealed partial class MomoTalkWindow
     private static void DrawListNotice(string message, float scale)
     {
         var pad = 16f * scale;
-        ImGui.SetCursorPos(new Vector2(pad, pad));
+        ImGui.SetCursorPos(new Vector2(pad, ImGui.GetCursorPosY() + pad));
         var wrapWidth = MathF.Max(40f * scale, ImGui.GetContentRegionAvail().X - pad);
         var wrapped = ChatVisuals.WrapText(message, ImGui.GetFont(), ImGui.GetFontSize(), wrapWidth);
         ImGui.TextColored(ChatVisuals.Muted, wrapped);
@@ -1064,7 +1073,7 @@ internal sealed partial class MomoTalkWindow
             && group.Members.Any(member => member.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool MatchesChatSearch(
+    private bool MatchesChatSearch(
         SocialSnapshot snapshot,
         ConversationDescriptor conversationDesc,
         string tag,
@@ -1075,6 +1084,9 @@ internal sealed partial class MomoTalkWindow
         var trimmed = query.Trim();
         if (trimmed.Length == 0)
             return true;
+
+        if (conversationDesc.ToTellPeer() is { } peer)
+            return MatchesFriendSearch(peer, trimmed, note, GetFriendTags(peer.ContentId));
 
         if (
             conversationDesc.DisplayName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)

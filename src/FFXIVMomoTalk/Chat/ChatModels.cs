@@ -275,24 +275,25 @@ internal readonly record struct StaticPartyMatchState(
     public bool HasMultiplePresent => PresentCount >= 2;
 }
 
-internal sealed record ActiveParty(string RosterKey, IReadOnlyList<PlayerIdentity> Members)
+internal sealed class ActiveParty(string rosterKey, IReadOnlyList<PlayerIdentity> members)
 {
-    public bool HasConfirmedRoster
+    public string RosterKey { get; } = rosterKey;
+    public IReadOnlyList<PlayerIdentity> Members { get; } = members;
+    public bool HasConfirmedRoster { get; } = IsConfirmed(rosterKey, members);
+
+    private static bool IsConfirmed(string key, IReadOnlyList<PlayerIdentity> players)
     {
-        get
+        if (players.Count < 2)
+            return false;
+
+        var seen = new HashSet<ulong>(players.Count);
+        foreach (var member in players)
         {
-            if (Members.Count < 2)
+            if (member.ContentId == 0 || string.IsNullOrWhiteSpace(member.Name) || !seen.Add(member.ContentId))
                 return false;
-
-            var seen = new HashSet<ulong>(Members.Count);
-            foreach (var member in Members)
-            {
-                if (member.ContentId == 0 || string.IsNullOrWhiteSpace(member.Name) || !seen.Add(member.ContentId))
-                    return false;
-            }
-
-            return StringComparer.Ordinal.Equals(RosterKey, ConversationKey.BuildStaticRosterKey(seen));
         }
+
+        return StringComparer.Ordinal.Equals(key, ConversationKey.BuildStaticRosterKey(seen));
     }
 }
 
@@ -452,11 +453,6 @@ internal sealed record SocialSnapshot(
         && Statics.TryGetValue(party.RosterKey, out var group)
             ? group
             : null;
-
-    public bool IsStaticMatched(string stableKey) =>
-        !PartyUnresolved
-        && Party is { HasConfirmedRoster: true } party
-        && StringComparer.Ordinal.Equals(party.RosterKey, stableKey);
 
     public bool IsMemberInCurrentParty(ulong contentId) =>
         contentId != 0 && Party is { } party && party.Members.Any(m => m.ContentId == contentId);

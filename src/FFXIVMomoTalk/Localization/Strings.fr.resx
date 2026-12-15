@@ -317,8 +317,6 @@
   <data name="DebugTab" xml:space="preserve"><value>Débogage</value></data>
   <data name="DebugNextEasterEgg" xml:space="preserve"><value>Forcer un easter egg à la prochaine ouverture</value></data>
   <data name="DebugNone" xml:space="preserve"><value>Aucun (1 % normal)</value></data>
-  <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>Easter eggs débloqués</value></data>
-  <data name="DebugUnlockedCount" xml:space="preserve"><value>Débloqués : {0} / {1}</value></data>
   <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>Garantir la vraie fin la prochaine fois</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>Effacer les easter eggs débloqués</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>Par défaut</value></data>

@@ -10,6 +10,8 @@ internal interface ISocialDirectory
 
     void ReloadStatics();
 
+    void ReloadCachedLists();
+
     Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, ActiveParty party, string rawName);
 
     Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, IReadOnlyList<PlayerIdentity> rawMembers, string rawName);
@@ -59,7 +61,7 @@ internal interface IAiReplyService
         string? forcedLanguageCode = null
     );
 
-    string? GetTranslation(ulong ownerContentId, long messageId, string currentBody);
+    string? GetTranslation(ulong ownerContentId, ChatMessage message);
 
     AiTranslationSnapshot GetTranslationState(ConversationKey key);
 

@@ -164,7 +164,13 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
     public Task SaveAvatarIconColorAsync(ulong owner, ConversationKey key, uint? colorRgb) =>
         SaveColumnColorAsync(owner, key, "avatar_icon_color_rgb", colorRgb);
 
-    public Task SaveAvatarIconAsync(ulong owner, ConversationKey key, GroupAvatarIcon? icon)
+    public Task SaveAvatarIconAsync(ulong owner, ConversationKey key, GroupAvatarIcon? icon) =>
+        SaveColumnAsync(owner, key, "avatar_icon", icon is { } value ? FormatIconKey(value) : null);
+
+    private Task<bool> SaveColumnColorAsync(ulong owner, ConversationKey key, string columnName, uint? colorRgb) =>
+        SaveColumnAsync(owner, key, columnName, (long?)(colorRgb & 0xFFFFFF));
+
+    private Task<bool> SaveColumnAsync(ulong owner, ConversationKey key, string columnName, object? value)
     {
         if (!key.IsGroup)
             throw new ArgumentException("Group profiles require a group conversation key.", nameof(key));
@@ -173,60 +179,7 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
         {
             using var transaction = connection.BeginTransaction();
             int changed;
-            if (icon is not { } value)
-            {
-                using var clearCmd = connection.CreateCommand();
-                clearCmd.Transaction = transaction;
-                clearCmd.CommandText = """
-                    UPDATE group_styles
-                    SET avatar_icon = NULL
-                    WHERE kind = $kind AND stable_key = $stableKey AND avatar_icon IS NOT NULL
-                    """;
-                BindConversationKey(clearCmd, key);
-                changed = clearCmd.ExecuteNonQuery();
-
-                if (changed != 0)
-                {
-                    using var pruneCmd = connection.CreateCommand();
-                    pruneCmd.Transaction = transaction;
-                    pruneCmd.CommandText = PruneEmptyRowSql;
-                    BindConversationKey(pruneCmd, key);
-                    pruneCmd.ExecuteNonQuery();
-                }
-            }
-            else
-            {
-                var iconKey = FormatIconKey(value);
-                using var upsertCmd = connection.CreateCommand();
-                upsertCmd.Transaction = transaction;
-                upsertCmd.CommandText = """
-                    INSERT INTO group_styles (kind, stable_key, avatar_icon)
-                    VALUES ($kind, $stableKey, $icon)
-                    ON CONFLICT (kind, stable_key) DO UPDATE SET avatar_icon = excluded.avatar_icon
-                    """;
-                BindConversationKey(upsertCmd, key);
-                upsertCmd.Parameters.AddWithValue("$icon", iconKey);
-                changed = upsertCmd.ExecuteNonQuery();
-            }
-
-            transaction.Commit();
-            if (changed != 0)
-                Interlocked.Increment(ref revision);
-
-            return true;
-        });
-    }
-
-    private Task<bool> SaveColumnColorAsync(ulong owner, ConversationKey key, string columnName, uint? colorRgb)
-    {
-        if (!key.IsGroup)
-            throw new ArgumentException("Group profiles require a group conversation key.", nameof(key));
-
-        return Enqueue(owner, connection =>
-        {
-            using var transaction = connection.BeginTransaction();
-            int changed;
-            if (colorRgb is not { } rgb)
+            if (value is null)
             {
                 using var clearCmd = connection.CreateCommand();
                 clearCmd.Transaction = transaction;
@@ -249,16 +202,15 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
             }
             else
             {
-                var normalized = (long)(rgb & 0xFFFFFF);
                 using var upsertCmd = connection.CreateCommand();
                 upsertCmd.Transaction = transaction;
                 upsertCmd.CommandText = $"""
                     INSERT INTO group_styles (kind, stable_key, {columnName})
-                    VALUES ($kind, $stableKey, $rgb)
+                    VALUES ($kind, $stableKey, $value)
                     ON CONFLICT (kind, stable_key) DO UPDATE SET {columnName} = excluded.{columnName}
                     """;
                 BindConversationKey(upsertCmd, key);
-                upsertCmd.Parameters.AddWithValue("$rgb", normalized);
+                upsertCmd.Parameters.AddWithValue("$value", value);
                 changed = upsertCmd.ExecuteNonQuery();
             }
 

@@ -20,6 +20,9 @@ internal sealed class ShowcaseSocialDirectory(
         _ = kind;
     }
 
+    // Showcase rosters come directly from the seeded dataset.
+    public void ReloadCachedLists() { }
+
     public void ReloadStatics()
     {
         var snapshot = Current;

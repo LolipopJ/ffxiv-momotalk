@@ -208,8 +208,8 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
         catch (ObjectDisposedException) { }
     }
 
-    public string? GetTranslation(ulong ownerContentId, long messageId, string currentBody) =>
-        translationCache.TryGet(ownerContentId, messageId, currentBody);
+    public string? GetTranslation(ulong ownerContentId, ChatMessage message) =>
+        translationCache.TryGet(ownerContentId, message);
 
     public AiTranslationSnapshot GetTranslationState(ConversationKey key)
     {
@@ -243,13 +243,13 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
             {
                 if (data.PresetTranslations.TryGetValue((conversation.Key, message.Body), out var preset))
                 {
-                    translationCache.Set(session.ContentId, message.Id, message.Body, preset);
+                    translationCache.Set(session.ContentId, message, preset);
                     anyUpdated = true;
                 }
                 else if (message.Id == anchorMessageId)
                 {
                     var langTag = ShowcaseDataset.NormalizeLanguage(Loc.Culture.Name);
-                    translationCache.Set(session.ContentId, message.Id, message.Body, $"[{langTag}] {message.Body}");
+                    translationCache.Set(session.ContentId, message, $"[{langTag}] {message.Body}");
                     anyUpdated = true;
                 }
             }

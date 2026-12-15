@@ -57,8 +57,6 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     public string FileName => fileName;
 
-    public ulong FailedOwner => Volatile.Read(ref failedOwner);
-
     public ulong IncompatibleOwner => Volatile.Read(ref incompatibleOwner);
 
     public bool HasMigrationFailure(ulong owner) => failedMigrations.ContainsKey(owner);

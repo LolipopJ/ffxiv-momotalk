@@ -9,22 +9,12 @@ internal sealed partial class MomoTalkWindow
 {
     private void DrawHiddenChatsList(SocialSnapshot snapshot, float scale)
     {
-        if (summaryFailed)
-        {
-            ImGui.SetCursorPos(new Vector2(12f * scale, 10f * scale));
-            ImGui.TextColored(ChatVisuals.AlertText, Loc.Text("ReadConversationsFailed"));
-            ImGui.SetCursorPosX(12f * scale);
-            if (ImGui.SmallButton($"{Loc.Text("Retry")}###retry-conversations"))
-            {
-                summaryFailed = false;
-                summaryRevision = -1;
-            }
-
-            ImGui.Spacing();
-        }
+        DrawSummaryError(scale);
 
         if (hiddenRows.Length == 0)
         {
+            if (summaryFailed)
+                return;
             var loading = summaryQuery is not null || (!hiddenLoaded && hiddenQuery is not null);
             DrawListNotice(loading ? Loc.Text("LoadingConversations") : Loc.Text("HiddenChatsEmpty"), scale);
             return;
@@ -262,27 +252,7 @@ internal sealed partial class MomoTalkWindow
     private void PreviewHiddenConversation(ConversationDescriptor conversationDesc)
     {
         activeTab = NavTab.HiddenChats;
-        narrowShowingDetail = true;
-        if (selected?.Key == conversationDesc.Key)
-        {
-            selected = conversationDesc;
-            return;
-        }
-
-        selected = conversationDesc;
-        conversation = new ConversationHistory(messages, session!.ContentId, conversationDesc.Key);
-        RerollAliceGarbleSeed();
-        bubbleMeasurements.Clear();
-        contextMessageId = null;
-        contextMessageBody = null;
-        contextMessageDetail = null;
-        contextMessageIsSystem = false;
-        lastTranslationRevision = aiReply.TranslationRevision;
-        inputFocused = false;
-        inputFocusedConversation = null;
-        wasShowingTyping = false;
-        ResetTimelineScrollState();
-        drafts.TryAdd(conversationDesc.Key, new Draft());
+        SelectConversation(conversationDesc);
     }
 
     private void RestoreHiddenConversation(
@@ -294,36 +264,15 @@ internal sealed partial class MomoTalkWindow
         if (session is null)
             return;
 
-        hidden.Remove(conversationDesc.Key);
-        if (cache.IncompatibleOwner != session.ContentId)
-        {
-            ObserveStoreTask(
-                cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to unhide conversation."
-            );
-        }
-
         if (openInChats)
         {
             OpenConversation(conversationDesc);
             return;
         }
 
+        UnhideConversation(conversationDesc.Key);
         if (selected?.Key == conversationDesc.Key)
-        {
-            selected = null;
-            conversation = null;
-            bubbleMeasurements.Clear();
-            contextMessageId = null;
-            contextMessageBody = null;
-            contextMessageDetail = null;
-            contextMessageIsSystem = false;
-            narrowShowingDetail = false;
-            inputFocused = false;
-            inputFocusedConversation = null;
-            wasShowingTyping = false;
-            ResetTimelineScrollState();
-        }
+            ClearConversationSelection();
 
         Reorder(snapshot);
     }
@@ -522,33 +471,13 @@ internal sealed partial class MomoTalkWindow
     private void CompletePermanentDeleteChat(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
     {
         sender.InvalidateConversation(session!, conversationDesc.Key);
-        hidden.Remove(conversationDesc.Key);
-        if (cache.IncompatibleOwner != session!.ContentId)
-        {
-            ObserveStoreTask(
-                cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to remove deleted conversation from hidden cache."
-            );
-        }
+        UnhideConversation(conversationDesc.Key);
 
         aiReply.Clear(conversationDesc.Key);
         aiReply.ClearTranslationState(conversationDesc.Key);
         drafts.Remove(conversationDesc.Key);
         if (selected?.Key == conversationDesc.Key)
-        {
-            selected = null;
-            conversation = null;
-            bubbleMeasurements.Clear();
-            contextMessageId = null;
-            contextMessageBody = null;
-            contextMessageDetail = null;
-            contextMessageIsSystem = false;
-            narrowShowingDetail = false;
-            inputFocused = false;
-            inputFocusedConversation = null;
-            wasShowingTyping = false;
-            ResetTimelineScrollState();
-        }
+            ClearConversationSelection();
 
         summaries = summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();
         Reorder(snapshot);

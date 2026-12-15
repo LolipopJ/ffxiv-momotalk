@@ -466,16 +466,16 @@ internal sealed partial class MomoTalkWindow
         view.ClearScrollRequests();
 
         using var msgMenu = ChatVisuals.BeginContextMenu("##message-context-menu", scale);
-        if (msgMenu.IsOpen && contextMessageBody is { } copyBody)
+        if (msgMenu.IsOpen && contextMessage is { } menuMessage)
         {
             var cachedTranslation =
-                !contextMessageIsSystem && contextMessageId is { } msgId && session is not null
-                    ? aiReply.GetTranslation(session.ContentId, msgId, copyBody)
+                !menuMessage.IsSystem && session is not null
+                    ? aiReply.GetTranslation(session.ContentId, menuMessage)
                     : null;
-            var showTranslate = !contextMessageIsSystem && aiReply.IsConfigured && contextMessageId is not null;
+            var showTranslate = !menuMessage.IsSystem && aiReply.IsConfigured;
             var isTranslating = translateState.Status == AiTranslationStatus.Loading;
             var copyLabel = Loc.Text("CopyText");
-            var copyDetailsLabel = contextMessageDetail is { Length: > 0 } ? Loc.Text("CopyDetails") : null;
+            var copyDetailsLabel = menuMessage.Detail is { Length: > 0 } ? Loc.Text("CopyDetails") : null;
             var copyTransLabel = cachedTranslation is { Length: > 0 } ? Loc.Text("CopyTranslation") : null;
             var translateLabel = showTranslate
                 ? (isTranslating ? Loc.Text("Translating") : Loc.Text("TranslateChat"))
@@ -501,11 +501,11 @@ internal sealed partial class MomoTalkWindow
                 );
 
             if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale))
-                ImGui.SetClipboardText(copyBody);
+                ImGui.SetClipboardText(menuMessage.Body);
 
             if (
                 copyDetailsLabel is not null
-                && contextMessageDetail is { Length: > 0 } copyDetail
+                && menuMessage.Detail is { Length: > 0 } copyDetail
                 && ChatVisuals.ContextMenuItem("##ctx-copy-details", copyDetailsLabel, menuWidth, scale)
             )
             {
@@ -523,7 +523,6 @@ internal sealed partial class MomoTalkWindow
 
             if (
                 translateLabel is not null
-                && contextMessageId is { } translateId
                 && ChatVisuals.ContextMenuItem(
                     "##ctx-translate-chat",
                     translateLabel,
@@ -538,7 +537,7 @@ internal sealed partial class MomoTalkWindow
                     currentConv,
                     snapshot.FormatChannelTag(currentConv),
                     view.Messages,
-                    translateId
+                    menuMessage.Id
                 );
             }
         }
@@ -607,10 +606,7 @@ internal sealed partial class MomoTalkWindow
             {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 {
-                    contextMessageId = message.Id;
-                    contextMessageBody = message.Body;
-                    contextMessageDetail = message.Detail;
-                    contextMessageIsSystem = true;
+                    contextMessage = message;
                     ImGui.OpenPopup("##message-context-menu");
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))
@@ -694,7 +690,7 @@ internal sealed partial class MomoTalkWindow
             36f * scale,
             MathF.Min(420f * scale, innerWidth * 0.78f - header.AvatarOffset - padding.X * 2f)
         );
-        var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message.Id, message.Body);
+        var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message);
         var translationPending =
             translateState.Status == AiTranslationStatus.Loading && translateState.AnchorMessageId == message.Id;
         var displayBody = GetDisplayMessageBody(message);
@@ -821,10 +817,7 @@ internal sealed partial class MomoTalkWindow
             {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 {
-                    contextMessageId = message.Id;
-                    contextMessageBody = message.Body;
-                    contextMessageDetail = null;
-                    contextMessageIsSystem = false;
+                    contextMessage = message;
                     ImGui.OpenPopup("##message-context-menu");
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))

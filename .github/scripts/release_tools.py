@@ -142,7 +142,7 @@ def inject_manifest(
     try:
         with zipfile.ZipFile(zip_path, "r") as zin, zipfile.ZipFile(tmp_path, "w") as zout:
             for info in zin.infolist():
-                data = zin.read(info.filename)
+                data = zin.read(info)
                 if info.filename == manifest_name:
                     found_manifest = True
                     manifest = json.loads(data.decode("utf-8"))
@@ -154,9 +154,8 @@ def inject_manifest(
         if not found_manifest:
             raise SystemExit(f"Expected {manifest_name} inside {zip_path}.")
         tmp_path.replace(zip_path)
-    except Exception:
+    finally:
         tmp_path.unlink(missing_ok=True)
-        raise
 
     sibling_manifest = zip_path.parent / manifest_name
     if sibling_manifest.is_file():

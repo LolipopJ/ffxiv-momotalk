@@ -7,6 +7,19 @@ using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
 
+internal enum LogSourceSenderStatus
+{
+    Unavailable,
+    Matched,
+    Mismatched,
+}
+
+internal readonly record struct LogSourceCandidate(
+    int LogMessageIndex,
+    ulong ContentId,
+    LogSourceSenderStatus SenderStatus
+);
+
 internal sealed unsafe partial class SocialDirectory
 {
     // Must be called on the Dalamud framework thread.
@@ -199,8 +212,7 @@ internal sealed unsafe partial class SocialDirectory
 
         var currentIndex = (int)logModule->GetCurrentLogIndex();
         var minIndex = Math.Max(0, currentIndex - 4);
-        var bestIndex = -1;
-        ulong bestCid = 0;
+        var candidates = new List<LogSourceCandidate>();
 
         for (var i = 0; i < length; i++)
         {
@@ -218,9 +230,9 @@ internal sealed unsafe partial class SocialDirectory
             if (worldId != 0 && entry.World > 0 && (uint)(ushort)entry.World != worldId)
                 continue;
 
-            if (entry.LogMessageIndex < bestIndex)
-                continue;
-
+            // The just-arrived entry can be present in MsgSourceArray before its log detail is readable.
+            // Keep such entries eligible as a fallback instead of dropping the sender's ContentId.
+            var senderStatus = LogSourceSenderStatus.Unavailable;
             if (
                 logModule->GetLogMessageDetail(
                     entry.LogMessageIndex,
@@ -235,17 +247,30 @@ internal sealed unsafe partial class SocialDirectory
             )
             {
                 var parsed = ChatCapture.ReadPeer(SeString.Parse(rawSender));
-                if (
-                    parsed is null
-                    || !SocialSnapshot.MatchesCharacterName(parsed.Value.Name, senderName, allowAbbreviation: true)
-                )
-                {
-                    continue;
-                }
+                senderStatus =
+                    parsed is not null
+                    && SocialSnapshot.MatchesCharacterName(parsed.Value.Name, senderName, allowAbbreviation: true)
+                        ? LogSourceSenderStatus.Matched
+                        : LogSourceSenderStatus.Mismatched;
             }
 
-            bestIndex = entry.LogMessageIndex;
-            bestCid = entry.ContentId;
+            candidates.Add(new LogSourceCandidate(entry.LogMessageIndex, entry.ContentId, senderStatus));
+        }
+
+        return SelectLogSourceContentId(candidates);
+    }
+
+    internal static ulong SelectLogSourceContentId(IReadOnlyList<LogSourceCandidate> candidates)
+    {
+        var bestIndex = -1;
+        ulong bestCid = 0;
+        foreach (var candidate in candidates)
+        {
+            if (candidate.SenderStatus == LogSourceSenderStatus.Mismatched || candidate.LogMessageIndex < bestIndex)
+                continue;
+
+            bestIndex = candidate.LogMessageIndex;
+            bestCid = candidate.ContentId;
         }
 
         return bestCid;

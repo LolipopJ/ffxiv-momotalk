@@ -317,8 +317,6 @@
   <data name="DebugTab" xml:space="preserve"><value>Debug</value></data>
   <data name="DebugNextEasterEgg" xml:space="preserve"><value>Force Easter Egg on Next Open</value></data>
   <data name="DebugNone" xml:space="preserve"><value>None (Normal 1% chance)</value></data>
-  <data name="DebugUnlockedEasterEggs" xml:space="preserve"><value>Unlocked Easter Eggs</value></data>
-  <data name="DebugUnlockedCount" xml:space="preserve"><value>Unlocked: {0} / {1}</value></data>
   <data name="DebugForceAliceTrueEnding" xml:space="preserve"><value>Guarantee AliceTalk True Ending Next Time</value></data>
   <data name="DebugClearEasterEggs" xml:space="preserve"><value>Clear Unlocked Easter Eggs</value></data>
   <data name="DefaultThemeVariant" xml:space="preserve"><value>Default</value></data>

@@ -671,15 +671,21 @@ internal sealed partial class MomoTalkWindow
     private void OpenConversation(ConversationDescriptor conversationDesc)
     {
         activeTab = NavTab.Chats;
-        narrowShowingDetail = true;
-        hidden.Remove(conversationDesc.Key);
+        UnhideConversation(conversationDesc.Key);
+        SelectConversation(conversationDesc);
+        Reorder(directory.Current);
+    }
+
+    private void UnhideConversation(ConversationKey key)
+    {
+        hidden.Remove(key);
         if (cache.IncompatibleOwner != session!.ContentId)
-        {
-            ObserveStoreTask(
-                cache.UnhideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to unhide conversation."
-            );
-        }
+            ObserveStoreTask(cache.UnhideConversationAsync(session.ContentId, key), "Failed to unhide conversation.");
+    }
+
+    private void SelectConversation(ConversationDescriptor conversationDesc)
+    {
+        narrowShowingDetail = true;
         if (selected?.Key == conversationDesc.Key)
         {
             selected = conversationDesc;
@@ -690,17 +696,26 @@ internal sealed partial class MomoTalkWindow
         conversation = new ConversationHistory(messages, session!.ContentId, conversationDesc.Key);
         RerollAliceGarbleSeed();
         bubbleMeasurements.Clear();
-        contextMessageId = null;
-        contextMessageBody = null;
-        contextMessageDetail = null;
-        contextMessageIsSystem = false;
+        contextMessage = null;
         lastTranslationRevision = aiReply.TranslationRevision;
         inputFocused = false;
         inputFocusedConversation = null;
         wasShowingTyping = false;
         ResetTimelineScrollState();
         drafts.TryAdd(conversationDesc.Key, new Draft());
-        Reorder(directory.Current);
+    }
+
+    private void ClearConversationSelection()
+    {
+        selected = null;
+        conversation = null;
+        bubbleMeasurements.Clear();
+        contextMessage = null;
+        narrowShowingDetail = false;
+        inputFocused = false;
+        inputFocusedConversation = null;
+        wasShowingTyping = false;
+        ResetTimelineScrollState();
     }
 
     private void SubmitDraft(SendTarget target, Draft draft)

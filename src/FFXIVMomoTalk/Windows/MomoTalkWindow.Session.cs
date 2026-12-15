@@ -14,16 +14,13 @@ internal sealed partial class MomoTalkWindow
 
         session = active;
         aiReply.SyncSession(active);
-        ResetTimelineScrollState();
+        ClearConversationSelection();
         lastReplyStateConv = null;
         lastReplyStatus = AiReplyStatus.Idle;
         lastReplyGenerationId = 0;
         lastTranslationRevision = aiReply.TranslationRevision;
         inspectedFriend = null;
         inspectedGroup = null;
-        selected = null;
-        conversation = null;
-        bubbleMeasurements.Clear();
         summaryQuery = null;
         notesQuery = null;
         friendProfilesQuery = null;
@@ -41,7 +38,7 @@ internal sealed partial class MomoTalkWindow
         summaryFailed = false;
         notesLoaded = false;
         notesLoadFailed = false;
-        migrationRetry = null;
+        migrationRetries.Clear();
         summaries = [];
         rows = [];
         hiddenRows = [];
@@ -60,7 +57,6 @@ internal sealed partial class MomoTalkWindow
         drafts.Clear();
         unassignedWarning = null;
         dismissedUnavailableStores = null;
-        narrowShowingDetail = false;
         contactsSearch = string.Empty;
         chatsSearch = string.Empty;
         groupsSearch = string.Empty;
@@ -92,24 +88,9 @@ internal sealed partial class MomoTalkWindow
         contextGroup = null;
         contextStatic = null;
         contextStaticMember = null;
-        contextMessageId = null;
-        contextMessageBody = null;
-        contextMessageDetail = null;
-        contextMessageIsSystem = false;
-        inputFocused = false;
-        inputFocusedConversation = null;
-        wasShowingTyping = false;
         staticSave = null;
         staticDisbandTask = null;
-        disbandStaticGroup = null;
-        deleteChatTarget = null;
         deleteChatTask = null;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
         CloseStaticModal();
     }
 
@@ -333,132 +314,85 @@ internal sealed partial class MomoTalkWindow
         aiReply.Clear(conversationDesc.Key);
         aiReply.ClearTranslationState(conversationDesc.Key);
         if (selected?.Key == conversationDesc.Key)
-        {
-            selected = null;
-            conversation = null;
-            bubbleMeasurements.Clear();
-            contextMessageId = null;
-            contextMessageBody = null;
-            contextMessageDetail = null;
-            contextMessageIsSystem = false;
-            narrowShowingDetail = false;
-            inputFocused = false;
-            inputFocusedConversation = null;
-            wasShowingTyping = false;
-            ResetTimelineScrollState();
-        }
+            ClearConversationSelection();
 
         Reorder(snapshot);
     }
 
     private string? GetUnavailableStores(ulong owner, out bool hasMigrationFailure)
     {
-        var msgFail = messages.IsFailedFor(owner);
-        var notesFail = notesStore.IsFailedFor(owner);
-        var staticsFail = staticsStore.IsFailedFor(owner);
-        var cacheFail = cache.IsFailedFor(owner);
-        var profilesFail = friendProfileStore.IsFailedFor(owner);
-        var groupProfilesFail = groupProfileStore.IsFailedFor(owner);
-        hasMigrationFailure =
-            messages.HasMigrationFailure(owner)
-            || notesStore.HasMigrationFailure(owner)
-            || staticsStore.HasMigrationFailure(owner)
-            || cache.HasMigrationFailure(owner)
-            || friendProfileStore.HasMigrationFailure(owner)
-            || groupProfileStore.HasMigrationFailure(owner);
-        if (!msgFail && !notesFail && !staticsFail && !cacheFail && !profilesFail && !groupProfilesFail)
-            return null;
+        hasMigrationFailure = false;
+        List<string>? failed = null;
+        foreach (var store in stores)
+        {
+            if (!store.IsFailedFor(owner))
+                continue;
 
-        var failed = new List<string>(6);
-        if (msgFail)
-            failed.Add(messages.FileName);
-        if (notesFail)
-            failed.Add(notesStore.FileName);
-        if (staticsFail)
-            failed.Add(staticsStore.FileName);
-        if (cacheFail)
-            failed.Add(cache.FileName);
-        if (profilesFail)
-            failed.Add(friendProfileStore.FileName);
-        if (groupProfilesFail)
-            failed.Add(groupProfileStore.FileName);
+            (failed ??= []).Add(store.FileName);
+            hasMigrationFailure |= store.HasMigrationFailure(owner);
+        }
 
-        return string.Join(", ", failed);
+        return failed is null ? null : string.Join(", ", failed);
     }
 
     private void StartMigrationRetry(ulong owner)
     {
-        if (migrationRetry is not null)
-            return;
-
-        var tasks = new List<Task>(6);
-        TryQueueMigrationRetry(messages);
-        TryQueueMigrationRetry(notesStore);
-        TryQueueMigrationRetry(staticsStore);
-        TryQueueMigrationRetry(cache);
-        TryQueueMigrationRetry(friendProfileStore);
-        TryQueueMigrationRetry(groupProfileStore);
-
-        if (tasks.Count > 0)
-            migrationRetry = (owner, tasks);
-
-        void TryQueueMigrationRetry(CharacterSqliteStore store)
+        foreach (var store in stores)
         {
-            if (!store.HasMigrationFailure(owner))
-                return;
+            if (!store.HasMigrationFailure(owner) || migrationRetries.ContainsKey(store))
+                continue;
 
             var task = store.RetryMigrationAsync(owner);
             ObserveStoreTask(task, $"Failed to retry {store.FileName} migration.");
-            tasks.Add(task);
+            migrationRetries.Add(store, task);
         }
     }
 
     private void UpdateMigrationRetry()
     {
-        if (migrationRetry is not { } pending || session is null || pending.Owner != session.ContentId)
+        if (migrationRetries.Count == 0 || session is null)
             return;
 
-        foreach (var task in pending.Tasks)
+        var owner = session.ContentId;
+        foreach (var store in stores)
         {
-            if (!task.IsCompleted)
-                return;
-        }
+            if (!migrationRetries.TryGetValue(store, out var task) || !task.IsCompleted)
+                continue;
 
-        var owner = pending.Owner;
-        migrationRetry = null;
-        if (!messages.IsFailedFor(owner))
-        {
-            capture.ClearFailedWrite(owner);
-            summaryFailed = false;
-            summaryRevision = -1;
-            if (selected is { } currentConv)
+            migrationRetries.Remove(store);
+            if (!task.IsCompletedSuccessfully || store.IsFailedFor(owner))
+                continue;
+
+            if (store == messages)
             {
-                conversation = new ConversationHistory(messages, owner, currentConv.Key);
-                bubbleMeasurements.Clear();
-                ResetTimelineScrollState();
+                capture.ClearFailedWrite(owner);
+                summaryFailed = false;
+                summaryRevision = -1;
+                if (selected is { } currentConv)
+                {
+                    conversation = new ConversationHistory(messages, owner, currentConv.Key);
+                    bubbleMeasurements.Clear();
+                    ResetTimelineScrollState();
+                }
             }
+            else if (store == notesStore)
+            {
+                notesLoadFailed = false;
+                notesRevision = -1;
+            }
+            else if (store == staticsStore)
+                directory.ReloadStatics();
+            else if (store == cache)
+            {
+                directory.ReloadCachedLists();
+                hiddenRevision = -1;
+                pinnedRevision = -1;
+            }
+            else if (store == friendProfileStore)
+                friendProfilesRevision = -1;
+            else if (store == groupProfileStore)
+                groupProfilesRevision = -1;
         }
-
-        if (!notesStore.IsFailedFor(owner))
-        {
-            notesLoadFailed = false;
-            notesRevision = -1;
-        }
-
-        if (!staticsStore.IsFailedFor(owner))
-            directory.ReloadStatics();
-
-        if (!cache.IsFailedFor(owner))
-        {
-            hiddenRevision = -1;
-            pinnedRevision = -1;
-        }
-
-        if (!friendProfileStore.IsFailedFor(owner))
-            friendProfilesRevision = -1;
-
-        if (!groupProfileStore.IsFailedFor(owner))
-            groupProfilesRevision = -1;
     }
 
     private static float DrawStorageErrorBar(

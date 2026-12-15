@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace FFXIVMomoTalk.Chat;
 
-internal readonly record struct TranslationCacheKey(ulong OwnerContentId, long MessageId);
+internal readonly record struct TranslationCacheKey(ulong OwnerContentId, MessageCursor Cursor);
 
 internal readonly record struct CachedMessageTranslation(string SourceBody, string Translation);
 
@@ -18,30 +18,23 @@ internal sealed class ChatTranslationCache(int maxEntries = ChatTranslationCache
 
     public int Count => entries.Count;
 
-    public string? TryGet(ulong ownerContentId, long messageId, string currentBody)
+    public string? TryGet(ulong ownerContentId, ChatMessage message)
     {
-        var key = new TranslationCacheKey(ownerContentId, messageId);
-        return entries.TryGetValue(key, out var cached) && StringComparer.Ordinal.Equals(cached.SourceBody, currentBody)
+        var key = new TranslationCacheKey(ownerContentId, message.Cursor);
+        return
+            entries.TryGetValue(key, out var cached) && StringComparer.Ordinal.Equals(cached.SourceBody, message.Body)
             ? cached.Translation
             : null;
     }
 
-    public void Set(ulong ownerContentId, long messageId, string sourceBody, string translation)
+    public void Set(ulong ownerContentId, ChatMessage message, string translation)
     {
-        var key = new TranslationCacheKey(ownerContentId, messageId);
-        var value = new CachedMessageTranslation(sourceBody, translation);
+        var key = new TranslationCacheKey(ownerContentId, message.Cursor);
         lock (writeGate)
         {
-            entries[key] = value;
-            if (nodes.TryGetValue(key, out var existingNode))
-            {
-                order.Remove(existingNode);
-                order.AddLast(existingNode);
-            }
-            else
-            {
-                nodes[key] = order.AddLast(key);
-            }
+            entries[key] = new CachedMessageTranslation(message.Body, translation);
+            if (!nodes.ContainsKey(key))
+                nodes.Add(key, order.AddLast(key));
 
             while (order.Count > capacity && order.First is { } oldest)
             {
@@ -52,9 +45,9 @@ internal sealed class ChatTranslationCache(int maxEntries = ChatTranslationCache
         }
     }
 
-    public void Remove(ulong ownerContentId, long messageId)
+    public void Remove(ulong ownerContentId, MessageCursor cursor)
     {
-        var key = new TranslationCacheKey(ownerContentId, messageId);
+        var key = new TranslationCacheKey(ownerContentId, cursor);
         lock (writeGate)
         {
             entries.TryRemove(key, out _);

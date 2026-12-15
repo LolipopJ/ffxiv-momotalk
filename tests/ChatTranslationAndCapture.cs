@@ -291,26 +291,146 @@ var cacheType = plugin.GetType("FFXIVMomoTalk.Chat.ChatTranslationCache", throwO
 var cache = Activator.CreateInstance(cacheType, [1000])!;
 var cacheSet = cacheType.GetMethod("Set")!;
 var cacheTryGet = cacheType.GetMethod("TryGet")!;
+object CacheMessage(long id, string? body = null, long sentAt = 1000) =>
+    Activator.CreateInstance(messageType, id, sentAt, false, speaker, body ?? $"Body {id}", null, chatKind, null)!;
 for (var i = 1; i <= 1005; i++)
-    cacheSet.Invoke(cache, [1UL, (long)i, $"Body {i}", $"译文 {i}"]);
+    cacheSet.Invoke(cache, [1UL, CacheMessage(i), $"译文 {i}"]);
 
 Check((int)GetProp(cache, "Count")! == 1000, "In-memory translation cache must cap at 1000 entries.");
 Check(
-    cacheTryGet.Invoke(cache, [1UL, 1L, "Body 1"]) is null && cacheTryGet.Invoke(cache, [1UL, 5L, "Body 5"]) is null,
+    cacheTryGet.Invoke(cache, [1UL, CacheMessage(1)]) is null
+        && cacheTryGet.Invoke(cache, [1UL, CacheMessage(5)]) is null,
     "Oldest entries beyond 1000 should be evicted."
 );
 Check(
-    (string?)cacheTryGet.Invoke(cache, [1UL, 6L, "Body 6"]) == "译文 6"
-        && (string?)cacheTryGet.Invoke(cache, [1UL, 1005L, "Body 1005"]) == "译文 1005",
+    (string?)cacheTryGet.Invoke(cache, [1UL, CacheMessage(6)]) == "译文 6"
+        && (string?)cacheTryGet.Invoke(cache, [1UL, CacheMessage(1005)]) == "译文 1005",
     "Recent 1000 entries should remain retrievable."
 );
 Check(
-    cacheTryGet.Invoke(cache, [1UL, 1005L, "Body 1005\nMerged"]) is null,
+    cacheTryGet.Invoke(cache, [1UL, CacheMessage(1005, "Body 1005\nMerged")]) is null,
     "Cache lookup should ignore stale translation when bubble text changed after merge."
 );
 Check(
-    cacheTryGet.Invoke(cache, [2UL, 1005L, "Body 1005"]) is null,
+    cacheTryGet.Invoke(cache, [2UL, CacheMessage(1005)]) is null,
     "Cache entries must be isolated by character ContentId."
+);
+Check(
+    cacheTryGet.Invoke(cache, [1UL, CacheMessage(1005, sentAt: 2000)]) is null,
+    "A reused SQLite ID with the same body must not inherit a deleted message's translation."
+);
+cacheSet.Invoke(cache, [1UL, CacheMessage(6), "updated"]);
+cacheSet.Invoke(cache, [1UL, CacheMessage(1006), "new"]);
+Check(cacheTryGet.Invoke(cache, [1UL, CacheMessage(6)]) is null, "Updating a translation must preserve FIFO order.");
+
+// 5b. Translation language changes cancel in-flight translations and clear cached translations
+var translationConfig = Activator.CreateInstance(configType)!;
+var translationLanguageProperty = configType.GetProperty("LlmTranslationLanguage")!;
+var effectiveLanguageProperty = configType.GetProperty("EffectiveTranslationLanguage")!;
+translationLanguageProperty.SetValue(translationConfig, "ja");
+var aiReplyCtor = aiReplyType
+    .GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+    .Single();
+var aiReply = aiReplyCtor.Invoke([translationConfig, null, null, null]);
+try
+{
+    var syncTranslationLanguage = aiReplyType.GetMethod("SyncTranslationLanguage")!;
+    var translationRevisionProperty = aiReplyType.GetProperty("TranslationRevision")!;
+    syncTranslationLanguage.Invoke(aiReply, null);
+    var revisionBefore = (long)translationRevisionProperty.GetValue(aiReply)!;
+
+    var translationCacheField = aiReplyType.GetField(
+        "translationCache",
+        BindingFlags.Instance | BindingFlags.NonPublic
+    )!;
+    var serviceCache = translationCacheField.GetValue(aiReply)!;
+    var cachedMessage = CacheMessage(501, "Cached old-language text");
+    serviceCache.GetType().GetMethod("Set")!.Invoke(serviceCache, [1UL, cachedMessage, "旧译文"]);
+    var translationStatesField = aiReplyType.GetField(
+        "translationStates",
+        BindingFlags.Instance | BindingFlags.NonPublic
+    )!;
+    var translationStates = (System.Collections.IDictionary)translationStatesField.GetValue(aiReply)!;
+    var translationStateType = aiReplyType.GetNestedType("ConversationTranslationState", BindingFlags.NonPublic)!;
+    var translationStatusType = plugin.GetType("FFXIVMomoTalk.Chat.AiTranslationStatus", throwOnError: true)!;
+    var translationState = Activator.CreateInstance(translationStateType)!;
+    translationStateType
+        .GetProperty("Status")!
+        .SetValue(translationState, Enum.Parse(translationStatusType, "Loading"));
+    translationStateType.GetProperty("AnchorMessageId")!.SetValue(translationState, 501L);
+    translationStateType.GetProperty("GenerationId")!.SetValue(translationState, 7L);
+    using var pendingCts = new CancellationTokenSource();
+    translationStateType.GetProperty("Cts")!.SetValue(translationState, pendingCts);
+    var conversationKey = keyType.GetMethod("Tell")!.Invoke(null, [2UL])!;
+    translationStates.Add(conversationKey, translationState);
+    Check(
+        (int)GetProp(serviceCache, "Count")! == 1 && translationStates.Count == 1,
+        "Translation language test setup should seed one cached translation and one pending translation state."
+    );
+
+    translationLanguageProperty.SetValue(translationConfig, "en");
+    Check(
+        (string)effectiveLanguageProperty.GetValue(translationConfig)! == "en",
+        "Changing the translation setting should change the effective target language."
+    );
+    syncTranslationLanguage.Invoke(aiReply, null);
+    var revisionAfter = (long)translationRevisionProperty.GetValue(aiReply)!;
+    Check(
+        pendingCts.IsCancellationRequested
+            && translationStates.Count == 0
+            && (int)GetProp(serviceCache, "Count")! == 0
+            && revisionAfter == revisionBefore + 1,
+        "Changing the effective translation language must cancel pending translations, clear cached translations, and bump the revision."
+    );
+
+    syncTranslationLanguage.Invoke(aiReply, null);
+    Check(
+        (long)translationRevisionProperty.GetValue(aiReply)! == revisionAfter,
+        "Syncing an unchanged translation language must not clear translations or bump the revision."
+    );
+}
+finally
+{
+    await ((IAsyncDisposable)aiReply).DisposeAsync();
+}
+
+// 5c. Group log source selection keeps unreadable-detail fallback and prefers verified matches
+var socialDirectoryType = plugin.GetType("FFXIVMomoTalk.Chat.SocialDirectory", throwOnError: true)!;
+var logSourceCandidateType = plugin.GetType("FFXIVMomoTalk.Chat.LogSourceCandidate", throwOnError: true)!;
+var logSourceStatusType = plugin.GetType("FFXIVMomoTalk.Chat.LogSourceSenderStatus", throwOnError: true)!;
+var selectLogSource = socialDirectoryType.GetMethod(
+    "SelectLogSourceContentId",
+    BindingFlags.Static | BindingFlags.NonPublic
+)!;
+var logCandidateListType = typeof(List<>).MakeGenericType(logSourceCandidateType);
+var logCandidateList = Activator.CreateInstance(logCandidateListType)!;
+var addLogCandidate = logCandidateListType.GetMethod("Add")!;
+void AddLogCandidate(int index, ulong contentId, string status) =>
+    addLogCandidate.Invoke(
+        logCandidateList,
+        [Activator.CreateInstance(logSourceCandidateType, index, contentId, Enum.Parse(logSourceStatusType, status))!]
+    );
+
+AddLogCandidate(10, 111UL, "Unavailable");
+Check(
+    (ulong)selectLogSource.Invoke(null, [logCandidateList])! == 111UL,
+    "Log source selection must keep using an entry whose sender detail is not yet readable."
+);
+
+logCandidateList = Activator.CreateInstance(logCandidateListType)!;
+AddLogCandidate(9, 333UL, "Matched");
+AddLogCandidate(12, 444UL, "Mismatched");
+Check(
+    (ulong)selectLogSource.Invoke(null, [logCandidateList])! == 333UL,
+    "Log source selection must skip a higher-index entry whose readable sender does not match."
+);
+
+logCandidateList = Activator.CreateInstance(logCandidateListType)!;
+AddLogCandidate(10, 111UL, "Unavailable");
+AddLogCandidate(11, 222UL, "Matched");
+Check(
+    (ulong)selectLogSource.Invoke(null, [logCandidateList])! == 222UL,
+    "Log source selection must prefer a verified higher-index match over an unverified fallback."
 );
 
 // 6. ChatTextExtractor fixed-macro / icon / newline & cross-world ReadPeer
@@ -490,7 +610,7 @@ Check(
 );
 
 Console.WriteLine(
-    "Chat sender filtering, translation config, window selection, parser, 1000-entry cache, and text extraction passed."
+    "Chat sender filtering, translation config, language sync, window selection, parser, 1000-entry cache, log source selection, and text extraction passed."
 );
 
 static object? GetProp(object instance, string name) => instance.GetType().GetProperty(name)!.GetValue(instance);

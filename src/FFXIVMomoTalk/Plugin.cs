@@ -298,6 +298,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void ApplyLanguage()
     {
         Loc.SetLanguage(clientLanguage, config.UiLanguage);
+        aiReply.SyncTranslationLanguage();
         commandInfo.HelpMessage = Loc.Text("CommandHelp");
 #if DEBUG
         debugPromo.OnLanguageChanged(Loc.Culture.Name);
