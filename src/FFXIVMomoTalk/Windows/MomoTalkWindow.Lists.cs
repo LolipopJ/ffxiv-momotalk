@@ -33,7 +33,7 @@ internal sealed partial class MomoTalkWindow
         DrawListToolbar(draw, snapshot, pos, new Vector2(size.X, headerHeight), scale);
 
         var bodyTop = pos.Y + headerHeight;
-        if (activeTab == NavTab.Contacts && activeTagFilters.Count > 0)
+        if (activeTab == NavTab.Contacts && sessionState.ActiveTagFilters.Count > 0)
         {
             var filterBarHeight = MeasureContactsTagFilterBar(size.X, scale);
             DrawContactsTagFilterBar(draw, new Vector2(pos.X, bodyTop), size.X, scale);
@@ -86,6 +86,7 @@ internal sealed partial class MomoTalkWindow
             size.X - padX * 2f - sortWidth - dirWidth - filterWidth - newStaticWidth - gap - dirGap
         );
 
+        var state = sessionState;
         switch (activeTab)
         {
             case NavTab.Contacts:
@@ -93,7 +94,7 @@ internal sealed partial class MomoTalkWindow
                     draw,
                     "##contacts-search",
                     Loc.Text("SearchFriends"),
-                    ref contactsSearch,
+                    ref state.ContactsSearch,
                     new Vector2(pos.X + padX, controlY),
                     new Vector2(searchWidth, controlH),
                     scale
@@ -104,7 +105,7 @@ internal sealed partial class MomoTalkWindow
                     draw,
                     "##groups-search",
                     Loc.Text("SearchGroups"),
-                    ref groupsSearch,
+                    ref state.GroupsSearch,
                     new Vector2(pos.X + padX, controlY),
                     new Vector2(searchWidth, controlH),
                     scale
@@ -115,7 +116,7 @@ internal sealed partial class MomoTalkWindow
                     draw,
                     "##hidden-chats-search",
                     Loc.Text("SearchHiddenChats"),
-                    ref hiddenChatsSearch,
+                    ref state.HiddenChatsSearch,
                     new Vector2(pos.X + padX, controlY),
                     new Vector2(searchWidth, controlH),
                     scale
@@ -126,7 +127,7 @@ internal sealed partial class MomoTalkWindow
                     draw,
                     "##chats-search",
                     Loc.Text("SearchChats"),
-                    ref chatsSearch,
+                    ref state.ChatsSearch,
                     new Vector2(pos.X + padX, controlY),
                     new Vector2(searchWidth, controlH),
                     scale
@@ -159,8 +160,9 @@ internal sealed partial class MomoTalkWindow
         {
             var filterPos = new Vector2(pos.X + padX + searchWidth + gap, controlY + 1f * scale);
             var filterSize = new Vector2(filterWidth, controlH - 2f * scale);
+            var activeFilterCount = state.ActiveTagFilters.Count;
             var filterLabel =
-                activeTagFilters.Count > 0 ? $"{Loc.Text("Filter")} ({activeTagFilters.Count})" : Loc.Text("Filter");
+                activeFilterCount > 0 ? $"{Loc.Text("Filter")} ({activeFilterCount})" : Loc.Text("Filter");
             if (
                 ChatVisuals.SkewButton(
                     draw,
@@ -169,11 +171,11 @@ internal sealed partial class MomoTalkWindow
                     filterPos,
                     filterSize,
                     scale,
-                    cornerIndicator: activeTagFilters.Count > 0
+                    cornerIndicator: activeFilterCount > 0
                 )
             )
             {
-                filterPopupAnchor = new Vector2(filterPos.X, filterPos.Y + filterSize.Y + 4f * scale);
+                state.FilterPopupAnchor = new Vector2(filterPos.X, filterPos.Y + filterSize.Y + 4f * scale);
                 ImGui.OpenPopup("##contacts-tag-filter-popup");
             }
 
@@ -289,13 +291,14 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        var state = sessionState;
         var filtered = snapshot
             .Friends.Values.Where(friend =>
                 MatchesFriendTagFilter(friend.ContentId)
                 && MatchesFriendSearch(
                     friend,
-                    contactsSearch,
-                    notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
+                    state.ContactsSearch,
+                    state.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
                     GetFriendTags(friend.ContentId)
                 )
             )
@@ -317,8 +320,8 @@ internal sealed partial class MomoTalkWindow
 
         foreach (var friend in filtered)
         {
-            var isSelected = inspectedFriend?.ContentId == friend.ContentId;
-            var note = notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId));
+            var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
+            var note = state.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId));
             DrawListRow(
                 ConversationDescriptor.FromFriend(friend),
                 note,
@@ -336,7 +339,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         using var contactMenu = ChatVisuals.BeginContextMenu("##contact-row-menu", scale);
-        if (contactMenu.IsOpen && contextFriend is { } menuPeer)
+        if (contactMenu.IsOpen && state.ContextFriend is { } menuPeer)
         {
             var friendKey = ConversationKey.Tell(menuPeer.ContentId);
             var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
@@ -350,27 +353,28 @@ internal sealed partial class MomoTalkWindow
 
     private void HandleFriendRowInteraction(PlayerIdentity friend, bool clicked, bool doubleClicked, bool rightClicked)
     {
+        var state = sessionState;
         if (rightClicked)
         {
-            contextFriend = friend;
+            state.ContextFriend = friend;
             ImGui.OpenPopup("##contact-row-menu");
         }
         else if (doubleClicked)
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
         else if (clicked)
         {
-            if (inspectedFriend?.ContentId != friend.ContentId)
+            if (state.InspectedFriend?.ContentId != friend.ContentId)
             {
                 CommitActiveNote();
-                CommitPendingColor();
+                CloseColorPicker();
             }
 
-            inspectedFriend = friend;
-            narrowShowingDetail = true;
+            state.InspectedFriend = friend;
+            state.NarrowShowingDetail = true;
         }
     }
 
@@ -398,16 +402,17 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        var state = sessionState;
         var anyMatch = false;
         foreach (var item in items)
         {
             var display = LocalizeChannelName(snapshot, item.Conversation);
-            var note = notes.GetValueOrDefault(item.Conversation.Key);
-            if (!MatchesGroupSearch(item, display.DisplayName, groupsSearch, note))
+            var note = state.Notes.GetValueOrDefault(item.Conversation.Key);
+            if (!MatchesGroupSearch(item, display.DisplayName, state.GroupsSearch, note))
                 continue;
 
             anyMatch = true;
-            var isSelected = inspectedGroup?.Key == item.Conversation.Key;
+            var isSelected = state.InspectedGroup?.Key == item.Conversation.Key;
             var subtitle = string.IsNullOrEmpty(note) ? item.Subtitle : note;
             DrawListRow(
                 display,
@@ -428,26 +433,26 @@ internal sealed partial class MomoTalkWindow
 
             if (rightClicked)
             {
-                contextGroup = item.Conversation;
-                contextStatic = item.Static;
+                state.ContextGroup = item.Conversation;
+                state.ContextStatic = item.Static;
                 ImGui.OpenPopup("##group-row-menu");
             }
             else if (doubleClicked)
             {
                 CommitActiveNote();
-                CommitPendingColor();
+                CloseColorPicker();
                 OpenConversation(item.Conversation);
             }
             else if (clicked)
             {
-                if (inspectedGroup?.Key != item.Conversation.Key)
+                if (state.InspectedGroup?.Key != item.Conversation.Key)
                 {
                     CommitActiveNote();
-                    CommitPendingColor();
+                    CloseColorPicker();
                 }
 
-                inspectedGroup = item.Conversation;
-                narrowShowingDetail = true;
+                state.InspectedGroup = item.Conversation;
+                state.NarrowShowingDetail = true;
             }
         }
 
@@ -455,7 +460,7 @@ internal sealed partial class MomoTalkWindow
             DrawListNotice(Loc.Text("NoMatchingGroups"), scale);
 
         using var groupMenu = ChatVisuals.BeginContextMenu("##group-row-menu", scale);
-        if (groupMenu.IsOpen && contextGroup is { } menuGroup)
+        if (groupMenu.IsOpen && state.ContextGroup is { } menuGroup)
         {
             var pinLabel = IsItemPinned(PinScope.Group, menuGroup.Key)
                 ? Loc.Text("UnpinFromTop")
@@ -463,7 +468,7 @@ internal sealed partial class MomoTalkWindow
             if (ChatVisuals.ContextMenuItem("##ctx-group-pin", pinLabel, 156f * scale, scale))
                 TogglePin(snapshot, PinScope.Group, menuGroup.Key);
 
-            if (contextStatic is { } menuStatic)
+            if (state.ContextStatic is { } menuStatic)
             {
                 if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
                     OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
@@ -583,53 +588,52 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawSummaryError(float scale)
     {
-        if (summaryFailed)
+        var state = sessionState;
+        if (!state.SummariesSync.Failed)
+            return;
+
+        ImGui.SetCursorPos(new Vector2(12f * scale, 10f * scale));
+        ImGui.TextColored(ChatVisuals.AlertText, Loc.Text("ReadConversationsFailed"));
+        ImGui.SetCursorPosX(12f * scale);
+        using (ImRaii.Disabled(IsRetryingMigration(messages)))
         {
-            ImGui.SetCursorPos(new Vector2(12f * scale, 10f * scale));
-            ImGui.TextColored(ChatVisuals.AlertText, Loc.Text("ReadConversationsFailed"));
-            ImGui.SetCursorPosX(12f * scale);
             if (ImGui.SmallButton($"{Loc.Text("Retry")}###retry-conversations"))
             {
-                if (messages.HasMigrationFailure(session!.ContentId))
-                {
-                    ObserveStoreTask(
-                        messages.RetryMigrationAsync(session.ContentId),
-                        "Failed to retry message history migration."
-                    );
-                }
-
-                summaryFailed = false;
-                summaryRevision = -1;
+                if (messages.HasMigrationFailure(CurrentSession!.ContentId))
+                    StartStoreMigrationRetry(messages, CurrentSession.ContentId);
+                else
+                    state.SummariesSync.Invalidate();
             }
-
-            ImGui.Spacing();
         }
+
+        ImGui.Spacing();
     }
 
     private void DrawChatsList(SocialSnapshot snapshot, float scale)
     {
+        var state = sessionState;
         DrawSummaryError(scale);
-        if (rows.Length == 0)
+        if (state.Rows.Length == 0)
         {
-            if (summaryFailed)
+            if (state.SummariesSync.Failed)
                 return;
-            var loading = summaryQuery is not null || (!hiddenLoaded && hiddenQuery is not null);
+            var loading = state.SummariesSync.IsQuerying || (!state.HiddenSync.Loaded && state.HiddenSync.IsQuerying);
             DrawListNotice(loading ? Loc.Text("LoadingConversations") : Loc.Text("ChatsEmpty"), scale);
             return;
         }
 
         var anyMatch = false;
-        foreach (var row in rows)
+        foreach (var row in state.Rows)
         {
             var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
             var display = LocalizeChannelName(snapshot, conversationDesc);
             var tag = FormatChannelTag(snapshot, conversationDesc);
-            var note = notes.GetValueOrDefault(conversationDesc.Key);
-            if (!MatchesChatSearch(snapshot, display, tag, chatsSearch, note))
+            var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
+            if (!MatchesChatSearch(snapshot, display, tag, state.ChatsSearch, note))
                 continue;
 
             anyMatch = true;
-            var isSelected = selected?.Key == conversationDesc.Key;
+            var isSelected = state.Selected?.Key == conversationDesc.Key;
             var subtitle = row.Latest is { } latest
                 ? FormatPreview(conversationDesc.Key, latest)
                 : Loc.Text("NoMessagesPreview");
@@ -651,7 +655,7 @@ internal sealed partial class MomoTalkWindow
             );
             if (rightClicked)
             {
-                contextConversation = conversationDesc;
+                state.ContextConversation = conversationDesc;
                 ImGui.OpenPopup("##chat-row-menu");
             }
             else if (clicked)
@@ -664,7 +668,7 @@ internal sealed partial class MomoTalkWindow
             DrawListNotice(Loc.Text("NoMatchingChats"), scale);
 
         using var chatMenu = ChatVisuals.BeginContextMenu("##chat-row-menu", scale);
-        if (chatMenu.IsOpen && contextConversation is { } menuConv)
+        if (chatMenu.IsOpen && state.ContextConversation is { } menuConv)
         {
             var pinLabel = IsItemPinned(PinScope.Chat, menuConv.Key) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
             if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, 156f * scale, scale))
@@ -685,7 +689,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (
-                summaries.Any(row => row.Conversation.Key == menuConv.Key)
+                state.Summaries.Any(row => row.Conversation.Key == menuConv.Key)
                 && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale)
             )
                 HideChatFromList(snapshot, menuConv);
@@ -885,21 +889,22 @@ internal sealed partial class MomoTalkWindow
 
     private void Reorder(SocialSnapshot snapshot)
     {
-        if (!hiddenLoaded)
+        var state = sessionState;
+        if (!state.HiddenSync.Loaded && !state.HiddenSync.Failed)
         {
-            rows = selected is { } activeSelected
+            state.Rows = state.Selected is { } activeSelected
                 ? [new ConversationSummary(snapshot.RefreshDescriptor(activeSelected), null, null)]
                 : [];
-            hiddenRows = [];
+            state.HiddenRows = [];
             return;
         }
 
-        IEnumerable<ConversationSummary> visible = summaries
-            .Where(row => !hidden.Contains(row.Conversation.Key))
+        IEnumerable<ConversationSummary> visible = state
+            .Summaries.Where(row => !state.Hidden.Contains(row.Conversation.Key))
             .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) });
         if (
-            selected is { } current
-            && !hidden.Contains(current.Key)
+            state.Selected is { } current
+            && !state.Hidden.Contains(current.Key)
             && !visible.Any(row => row.Conversation.Key == current.Key)
         )
             visible = visible.Append(new ConversationSummary(current, null, null));
@@ -926,13 +931,13 @@ internal sealed partial class MomoTalkWindow
                 : pinnedFirst.ThenByDescending(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
         }
 
-        rows = ranked
+        state.Rows = ranked
             .ThenBy(row => row.Conversation.WorldName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Conversation.Key.StorageId, StringComparer.Ordinal)
             .ToArray();
 
-        hiddenRows = summaries
-            .Where(row => hidden.Contains(row.Conversation.Key))
+        state.HiddenRows = state
+            .Summaries.Where(row => state.Hidden.Contains(row.Conversation.Key))
             .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) })
             .OrderByDescending(row => row.LastSentAt)
             .ThenByDescending(row => row.Latest?.Id)

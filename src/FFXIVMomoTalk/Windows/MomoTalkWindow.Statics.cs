@@ -7,49 +7,33 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private StaticModalMode staticModalMode;
+    private bool IsStaticModalOpen => sessionState.ActiveModal is not null;
 
-    private bool HasPendingStaticModalTask =>
-        staticSave is not null || staticDisbandTask is not null || deleteChatTask is not null;
+    private bool HasPendingStaticModalTask => sessionState.ActiveModal?.IsBusy == true;
 
     public void OpenCreateStaticModal(ActiveParty party)
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || HasPendingStaticModalTask)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
-        ClearComposerFocus();
-
-        staticModalMode = StaticModalMode.Create;
-        createStaticParty = party;
-        renameStaticKey = null;
-        disbandStaticGroup = null;
-        deleteChatTarget = null;
-        staticNameDraft = string.Empty;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
-        staticModalOpenedThisFrame = true;
-        focusStaticNameInput = true;
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new CreateStaticFromPartyModal(party);
     }
 
     public void OpenStaticConversation(StaticGroup group)
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseSettings(immediate: true);
         CloseStaticModal();
         SyncSession(directory.Current.Session);
-        if (session is null)
+        if (CurrentSession is null)
             return;
 
         OpenConversation(group.ToDescriptor());
@@ -58,169 +42,169 @@ internal sealed partial class MomoTalkWindow
     public void OpenDisbandStaticModal(StaticGroup group)
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || HasPendingStaticModalTask)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
-        ClearComposerFocus();
-
-        staticModalMode = StaticModalMode.Disband;
-        disbandStaticGroup = group;
-        createStaticParty = null;
-        renameStaticKey = null;
-        deleteChatTarget = null;
-        staticNameDraft = string.Empty;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
-        staticModalOpenedThisFrame = true;
-        focusStaticNameInput = false;
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new DisbandStaticModal(group);
     }
 
     private void OpenRenameStaticModal(string stableKey, string currentName)
     {
-        if (session is null || HasPendingStaticModalTask)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         CloseSettings(immediate: true);
-        ClearComposerFocus();
-        staticModalMode = StaticModalMode.Rename;
-        createStaticParty = null;
-        renameStaticKey = stableKey;
-        disbandStaticGroup = null;
-        deleteChatTarget = null;
-        staticNameDraft = currentName;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
-        staticModalOpenedThisFrame = true;
-        focusStaticNameInput = true;
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new RenameStaticModal(stableKey, currentName);
     }
 
     private void CloseStaticModal()
     {
-        if (HasPendingStaticModalTask)
-            return;
-
-        staticModalMode = StaticModalMode.None;
-        staticModalOpenedThisFrame = false;
-        focusStaticNameInput = false;
-        createStaticParty = null;
-        renameStaticKey = null;
-        disbandStaticGroup = null;
-        deleteChatTarget = null;
-        staticNameDraft = string.Empty;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
+        if (sessionState.ActiveModal is { IsBusy: false })
+            sessionState.ActiveModal = null;
     }
 
-    private void PollStaticHistoryInfo(string? rosterKey)
+    private void UpdateStaticModal(SocialSnapshot snapshot)
     {
-        if (!StringComparer.Ordinal.Equals(staticHistoryQueryKey, rosterKey))
+        switch (sessionState.ActiveModal)
         {
-            staticHistoryQueryKey = rosterKey;
-            staticHistoryInfo = null;
-            if (!staticNameUserEdited)
-                staticNameDraft = string.Empty;
-            staticHistoryQuery =
-                rosterKey is not null && session is not null
-                    ? messages.ReadStaticHistoryInfoAsync(session.ContentId, rosterKey)
-                    : null;
-        }
+            case CreateStaticFromPartyModal create when create.SaveTask is { IsCompleted: true } completed:
+                create.SaveTask = null;
+                if (completed.IsCompletedSuccessfully && completed.Result is { } savedFromParty)
+                {
+                    CloseStaticModal();
+                    OpenConversation(savedFromParty.ToDescriptor());
+                }
+                else
+                {
+                    _ = completed.Exception;
+                    create.ActionFailed = true;
+                    create.FocusNameInput = true;
+                }
+                break;
 
-        if (staticHistoryQuery is { IsCompleted: true } completed)
-        {
-            staticHistoryQuery = null;
-            if (
-                completed.IsCompletedSuccessfully
-                && StringComparer.Ordinal.Equals(staticHistoryQueryKey, rosterKey)
-                && completed.Result is { MessageCount: > 0 } info
-            )
-            {
-                staticHistoryInfo = info;
-                if (!staticNameUserEdited)
-                    staticNameDraft = info.DisplayName;
-            }
+            case RenameStaticModal rename when rename.SaveTask is { IsCompleted: true } completed:
+                rename.SaveTask = null;
+                if (completed.IsCompletedSuccessfully && completed.Result is not null)
+                {
+                    CloseStaticModal();
+                }
+                else
+                {
+                    _ = completed.Exception;
+                    rename.ActionFailed = true;
+                    rename.FocusNameInput = true;
+                }
+                break;
+
+            case CreateStaticFromFriendsModal createFriends
+                when createFriends.SaveTask is { IsCompleted: true } completed:
+                createFriends.SaveTask = null;
+                if (completed.IsCompletedSuccessfully && completed.Result is { } savedFromFriends)
+                {
+                    CloseStaticModal();
+                    OpenConversation(savedFromFriends.ToDescriptor());
+                }
+                else
+                {
+                    _ = completed.Exception;
+                    createFriends.ActionFailed = true;
+                    createFriends.FocusNameInput = true;
+                }
+                break;
+
+            case DisbandStaticModal disband when disband.DisbandTask is { IsCompleted: true } done:
+                disband.DisbandTask = null;
+                if (done.IsCompletedSuccessfully && done.Result)
+                {
+                    CloseStaticModal();
+                }
+                else
+                {
+                    _ = done.Exception;
+                    disband.ActionFailed = true;
+                }
+                break;
+
+            case DeleteChatModal delete when delete.DeleteTask is { IsCompleted: true } completed:
+                delete.DeleteTask = null;
+                if (completed.IsCompletedSuccessfully)
+                {
+                    var target = delete.Target;
+                    CloseStaticModal();
+                    CompletePermanentDeleteChat(snapshot, target);
+                }
+                else
+                {
+                    _ = completed.Exception;
+                    delete.ActionFailed = true;
+                }
+                break;
         }
     }
 
     private void DrawStaticModalOverlay(SocialSnapshot snapshot, Vector2 winPos, Vector2 winSize, float scale)
     {
-        if (staticModalMode == StaticModalMode.CreateFromFriends)
+        switch (sessionState.ActiveModal)
         {
-            DrawCreateStaticFromFriendsModal(snapshot, winPos, winSize, scale);
-            return;
+            case CreateStaticFromPartyModal create:
+                DrawCreateOrRenameStaticModal(create, rename: null, winPos, winSize, scale);
+                break;
+            case RenameStaticModal rename:
+                DrawCreateOrRenameStaticModal(create: null, rename, winPos, winSize, scale);
+                break;
+            case CreateStaticFromFriendsModal createFriends:
+                DrawCreateStaticFromFriendsModal(createFriends, snapshot, winPos, winSize, scale);
+                break;
+            case DisbandStaticModal disband:
+                DrawDisbandStaticModal(disband, winPos, winSize, scale);
+                break;
+            case DeleteChatModal delete:
+                DrawDeleteChatModal(delete, snapshot, winPos, winSize, scale);
+                break;
         }
+    }
 
-        if (staticModalMode == StaticModalMode.Disband)
-        {
-            DrawDisbandStaticModal(winPos, winSize, scale);
-            return;
-        }
-
-        if (staticModalMode == StaticModalMode.DeleteChat)
-        {
-            DrawDeleteChatModal(snapshot, winPos, winSize, scale);
-            return;
-        }
-
-        var justOpened = staticModalOpenedThisFrame;
-        staticModalOpenedThisFrame = false;
-        var isCreate = staticModalMode == StaticModalMode.Create;
-        if (staticSave is { IsCompleted: true } completed)
-        {
-            staticSave = null;
-            if (completed.IsCompletedSuccessfully && completed.Result is { } saved)
-            {
-                CloseStaticModal();
-                if (isCreate)
-                    OpenConversation(saved.ToDescriptor());
-                return;
-            }
-
-            staticSaveFailed = true;
-            focusStaticNameInput = true;
-        }
-
-        var isSaving = staticSave is not null;
+    private void DrawCreateOrRenameStaticModal(
+        CreateStaticFromPartyModal? create,
+        RenameStaticModal? rename,
+        Vector2 winPos,
+        Vector2 winSize,
+        float scale
+    )
+    {
+        var modal = (StaticModal)(create ?? (object)rename!);
+        var justOpened = modal.OpenedThisFrame;
+        modal.OpenedThisFrame = false;
+        var isCreate = create is not null;
+        var isSaving = modal.IsBusy;
         if (!isSaving && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
         {
             CloseStaticModal();
             return;
         }
 
-        if (isCreate && createStaticParty is null)
+        if (!isCreate && string.IsNullOrEmpty(rename!.StableKey))
         {
             CloseStaticModal();
             return;
         }
 
-        if (!isCreate && string.IsNullOrEmpty(renameStaticKey))
-        {
-            CloseStaticModal();
-            return;
-        }
-
-        if (isCreate && createStaticParty is { } activeParty)
-            PollStaticHistoryInfo(activeParty.RosterKey);
+        if (isCreate)
+            create!.History.Poll(
+                messages,
+                CurrentSession!.ContentId,
+                create.Party.RosterKey,
+                ref create.NameDraft,
+                create.NameUserEdited
+            );
 
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -244,18 +228,17 @@ internal sealed partial class MomoTalkWindow
 
         var rosterListHeight = 0f;
         var rosterHeaderHeight = 0f;
-        if (isCreate && createStaticParty is { } partyPreview)
+        if (create is not null)
         {
             rosterHeaderHeight = ImGui.GetFontSize() * 0.92f + 8f * scale;
             var rowH = 30f * scale;
-            var rowsCount = (partyPreview.Members.Count + 1) / 2;
+            var rowsCount = (create.Party.Members.Count + 1) / 2;
             rosterListHeight = MathF.Min(132f * scale, rowsCount * rowH + 8f * scale) + 12f * scale;
         }
 
-        var historyText =
-            isCreate && staticHistoryInfo is { MessageCount: > 0 } hist
-                ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
-                : null;
+        var historyText = create?.History.Info is { MessageCount: > 0 } hist
+            ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
+            : null;
         ChatVisuals.BannerLayout? historyBanner = historyText is not null
             ? ChatVisuals.MeasureSystemBanner(historyText, innerW, scale)
             : null;
@@ -263,7 +246,7 @@ internal sealed partial class MomoTalkWindow
 
         var labelHeight = ImGui.GetFontSize() * 0.92f + 6f * scale;
         var inputHeight = 36f * scale;
-        var errorText = staticSaveFailed ? Loc.Text("SaveStaticFailed") : null;
+        var errorText = modal.ActionFailed ? Loc.Text("SaveStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
             : null;
@@ -295,8 +278,9 @@ internal sealed partial class MomoTalkWindow
         var leftX = cardPos.X + padX;
         var labelFontSize = ImGui.GetFontSize() * 0.92f;
 
-        if (isCreate && createStaticParty is { } party)
+        if (create is not null)
         {
+            var party = create.Party;
             ChatVisuals.AddBoldText(
                 draw,
                 new Vector2(leftX, cursorY),
@@ -360,7 +344,30 @@ internal sealed partial class MomoTalkWindow
         );
         cursorY += labelHeight;
 
-        var enter = DrawStaticNameInput(draw, leftX, cursorY, innerW, inputHeight, isSaving, scale);
+        var enter = create is not null
+            ? DrawStaticNameInput(
+                draw,
+                leftX,
+                cursorY,
+                innerW,
+                inputHeight,
+                isSaving,
+                scale,
+                ref create.NameDraft,
+                ref create.FocusNameInput,
+                ref create.NameUserEdited
+            )
+            : DrawStaticNameInput(
+                draw,
+                leftX,
+                cursorY,
+                innerW,
+                inputHeight,
+                isSaving,
+                scale,
+                ref rename!.NameDraft,
+                ref rename.FocusNameInput
+            );
         cursorY += inputHeight;
 
         if (errorText is not null && errorBanner is { } errLayout)
@@ -383,7 +390,8 @@ internal sealed partial class MomoTalkWindow
         var btnWidth = (innerW - btnGap) * 0.5f;
         var cancelPos = new Vector2(leftX, cursorY);
         var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
-        var canSubmit = !isSaving && !string.IsNullOrWhiteSpace(staticNameDraft);
+        var draft = create is not null ? create.NameDraft : rename!.NameDraft;
+        var canSubmit = !isSaving && !string.IsNullOrWhiteSpace(draft);
 
         if (
             ChatVisuals.DrawModalButton(
@@ -417,11 +425,17 @@ internal sealed partial class MomoTalkWindow
 
         if (canSubmit && (confirmClicked || enter))
         {
-            staticSaveFailed = false;
-            staticSave = isCreate
-                ? directory.CreateStaticAsync(session!, createStaticParty!, staticNameDraft)
-                : directory.RenameStaticAsync(session!, renameStaticKey!, staticNameDraft);
-            ObserveStoreTask(staticSave, "Failed to save static group.");
+            modal.ActionFailed = false;
+            if (create is not null)
+            {
+                create.SaveTask = directory.CreateStaticAsync(CurrentSession!, create.Party, create.NameDraft);
+                ObserveStoreTask(create.SaveTask, "Failed to save static group.");
+            }
+            else
+            {
+                rename!.SaveTask = directory.RenameStaticAsync(CurrentSession!, rename.StableKey, rename.NameDraft);
+                ObserveStoreTask(rename.SaveTask, "Failed to save static group.");
+            }
             return;
         }
 
@@ -436,34 +450,19 @@ internal sealed partial class MomoTalkWindow
             CloseStaticModal();
     }
 
-    private void DrawDisbandStaticModal(Vector2 winPos, Vector2 winSize, float scale)
+    private void DrawDisbandStaticModal(DisbandStaticModal modal, Vector2 winPos, Vector2 winSize, float scale)
     {
-        var justOpened = staticModalOpenedThisFrame;
-        staticModalOpenedThisFrame = false;
-        if (staticDisbandTask is { IsCompleted: true } done)
-        {
-            staticDisbandTask = null;
-            if (done.IsCompletedSuccessfully && done.Result)
-            {
-                CloseStaticModal();
-                return;
-            }
+        var justOpened = modal.OpenedThisFrame;
+        modal.OpenedThisFrame = false;
 
-            staticSaveFailed = true;
-        }
-
-        var isDisbanding = staticDisbandTask is not null;
+        var isDisbanding = modal.IsBusy;
         if (!isDisbanding && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
         {
             CloseStaticModal();
             return;
         }
 
-        if (disbandStaticGroup is not { } group)
-        {
-            CloseStaticModal();
-            return;
-        }
+        var group = modal.Group;
 
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -489,7 +488,7 @@ internal sealed partial class MomoTalkWindow
         var bodyFontSize = ImGui.GetFontSize() * 0.96f;
         var bodySize = ChatVisuals.CalcTextSize(bodyText, bodyFontSize, innerW);
 
-        var errorText = staticSaveFailed ? Loc.Text("DisbandStaticFailed") : null;
+        var errorText = modal.ActionFailed ? Loc.Text("DisbandStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
             : null;
@@ -581,9 +580,9 @@ internal sealed partial class MomoTalkWindow
             )
         )
         {
-            staticSaveFailed = false;
-            staticDisbandTask = directory.DisbandStaticAsync(session!, group.StableKey);
-            ObserveStoreTask(staticDisbandTask, "Failed to disband static group.");
+            modal.ActionFailed = false;
+            modal.DisbandTask = directory.DisbandStaticAsync(CurrentSession!, group.StableKey);
+            ObserveStoreTask(modal.DisbandTask, "Failed to disband static group.");
             return;
         }
 
@@ -681,14 +680,44 @@ internal sealed partial class MomoTalkWindow
         return true;
     }
 
-    private bool DrawStaticNameInput(
+    private static bool DrawStaticNameInput(
         ImDrawListPtr draw,
         float leftX,
         float cursorY,
         float innerW,
         float inputHeight,
         bool disabled,
-        float scale
+        float scale,
+        ref string nameDraft,
+        ref bool focusNameInput
+    )
+    {
+        var unusedEdited = false;
+        return DrawStaticNameInput(
+            draw,
+            leftX,
+            cursorY,
+            innerW,
+            inputHeight,
+            disabled,
+            scale,
+            ref nameDraft,
+            ref focusNameInput,
+            ref unusedEdited
+        );
+    }
+
+    private static bool DrawStaticNameInput(
+        ImDrawListPtr draw,
+        float leftX,
+        float cursorY,
+        float innerW,
+        float inputHeight,
+        bool disabled,
+        float scale,
+        ref string nameDraft,
+        ref bool focusNameInput,
+        ref bool nameUserEdited
     )
     {
         var inputPos = new Vector2(leftX, cursorY);
@@ -699,7 +728,7 @@ internal sealed partial class MomoTalkWindow
         var inputPadY = MathF.Max(2f, (inputHeight - ImGui.GetFontSize()) * 0.5f);
         ImGui.SetCursorScreenPos(new Vector2(inputPos.X + 10f * scale, inputPos.Y));
         bool enter;
-        var previousDraft = staticNameDraft;
+        var previousDraft = nameDraft;
         using (ImRaii.Disabled(disabled))
         using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
         using (ImRaii.PushColor(ImGuiCol.FrameBgHovered, Vector4.Zero))
@@ -707,24 +736,24 @@ internal sealed partial class MomoTalkWindow
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, inputPadY)))
         {
-            if (focusStaticNameInput)
+            if (focusNameInput)
             {
                 ImGui.SetKeyboardFocusHere();
-                focusStaticNameInput = false;
+                focusNameInput = false;
             }
 
             ImGui.SetNextItemWidth(MathF.Max(40f * scale, innerW - 20f * scale));
             enter = ImGui.InputTextWithHint(
                 "##static-name-input",
                 Loc.Text("EnterGroupName"),
-                ref staticNameDraft,
+                ref nameDraft,
                 64,
                 ImGuiInputTextFlags.EnterReturnsTrue
             );
         }
 
-        if (staticNameDraft != previousDraft)
-            staticNameUserEdited = true;
+        if (nameDraft != previousDraft)
+            nameUserEdited = true;
 
         var inputActive = ImGui.IsItemActive();
         draw.AddRect(
@@ -791,7 +820,8 @@ internal sealed partial class MomoTalkWindow
         var maxTextW = MathF.Max(20f * scale, origin.X + width - textX);
         var label = ChatVisuals.TruncateSingleLine(member.Name, fontSize, maxTextW);
         var textSize = ChatVisuals.CalcTextSize(label, fontSize);
-        var nameColor = member.ContentId != session?.ContentId ? GetFriendNameColor(member.ContentId) : ChatVisuals.Ink;
+        var nameColor =
+            member.ContentId != CurrentSession?.ContentId ? GetFriendNameColor(member.ContentId) : ChatVisuals.Ink;
         ChatVisuals.AddText(
             draw,
             new Vector2(textX, origin.Y + (height - textSize.Y) * 0.5f),
@@ -799,15 +829,5 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.Color(nameColor),
             label
         );
-    }
-
-    private enum StaticModalMode
-    {
-        None,
-        Create,
-        Rename,
-        CreateFromFriends,
-        Disband,
-        DeleteChat,
     }
 }

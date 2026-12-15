@@ -9,29 +9,30 @@ internal sealed partial class MomoTalkWindow
 {
     private void DrawHiddenChatsList(SocialSnapshot snapshot, float scale)
     {
+        var state = sessionState;
         DrawSummaryError(scale);
 
-        if (hiddenRows.Length == 0)
+        if (state.HiddenRows.Length == 0)
         {
-            if (summaryFailed)
+            if (state.SummariesSync.Failed)
                 return;
-            var loading = summaryQuery is not null || (!hiddenLoaded && hiddenQuery is not null);
+            var loading = state.SummariesSync.IsQuerying || (!state.HiddenSync.Loaded && state.HiddenSync.IsQuerying);
             DrawListNotice(loading ? Loc.Text("LoadingConversations") : Loc.Text("HiddenChatsEmpty"), scale);
             return;
         }
 
         var anyMatch = false;
-        foreach (var row in hiddenRows)
+        foreach (var row in state.HiddenRows)
         {
             var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
             var display = LocalizeChannelName(snapshot, conversationDesc);
             var tag = FormatChannelTag(snapshot, conversationDesc);
-            var note = notes.GetValueOrDefault(conversationDesc.Key);
-            if (!MatchesChatSearch(snapshot, display, tag, hiddenChatsSearch, note))
+            var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
+            if (!MatchesChatSearch(snapshot, display, tag, state.HiddenChatsSearch, note))
                 continue;
 
             anyMatch = true;
-            var isSelected = selected?.Key == conversationDesc.Key;
+            var isSelected = state.Selected?.Key == conversationDesc.Key;
             var subtitle = row.Latest is { } latest
                 ? FormatPreview(conversationDesc.Key, latest)
                 : Loc.Text("NoMessagesPreview");
@@ -59,7 +60,7 @@ internal sealed partial class MomoTalkWindow
 
             if (rightClicked)
             {
-                contextHiddenConversation = conversationDesc;
+                state.ContextHiddenConversation = conversationDesc;
                 ImGui.OpenPopup("##hidden-chat-row-menu");
             }
             else if (clicked)
@@ -72,7 +73,7 @@ internal sealed partial class MomoTalkWindow
             DrawListNotice(Loc.Text("NoMatchingChats"), scale);
 
         using var hiddenMenu = ChatVisuals.BeginContextMenu("##hidden-chat-row-menu", scale);
-        if (hiddenMenu.IsOpen && contextHiddenConversation is { } menuConv)
+        if (hiddenMenu.IsOpen && state.ContextHiddenConversation is { } menuConv)
         {
             if (
                 ChatVisuals.ContextMenuItem(
@@ -261,7 +262,8 @@ internal sealed partial class MomoTalkWindow
         bool openInChats
     )
     {
-        if (session is null)
+        var state = sessionState;
+        if (state.Session is null)
             return;
 
         if (openInChats)
@@ -271,69 +273,43 @@ internal sealed partial class MomoTalkWindow
         }
 
         UnhideConversation(conversationDesc.Key);
-        if (selected?.Key == conversationDesc.Key)
-            ClearConversationSelection();
+        if (state.Selected?.Key == conversationDesc.Key)
+            state.ClearConversationSelection();
 
         Reorder(snapshot);
     }
 
     private void OpenDeleteChatModal(ConversationDescriptor conversationDesc)
     {
-        if (session is null || HasPendingStaticModalTask)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         CloseSettings(immediate: true);
-        ClearComposerFocus();
-        staticModalMode = StaticModalMode.DeleteChat;
-        deleteChatTarget = conversationDesc;
-        createStaticParty = null;
-        renameStaticKey = null;
-        disbandStaticGroup = null;
-        staticNameDraft = string.Empty;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
-        staticModalOpenedThisFrame = true;
-        focusStaticNameInput = false;
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new DeleteChatModal(conversationDesc);
     }
 
-    private void DrawDeleteChatModal(SocialSnapshot snapshot, Vector2 winPos, Vector2 winSize, float scale)
+    private void DrawDeleteChatModal(
+        DeleteChatModal modal,
+        SocialSnapshot snapshot,
+        Vector2 winPos,
+        Vector2 winSize,
+        float scale
+    )
     {
-        var justOpened = staticModalOpenedThisFrame;
-        staticModalOpenedThisFrame = false;
-        if (deleteChatTask is { IsCompleted: true } completed)
-        {
-            deleteChatTask = null;
-            if (completed.IsCompletedSuccessfully)
-            {
-                var target = deleteChatTarget;
-                CloseStaticModal();
-                if (target is not null)
-                    CompletePermanentDeleteChat(snapshot, target);
-                return;
-            }
+        var justOpened = modal.OpenedThisFrame;
+        modal.OpenedThisFrame = false;
 
-            staticSaveFailed = true;
-        }
-
-        var isDeleting = deleteChatTask is not null;
+        var isDeleting = modal.IsBusy;
         if (!isDeleting && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
         {
             CloseStaticModal();
             return;
         }
 
-        if (deleteChatTarget is not { } conv)
-        {
-            CloseStaticModal();
-            return;
-        }
+        var conv = modal.Target;
 
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -360,7 +336,7 @@ internal sealed partial class MomoTalkWindow
         var bodyFontSize = ImGui.GetFontSize() * 0.96f;
         var bodySize = ChatVisuals.CalcTextSize(bodyText, bodyFontSize, innerW);
 
-        var errorText = staticSaveFailed ? Loc.Text("PermanentlyDeleteChatFailed") : null;
+        var errorText = modal.ActionFailed ? Loc.Text("PermanentlyDeleteChatFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
             : null;
@@ -452,10 +428,11 @@ internal sealed partial class MomoTalkWindow
             )
         )
         {
-            staticSaveFailed = false;
-            sender.InvalidateConversation(session!, conv.Key);
-            deleteChatTask = messages.DeleteConversationAsync(session!.ContentId, conv.Key);
-            ObserveStoreTask(deleteChatTask, "Failed to delete conversation.");
+            modal.ActionFailed = false;
+            var active = CurrentSession!;
+            sender.InvalidateConversation(active, conv.Key);
+            modal.DeleteTask = messages.DeleteConversationAsync(active.ContentId, conv.Key);
+            ObserveStoreTask(modal.DeleteTask, "Failed to delete conversation.");
             return;
         }
 
@@ -472,16 +449,21 @@ internal sealed partial class MomoTalkWindow
 
     private void CompletePermanentDeleteChat(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
     {
-        sender.InvalidateConversation(session!, conversationDesc.Key);
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
+
+        sender.InvalidateConversation(active, conversationDesc.Key);
         UnhideConversation(conversationDesc.Key);
 
         aiReply.Clear(conversationDesc.Key);
         aiReply.ClearTranslationState(conversationDesc.Key);
-        drafts.Remove(conversationDesc.Key);
-        if (selected?.Key == conversationDesc.Key)
-            ClearConversationSelection();
+        state.Drafts.Remove(conversationDesc.Key);
+        if (state.Selected?.Key == conversationDesc.Key)
+            state.ClearConversationSelection();
 
-        summaries = summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();
+        state.Summaries = state.Summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();
+        state.SummariesSync.MarkLocalMutation();
         Reorder(snapshot);
     }
 }

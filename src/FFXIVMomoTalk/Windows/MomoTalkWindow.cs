@@ -38,60 +38,13 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private readonly ThemeMascotRenderer themeMascots;
     private readonly ThemeEasterEggTextures easterEggTextures;
     private readonly Stopwatch introTimer = new();
-    private readonly Dictionary<ConversationKey, Draft> drafts = new();
-    private readonly Dictionary<ConversationKey, string> notes = new();
-    private readonly Dictionary<ConversationKey, NoteEdit> noteEdits = new();
-    private readonly Dictionary<ulong, List<string>> friendTags = new();
-    private readonly Dictionary<ulong, uint> friendColors = new();
-    private readonly Dictionary<ConversationKey, uint> groupNameColors = new();
-    private readonly Dictionary<ConversationKey, uint> groupAvatarColors = new();
-    private readonly Dictionary<ConversationKey, GroupAvatarIcon> groupAvatarIcons = new();
-    private readonly Dictionary<ConversationKey, uint> groupAvatarIconColors = new();
-    private readonly List<string> activeTagFilters = [];
-    private readonly HashSet<ConversationKey> hidden = new();
-    private readonly HashSet<PinKey> pinned = new();
-    private readonly Dictionary<
-        long,
-        (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)
-    > bubbleMeasurements = new();
     private nint bubbleFont;
     private float bubbleFontSize;
 
-    private PlayerSession? session;
+    private WindowSessionState sessionState = new();
     private NavTab activeTab = NavTab.Chats;
-    private PlayerIdentity? inspectedFriend;
-    private ConversationDescriptor? inspectedGroup;
-    private ConversationDescriptor? selected;
-    private ConversationHistory? conversation;
-    private IReadOnlyList<ConversationSummary> summaries = [];
-    private ConversationSummary[] rows = [];
-    private ConversationSummary[] hiddenRows = [];
-    private Task<IReadOnlyList<ConversationSummary>>? summaryQuery;
-    private Task<IReadOnlyDictionary<ConversationKey, string>>? notesQuery;
-    private Task<FriendCustomizations>? friendProfilesQuery;
-    private Task<GroupCustomizations>? groupProfilesQuery;
-    private Task<HashSet<ConversationKey>>? hiddenQuery;
-    private Task<HashSet<PinKey>>? pinnedQuery;
-    private long summaryRevision = -1;
-    private long notesRevision = -1;
-    private long friendProfilesRevision = -1;
-    private long groupProfilesRevision = -1;
-    private long hiddenRevision = -1;
-    private long pinnedRevision = -1;
-    private bool hiddenLoaded;
-    private bool summariesLoaded;
-    private bool summaryFailed;
-    private bool notesLoaded;
-    private bool notesLoadFailed;
     private bool sortByRecent = true;
     private bool sortAscending;
-    private bool narrowShowingDetail;
-    private string contactsSearch = string.Empty;
-    private string chatsSearch = string.Empty;
-    private string groupsSearch = string.Empty;
-    private string hiddenChatsSearch = string.Empty;
-    private float firstMessageY;
-    private SendWarning? unassignedWarning;
     private Vector2 dragWindowOrigin;
     private Vector2 dragMouseOrigin;
     private bool playingIntro;
@@ -109,68 +62,9 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private float friendAnniversariesSwitchAnim;
     private readonly float[] themeSelectAnim = new float[ChatVisuals.Themes.Count];
     private readonly float[] themePopAnim = new float[ChatVisuals.Themes.Count];
-    private bool staticModalOpenedThisFrame;
-    private bool focusStaticNameInput;
-    private ActiveParty? createStaticParty;
-    private string? renameStaticKey;
-    private StaticGroup? disbandStaticGroup;
-    private ConversationDescriptor? deleteChatTarget;
-    private string staticNameDraft = string.Empty;
-    private bool staticSaveFailed;
-    private Task<StaticGroup?>? staticSave;
-    private Task<bool>? staticDisbandTask;
-    private Task<bool>? deleteChatTask;
-    private readonly HashSet<ulong> staticFriendSelection = new();
-    private string staticFriendSearch = string.Empty;
-    private string? staticHistoryQueryKey;
-    private Task<StaticHistoryInfo?>? staticHistoryQuery;
-    private StaticHistoryInfo? staticHistoryInfo;
-    private bool staticNameUserEdited;
-    private IReadOnlyDictionary<string, StaticGroup>? lastStatics;
-    private ConversationKey? editingNoteFor;
-    private bool focusNoteInput;
-    private string tagDraft = string.Empty;
-    private bool focusTagInput;
-    private ulong? tagPopupFriendId;
-    private Vector2 tagPopupAnchor;
-    private ulong? tagSaveFriendId;
-    private Task<IReadOnlyList<string>>? tagSaveTask;
-    private bool tagSaveFailed;
-    private ColorPickerTarget colorPickerTarget;
-    private GroupAvatarTab groupAvatarTab = GroupAvatarTab.Background;
-    private bool colorPickerOpen;
-    private bool colorPickerLivePreview;
-    private bool colorPickerDirty;
-    private Vector3 colorPickerRgb;
-    private string colorPickerHex = string.Empty;
-    private bool colorPickerHexInvalid;
-    private Vector2 colorPopupAnchor;
-    private Task? friendColorSaveTask;
-    private Task? groupColorSaveTask;
-    private bool colorSaveFailed;
-    private Vector2 filterPopupAnchor;
-    private ulong? contextTagFriendId;
-    private string? contextTagValue;
-    private PlayerIdentity? contextFriend;
-    private ConversationDescriptor? contextConversation;
-    private ConversationDescriptor? contextHiddenConversation;
-    private ConversationDescriptor? contextGroup;
-    private StaticGroup? contextStatic;
-    private PlayerIdentity? contextStaticMember;
-    private ChatMessage? contextMessage;
-    private ConversationKey? inputFocusedConversation;
-    private bool inputFocused;
-    private bool wasShowingTyping;
-    private ConversationKey? lastTimelineConv;
-    private float lastTimelineScrollY;
-    private bool wasTimelineAtBottom;
-    private ConversationKey? lastReplyStateConv;
-    private AiReplyStatus lastReplyStatus;
-    private long lastReplyGenerationId;
-    private long lastTranslationRevision;
-    private string? dismissedUnavailableStores;
     private readonly CharacterSqliteStore[] stores;
-    private readonly Dictionary<CharacterSqliteStore, Task> migrationRetries = new();
+
+    private PlayerSession? CurrentSession => sessionState.Session;
 
     public MomoTalkWindow(
         ISocialDirectory directory,
@@ -282,11 +176,11 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         ResetCollapseOnClose();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
-        if (!staticSaveFailed)
+        if (sessionState.ActiveModal is { ActionFailed: false })
             CloseStaticModal();
         CommitActiveNote();
-        CommitPendingColor();
-        ClearComposerFocus();
+        CloseColorPicker();
+        sessionState.ClearComposerFocus();
     }
 
     public override void PreDraw()
@@ -294,8 +188,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         UpdateCollapseBeforeDraw();
         RespectCloseHotkey =
             !settingsOpen
-            && staticModalMode == StaticModalMode.None
-            && editingNoteFor is null
+            && !IsStaticModalOpen
+            && sessionState.EditingNoteFor is null
             && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.PushStyleColor(ImGuiCol.Text, ChatVisuals.Ink);
@@ -356,7 +250,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var snapshot = directory.Current;
         SyncSession(snapshot.Session);
         ApplySendWarnings();
-        if (session is not null)
+        if (CurrentSession is not null)
         {
             UpdateMigrationRetry();
             SyncLiveState(snapshot);
@@ -366,6 +260,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             UpdateNotes();
             UpdateFriendProfiles();
             UpdateGroupProfiles();
+            UpdateStaticModal(snapshot);
         }
 
         if (playingIntro && introWaitingCover)
@@ -416,15 +311,15 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         if (collapseTransitionActive)
             draw.PushClipRect(bodyPos, winPos + winSize, true);
 
-        if (session is null)
+        if (CurrentSession is null)
         {
             DrawLoggedOut(draw, bodyPos, bodySize, scale);
         }
         else
         {
-            if (GetUnavailableStores(session.ContentId, out var hasMigrationFailure) is { } unavailableStores)
+            if (GetUnavailableStores(CurrentSession.ContentId, out var hasMigrationFailure) is { } unavailableStores)
             {
-                if (!StringComparer.Ordinal.Equals(unavailableStores, dismissedUnavailableStores))
+                if (!StringComparer.Ordinal.Equals(unavailableStores, sessionState.DismissedUnavailableStores))
                 {
                     var storageError = Loc.Format("DatabaseError", unavailableStores);
                     var barHeight = DrawStorageErrorBar(
@@ -433,22 +328,22 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
                         bodySize.X,
                         storageError,
                         hasMigrationFailure,
-                        migrationRetries.Count != 0,
+                        sessionState.MigrationRetries.Count != 0,
                         scale,
                         out var retryStorage,
                         out var dismissed
                     );
                     if (retryStorage)
-                        StartMigrationRetry(session.ContentId);
+                        StartMigrationRetry(CurrentSession.ContentId);
                     if (dismissed)
-                        dismissedUnavailableStores = unavailableStores;
+                        sessionState.DismissedUnavailableStores = unavailableStores;
                     bodyPos.Y += barHeight;
                     bodySize.Y = MathF.Max(1f, bodySize.Y - barHeight);
                 }
             }
             else
             {
-                dismissedUnavailableStores = null;
+                sessionState.DismissedUnavailableStores = null;
             }
 
             var narrow = bodySize.X < NarrowThreshold * scale;
@@ -511,7 +406,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             DrawSettingsOverlay(winPos, winSize, scale);
             DrawFloatingThemeEasterEggMenu();
         }
-        else if (!collapseTransitionActive && session is not null && staticModalMode != StaticModalMode.None)
+        else if (!collapseTransitionActive && CurrentSession is not null && IsStaticModalOpen)
         {
             DrawStaticModalOverlay(snapshot, winPos, winSize, scale);
         }
@@ -570,7 +465,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             if (settingsOpen || !HasPendingStaticModalTask)
             {
                 CommitActiveNote();
-                CommitPendingColor();
+                CloseColorPicker();
                 CloseStaticModal();
                 if (windowCollapsed)
                 {

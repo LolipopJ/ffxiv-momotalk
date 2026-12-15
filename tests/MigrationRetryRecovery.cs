@@ -29,8 +29,10 @@ var plugin = Assembly.LoadFrom(pluginPath);
 
 const ulong ownerId = 0x9001UL;
 var windowType = plugin.GetType("FFXIVMomoTalk.Windows.MomoTalkWindow", throwOnError: true)!;
+var sessionStateType = plugin.GetType("FFXIVMomoTalk.Windows.WindowSessionState", throwOnError: true)!;
 var characterStoreType = plugin.GetType("FFXIVMomoTalk.Chat.CharacterSqliteStore", throwOnError: true)!;
 var messageStoreType = plugin.GetType("FFXIVMomoTalk.Chat.MessageStore", throwOnError: true)!;
+var notesStoreType = plugin.GetType("FFXIVMomoTalk.Chat.NotesStore", throwOnError: true)!;
 var chatCaptureType = plugin.GetType("FFXIVMomoTalk.Chat.ChatCapture", throwOnError: true)!;
 var identityType = plugin.GetType("FFXIVMomoTalk.Chat.PlayerIdentity", throwOnError: true)!;
 var sessionType = plugin.GetType("FFXIVMomoTalk.Chat.PlayerSession", throwOnError: true)!;
@@ -42,44 +44,80 @@ var ownerSetType = typeof(ConcurrentDictionary<,>).MakeGenericType(typeof(ulong)
 var retryMapType = typeof(Dictionary<,>).MakeGenericType(characterStoreType, typeof(Task));
 
 // 1. Successful retry clears the stale write-failure banner and summary failure state.
-var storedMessages = CreateMessageStore();
+var storedMessages = CreateStore(messageStoreType);
 var capture = CreateCapture(ownerId);
 var retries = CreateRetries(storedMessages, Task.CompletedTask);
 var window = CreateWindow(storedMessages, capture, retries);
+var sessionState = GetField(window, "sessionState")!;
+var summariesSync = GetProp(sessionState, "SummariesSync")!;
+var windowRetries = (IDictionary)GetProp(sessionState, "MigrationRetries")!;
 Call(window, "UpdateMigrationRetry");
 Check(
     (ulong)GetProp(capture, "FailedWriteOwner")! == 0
-        && !(bool)GetField(window, "summaryFailed")!
-        && (long)GetField(window, "summaryRevision")! == -1
-        && retries.Count == 0,
+        && !(bool)GetProp(summariesSync, "Failed")!
+        && (long)GetField(summariesSync, "revision")! == -1
+        && windowRetries.Count == 0,
     "Successful messages migration retry must clear failed-write state and reset summary state."
 );
 
 // 2. A store that failed again after the retry task completed must not be treated as healthy.
-var stillFailedStore = CreateMessageStore(ownerId);
+var stillFailedStore = CreateStore(messageStoreType, failedOwner: ownerId);
 var stillFailedCapture = CreateCapture(ownerId);
 var stillFailedRetries = CreateRetries(stillFailedStore, Task.CompletedTask);
 var stillFailedWindow = CreateWindow(stillFailedStore, stillFailedCapture, stillFailedRetries);
+var stillFailedState = GetField(stillFailedWindow, "sessionState")!;
+var stillFailedSync = GetProp(stillFailedState, "SummariesSync")!;
+var stillFailedWindowRetries = (IDictionary)GetProp(stillFailedState, "MigrationRetries")!;
 Call(stillFailedWindow, "UpdateMigrationRetry");
 Check(
     (ulong)GetProp(stillFailedCapture, "FailedWriteOwner")! == ownerId
-        && (bool)GetField(stillFailedWindow, "summaryFailed")!
-        && (long)GetField(stillFailedWindow, "summaryRevision")! == 7L
-        && stillFailedRetries.Count == 0,
+        && (bool)GetProp(stillFailedSync, "Failed")!
+        && (long)GetField(stillFailedSync, "revision")! == 7L
+        && stillFailedWindowRetries.Count == 0,
     "Migration retry must not clear failure UI when the store is still failed."
+);
+
+// 3. RetryNotesLoad with a migration failure queues migration retry without immediately starting a read query.
+var failedNotesStore = CreateStore(notesStoreType, failedOwner: ownerId, migrationError: "migration failed");
+var notesRetries = (IDictionary)Activator.CreateInstance(retryMapType)!;
+var notesWindow = CreateWindow(storedMessages, CreateCapture(0), notesRetries, notesStore: failedNotesStore);
+var notesState = GetField(notesWindow, "sessionState")!;
+var notesSync = GetProp(notesState, "NotesSync")!;
+var notesWindowRetries = (IDictionary)GetProp(notesState, "MigrationRetries")!;
+SetField(notesSync, "failed", true);
+SetField(notesSync, "revision", 3L);
+Call(notesWindow, "RetryNotesLoad");
+Check(
+    notesWindowRetries.Contains(failedNotesStore)
+        && !((Task)notesWindowRetries[failedNotesStore]!).IsCompleted
+        && !(bool)GetProp(notesSync, "IsQuerying")!
+        && (bool)GetProp(notesSync, "Failed")!,
+    "RetryNotesLoad must queue migration retry and defer notes query until migration completes."
 );
 
 Console.WriteLine("Migration retry recovery clears stale write failures and respects store health.");
 
-object CreateMessageStore(ulong failedOwner = 0)
+object CreateStore(Type storeType, ulong failedOwner = 0, string? migrationError = null)
 {
-    var store = RuntimeHelpers.GetUninitializedObject(messageStoreType);
-    SetBaseField(store, "failedMigrations", Activator.CreateInstance(failedMigrationsType)!);
+    var store = RuntimeHelpers.GetUninitializedObject(storeType);
+    var failedMigrations = (IDictionary)Activator.CreateInstance(failedMigrationsType)!;
+    if (migrationError is not null && failedOwner != 0)
+        failedMigrations.Add(failedOwner, migrationError);
+    SetBaseField(store, "failedMigrations", failedMigrations);
     var failedOwners = (IDictionary)Activator.CreateInstance(ownerSetType)!;
     if (failedOwner != 0)
         failedOwners.Add(failedOwner, (byte)0);
     SetBaseField(store, "failedOwners", failedOwners);
     SetBaseField(store, "incompatibleOwners", Activator.CreateInstance(ownerSetType)!);
+    if (migrationError is not null)
+    {
+        var channelType = typeof(System.Threading.Channels.Channel);
+        var createUnbounded = channelType
+            .GetMethods(BindingFlags.Static | BindingFlags.Public)
+            .First(m => m.Name == "CreateUnbounded" && m.GetParameters().Length == 0)
+            .MakeGenericMethod(typeof(Action));
+        SetBaseField(store, "requests", createUnbounded.Invoke(null, null)!);
+    }
     return store;
 }
 
@@ -97,18 +135,25 @@ IDictionary CreateRetries(object store, Task task)
     return retriesMap;
 }
 
-object CreateWindow(object store, object captureInstance, IDictionary retriesMap)
+object CreateWindow(object store, object captureInstance, IDictionary retriesMap, object? notesStore = null)
 {
     var windowInstance = RuntimeHelpers.GetUninitializedObject(windowType);
+    var stateInstance = Activator.CreateInstance(sessionStateType, session, 0L)!;
     var stores = Array.CreateInstance(characterStoreType, 1);
     stores.SetValue(store, 0);
     SetField(windowInstance, "stores", stores);
     SetField(windowInstance, "messages", store);
-    SetField(windowInstance, "session", session);
+    if (notesStore is not null)
+        SetField(windowInstance, "notesStore", notesStore);
     SetField(windowInstance, "capture", captureInstance);
-    SetField(windowInstance, "summaryFailed", true);
-    SetField(windowInstance, "summaryRevision", 7L);
-    SetField(windowInstance, "migrationRetries", retriesMap);
+    SetField(windowInstance, "sessionState", stateInstance);
+    var sync = GetProp(stateInstance, "SummariesSync")!;
+    SetField(sync, "failed", true);
+    SetField(sync, "revision", 7L);
+    var retriesField = stateInstance.GetType().GetProperty("MigrationRetries")!.GetValue(stateInstance)!;
+    var addMethod = retriesField.GetType().GetMethod("Add")!;
+    foreach (DictionaryEntry entry in retriesMap)
+        addMethod.Invoke(retriesField, [entry.Key, entry.Value]);
     return windowInstance;
 }
 

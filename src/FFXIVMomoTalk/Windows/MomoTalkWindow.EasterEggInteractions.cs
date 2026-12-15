@@ -117,10 +117,9 @@ internal sealed partial class MomoTalkWindow
             activeEgg is null
             || easterEggRevealActive
             || playingIntro
-            || aliceAwakenedTransitionActive
-            || aliceBlackoutActive
+            || IsAliceCinematicActive
             || settingsOpen
-            || staticModalMode != StaticModalMode.None
+            || IsStaticModalOpen
             || isHoveringEggMenu
         )
         {

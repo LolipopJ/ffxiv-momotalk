@@ -18,7 +18,6 @@ internal sealed partial class MomoTalkWindow
     private const float TagVisibleDuration = 10.0f;
 
     private bool easterEggRevealActive;
-    private bool easterEggRevealFullScreen;
     private float easterEggRevealElapsed;
     private float easterEggTagElapsed;
     private string easterEggRevealPrevTitle = string.Empty;
@@ -34,10 +33,9 @@ internal sealed partial class MomoTalkWindow
 
     private void ResetEasterEggTagFadeTimer() => easterEggTagElapsed = 0f;
 
-    private void StartEasterEggReveal(string previousTitle, bool fullScreen = false)
+    private void StartEasterEggReveal(string previousTitle)
     {
         easterEggRevealActive = true;
-        easterEggRevealFullScreen = fullScreen;
         easterEggRevealElapsed = 0f;
         easterEggTagElapsed = 0f;
         easterEggRevealPrevTitle = previousTitle;
@@ -46,7 +44,6 @@ internal sealed partial class MomoTalkWindow
     private void CancelEasterEggReveal(bool resetTagTimer = true)
     {
         easterEggRevealActive = false;
-        easterEggRevealFullScreen = false;
         easterEggRevealElapsed = 0f;
         easterEggRevealPrevTitle = string.Empty;
         if (resetTagTimer)
@@ -133,50 +130,6 @@ internal sealed partial class MomoTalkWindow
 
         var draw = ImGui.GetForegroundDrawList();
         draw.PushClipRect(winPos, winPos + winSize, true);
-        if (easterEggRevealFullScreen)
-        {
-            var endSize = lastHeaderEggLogoSize;
-            var endCenter = lastHeaderEggLogoPos + new Vector2(endSize * 0.5f);
-            if (easterEggRevealElapsed < RevealHoldDuration)
-            {
-                var popT = Math.Clamp(easterEggRevealElapsed / RevealPopInDuration, 0f, 1f);
-                var eased = ThemeMascotRenderer.SmoothStep(popT);
-                draw.AddRectFilled(
-                    winPos,
-                    winPos + winSize,
-                    ChatVisuals.Color(ChatVisuals.Hex(0x000000, eased * 0.92f)),
-                    10f * scale
-                );
-                AliceTalkTheme.DrawFullScreenFrame(draw, frame, winPos, winSize, eased);
-                DrawAwakenedRevealFlash(draw, winPos, winSize, easterEggRevealElapsed, scale);
-            }
-            else
-            {
-                var flyT = Math.Clamp((easterEggRevealElapsed - RevealHoldDuration) / RevealFlyDuration, 0f, 1f);
-                var u = EaseInOutCubic(flyT);
-                var bgAlpha = (1f - u) * 0.92f;
-                if (bgAlpha > 0.001f)
-                {
-                    draw.AddRectFilled(
-                        winPos,
-                        winPos + winSize,
-                        ChatVisuals.Color(ChatVisuals.Hex(0x000000, bgAlpha)),
-                        10f * scale
-                    );
-                }
-
-                var startSize = MathF.Min(winSize.X, winSize.Y);
-                var startCenter = winPos + winSize * 0.5f;
-                var control = (startCenter + endCenter) * 0.5f + new Vector2(18f * scale, -28f * scale);
-                var inv = 1f - u;
-                var center = inv * inv * startCenter + 2f * inv * u * control + u * u * endCenter;
-                var boxSize = Lerp(startSize, endSize, u);
-                DrawEasterEggFrame(draw, frame, center - new Vector2(boxSize * 0.5f), boxSize, 1f, Vector2.Zero, 1f);
-            }
-
-            draw.PopClipRect();
-            return;
-        }
 
         var previewStartSize = EasterEggPreviewSize * scale;
         var logoEndSize = lastHeaderEggLogoSize;

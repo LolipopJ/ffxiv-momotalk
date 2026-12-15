@@ -76,24 +76,23 @@ async Task VerifyConcurrentHiddenAndPinnedQueriesAsync(string root)
     );
 
     var windowType = plugin.GetType("FFXIVMomoTalk.Windows.MomoTalkWindow", throwOnError: true)!;
+    var sessionStateType = plugin.GetType("FFXIVMomoTalk.Windows.WindowSessionState", throwOnError: true)!;
     var window = RuntimeHelpers.GetUninitializedObject(windowType);
+    var sessionState = Activator.CreateInstance(sessionStateType, session, 0L)!;
     SetField(window, "cache", cache);
-    SetField(window, "session", session);
-    SetField(window, "hidden", Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(convKeyType))!);
-    SetField(window, "pinned", Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(ChatType("PinKey")))!);
-    SetField(window, "summaries", summaries);
-    SetField(window, "rows", Array.CreateInstance(summaryType, 0));
-    SetField(window, "hiddenRows", Array.CreateInstance(summaryType, 0));
+    SetField(window, "sessionState", sessionState);
     SetField(window, "sortByRecent", true);
-    SetField(window, "hiddenRevision", -1L);
-    SetField(window, "pinnedRevision", -1L);
+    SetField(sessionState, "Summaries", summaries);
+
+    var hiddenSync = GetProp(sessionState, "HiddenSync")!;
+    var pinnedSync = GetProp(sessionState, "PinnedSync")!;
 
     // Frame 1: start both queries.
     Call(window, "UpdateHidden", snapshot);
     Call(window, "UpdatePinned", snapshot);
 
-    var hiddenQuery = (Task?)GetField(window, "hiddenQuery");
-    var pinnedQuery = (Task?)GetField(window, "pinnedQuery");
+    var hiddenQuery = (Task?)GetField(hiddenSync, "query");
+    var pinnedQuery = (Task?)GetField(pinnedSync, "query");
     Check(hiddenQuery is not null && pinnedQuery is not null, "Both hiddenQuery and pinnedQuery must be started.");
 
     // Wait until both queries have completed simultaneously.
@@ -103,17 +102,17 @@ async Task VerifyConcurrentHiddenAndPinnedQueriesAsync(string root)
     Call(window, "UpdateHidden", snapshot);
     Call(window, "UpdatePinned", snapshot);
 
-    var hiddenSet = ((IEnumerable)GetField(window, "hidden")!).Cast<object>().ToHashSet();
-    var pinnedSet = ((IEnumerable)GetField(window, "pinned")!).Cast<object>().ToHashSet();
-    Check((bool)GetField(window, "hiddenLoaded")!, "hiddenLoaded must be true after UpdateHidden completes.");
+    var hiddenSet = ((IEnumerable)GetProp(sessionState, "Hidden")!).Cast<object>().ToHashSet();
+    var pinnedSet = ((IEnumerable)GetProp(sessionState, "Pinned")!).Cast<object>().ToHashSet();
+    Check((bool)GetProp(hiddenSync, "Loaded")!, "HiddenSync.Loaded must be true after UpdateHidden completes.");
     Check(hiddenSet.Count == 1 && hiddenSet.Contains(hiddenKey), "hidden must contain the hidden conversation.");
     Check(
         pinnedSet.Count == 2 && pinnedSet.Contains(chatPin) && pinnedSet.Contains(friendPin),
         "pinned must retain all pinned items when hiddenQuery and pinnedQuery complete together."
     );
 
-    var rows = ((IEnumerable)GetField(window, "rows")!).Cast<object>().ToArray();
-    var hiddenRows = ((IEnumerable)GetField(window, "hiddenRows")!).Cast<object>().ToArray();
+    var rows = ((IEnumerable)GetField(sessionState, "Rows")!).Cast<object>().ToArray();
+    var hiddenRows = ((IEnumerable)GetField(sessionState, "HiddenRows")!).Cast<object>().ToArray();
     Check(rows.Length == 2, "rows must contain the two visible conversations.");
     Check(
         Equals(RowKey(rows[0]), pinnedKey) && Equals(RowKey(rows[1]), otherKey),
@@ -124,28 +123,46 @@ async Task VerifyConcurrentHiddenAndPinnedQueriesAsync(string root)
     // Subsequent hide reloads hiddenQuery while pinnedRevision stays unchanged.
     await (Task)Call(cache, "HideConversationAsync", owner, otherKey)!;
     Call(window, "UpdateHidden", snapshot);
-    var hiddenReload = (Task?)GetField(window, "hiddenQuery");
+    var hiddenReload = (Task?)GetField(hiddenSync, "query");
     Check(hiddenReload is not null, "UpdateHidden must start a reload after HideConversationAsync.");
     await hiddenReload!;
 
+    // Optimistic unhide during an in-flight/just-completed stale query must not be clobbered.
+    Call(window, "UnhideConversation", otherKey);
     Call(window, "UpdateHidden", snapshot);
-    Call(window, "UpdatePinned", snapshot);
-
-    hiddenSet = ((IEnumerable)GetField(window, "hidden")!).Cast<object>().ToHashSet();
-    pinnedSet = ((IEnumerable)GetField(window, "pinned")!).Cast<object>().ToHashSet();
+    hiddenSet = ((IEnumerable)GetProp(sessionState, "Hidden")!).Cast<object>().ToHashSet();
     Check(
-        hiddenSet.Count == 2 && hiddenSet.Contains(hiddenKey) && hiddenSet.Contains(otherKey),
-        "hidden must include the newly hidden conversation."
+        hiddenSet.Count == 1 && hiddenSet.Contains(hiddenKey),
+        "Stale query result must be discarded after an optimistic unhide mutation."
+    );
+
+    // Wait for the unhide write and subsequent fresh reload.
+    var pendingWrites = ((IEnumerable)GetField(hiddenSync, "pendingWrites")!).Cast<Task>().ToArray();
+    if (pendingWrites.Length > 0)
+        await Task.WhenAll(pendingWrites);
+    Call(window, "UpdateHidden", snapshot);
+    var freshReload = (Task?)GetField(hiddenSync, "query");
+    if (freshReload is not null)
+    {
+        await freshReload;
+        Call(window, "UpdateHidden", snapshot);
+    }
+
+    hiddenSet = ((IEnumerable)GetProp(sessionState, "Hidden")!).Cast<object>().ToHashSet();
+    pinnedSet = ((IEnumerable)GetProp(sessionState, "Pinned")!).Cast<object>().ToHashSet();
+    Check(
+        hiddenSet.Count == 1 && hiddenSet.Contains(hiddenKey),
+        "hidden must reflect only hiddenKey after optimistic unhide and fresh reload."
     );
     Check(
         pinnedSet.Count == 2 && pinnedSet.Contains(chatPin) && pinnedSet.Contains(friendPin),
         "Completing a subsequent hiddenQuery must not clear existing pinned items."
     );
 
-    rows = ((IEnumerable)GetField(window, "rows")!).Cast<object>().ToArray();
+    rows = ((IEnumerable)GetField(sessionState, "Rows")!).Cast<object>().ToArray();
     Check(
-        rows.Length == 1 && Equals(RowKey(rows[0]), pinnedKey),
-        "Only the pinned visible conversation should remain."
+        rows.Length == 2 && Equals(RowKey(rows[0]), pinnedKey) && Equals(RowKey(rows[1]), otherKey),
+        "Both visible conversations must remain visible after optimistic unhide."
     );
 }
 
@@ -181,10 +198,22 @@ static object RowKey(object summary)
 }
 
 static object? GetField(object instance, string name) =>
-    instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance);
+    instance
+        .GetType()
+        .GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+        .GetValue(instance);
+
+static object? GetProp(object instance, string name) =>
+    instance
+        .GetType()
+        .GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+        .GetValue(instance);
 
 static void SetField(object instance, string name, object? value) =>
-    instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(instance, value);
+    instance
+        .GetType()
+        .GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+        .SetValue(instance, value);
 
 static object? Call(object instance, string name, params object?[] arguments) =>
     (

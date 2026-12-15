@@ -9,129 +9,53 @@ internal sealed partial class MomoTalkWindow
 {
     private void SyncSession(PlayerSession? active)
     {
-        if (ReferenceEquals(session, active))
+        if (ReferenceEquals(sessionState.Session, active))
             return;
 
-        session = active;
         aiReply.SyncSession(active);
-        ClearConversationSelection();
-        lastReplyStateConv = null;
-        lastReplyStatus = AiReplyStatus.Idle;
-        lastReplyGenerationId = 0;
-        lastTranslationRevision = aiReply.TranslationRevision;
-        inspectedFriend = null;
-        inspectedGroup = null;
-        summaryQuery = null;
-        notesQuery = null;
-        friendProfilesQuery = null;
-        groupProfilesQuery = null;
-        hiddenQuery = null;
-        pinnedQuery = null;
-        summaryRevision = -1;
-        notesRevision = -1;
-        friendProfilesRevision = -1;
-        groupProfilesRevision = -1;
-        hiddenRevision = -1;
-        pinnedRevision = -1;
-        hiddenLoaded = false;
-        summariesLoaded = false;
-        summaryFailed = false;
-        notesLoaded = false;
-        notesLoadFailed = false;
-        migrationRetries.Clear();
-        summaries = [];
-        rows = [];
-        hiddenRows = [];
-        notes.Clear();
-        noteEdits.Clear();
-        friendTags.Clear();
-        friendColors.Clear();
-        groupNameColors.Clear();
-        groupAvatarColors.Clear();
-        groupAvatarIcons.Clear();
-        groupAvatarIconColors.Clear();
-        activeTagFilters.Clear();
-        lastStatics = null;
-        hidden.Clear();
-        pinned.Clear();
-        drafts.Clear();
-        unassignedWarning = null;
-        dismissedUnavailableStores = null;
-        contactsSearch = string.Empty;
-        chatsSearch = string.Empty;
-        groupsSearch = string.Empty;
-        hiddenChatsSearch = string.Empty;
-        editingNoteFor = null;
-        focusNoteInput = false;
-        tagDraft = string.Empty;
-        focusTagInput = false;
-        tagPopupFriendId = null;
-        tagSaveFriendId = null;
-        tagSaveTask = null;
-        tagSaveFailed = false;
-        colorPickerTarget = default;
-        groupAvatarTab = GroupAvatarTab.Background;
-        colorPickerOpen = false;
-        colorPickerLivePreview = false;
-        colorPickerDirty = false;
-        colorPickerRgb = default;
-        colorPickerHex = string.Empty;
-        colorPickerHexInvalid = false;
-        friendColorSaveTask = null;
-        groupColorSaveTask = null;
-        colorSaveFailed = false;
-        contextTagFriendId = null;
-        contextTagValue = null;
-        contextFriend = null;
-        contextConversation = null;
-        contextHiddenConversation = null;
-        contextGroup = null;
-        contextStatic = null;
-        contextStaticMember = null;
-        staticSave = null;
-        staticDisbandTask = null;
-        deleteChatTask = null;
-        CloseStaticModal();
+        sessionState = new WindowSessionState(active, aiReply.TranslationRevision);
     }
 
     private void SyncLiveState(SocialSnapshot snapshot)
     {
-        if (selected is { } currentSelected)
-            selected = snapshot.RefreshDescriptor(currentSelected);
+        var state = sessionState;
+        if (state.Selected is { } currentSelected)
+            state.Selected = snapshot.RefreshDescriptor(currentSelected);
 
-        if (!ReferenceEquals(lastStatics, snapshot.Statics))
+        if (!ReferenceEquals(state.LastStatics, snapshot.Statics))
         {
-            lastStatics = snapshot.Statics;
+            state.LastStatics = snapshot.Statics;
             Reorder(snapshot);
         }
 
-        if (inspectedFriend is { } friend && snapshot.Friends is not null)
+        if (state.InspectedFriend is { } friend && snapshot.Friends is not null)
         {
             if (snapshot.Friends.TryGetValue(friend.ContentId, out var current))
             {
-                inspectedFriend = current;
+                state.InspectedFriend = current;
             }
             else
             {
-                if (editingNoteFor == ConversationKey.Tell(friend.ContentId))
-                    editingNoteFor = null;
+                var friendKey = ConversationKey.Tell(friend.ContentId);
+                if (state.EditingNoteFor == friendKey)
+                    state.EditingNoteFor = null;
+                if (state.NoteEdits.TryGetValue(friendKey, out var friendNoteEdit) && friendNoteEdit.Write is null)
+                    state.NoteEdits.Remove(friendKey);
                 if (
-                    colorPickerTarget.Kind == ColorPickerKind.FriendName
-                    && colorPickerTarget.FriendContentId == friend.ContentId
+                    state.ColorPicker.Target.Kind == ColorPickerKind.FriendName
+                    && state.ColorPicker.Target.FriendContentId == friend.ContentId
                 )
                 {
-                    colorPickerTarget = default;
-                    colorPickerOpen = false;
-                    colorPickerLivePreview = false;
-                    colorPickerDirty = false;
+                    state.ColorPicker.Close();
                 }
-                inspectedFriend = null;
+
+                state.InspectedFriend = null;
                 if (activeTab == NavTab.Contacts)
-                    narrowShowingDetail = false;
+                    state.NarrowShowingDetail = false;
             }
         }
 
-        if (inspectedGroup is { } group)
+        if (state.InspectedGroup is { } group)
         {
             var stillActive = group.Key.Kind switch
             {
@@ -145,100 +69,92 @@ internal sealed partial class MomoTalkWindow
 
             if (stillActive)
             {
-                inspectedGroup = snapshot.RefreshDescriptor(group);
+                state.InspectedGroup = snapshot.RefreshDescriptor(group);
             }
             else
             {
-                if (editingNoteFor == group.Key)
-                    editingNoteFor = null;
+                if (state.EditingNoteFor == group.Key)
+                    state.EditingNoteFor = null;
+                if (state.NoteEdits.TryGetValue(group.Key, out var groupNoteEdit) && groupNoteEdit.Write is null)
+                    state.NoteEdits.Remove(group.Key);
                 if (
-                    colorPickerTarget.Kind is ColorPickerKind.GroupName or ColorPickerKind.GroupAvatar
-                    && colorPickerTarget.GroupKey == group.Key
+                    state.ColorPicker.Target.Kind is ColorPickerKind.GroupName or ColorPickerKind.GroupAvatar
+                    && state.ColorPicker.Target.GroupKey == group.Key
                 )
                 {
-                    colorPickerTarget = default;
-                    colorPickerOpen = false;
-                    colorPickerLivePreview = false;
-                    colorPickerDirty = false;
+                    state.ColorPicker.Close();
                 }
-                inspectedGroup = null;
+
+                state.InspectedGroup = null;
                 if (activeTab == NavTab.Groups)
-                    narrowShowingDetail = false;
+                    state.NarrowShowingDetail = false;
             }
         }
     }
 
     private void UpdateHidden(SocialSnapshot snapshot)
     {
-        if (hiddenQuery is { IsCompleted: true } completed)
-        {
-            hiddenQuery = null;
-            hiddenLoaded = true;
-            if (completed.IsCompletedSuccessfully)
-            {
-                hidden.Clear();
-                hidden.UnionWith(completed.Result);
-            }
-            else if (completed.Exception is { } exception)
-            {
-                log.Error(exception, "Failed to read hidden conversations.");
-            }
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
 
+        var result = state.HiddenSync.Poll(
+            cache.HiddenRevision,
+            () => cache.ReadHiddenConversationsAsync(active.ContentId),
+            onQueryError: exception => log.Error(exception, "Failed to read hidden conversations.")
+        );
+        if (result.HasValue)
+        {
+            state.Hidden.Clear();
+            state.Hidden.UnionWith(result.Value!);
             Reorder(snapshot);
         }
-
-        if (hiddenQuery is null && hiddenRevision != cache.HiddenRevision)
+        else if (result.QueryFailed)
         {
-            hiddenRevision = cache.HiddenRevision;
-            hiddenQuery = cache.ReadHiddenConversationsAsync(session!.ContentId);
+            Reorder(snapshot);
         }
     }
 
     private void UpdatePinned(SocialSnapshot snapshot)
     {
-        if (pinnedQuery is { IsCompleted: true } completed)
-        {
-            pinnedQuery = null;
-            if (completed.IsCompletedSuccessfully)
-            {
-                pinned.Clear();
-                pinned.UnionWith(completed.Result);
-            }
-            else if (completed.Exception is { } exception)
-            {
-                log.Error(exception, "Failed to read pinned items.");
-            }
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
 
+        var result = state.PinnedSync.Poll(
+            cache.PinnedRevision,
+            () => cache.ReadPinnedItemsAsync(active.ContentId),
+            onQueryError: exception => log.Error(exception, "Failed to read pinned items.")
+        );
+        if (result.HasValue)
+        {
+            state.Pinned.Clear();
+            state.Pinned.UnionWith(result.Value!);
             Reorder(snapshot);
-        }
-
-        if (pinnedQuery is null && pinnedRevision != cache.PinnedRevision)
-        {
-            pinnedRevision = cache.PinnedRevision;
-            pinnedQuery = cache.ReadPinnedItemsAsync(session!.ContentId);
         }
     }
 
-    private bool IsItemPinned(PinScope scope, ConversationKey key) => pinned.Contains(new PinKey(scope, key));
+    private bool IsItemPinned(PinScope scope, ConversationKey key) =>
+        sessionState.Pinned.Contains(new PinKey(scope, key));
 
     private void TogglePin(SocialSnapshot snapshot, PinScope scope, ConversationKey key)
     {
-        if (session is null)
+        var state = sessionState;
+        if (state.Session is not { } active)
             return;
 
         var pinKey = new PinKey(scope, key);
-        var willPin = !pinned.Remove(pinKey);
+        var willPin = !state.Pinned.Remove(pinKey);
         if (willPin)
-            pinned.Add(pinKey);
+            state.Pinned.Add(pinKey);
 
-        if (!cache.IsIncompatibleFor(session.ContentId))
+        if (!cache.IsIncompatibleFor(active.ContentId))
         {
-            ObserveStoreTask(
-                willPin
-                    ? cache.PinItemAsync(session.ContentId, pinKey)
-                    : cache.UnpinItemAsync(session.ContentId, pinKey),
-                willPin ? "Failed to pin item." : "Failed to unpin item."
-            );
+            var write = willPin
+                ? cache.PinItemAsync(active.ContentId, pinKey)
+                : cache.UnpinItemAsync(active.ContentId, pinKey);
+            ObserveStoreTask(write, willPin ? "Failed to pin item." : "Failed to unpin item.");
+            state.PinnedSync.TrackWrite(write);
         }
 
         if (scope == PinScope.Chat)
@@ -247,74 +163,72 @@ internal sealed partial class MomoTalkWindow
 
     private void UpdateSummaries(SocialSnapshot snapshot)
     {
-        if (summaryQuery is { IsCompleted: true } completed)
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
+
+        var wasLoaded = state.SummariesSync.Loaded;
+        var result = state.SummariesSync.Poll(
+            messages.Revision,
+            () => messages.ReadConversationsAsync(active.ContentId),
+            onQueryError: exception => log.Error(exception, "Failed to read conversations.")
+        );
+        if (!result.HasValue)
+            return;
+
+        var previous = state.Summaries;
+        state.Summaries = result.Value!;
+        if (wasLoaded && state.Hidden.Count > 0)
         {
-            summaryQuery = null;
-            if (completed.IsCompletedSuccessfully)
+            var previousLatest = new Dictionary<ConversationKey, ChatMessage>(previous.Count);
+            foreach (var row in previous)
             {
-                var previous = summaries;
-                summaries = completed.Result;
-                if (summariesLoaded && hidden.Count > 0)
+                if (row.Latest is { } prevLatest)
+                    previousLatest[row.Conversation.Key] = prevLatest;
+            }
+
+            var unhidAny = false;
+            foreach (var row in state.Summaries)
+            {
+                if (
+                    row.Latest is { } latest
+                    && state.Hidden.Contains(row.Conversation.Key)
+                    && (
+                        !previousLatest.TryGetValue(row.Conversation.Key, out var oldLatest)
+                        || latest.Id > oldLatest.Id
+                        || !StringComparer.Ordinal.Equals(latest.Body, oldLatest.Body)
+                    )
+                )
                 {
-                    var previousLatest = new Dictionary<ConversationKey, ChatMessage>(previous.Count);
-                    foreach (var row in previous)
-                    {
-                        if (row.Latest is { } prevLatest)
-                            previousLatest[row.Conversation.Key] = prevLatest;
-                    }
-
-                    foreach (var row in summaries)
-                    {
-                        if (
-                            row.Latest is { } latest
-                            && hidden.Contains(row.Conversation.Key)
-                            && (
-                                !previousLatest.TryGetValue(row.Conversation.Key, out var oldLatest)
-                                || latest.Id > oldLatest.Id
-                                || !StringComparer.Ordinal.Equals(latest.Body, oldLatest.Body)
-                            )
-                        )
-                        {
-                            hidden.Remove(row.Conversation.Key);
-                        }
-                    }
+                    unhidAny |= state.Hidden.Remove(row.Conversation.Key);
                 }
+            }
 
-                summariesLoaded = true;
-                Reorder(snapshot);
-            }
-            else
-            {
-                if (completed.Exception is { } exception)
-                    log.Error(exception, "Failed to read conversations.");
-                summaryFailed = true;
-            }
+            if (unhidAny)
+                state.HiddenSync.MarkLocalMutation();
         }
 
-        if (summaryQuery is null && !summaryFailed && summaryRevision != messages.Revision)
-        {
-            summaryRevision = messages.Revision;
-            summaryQuery = messages.ReadConversationsAsync(session!.ContentId);
-        }
+        Reorder(snapshot);
     }
 
     private void HideChatFromList(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)
     {
-        if (session is null)
+        var state = sessionState;
+        if (state.Session is not { } active)
             return;
 
-        hidden.Add(conversationDesc.Key);
-        if (!cache.IsIncompatibleFor(session.ContentId))
+        state.Hidden.Add(conversationDesc.Key);
+        if (!cache.IsIncompatibleFor(active.ContentId))
         {
-            ObserveStoreTask(
-                cache.HideConversationAsync(session.ContentId, conversationDesc.Key),
-                "Failed to hide conversation."
-            );
+            var write = cache.HideConversationAsync(active.ContentId, conversationDesc.Key);
+            ObserveStoreTask(write, "Failed to hide conversation.");
+            state.HiddenSync.TrackWrite(write);
         }
+
         aiReply.Clear(conversationDesc.Key);
         aiReply.ClearTranslationState(conversationDesc.Key);
-        if (selected?.Key == conversationDesc.Key)
-            ClearConversationSelection();
+        if (state.Selected?.Key == conversationDesc.Key)
+            state.ClearConversationSelection();
 
         Reorder(snapshot);
     }
@@ -335,63 +249,74 @@ internal sealed partial class MomoTalkWindow
         return failed is null ? null : string.Join(", ", failed);
     }
 
+    private bool IsRetryingMigration(CharacterSqliteStore store) => sessionState.MigrationRetries.ContainsKey(store);
+
+    private void StartStoreMigrationRetry(CharacterSqliteStore store, ulong owner)
+    {
+        var retries = sessionState.MigrationRetries;
+        if (!store.HasMigrationFailure(owner) || retries.ContainsKey(store))
+            return;
+
+        var task = store.RetryMigrationAsync(owner);
+        ObserveStoreTask(task, $"Failed to retry {store.FileName} migration.");
+        retries.Add(store, task);
+    }
+
     private void StartMigrationRetry(ulong owner)
     {
         foreach (var store in stores)
-        {
-            if (!store.HasMigrationFailure(owner) || migrationRetries.ContainsKey(store))
-                continue;
-
-            var task = store.RetryMigrationAsync(owner);
-            ObserveStoreTask(task, $"Failed to retry {store.FileName} migration.");
-            migrationRetries.Add(store, task);
-        }
+            StartStoreMigrationRetry(store, owner);
     }
 
     private void UpdateMigrationRetry()
     {
-        if (migrationRetries.Count == 0 || session is null)
+        var state = sessionState;
+        if (state.MigrationRetries.Count == 0 || state.Session is not { } active)
             return;
 
-        var owner = session.ContentId;
+        var owner = active.ContentId;
         foreach (var store in stores)
         {
-            if (!migrationRetries.TryGetValue(store, out var task) || !task.IsCompleted)
+            if (!state.MigrationRetries.TryGetValue(store, out var task) || !task.IsCompleted)
                 continue;
 
-            migrationRetries.Remove(store);
+            state.MigrationRetries.Remove(store);
             if (!task.IsCompletedSuccessfully || store.IsFailedFor(owner))
                 continue;
 
             if (store == messages)
             {
                 capture.ClearFailedWrite(owner);
-                summaryFailed = false;
-                summaryRevision = -1;
-                if (selected is { } currentConv)
+                state.SummariesSync.Invalidate();
+                if (state.Selected is { } currentConv)
                 {
-                    conversation = new ConversationHistory(messages, owner, currentConv.Key);
-                    bubbleMeasurements.Clear();
-                    ResetTimelineScrollState();
+                    state.Conversation = new ConversationHistory(messages, owner, currentConv.Key);
+                    state.BubbleMeasurements.Clear();
+                    state.ResetTimelineScrollState();
                 }
             }
             else if (store == notesStore)
             {
-                notesLoadFailed = false;
-                notesRevision = -1;
+                state.NotesSync.Invalidate();
             }
             else if (store == staticsStore)
+            {
                 directory.ReloadStatics();
+            }
             else if (store == cache)
             {
                 directory.ReloadCachedLists();
-                hiddenRevision = -1;
-                pinnedRevision = -1;
+                state.HiddenSync.Invalidate();
+                state.PinnedSync.Invalidate();
             }
             else if (store == friendProfileStore)
-                friendProfilesRevision = -1;
+            {
+                state.FriendProfilesSync.Invalidate();
+            }
             else if (store == groupProfileStore)
-                groupProfilesRevision = -1;
+            {
+                state.GroupProfilesSync.Invalidate();
+            }
         }
     }
 

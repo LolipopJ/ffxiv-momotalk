@@ -303,7 +303,7 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var blocked = settingsOpen || staticModalMode != StaticModalMode.None || playingIntro || easterEggRevealActive;
+        var blocked = settingsOpen || IsStaticModalOpen || playingIntro || easterEggRevealActive;
         if (blocked)
         {
             aemeathIdleSeconds = 0.0;

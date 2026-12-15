@@ -26,7 +26,7 @@ internal sealed partial class MomoTalkWindow
             return;
 
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseStaticModal();
         BeginOpenSettings();
@@ -38,7 +38,7 @@ internal sealed partial class MomoTalkWindow
         settingsOpenedThisFrame = true;
         SyncThemeAnimations(triggerPop: true);
         showApiKey = false;
-        ClearComposerFocus();
+        sessionState.ClearComposerFocus();
     }
 
     private void CloseSettings(bool immediate = false)
@@ -963,12 +963,7 @@ internal sealed partial class MomoTalkWindow
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
                 if (hasUnlockedEggs)
-                {
-                    hoveredThemeEggMenu = theme.Id;
-                    hoveredStandaloneEggMenu = false;
-                    hoveredThemeEggBtnMin = btnPos;
-                    hoveredThemeEggBtnMax = btnMax;
-                }
+                    hoveredEggMenu = HoveredEggMenuState.ForTheme(theme.Id, btnPos, btnMax);
                 else
                 {
                     ClearHoveredEggMenu();
@@ -1074,10 +1069,7 @@ internal sealed partial class MomoTalkWindow
             if (moreHovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                hoveredStandaloneEggMenu = true;
-                hoveredThemeEggMenu = null;
-                hoveredThemeEggBtnMin = morePos;
-                hoveredThemeEggBtnMax = moreMax;
+                hoveredEggMenu = HoveredEggMenuState.ForStandalone(morePos, moreMax);
             }
 
             if (moreSelected)

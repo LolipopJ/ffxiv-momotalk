@@ -29,8 +29,9 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        var state = sessionState;
         var subHeaderH = 42f * scale;
-        if (selected is not { } currentConv || conversation is not { } view)
+        if (state.Selected is not { } currentConv || state.Conversation is not { } view)
         {
             if (narrow)
             {
@@ -57,7 +58,7 @@ internal sealed partial class MomoTalkWindow
             currentConv.Key.Kind == ConversationKind.Tell
                 ? (string.IsNullOrEmpty(currentConv.WorldName) ? null : $"@ {currentConv.WorldName}")
                 : FormatChannelTag(snapshot, currentConv);
-        var isHiddenPreview = activeTab == NavTab.HiddenChats && hidden.Contains(currentConv.Key);
+        var isHiddenPreview = activeTab == NavTab.HiddenChats && state.Hidden.Contains(currentConv.Key);
         if (
             DrawSubHeader(
                 draw,
@@ -76,7 +77,7 @@ internal sealed partial class MomoTalkWindow
         }
         view.Update();
 
-        var draft = drafts[currentConv.Key];
+        var draft = state.Drafts[currentConv.Key];
         if (draft.Pending is { Submission.IsCompleted: true } pending)
         {
             if (
@@ -104,17 +105,17 @@ internal sealed partial class MomoTalkWindow
         var translateState = aiReply.IsConfigured
             ? aiReply.GetTranslationState(currentConv.Key)
             : AiTranslationSnapshot.Idle;
-        var warning = draft.Warning is { AttachedToMessage: false } local ? local : unassignedWarning;
+        var warning = draft.Warning is { AttachedToMessage: false } local ? local : state.UnassignedWarning;
         var warningText = warning is { AttachedToMessage: false } visible ? Loc.Reason(visible.Message) : null;
         var aiError = replyState.Status == AiReplyStatus.Error ? replyState.ErrorMessage?.Format() : null;
         var translateError =
             translateState.Status == AiTranslationStatus.Error ? translateState.ErrorMessage?.Format() : null;
         var errorStatus = warningText ?? aiError ?? translateError;
-        var writeFailed = capture.FailedWriteOwner == session!.ContentId;
+        var writeFailed = capture.FailedWriteOwner == CurrentSession!.ContentId;
         var showTyping =
             sendTarget is not null
-            && inputFocused
-            && inputFocusedConversation == currentConv.Key
+            && state.InputFocused
+            && state.InputFocusedConversation == currentConv.Key
             && !string.IsNullOrWhiteSpace(draft.Text);
 
         var bannerMaxWidth = MathF.Max(80f * scale, size.X - 36f * scale);
@@ -146,22 +147,22 @@ internal sealed partial class MomoTalkWindow
         var replyCardAppeared =
             hasReplyCard
             && (
-                lastReplyStateConv != currentConv.Key
-                || lastReplyStatus != replyState.Status
-                || lastReplyGenerationId != replyState.GenerationId
+                state.LastReplyStateConv != currentConv.Key
+                || state.LastReplyStatus != replyState.Status
+                || state.LastReplyGenerationId != replyState.GenerationId
             );
         var currentTranslationRevision = aiReply.TranslationRevision;
-        var translationsUpdated = currentTranslationRevision != lastTranslationRevision;
-        lastTranslationRevision = currentTranslationRevision;
+        var translationsUpdated = currentTranslationRevision != state.LastTranslationRevision;
+        state.LastTranslationRevision = currentTranslationRevision;
 
-        var atBottomBefore = lastTimelineConv == currentConv.Key && wasTimelineAtBottom;
+        var atBottomBefore = state.LastTimelineConv == currentConv.Key && state.WasTimelineAtBottom;
         var followLatest =
             view.RevealLatest
             || (
                 atBottomBefore
                 && (
                     (view.AddedMessages && view.PrependAnchor is null)
-                    || (showTyping && !wasShowingTyping)
+                    || (showTyping && !state.WasShowingTyping)
                     || replyCardAppeared
                     || translationsUpdated
                 )
@@ -195,7 +196,7 @@ internal sealed partial class MomoTalkWindow
                 ImGuiP.SetNextWindowScroll(Vector2.Zero);
             }
         }
-        else if (view.PrependAnchor is { } prependAnchor && lastTimelineConv == currentConv.Key)
+        else if (view.PrependAnchor is { } prependAnchor && state.LastTimelineConv == currentConv.Key)
         {
             var contentHeight = MeasureTimelineHeight(
                 snapshot,
@@ -211,7 +212,7 @@ internal sealed partial class MomoTalkWindow
             );
             if (anchorY is { } resolvedAnchorY)
             {
-                var targetScrollY = MathF.Max(0f, lastTimelineScrollY + resolvedAnchorY - firstMessageY);
+                var targetScrollY = MathF.Max(0f, state.LastTimelineScrollY + resolvedAnchorY - state.FirstMessageY);
                 ImGui.SetNextWindowContentSize(new Vector2(0f, contentHeight));
                 ImGuiP.SetNextWindowScroll(new Vector2(0f, targetScrollY));
                 prependScrollApplied = true;
@@ -239,10 +240,10 @@ internal sealed partial class MomoTalkWindow
                 );
         }
 
-        wasShowingTyping = showTyping;
-        lastReplyStateConv = currentConv.Key;
-        lastReplyStatus = replyState.Status;
-        lastReplyGenerationId = replyState.GenerationId;
+        state.WasShowingTyping = showTyping;
+        state.LastReplyStateConv = currentConv.Key;
+        state.LastReplyStatus = replyState.Status;
+        state.LastReplyGenerationId = replyState.GenerationId;
 
         if (selectedReplyOption is not null && sendTarget is not null)
             SubmitReplyOption(sendTarget, draft, selectedReplyOption);
@@ -279,8 +280,8 @@ internal sealed partial class MomoTalkWindow
                 {
                     if (ReferenceEquals(draft.Warning, warning))
                         draft.Warning = null;
-                    if (ReferenceEquals(unassignedWarning, warning))
-                        unassignedWarning = null;
+                    if (ReferenceEquals(state.UnassignedWarning, warning))
+                        state.UnassignedWarning = null;
                 }
                 else if (aiError is not null)
                 {
@@ -310,7 +311,7 @@ internal sealed partial class MomoTalkWindow
                 )
             )
             {
-                capture.ClearFailedWrite(session!.ContentId);
+                capture.ClearFailedWrite(CurrentSession!.ContentId);
             }
 
             footerPos.Y += wb.Height;
@@ -353,9 +354,9 @@ internal sealed partial class MomoTalkWindow
             if (ImGui.InvisibleButton("##narrow-back", new Vector2(btnSize)))
             {
                 CommitActiveNote();
-                CommitPendingColor();
-                ClearComposerFocus();
-                narrowShowingDetail = false;
+                CloseColorPicker();
+                sessionState.ClearComposerFocus();
+                sessionState.NarrowShowingDetail = false;
             }
 
             if (ImGui.IsItemHovered())
@@ -533,8 +534,8 @@ internal sealed partial class MomoTalkWindow
             ImGui.SetKeyboardFocusHere(-1);
         }
 
-        inputFocused = inputActive;
-        inputFocusedConversation = inputActive ? currentConv.Key : null;
+        sessionState.InputFocused = inputActive;
+        sessionState.InputFocusedConversation = inputActive ? currentConv.Key : null;
 
         var borderCol = inputActive ? ChatVisuals.InputFocus : ChatVisuals.InputBorder;
         draw.AddRect(
@@ -622,18 +623,18 @@ internal sealed partial class MomoTalkWindow
             {
                 if (
                     aiReply.TryGenerate(
-                        session!,
+                        CurrentSession!,
                         currentConv,
                         target,
                         snapshot.FormatChannelTag(currentConv),
                         view.Messages,
-                        notes.GetValueOrDefault(currentConv.Key),
+                        sessionState.Notes.GetValueOrDefault(currentConv.Key),
                         requestedLanguage
                     )
                 )
                 {
                     draft.Warning = null;
-                    unassignedWarning = null;
+                    sessionState.UnassignedWarning = null;
                 }
             }
         }
@@ -659,12 +660,12 @@ internal sealed partial class MomoTalkWindow
     public void OpenFriendConversation(PlayerIdentity friend)
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseSettings(immediate: true);
         CloseStaticModal();
         SyncSession(directory.Current.Session);
-        if (session is null)
+        if (CurrentSession is null)
             return;
 
         OpenConversation(ConversationDescriptor.FromFriend(friend));
@@ -680,47 +681,38 @@ internal sealed partial class MomoTalkWindow
 
     private void UnhideConversation(ConversationKey key)
     {
-        hidden.Remove(key);
-        if (!cache.IsIncompatibleFor(session!.ContentId))
-            ObserveStoreTask(cache.UnhideConversationAsync(session.ContentId, key), "Failed to unhide conversation.");
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
+
+        state.Hidden.Remove(key);
+        if (!cache.IsIncompatibleFor(active.ContentId))
+        {
+            var write = cache.UnhideConversationAsync(active.ContentId, key);
+            ObserveStoreTask(write, "Failed to unhide conversation.");
+            state.HiddenSync.TrackWrite(write);
+        }
     }
 
     private void SelectConversation(ConversationDescriptor conversationDesc)
     {
-        narrowShowingDetail = true;
-        if (selected?.Key == conversationDesc.Key)
+        var state = sessionState;
+        state.NarrowShowingDetail = true;
+        if (state.Selected?.Key == conversationDesc.Key)
         {
-            selected = conversationDesc;
+            state.Selected = conversationDesc;
             return;
         }
 
-        selected = conversationDesc;
-        conversation = new ConversationHistory(messages, session!.ContentId, conversationDesc.Key);
+        state.Selected = conversationDesc;
+        state.Conversation = new ConversationHistory(messages, state.Session!.ContentId, conversationDesc.Key);
         RerollAliceGarbleSeed();
-        bubbleMeasurements.Clear();
-        contextMessage = null;
-        lastTranslationRevision = aiReply.TranslationRevision;
-        ClearComposerFocus();
-        ResetTimelineScrollState();
-        drafts.TryAdd(conversationDesc.Key, new Draft());
-    }
-
-    private void ClearConversationSelection()
-    {
-        selected = null;
-        conversation = null;
-        bubbleMeasurements.Clear();
-        contextMessage = null;
-        narrowShowingDetail = false;
-        ClearComposerFocus();
-        ResetTimelineScrollState();
-    }
-
-    private void ClearComposerFocus()
-    {
-        inputFocused = false;
-        inputFocusedConversation = null;
-        wasShowingTyping = false;
+        state.BubbleMeasurements.Clear();
+        state.ContextMessage = null;
+        state.LastTranslationRevision = aiReply.TranslationRevision;
+        state.ClearComposerFocus();
+        state.ResetTimelineScrollState();
+        state.Drafts.TryAdd(conversationDesc.Key, new Draft());
     }
 
     private void SubmitDraft(SendTarget target, Draft draft)
@@ -734,47 +726,41 @@ internal sealed partial class MomoTalkWindow
 
     private Task<bool>? SubmitText(SendTarget target, Draft draft, string text)
     {
-        if (!sender.TrySubmit(session!, target, text, out var submission, out var error))
+        var state = sessionState;
+        if (!sender.TrySubmit(state.Session!, target, text, out var submission, out var error))
         {
-            draft.Warning = new SendWarning(session!, target.Key, error);
+            draft.Warning = new SendWarning(state.Session!, target.Key, error);
             return null;
         }
 
         aiReply.Clear(target.Key);
         draft.Warning = null;
-        unassignedWarning = null;
+        state.UnassignedWarning = null;
         return submission;
     }
 
     private void ApplySendWarnings()
     {
+        var state = sessionState;
         while (sender.TakeWarning() is { } warning)
         {
-            if (!ReferenceEquals(warning.Session, session) || warning.AttachedToMessage)
+            if (!ReferenceEquals(warning.Session, state.Session) || warning.AttachedToMessage)
                 continue;
 
             if (warning.Conversation is { } key)
             {
-                if (!drafts.TryGetValue(key, out var draft))
+                if (!state.Drafts.TryGetValue(key, out var draft))
                 {
                     draft = new Draft();
-                    drafts.Add(key, draft);
+                    state.Drafts.Add(key, draft);
                 }
 
                 draft.Warning = warning;
             }
             else
             {
-                unassignedWarning = warning;
+                state.UnassignedWarning = warning;
             }
         }
-    }
-
-    private sealed class Draft
-    {
-        public string Text = string.Empty;
-        public long Revision;
-        public (long Revision, Task<bool> Submission)? Pending;
-        public SendWarning? Warning;
     }
 }

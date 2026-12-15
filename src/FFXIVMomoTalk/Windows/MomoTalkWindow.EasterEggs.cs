@@ -16,10 +16,7 @@ internal sealed partial class MomoTalkWindow
     private int pendingEasterEggSpriteIndex = -1;
     private bool easterEggNeedsPreload;
     private float easterEggSpriteTransition = 1f;
-    private MomoThemeId? hoveredThemeEggMenu;
-    private bool hoveredStandaloneEggMenu;
-    private Vector2 hoveredThemeEggBtnMin;
-    private Vector2 hoveredThemeEggBtnMax;
+    private HoveredEggMenuState hoveredEggMenu;
     private Vector2 lastSettingsCardPos;
     private Vector2 lastSettingsCardSize;
     private float lastSettingsUiScale = 1f;
@@ -28,8 +25,8 @@ internal sealed partial class MomoTalkWindow
 
     private void ClearHoveredEggMenu()
     {
-        hoveredThemeEggMenu = null;
-        hoveredStandaloneEggMenu = false;
+        hoveredEggMenu = default;
+        isHoveringEggMenu = false;
     }
 
     private void RestorePermanentEasterEgg()
@@ -583,17 +580,13 @@ internal sealed partial class MomoTalkWindow
     private void DrawFloatingThemeEasterEggMenu()
     {
         isHoveringEggMenu = false;
-        if (
-            !settingsOpen
-            || settingsTab != SettingsTab.General
-            || (!hoveredStandaloneEggMenu && hoveredThemeEggMenu is null)
-        )
+        if (!settingsOpen || settingsTab != SettingsTab.General || hoveredEggMenu.Kind == HoveredEggMenuKind.None)
             return;
 
-        var isStandaloneMenu = hoveredStandaloneEggMenu;
+        var isStandaloneMenu = hoveredEggMenu.Kind == HoveredEggMenuKind.Standalone;
         var unlocked = isStandaloneMenu
             ? GetUnlockedStandaloneEasterEggs()
-            : GetUnlockedEasterEggs(hoveredThemeEggMenu!.Value);
+            : GetUnlockedEasterEggs(hoveredEggMenu.ThemeId);
         if (unlocked.Count == 0)
         {
             ClearHoveredEggMenu();
@@ -607,9 +600,7 @@ internal sealed partial class MomoTalkWindow
         if (alpha <= 0.01f || cardSize.X <= 0f)
             return;
 
-        MomoThemeInfo? baseTheme = isStandaloneMenu
-            ? null
-            : ChatVisuals.FindTheme(hoveredThemeEggMenu!.Value.ToString());
+        MomoThemeInfo? baseTheme = isStandaloneMenu ? null : ChatVisuals.FindTheme(hoveredEggMenu.ThemeId.ToString());
         var headerLabel = isStandaloneMenu ? Loc.Text("EasterEggThemes") : Loc.Text(baseTheme!.LocKey);
         var fontSize = ImGui.GetFontSize() * 0.88f;
         var headerFontSize = ImGui.GetFontSize() * 0.78f;
@@ -629,34 +620,36 @@ internal sealed partial class MomoTalkWindow
         var rowCount = isStandaloneMenu ? unlocked.Count : 1 + unlocked.Count;
         var menuW = MathF.Max(144f * scale, maxTextW + padX * 2f + 18f * scale + (anyUnseen ? 14f * scale : 0f));
         var menuH = padY * 2f + headerH + rowH * rowCount;
-        var anchorCenterX = (hoveredThemeEggBtnMin.X + hoveredThemeEggBtnMax.X) * 0.5f;
+        var btnMin = hoveredEggMenu.ButtonMin;
+        var btnMax = hoveredEggMenu.ButtonMax;
+        var anchorCenterX = (btnMin.X + btnMax.X) * 0.5f;
         var menuX = Math.Clamp(
             anchorCenterX - menuW * 0.5f,
             cardPos.X + 8f * scale,
             cardPos.X + cardSize.X - menuW - 8f * scale
         );
-        var menuY = hoveredThemeEggBtnMax.Y + 4f * scale;
+        var menuY = btnMax.Y + 4f * scale;
         if (menuY + menuH > cardPos.Y + cardSize.Y - 6f * scale)
-            menuY = hoveredThemeEggBtnMin.Y - menuH - 4f * scale;
+            menuY = btnMin.Y - menuH - 4f * scale;
 
         var menuMin = new Vector2(menuX, menuY);
         var menuMax = menuMin + new Vector2(menuW, menuH);
         var mouse = ImGui.GetIO().MousePos;
         var inBtn =
-            mouse.X >= hoveredThemeEggBtnMin.X - 3f * scale
-            && mouse.X <= hoveredThemeEggBtnMax.X + 3f * scale
-            && mouse.Y >= hoveredThemeEggBtnMin.Y - 3f * scale
-            && mouse.Y <= hoveredThemeEggBtnMax.Y + 8f * scale;
+            mouse.X >= btnMin.X - 3f * scale
+            && mouse.X <= btnMax.X + 3f * scale
+            && mouse.Y >= btnMin.Y - 3f * scale
+            && mouse.Y <= btnMax.Y + 8f * scale;
         var inMenu =
             mouse.X >= menuMin.X - 3f * scale
             && mouse.X <= menuMax.X + 3f * scale
             && mouse.Y >= menuMin.Y - 8f * scale
             && mouse.Y <= menuMax.Y + 3f * scale;
-        var bridgeMinY = MathF.Min(hoveredThemeEggBtnMax.Y, menuMax.Y) - 2f * scale;
-        var bridgeMaxY = MathF.Max(hoveredThemeEggBtnMin.Y, menuMin.Y) + 2f * scale;
+        var bridgeMinY = MathF.Min(btnMax.Y, menuMax.Y) - 2f * scale;
+        var bridgeMaxY = MathF.Max(btnMin.Y, menuMin.Y) + 2f * scale;
         var inBridge =
-            mouse.X >= MathF.Min(hoveredThemeEggBtnMin.X, menuMin.X)
-            && mouse.X <= MathF.Max(hoveredThemeEggBtnMax.X, menuMax.X)
+            mouse.X >= MathF.Min(btnMin.X, menuMin.X)
+            && mouse.X <= MathF.Max(btnMax.X, menuMax.X)
             && mouse.Y >= bridgeMinY
             && mouse.Y <= bridgeMaxY;
         if (!inBtn && !inMenu && !inBridge)
@@ -882,5 +875,26 @@ internal sealed partial class MomoTalkWindow
         }
 
         return clicked;
+    }
+
+    private enum HoveredEggMenuKind
+    {
+        None,
+        Theme,
+        Standalone,
+    }
+
+    private readonly record struct HoveredEggMenuState(
+        HoveredEggMenuKind Kind,
+        MomoThemeId ThemeId,
+        Vector2 ButtonMin,
+        Vector2 ButtonMax
+    )
+    {
+        public static HoveredEggMenuState ForTheme(MomoThemeId themeId, Vector2 min, Vector2 max) =>
+            new(HoveredEggMenuKind.Theme, themeId, min, max);
+
+        public static HoveredEggMenuState ForStandalone(Vector2 min, Vector2 max) =>
+            new(HoveredEggMenuKind.Standalone, default, min, max);
     }
 }

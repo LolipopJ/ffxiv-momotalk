@@ -60,7 +60,7 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        if (!narrowShowingDetail)
+        if (!sessionState.NarrowShowingDetail)
         {
             var navHeight = MathF.Round(48f * scale);
             var listHeight = MathF.Max(1f, MathF.Round(bodySize.Y - navHeight));
@@ -208,26 +208,26 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.InvisibleButton(id, size))
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             if (activeTab != tab)
             {
                 OnNavTabSwitched();
                 var enteringHidden = tab == NavTab.HiddenChats;
                 var leavingHidden = activeTab == NavTab.HiddenChats;
                 if (
-                    selected is { } currentSelected
+                    sessionState.Selected is { } currentSelected
                     && (
-                        (enteringHidden && !hidden.Contains(currentSelected.Key))
-                        || (leavingHidden && hidden.Contains(currentSelected.Key))
+                        (enteringHidden && !sessionState.Hidden.Contains(currentSelected.Key))
+                        || (leavingHidden && sessionState.Hidden.Contains(currentSelected.Key))
                     )
                 )
                 {
-                    ClearConversationSelection();
+                    sessionState.ClearConversationSelection();
                 }
             }
 
             activeTab = tab;
-            narrowShowingDetail = false;
+            sessionState.NarrowShowingDetail = false;
         }
 
         var selectedTab = activeTab == tab;

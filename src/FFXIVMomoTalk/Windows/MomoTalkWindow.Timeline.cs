@@ -41,14 +41,6 @@ internal sealed partial class MomoTalkWindow
         && !interactionBlocked
         && scrollY <= ComputeAutoLoadOlderThreshold(timelineHeight, scale);
 
-    private void ResetTimelineScrollState()
-    {
-        firstMessageY = 0;
-        lastTimelineConv = null;
-        lastTimelineScrollY = 0;
-        wasTimelineAtBottom = false;
-    }
-
     private static float SnapHeight(float height) => MathF.Ceiling(height);
 
     private unsafe float MeasureTimelineHeight(
@@ -113,7 +105,7 @@ internal sealed partial class MomoTalkWindow
         {
             bubbleFont = font;
             bubbleFontSize = fontSize;
-            bubbleMeasurements.Clear();
+            sessionState.BubbleMeasurements.Clear();
         }
 
         foreach (var message in view.Messages)
@@ -141,7 +133,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             var author = message.Outgoing
-                ? session!.Player
+                ? CurrentSession!.Player
                 : tellPeer
                     ?? (
                         staticGroup is not null && message.Sender.ContentId != 0
@@ -231,18 +223,16 @@ internal sealed partial class MomoTalkWindow
         if (view.ReadFailed)
         {
             DrawTimelineBanner(Loc.Text("ReadHistoryFailed"), isAlert: true, availWidth, scale);
-            DrawCenteredPillButton(Loc.Text("Retry"), "##retry-history", availWidth, scale, () =>
+            using (ImRaii.Disabled(IsRetryingMigration(messages)))
             {
-                if (messages.HasMigrationFailure(session!.ContentId))
+                DrawCenteredPillButton(Loc.Text("Retry"), "##retry-history", availWidth, scale, () =>
                 {
-                    ObserveStoreTask(
-                        messages.RetryMigrationAsync(session.ContentId),
-                        "Failed to retry message history migration."
-                    );
-                }
-
-                view.Retry();
-            });
+                    if (messages.HasMigrationFailure(CurrentSession!.ContentId))
+                        StartStoreMigrationRetry(messages, CurrentSession.ContentId);
+                    else
+                        view.Retry();
+                });
+            }
         }
         else if (view.HasOlder)
         {
@@ -276,7 +266,8 @@ internal sealed partial class MomoTalkWindow
             ImGui.Dummy(new Vector2(availWidth, SnapHeight(textSize.Y + 24f * scale)));
         }
 
-        var previousFirstY = firstMessageY;
+        var state = sessionState;
+        var previousFirstY = state.FirstMessageY;
         var first = true;
         long? previousSentAt = null;
         SenderGroupKey? previousSpeaker = null;
@@ -294,7 +285,7 @@ internal sealed partial class MomoTalkWindow
         {
             bubbleFont = font;
             bubbleFontSize = fontSize;
-            bubbleMeasurements.Clear();
+            state.BubbleMeasurements.Clear();
         }
 
         foreach (var message in view.Messages)
@@ -316,7 +307,7 @@ internal sealed partial class MomoTalkWindow
                 var sysY = ImGui.GetCursorPosY();
                 if (first)
                 {
-                    firstMessageY = sysY;
+                    state.FirstMessageY = sysY;
                     first = false;
                 }
 
@@ -331,7 +322,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             var author = message.Outgoing
-                ? session!.Player
+                ? state.Session!.Player
                 : tellPeer
                     ?? (
                         staticGroup is not null && message.Sender.ContentId != 0
@@ -353,7 +344,7 @@ internal sealed partial class MomoTalkWindow
             var y = ImGui.GetCursorPosY() + layout.Header.NameOffset;
             if (first)
             {
-                firstMessageY = y;
+                state.FirstMessageY = y;
                 first = false;
             }
 
@@ -420,7 +411,7 @@ internal sealed partial class MomoTalkWindow
             if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
                 ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
 
-            DrawTypingBubbleRow(session!.Player, typingGroupStart, availWidth, scale);
+            DrawTypingBubbleRow(state.Session!.Player, typingGroupStart, availWidth, scale);
         }
 
         if (ShouldShowPhantomTyping())
@@ -439,7 +430,7 @@ internal sealed partial class MomoTalkWindow
             playingIntro
             || collapseTransitionActive
             || settingsOpen
-            || staticModalMode != StaticModalMode.None
+            || IsStaticModalOpen
             || (ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsAnyItemActive());
         if (
             ShouldAutoLoadOlder(
@@ -449,7 +440,7 @@ internal sealed partial class MomoTalkWindow
                 view.Messages.Count,
                 followLatest,
                 hasPrependAnchor: view.PrependAnchor is not null,
-                sameConversation: lastTimelineConv == currentConv.Key,
+                sameConversation: state.LastTimelineConv == currentConv.Key,
                 interactionBlocked,
                 currentScrollY,
                 timelineHeight,
@@ -460,17 +451,17 @@ internal sealed partial class MomoTalkWindow
             view.LoadPage();
         }
 
-        lastTimelineConv = currentConv.Key;
-        lastTimelineScrollY = currentScrollY;
-        wasTimelineAtBottom = followLatest || currentScrollY >= ImGui.GetScrollMaxY() - 2f * scale;
+        state.LastTimelineConv = currentConv.Key;
+        state.LastTimelineScrollY = currentScrollY;
+        state.WasTimelineAtBottom = followLatest || currentScrollY >= ImGui.GetScrollMaxY() - 2f * scale;
         view.ClearScrollRequests();
 
         using var msgMenu = ChatVisuals.BeginContextMenu("##message-context-menu", scale);
-        if (msgMenu.IsOpen && contextMessage is { } menuMessage)
+        if (msgMenu.IsOpen && state.ContextMessage is { } menuMessage)
         {
             var cachedTranslation =
-                !menuMessage.IsSystem && session is not null
-                    ? aiReply.GetTranslation(session.ContentId, menuMessage)
+                !menuMessage.IsSystem && state.Session is not null
+                    ? aiReply.GetTranslation(state.Session.ContentId, menuMessage)
                     : null;
             var showTranslate = !menuMessage.IsSystem && aiReply.IsConfigured;
             var isTranslating = translateState.Status == AiTranslationStatus.Loading;
@@ -533,7 +524,7 @@ internal sealed partial class MomoTalkWindow
             )
             {
                 aiReply.TryTranslateMessages(
-                    session!,
+                    state.Session!,
                     currentConv,
                     snapshot.FormatChannelTag(currentConv),
                     view.Messages,
@@ -606,7 +597,7 @@ internal sealed partial class MomoTalkWindow
             {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 {
-                    contextMessage = message;
+                    sessionState.ContextMessage = message;
                     ImGui.OpenPopup("##message-context-menu");
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))
@@ -690,13 +681,14 @@ internal sealed partial class MomoTalkWindow
             36f * scale,
             MathF.Min(420f * scale, innerWidth * 0.78f - header.AvatarOffset - padding.X * 2f)
         );
-        var cachedTranslation = aiReply.GetTranslation(session!.ContentId, message);
+        var measurements = sessionState.BubbleMeasurements;
+        var cachedTranslation = aiReply.GetTranslation(CurrentSession!.ContentId, message);
         var translationPending =
             translateState.Status == AiTranslationStatus.Loading && translateState.AnchorMessageId == message.Id;
         var displayBody = GetDisplayMessageBody(message);
         var footerText = translationPending ? Loc.Text("Translating") : cachedTranslation;
         if (
-            !bubbleMeasurements.TryGetValue(message.Id, out var measured)
+            !measurements.TryGetValue(message.Id, out var measured)
             || measured.WrapWidth != maxBody
             || measured.Body != displayBody
             || measured.Footer != footerText
@@ -707,7 +699,7 @@ internal sealed partial class MomoTalkWindow
                 ? Vector2.Zero
                 : ChatVisuals.CalcTextSize(footerText, ChatVisuals.TranslationFontSize(fontSize), maxBody);
             measured = (displayBody, footerText, maxBody, bodyMeasured, footerMeasured);
-            bubbleMeasurements[message.Id] = measured;
+            measurements[message.Id] = measured;
         }
 
         var textSize = measured.TextSize;
@@ -817,7 +809,7 @@ internal sealed partial class MomoTalkWindow
             {
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
                 {
-                    contextMessage = message;
+                    sessionState.ContextMessage = message;
                     ImGui.OpenPopup("##message-context-menu");
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))

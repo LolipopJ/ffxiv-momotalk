@@ -19,10 +19,10 @@ internal sealed partial class MomoTalkWindow
             settingsOpen,
             (int)settingsTab,
             (int)activeTab,
-            selected?.Key,
-            inspectedFriend?.ContentId,
-            inspectedGroup?.Key,
-            narrowShowingDetail,
+            sessionState.Selected?.Key,
+            sessionState.InspectedFriend?.ContentId,
+            sessionState.InspectedGroup?.Key,
+            sessionState.NarrowShowingDetail,
             debugSimulatedTimeSlot,
             debugSimulatedHoliday,
             debugSimulatedSpecialDate
@@ -31,7 +31,7 @@ internal sealed partial class MomoTalkWindow
     internal void PrepareForShowcaseHandoff()
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         CloseStaticModal();
     }
 
@@ -45,7 +45,7 @@ internal sealed partial class MomoTalkWindow
         debugSimulatedSpecialDate = state.SimulatedSpecialDate;
         RefreshActiveEasterEggForDebugSimulation();
 
-        if (preserveNavigation && session is not null)
+        if (preserveNavigation && CurrentSession is not null)
         {
             var restoredTab = (NavTab)state.ActiveTab;
             activeTab = restoredTab;
@@ -54,10 +54,10 @@ internal sealed partial class MomoTalkWindow
                 state.InspectedFriendId is { } friendId
                 && snapshot.Friends?.TryGetValue(friendId, out var friend) == true
             )
-                inspectedFriend = friend;
+                sessionState.InspectedFriend = friend;
 
             if (state.InspectedGroupKey is { } groupKey)
-                inspectedGroup = ResolveDescriptor(snapshot, groupKey);
+                sessionState.InspectedGroup = ResolveDescriptor(snapshot, groupKey);
 
             if (state.SelectedKey is { } selectedKey && ResolveDescriptor(snapshot, selectedKey) is { } selectedDesc)
             {
@@ -69,7 +69,7 @@ internal sealed partial class MomoTalkWindow
                 activeTab = restoredTab;
             }
 
-            narrowShowingDetail = state.NarrowShowingDetail;
+            sessionState.NarrowShowingDetail = state.NarrowShowingDetail;
         }
 
         settingsTab = (SettingsTab)state.SettingsTab;

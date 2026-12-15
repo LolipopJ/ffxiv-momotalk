@@ -113,7 +113,7 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(MathF.Max(1f, contentSize.X - 16f * scale), 1f));
 
         using var memberMenu = ChatVisuals.BeginContextMenu("##static-member-menu", scale);
-        if (memberMenu.IsOpen && contextStaticMember is { } menuMember)
+        if (memberMenu.IsOpen && sessionState.ContextStaticMember is { } menuMember)
         {
             var menuFriend = ResolveStaticMemberFriend(snapshot, menuMember);
             if (menuFriend is not null)
@@ -121,17 +121,17 @@ internal sealed partial class MomoTalkWindow
                 if (ChatVisuals.ContextMenuItem("##ctx-sm-chat", Loc.Text("OpenChat"), 156f * scale, scale))
                 {
                     CommitActiveNote();
-                    CommitPendingColor();
+                    CloseColorPicker();
                     OpenConversation(ConversationDescriptor.FromFriend(menuFriend));
                 }
 
                 if (ChatVisuals.ContextMenuItem("##ctx-sm-profile", Loc.Text("ViewFriendProfile"), 156f * scale, scale))
                 {
                     CommitActiveNote();
-                    CommitPendingColor();
+                    CloseColorPicker();
                     activeTab = NavTab.Contacts;
-                    inspectedFriend = menuFriend;
-                    narrowShowingDetail = true;
+                    sessionState.InspectedFriend = menuFriend;
+                    sessionState.NarrowShowingDetail = true;
                 }
             }
 
@@ -353,7 +353,7 @@ internal sealed partial class MomoTalkWindow
         var doubleClicked = hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
         var rightClicked = hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
 
-        var isSelf = member.ContentId != 0 && member.ContentId == session?.ContentId;
+        var isSelf = member.ContentId != 0 && member.ContentId == CurrentSession?.ContentId;
         var friend = ResolveStaticMemberFriend(snapshot, member);
         var inParty = snapshot.IsMemberInCurrentParty(member.ContentId);
 
@@ -399,28 +399,28 @@ internal sealed partial class MomoTalkWindow
 
         if (rightClicked)
         {
-            contextStaticMember = member;
+            sessionState.ContextStaticMember = member;
             ImGui.OpenPopup("##static-member-menu");
         }
         else if (doubleClicked && friend is not null)
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
         else if (clicked && friend is not null)
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             activeTab = NavTab.Contacts;
-            inspectedFriend = friend;
-            narrowShowingDetail = true;
+            sessionState.InspectedFriend = friend;
+            sessionState.NarrowShowingDetail = true;
         }
     }
 
     private PlayerIdentity? ResolveStaticMemberFriend(SocialSnapshot snapshot, PlayerIdentity member) =>
         member.ContentId != 0
-        && member.ContentId != session?.ContentId
+        && member.ContentId != CurrentSession?.ContentId
         && snapshot.Friends is not null
         && snapshot.Friends.TryGetValue(member.ContentId, out var resolvedFriend)
             ? resolvedFriend

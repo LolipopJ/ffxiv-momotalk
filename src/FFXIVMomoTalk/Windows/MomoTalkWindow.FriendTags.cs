@@ -10,72 +10,71 @@ internal sealed partial class MomoTalkWindow
 {
     private void UpdateFriendProfiles()
     {
-        if (friendProfilesQuery is { IsCompleted: true } completed)
-        {
-            friendProfilesQuery = null;
-            if (completed.IsCompletedSuccessfully)
-            {
-                friendTags.Clear();
-                foreach (var (cid, tags) in completed.Result.Tags)
-                    friendTags[cid] = [.. tags];
+        var state = sessionState;
+        if (state.Session is not { } active)
+            return;
 
-                friendColors.Clear();
-                foreach (var (cid, rgb) in completed.Result.NameColors)
-                    friendColors[cid] = rgb;
-            }
-            else if (completed.Exception is { } exception)
-            {
-                log.Error(exception, "Failed to read friend profiles.");
-            }
-        }
+        var tagEditor = state.TagEditor;
+        var invalidateForSave = false;
 
-        if (tagSaveTask is { IsCompleted: true } tagDone)
+        if (tagEditor.PendingSave is { Task.IsCompleted: true } pendingTag)
         {
-            var targetId = tagSaveFriendId;
-            tagSaveTask = null;
-            tagSaveFriendId = null;
-            if (tagDone.IsCompletedSuccessfully && targetId is { } cid)
+            tagEditor.PendingSave = null;
+            if (pendingTag.Task.IsCompletedSuccessfully)
             {
-                tagSaveFailed = false;
-                if (tagDone.Result.Count == 0)
-                    friendTags.Remove(cid);
+                tagEditor.FailedFriends.Remove(pendingTag.FriendId);
+                if (pendingTag.Task.Result.Count == 0)
+                    state.FriendTags.Remove(pendingTag.FriendId);
                 else
-                    friendTags[cid] = [.. tagDone.Result];
+                    state.FriendTags[pendingTag.FriendId] = [.. pendingTag.Task.Result];
+
+                if (pendingTag.ClearDraftOnSuccess && tagEditor.PopupFriendId == pendingTag.FriendId)
+                {
+                    tagEditor.Draft = string.Empty;
+                    tagEditor.FocusInput = true;
+                }
+
+                if (state.FriendProfilesSync.Failed)
+                    invalidateForSave = true;
             }
             else
             {
-                tagSaveFailed = true;
+                _ = pendingTag.Task.Exception;
+                tagEditor.FailedFriends.Add(pendingTag.FriendId);
+                invalidateForSave = true;
+                if (pendingTag.ClearDraftOnSuccess && tagEditor.PopupFriendId == pendingTag.FriendId)
+                    tagEditor.FocusInput = true;
             }
         }
 
-        if (friendColorSaveTask is { IsCompleted: true } colorDone)
+        if (state.ColorPicker.HarvestFriendSaves(out var colorFailed))
         {
-            friendColorSaveTask = null;
-            if (colorDone.IsCompletedSuccessfully)
-            {
-                colorSaveFailed = false;
-            }
-            else
-            {
-                _ = colorDone.Exception;
-                colorSaveFailed = true;
-                friendProfilesRevision = -1;
-            }
+            if (colorFailed || state.FriendProfilesSync.Failed)
+                invalidateForSave = true;
         }
 
-        if (
-            friendProfilesQuery is null
-            && tagSaveTask is null
-            && friendColorSaveTask is null
-            && friendProfilesRevision != friendProfileStore.Revision
-        )
+        if (invalidateForSave)
+            state.FriendProfilesSync.Invalidate();
+
+        var result = state.FriendProfilesSync.Poll(
+            friendProfileStore.Revision,
+            () => friendProfileStore.ReadAllAsync(active.ContentId),
+            pauseQuery: tagEditor.IsSaving || state.ColorPicker.HasPendingFriendSaves,
+            onQueryError: exception => log.Error(exception, "Failed to read friend profiles.")
+        );
+        if (result.HasValue)
         {
-            friendProfilesRevision = friendProfileStore.Revision;
-            friendProfilesQuery = friendProfileStore.ReadAllAsync(session!.ContentId);
+            state.FriendTags.Clear();
+            foreach (var (cid, tags) in result.Value!.Tags)
+                state.FriendTags[cid] = [.. tags];
+
+            state.FriendColors.Clear();
+            foreach (var (cid, rgb) in result.Value.NameColors)
+                state.FriendColors[cid] = rgb;
         }
     }
 
-    private List<string>? GetFriendTags(ulong contentId) => friendTags.GetValueOrDefault(contentId);
+    private List<string>? GetFriendTags(ulong contentId) => sessionState.FriendTags.GetValueOrDefault(contentId);
 
     private FriendBadgeFlowLayout MeasureFriendBadgeFlow(
         ulong friendContentId,
@@ -108,7 +107,7 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        var tags = friendTags.GetValueOrDefault(friendContentId);
+        var tags = sessionState.FriendTags.GetValueOrDefault(friendContentId);
         if (tags is not null)
         {
             foreach (var tag in tags)
@@ -164,7 +163,7 @@ internal sealed partial class MomoTalkWindow
             rowsList.Add(new FriendBadgeRow(currentRow, currentWidth));
 
         var flowHeight = rowsList.Count * itemHeight + Math.Max(0, rowsList.Count - 1) * gap;
-        var errorHeight = tagSaveFailed ? fontSize + 6f * scale : 0f;
+        var errorHeight = sessionState.TagEditor.HasFailed(friendContentId) ? fontSize + 6f * scale : 0f;
         return new FriendBadgeFlowLayout(rowsList, fontSize, padX, gap, flowHeight + errorHeight);
     }
 
@@ -240,8 +239,8 @@ internal sealed partial class MomoTalkWindow
                         var isFiltered = HasActiveTagFilter(item.FullValue);
                         var menuOpenForTag =
                             ImGui.IsPopupOpen("##friend-tag-menu")
-                            && contextTagFriendId == friendContentId
-                            && StringComparer.OrdinalIgnoreCase.Equals(contextTagValue, item.FullValue);
+                            && sessionState.ContextTagFriendId == friendContentId
+                            && StringComparer.OrdinalIgnoreCase.Equals(sessionState.ContextTagValue, item.FullValue);
                         var tagHighlighted = tagHovered || menuOpenForTag;
 
                         var tagFill = isFiltered
@@ -287,8 +286,8 @@ internal sealed partial class MomoTalkWindow
                         if (tagRightClicked)
                         {
                             CommitActiveNote();
-                            contextTagFriendId = friendContentId;
-                            contextTagValue = item.FullValue;
+                            sessionState.ContextTagFriendId = friendContentId;
+                            sessionState.ContextTagValue = item.FullValue;
                             ImGui.OpenPopup("##friend-tag-menu");
                         }
 
@@ -334,10 +333,10 @@ internal sealed partial class MomoTalkWindow
                         if (addClicked)
                         {
                             CommitActiveNote();
-                            tagDraft = string.Empty;
-                            focusTagInput = true;
-                            tagPopupFriendId = friendContentId;
-                            tagPopupAnchor = new Vector2(pos.X, pos.Y + size.Y + 4f * scale);
+                            sessionState.TagEditor.OpenPopup(
+                                friendContentId,
+                                new Vector2(pos.X, pos.Y + size.Y + 4f * scale)
+                            );
                             ImGui.OpenPopup("##friend-add-tag-popup");
                         }
                         break;
@@ -349,7 +348,7 @@ internal sealed partial class MomoTalkWindow
             y += rowHeight + layout.Gap;
         }
 
-        if (tagSaveFailed)
+        if (sessionState.TagEditor.HasFailed(friendContentId))
         {
             var err = Loc.Text("SaveFailed");
             var errSize = ChatVisuals.CalcTextSize(err, layout.FontSize);
@@ -365,11 +364,12 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawAddTagPopup(ulong friendContentId, float scale)
     {
-        if (tagPopupFriendId != friendContentId)
+        var tagEditor = sessionState.TagEditor;
+        if (tagEditor.PopupFriendId != friendContentId)
             return;
 
         var popupWidth = 236f * scale;
-        ImGui.SetNextWindowPos(tagPopupAnchor, ImGuiCond.Appearing);
+        ImGui.SetNextWindowPos(tagEditor.PopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
         using var colors = ImRaii
@@ -400,24 +400,24 @@ internal sealed partial class MomoTalkWindow
         var padY = MathF.Max(2f, (inputH - ImGui.GetFontSize()) * 0.5f);
         ImGui.SetCursorScreenPos(new Vector2(origin.X + 8f * scale, origin.Y));
         bool enter;
-        using (ImRaii.Disabled(tagSaveTask is not null))
+        using (ImRaii.Disabled(tagEditor.IsSaving))
         using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
         using (ImRaii.PushColor(ImGuiCol.FrameBgHovered, Vector4.Zero))
         using (ImRaii.PushColor(ImGuiCol.FrameBgActive, Vector4.Zero))
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, padY)))
         {
-            if (focusTagInput)
+            if (tagEditor.FocusInput)
             {
                 ImGui.SetKeyboardFocusHere();
-                focusTagInput = false;
+                tagEditor.FocusInput = false;
             }
 
             ImGui.SetNextItemWidth(MathF.Max(30f * scale, inputW - 14f * scale));
             enter = ImGui.InputTextWithHint(
                 "##add-tag-input",
                 Loc.Text("EnterTagName"),
-                ref tagDraft,
+                ref tagEditor.Draft,
                 FriendProfileStore.MaxTagLength * 2,
                 ImGuiInputTextFlags.EnterReturnsTrue
             );
@@ -433,8 +433,8 @@ internal sealed partial class MomoTalkWindow
             MathF.Max(1.3f, 1.5f * scale)
         );
 
-        var normalized = FriendProfileStore.NormalizeTag(tagDraft);
-        var canAdd = tagSaveTask is null && normalized.Length > 0;
+        var normalized = FriendProfileStore.NormalizeTag(tagEditor.Draft);
+        var canAdd = !tagEditor.IsSaving && normalized.Length > 0;
         var addClicked = ChatVisuals.DrawModalButton(
             draw,
             "##confirm-add-tag",
@@ -447,11 +447,7 @@ internal sealed partial class MomoTalkWindow
         );
 
         if (canAdd && (enter || addClicked))
-        {
-            AddFriendTag(friendContentId, normalized);
-            tagDraft = string.Empty;
-            focusTagInput = true;
-        }
+            AddFriendTag(friendContentId, normalized, clearDraftOnSuccess: true);
 
         var cursorY = origin.Y + inputH;
         var allTags = CollectAllUniqueTags();
@@ -476,7 +472,7 @@ internal sealed partial class MomoTalkWindow
             );
             cursorY += headerFontSize + 6f * scale;
 
-            var currentTags = friendTags.GetValueOrDefault(friendContentId);
+            var currentTags = sessionState.FriendTags.GetValueOrDefault(friendContentId);
             var chipFontSize = ImGui.GetFontSize() * 0.86f;
             var chipH = chipFontSize + 8f * scale;
             var chipX = origin.X;
@@ -503,7 +499,7 @@ internal sealed partial class MomoTalkWindow
                 var chipSize = new Vector2(chipW, chipH);
                 ImGui.SetCursorScreenPos(chipPos);
                 bool clicked;
-                using (ImRaii.Disabled(tagSaveTask is not null))
+                using (ImRaii.Disabled(tagEditor.IsSaving))
                     clicked = ImGui.InvisibleButton($"##quick-tag-{tag}", chipSize);
 
                 var hovered = ImGui.IsItemHovered();
@@ -554,7 +550,8 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawFriendTagContextMenu(ulong friendContentId, float scale)
     {
-        if (contextTagFriendId != friendContentId || contextTagValue is not { Length: > 0 } tag)
+        var state = sessionState;
+        if (state.ContextTagFriendId != friendContentId || state.ContextTagValue is not { Length: > 0 } tag)
             return;
 
         using var menu = ChatVisuals.BeginContextMenu("##friend-tag-menu", scale);
@@ -582,7 +579,7 @@ internal sealed partial class MomoTalkWindow
             else
             {
                 AddActiveTagFilter(tag);
-                narrowShowingDetail = false;
+                state.NarrowShowingDetail = false;
             }
         }
 
@@ -593,7 +590,7 @@ internal sealed partial class MomoTalkWindow
                 menuWidth,
                 scale,
                 danger: true,
-                enabled: tagSaveTask is null
+                enabled: !state.TagEditor.IsSaving
             )
         )
         {
@@ -605,7 +602,7 @@ internal sealed partial class MomoTalkWindow
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<string>();
-        foreach (var list in friendTags.Values)
+        foreach (var list in sessionState.FriendTags.Values)
         {
             foreach (var tag in list)
             {
@@ -618,30 +615,34 @@ internal sealed partial class MomoTalkWindow
         return result;
     }
 
-    private void AddFriendTag(ulong friendContentId, string rawTag)
+    private void AddFriendTag(ulong friendContentId, string rawTag, bool clearDraftOnSuccess = false)
     {
-        if (session is null || tagSaveTask is not null)
+        var state = sessionState;
+        if (state.Session is not { } active || state.TagEditor.IsSaving)
             return;
 
         var normalized = FriendProfileStore.NormalizeTag(rawTag);
         if (normalized.Length == 0)
             return;
 
-        tagSaveFailed = false;
-        tagSaveFriendId = friendContentId;
-        tagSaveTask = friendProfileStore.AddTagAsync(session.ContentId, friendContentId, normalized);
-        ObserveStoreTask(tagSaveTask, "Failed to add friend tag.");
+        state.TagEditor.FailedFriends.Remove(friendContentId);
+        state.FriendProfilesSync.MarkLocalMutation();
+        var task = friendProfileStore.AddTagAsync(active.ContentId, friendContentId, normalized);
+        ObserveStoreTask(task, "Failed to add friend tag.");
+        state.TagEditor.PendingSave = new PendingTagSave(friendContentId, task, clearDraftOnSuccess);
     }
 
     private void RemoveFriendTag(ulong friendContentId, string tag)
     {
-        if (session is null || tagSaveTask is not null)
+        var state = sessionState;
+        if (state.Session is not { } active || state.TagEditor.IsSaving)
             return;
 
-        tagSaveFailed = false;
-        tagSaveFriendId = friendContentId;
-        tagSaveTask = friendProfileStore.RemoveTagAsync(session.ContentId, friendContentId, tag);
-        ObserveStoreTask(tagSaveTask, "Failed to remove friend tag.");
+        state.TagEditor.FailedFriends.Remove(friendContentId);
+        state.FriendProfilesSync.MarkLocalMutation();
+        var task = friendProfileStore.RemoveTagAsync(active.ContentId, friendContentId, tag);
+        ObserveStoreTask(task, "Failed to remove friend tag.");
+        state.TagEditor.PendingSave = new PendingTagSave(friendContentId, task, ClearDraftOnSuccess: false);
     }
 
     private enum FriendBadgeKind

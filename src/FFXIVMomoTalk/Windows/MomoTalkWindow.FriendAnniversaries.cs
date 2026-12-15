@@ -92,7 +92,7 @@ internal sealed partial class MomoTalkWindow
         {
             var entry = items[i];
             var friend = entry.Friend;
-            var isSelected = inspectedFriend?.ContentId == friend.ContentId;
+            var isSelected = sessionState.InspectedFriend?.ContentId == friend.ContentId;
             DrawFriendAnniversaryRow(
                 friend,
                 entry.Anniversary,

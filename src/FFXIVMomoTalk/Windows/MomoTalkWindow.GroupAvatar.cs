@@ -25,40 +25,42 @@ internal sealed partial class MomoTalkWindow
 
     private Vector4 GetGroupAvatarColor(ConversationKey groupKey, string displayName)
     {
+        var picker = sessionState.ColorPicker;
         if (
-            colorPickerOpen
-            && colorPickerLivePreview
-            && colorPickerTarget.Kind == ColorPickerKind.GroupAvatar
-            && groupAvatarTab == GroupAvatarTab.Background
-            && colorPickerTarget.GroupKey == groupKey
+            picker.IsOpen
+            && picker.LivePreview
+            && picker.Target.Kind == ColorPickerKind.GroupAvatar
+            && picker.AvatarTab == GroupAvatarTab.Background
+            && picker.Target.GroupKey == groupKey
         )
         {
-            return new Vector4(colorPickerRgb, 1f);
+            return new Vector4(picker.Rgb, 1f);
         }
 
-        var rgb = groupAvatarColors.TryGetValue(groupKey, out var custom)
+        var rgb = sessionState.GroupAvatarColors.TryGetValue(groupKey, out var custom)
             ? custom
             : GroupProfileStore.GenerateAvatarColorRgb(displayName, groupKey.Kind);
         return ChatVisuals.Hex(rgb);
     }
 
     private GroupAvatarIcon? GetGroupAvatarIcon(ConversationKey groupKey) =>
-        groupAvatarIcons.TryGetValue(groupKey, out var icon) ? icon : null;
+        sessionState.GroupAvatarIcons.TryGetValue(groupKey, out var icon) ? icon : null;
 
     private Vector4? GetGroupAvatarIconColor(ConversationKey groupKey)
     {
+        var picker = sessionState.ColorPicker;
         if (
-            colorPickerOpen
-            && colorPickerLivePreview
-            && colorPickerTarget.Kind == ColorPickerKind.GroupAvatar
-            && groupAvatarTab == GroupAvatarTab.IconColor
-            && colorPickerTarget.GroupKey == groupKey
+            picker.IsOpen
+            && picker.LivePreview
+            && picker.Target.Kind == ColorPickerKind.GroupAvatar
+            && picker.AvatarTab == GroupAvatarTab.IconColor
+            && picker.Target.GroupKey == groupKey
         )
         {
-            return new Vector4(colorPickerRgb, 1f);
+            return new Vector4(picker.Rgb, 1f);
         }
 
-        return groupAvatarIconColors.TryGetValue(groupKey, out var rgb) ? ChatVisuals.Hex(rgb) : null;
+        return sessionState.GroupAvatarIconColors.TryGetValue(groupKey, out var rgb) ? ChatVisuals.Hex(rgb) : null;
     }
 
     private void DrawInteractiveGroupAvatar(
@@ -120,34 +122,36 @@ internal sealed partial class MomoTalkWindow
         if (chatClicked)
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             OpenConversation(group);
         }
         else if (avatarClicked)
         {
             CommitActiveNote();
             CommitPendingColor();
-            groupAvatarTab = GroupAvatarTab.Background;
             var defaultRgb = GroupProfileStore.GenerateAvatarColorRgb(displayName, group.Key.Kind);
-            uint? storedRgb = groupAvatarColors.TryGetValue(group.Key, out var custom) ? custom : null;
-            OpenColorPicker(
+            uint? storedRgb = sessionState.GroupAvatarColors.TryGetValue(group.Key, out var custom) ? custom : null;
+            sessionState.ColorPicker.Open(
                 new ColorPickerTarget(ColorPickerKind.GroupAvatar, GroupKey: group.Key),
                 storedRgb,
-                defaultRgb
+                defaultRgb,
+                new Vector2(avatarPos.X, avatarPos.Y + avatarSize + 6f * scale),
+                GroupAvatarTab.Background
             );
-            colorPopupAnchor = new Vector2(avatarPos.X, avatarPos.Y + avatarSize + 6f * scale);
             ImGui.OpenPopup(ColorPickerPopupId);
         }
     }
 
     private void DrawGroupAvatarPopup(ConversationKey groupKey, string displayName, float scale)
     {
+        var state = sessionState;
+        var picker = state.ColorPicker;
         var target = new ColorPickerTarget(ColorPickerKind.GroupAvatar, GroupKey: groupKey);
-        if (colorPickerTarget != target)
+        if (picker.Target != target)
             return;
 
         var popupWidth = 244f * scale;
-        ImGui.SetNextWindowPos(colorPopupAnchor, ImGuiCond.Appearing);
+        ImGui.SetNextWindowPos(picker.PopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
         using var colors = ImRaii
@@ -160,32 +164,31 @@ internal sealed partial class MomoTalkWindow
         using var popup = ImRaii.Popup(ColorPickerPopupId);
         if (!popup)
         {
-            if (colorPickerOpen)
+            if (picker.IsOpen)
             {
                 CommitPendingColor();
-                colorPickerOpen = false;
-                colorPickerLivePreview = false;
+                picker.Close();
             }
 
             return;
         }
 
-        colorPickerOpen = true;
+        picker.IsOpen = true;
         var draw = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();
         var innerW = MathF.Max(100f * scale, ImGui.GetContentRegionAvail().X);
-        var isSaving = groupColorSaveTask is not null;
+        var isSaving = picker.IsSavingGroupAvatar(groupKey);
 
         var defaultBgRgb = GroupProfileStore.GenerateAvatarColorRgb(displayName, groupKey.Kind);
         var currentBg = GetGroupAvatarColor(groupKey, displayName);
         var adaptiveIconVec = ChatVisuals.AdaptiveGroupIconColor(currentBg);
         var defaultIconRgb = Vec3ToRgb(new Vector3(adaptiveIconVec.X, adaptiveIconVec.Y, adaptiveIconVec.Z));
 
-        var hasCustom = groupAvatarTab switch
+        var hasCustom = picker.AvatarTab switch
         {
-            GroupAvatarTab.Background => groupAvatarColors.ContainsKey(groupKey) || colorPickerLivePreview,
-            GroupAvatarTab.Icon => groupAvatarIcons.ContainsKey(groupKey),
-            GroupAvatarTab.IconColor => groupAvatarIconColors.ContainsKey(groupKey) || colorPickerLivePreview,
+            GroupAvatarTab.Background => state.GroupAvatarColors.ContainsKey(groupKey) || picker.LivePreview,
+            GroupAvatarTab.Icon => state.GroupAvatarIcons.ContainsKey(groupKey),
+            GroupAvatarTab.IconColor => state.GroupAvatarIconColors.ContainsKey(groupKey) || picker.LivePreview,
             _ => false,
         };
 
@@ -201,25 +204,17 @@ internal sealed partial class MomoTalkWindow
         );
         if (resetClicked)
         {
-            switch (groupAvatarTab)
+            switch (picker.AvatarTab)
             {
                 case GroupAvatarTab.Background:
-                    colorPickerDirty = false;
-                    colorPickerLivePreview = false;
-                    colorPickerHexInvalid = false;
-                    colorPickerRgb = RgbToVec3(defaultBgRgb);
-                    colorPickerHex = FriendProfileStore.FormatHexColor(defaultBgRgb);
+                    picker.LoadColor(null, defaultBgRgb);
                     SaveColor(target, null);
                     break;
                 case GroupAvatarTab.Icon:
                     SaveGroupAvatarIcon(groupKey, null);
                     break;
                 case GroupAvatarTab.IconColor:
-                    colorPickerDirty = false;
-                    colorPickerLivePreview = false;
-                    colorPickerHexInvalid = false;
-                    colorPickerRgb = RgbToVec3(defaultIconRgb);
-                    colorPickerHex = FriendProfileStore.FormatHexColor(defaultIconRgb);
+                    picker.LoadColor(null, defaultIconRgb);
                     SaveColor(target, null);
                     break;
             }
@@ -227,7 +222,7 @@ internal sealed partial class MomoTalkWindow
 
         cursorY = DrawGroupAvatarTabs(draw, origin, innerW, cursorY, groupKey, displayName, isSaving, scale);
 
-        switch (groupAvatarTab)
+        switch (picker.AvatarTab)
         {
             case GroupAvatarTab.Background:
                 DrawColorPickerBody(
@@ -236,6 +231,7 @@ internal sealed partial class MomoTalkWindow
                     innerW,
                     cursorY,
                     target,
+                    ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.Background),
                     PresetNameColors,
                     defaultBgRgb,
                     isSaving,
@@ -252,6 +248,7 @@ internal sealed partial class MomoTalkWindow
                     innerW,
                     cursorY,
                     target,
+                    ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.IconColor),
                     PresetIconColors,
                     defaultIconRgb,
                     isSaving,
@@ -293,7 +290,7 @@ internal sealed partial class MomoTalkWindow
             var (tab, label) = tabs[i];
             var tabPos = new Vector2(barPos.X + pad + i * tabW, barPos.Y + pad);
             var tabSize = new Vector2(tabW, tabH);
-            var active = groupAvatarTab == tab;
+            var active = sessionState.ColorPicker.AvatarTab == tab;
 
             ImGui.SetCursorScreenPos(tabPos);
             bool clicked;
@@ -345,27 +342,29 @@ internal sealed partial class MomoTalkWindow
 
     private void SwitchGroupAvatarTab(GroupAvatarTab nextTab, ConversationKey groupKey, string displayName)
     {
-        groupAvatarTab = nextTab;
+        var state = sessionState;
+        var picker = state.ColorPicker;
+        picker.AvatarTab = nextTab;
         if (nextTab == GroupAvatarTab.Background)
         {
             var defaultBgRgb = GroupProfileStore.GenerateAvatarColorRgb(displayName, groupKey.Kind);
-            uint? storedBgRgb = groupAvatarColors.TryGetValue(groupKey, out var custom) ? custom : null;
-            LoadColorPickerState(storedBgRgb, defaultBgRgb);
+            uint? storedBgRgb = state.GroupAvatarColors.TryGetValue(groupKey, out var custom) ? custom : null;
+            picker.LoadColor(storedBgRgb, defaultBgRgb);
         }
         else if (nextTab == GroupAvatarTab.Icon)
         {
-            colorPickerDirty = false;
-            colorPickerLivePreview = false;
-            colorPickerHexInvalid = false;
-            colorSaveFailed = false;
+            picker.Dirty = false;
+            picker.LivePreview = false;
+            picker.HexInvalid = false;
+            picker.ClearFailure(ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.Icon));
         }
         else if (nextTab == GroupAvatarTab.IconColor)
         {
             var currentBg = GetGroupAvatarColor(groupKey, displayName);
             var adaptiveVec = ChatVisuals.AdaptiveGroupIconColor(currentBg);
             var defaultIconRgb = Vec3ToRgb(new Vector3(adaptiveVec.X, adaptiveVec.Y, adaptiveVec.Z));
-            uint? storedIconRgb = groupAvatarIconColors.TryGetValue(groupKey, out var custom) ? custom : null;
-            LoadColorPickerState(storedIconRgb, defaultIconRgb);
+            uint? storedIconRgb = state.GroupAvatarIconColors.TryGetValue(groupKey, out var custom) ? custom : null;
+            picker.LoadColor(storedIconRgb, defaultIconRgb);
         }
     }
 
@@ -464,7 +463,7 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetCursorScreenPos(new Vector2(origin.X, gridBottomY));
         ImGui.Dummy(new Vector2(innerW, 2f * scale));
 
-        if (colorSaveFailed)
+        if (sessionState.ColorPicker.HasFailed(ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.Icon)))
         {
             ImGui.Dummy(new Vector2(innerW, 4f * scale));
             var errPos = ImGui.GetCursorScreenPos();
@@ -477,24 +476,18 @@ internal sealed partial class MomoTalkWindow
 
     private void SaveGroupAvatarIcon(ConversationKey groupKey, GroupAvatarIcon? icon)
     {
-        if (session is null)
+        var state = sessionState;
+        if (state.Session is not { } active)
             return;
 
-        colorSaveFailed = false;
         if (icon is { } value)
-            groupAvatarIcons[groupKey] = value;
+            state.GroupAvatarIcons[groupKey] = value;
         else
-            groupAvatarIcons.Remove(groupKey);
+            state.GroupAvatarIcons.Remove(groupKey);
 
-        var next = groupProfileStore.SaveAvatarIconAsync(session.ContentId, groupKey, icon);
+        state.GroupProfilesSync.MarkLocalMutation();
+        var next = groupProfileStore.SaveAvatarIconAsync(active.ContentId, groupKey, icon);
         ObserveStoreTask(next, "Failed to save group avatar icon.");
-        groupColorSaveTask = ChainSaveTask(groupColorSaveTask, next);
-    }
-
-    private enum GroupAvatarTab
-    {
-        Background,
-        Icon,
-        IconColor,
+        state.ColorPicker.TrackGroupSave(ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.Icon), next);
     }
 }

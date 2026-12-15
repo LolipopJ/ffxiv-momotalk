@@ -10,69 +10,52 @@ internal sealed partial class MomoTalkWindow
     public void OpenCreateStaticFromFriendsModal()
     {
         CommitActiveNote();
-        CommitPendingColor();
+        CloseColorPicker();
         OpenImmediate();
         CloseSettings(immediate: true);
         SyncSession(directory.Current.Session);
-        if (session is null || HasPendingStaticModalTask)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
-        ClearComposerFocus();
-
-        staticModalMode = StaticModalMode.CreateFromFriends;
-        createStaticParty = null;
-        renameStaticKey = null;
-        disbandStaticGroup = null;
-        deleteChatTarget = null;
-        staticNameDraft = string.Empty;
-        staticFriendSelection.Clear();
-        staticFriendSearch = string.Empty;
-        staticHistoryQueryKey = null;
-        staticHistoryQuery = null;
-        staticHistoryInfo = null;
-        staticNameUserEdited = false;
-        staticSaveFailed = false;
-        staticModalOpenedThisFrame = true;
-        focusStaticNameInput = false;
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new CreateStaticFromFriendsModal();
     }
 
-    private void DrawCreateStaticFromFriendsModal(SocialSnapshot snapshot, Vector2 winPos, Vector2 winSize, float scale)
+    private void DrawCreateStaticFromFriendsModal(
+        CreateStaticFromFriendsModal modal,
+        SocialSnapshot snapshot,
+        Vector2 winPos,
+        Vector2 winSize,
+        float scale
+    )
     {
-        var justOpened = staticModalOpenedThisFrame;
-        staticModalOpenedThisFrame = false;
-        if (staticSave is { IsCompleted: true } completed)
-        {
-            staticSave = null;
-            if (completed.IsCompletedSuccessfully && completed.Result is { } saved)
-            {
-                CloseStaticModal();
-                OpenConversation(saved.ToDescriptor());
-                return;
-            }
-
-            staticSaveFailed = true;
-            focusStaticNameInput = true;
-        }
-
-        var isSaving = staticSave is not null;
+        var justOpened = modal.OpenedThisFrame;
+        modal.OpenedThisFrame = false;
+        var isSaving = modal.IsBusy;
         if (!isSaving && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
         {
             CloseStaticModal();
             return;
         }
 
-        if (snapshot.Friends is not null && staticFriendSelection.Count > 0)
-            staticFriendSelection.RemoveWhere(id => !snapshot.Friends.ContainsKey(id));
+        if (snapshot.Friends is not null && modal.SelectedFriends.Count > 0)
+            modal.SelectedFriends.RemoveWhere(id => !snapshot.Friends.ContainsKey(id));
 
         var rosterKey =
-            staticFriendSelection.Count >= 1 && snapshot.Friends is not null
-                ? ConversationKey.BuildStaticRosterKey(staticFriendSelection.Append(session!.ContentId))
+            modal.SelectedFriends.Count >= 1 && snapshot.Friends is not null
+                ? ConversationKey.BuildStaticRosterKey(modal.SelectedFriends.Append(CurrentSession!.ContentId))
                 : null;
         StaticGroup? existingStatic =
             rosterKey is not null && snapshot.Statics is not null
                 ? snapshot.Statics.GetValueOrDefault(rosterKey)
                 : null;
-        PollStaticHistoryInfo(existingStatic is null ? rosterKey : null);
+        modal.History.Poll(
+            messages,
+            CurrentSession!.ContentId,
+            existingStatic is null ? rosterKey : null,
+            ref modal.NameDraft,
+            modal.NameUserEdited
+        );
 
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -96,8 +79,8 @@ internal sealed partial class MomoTalkWindow
 
         var hintText = Loc.Format(
             "SelectStaticFriendsHint",
-            staticFriendSelection.Count,
-            staticFriendSelection.Count + 1
+            modal.SelectedFriends.Count,
+            modal.SelectedFriends.Count + 1
         );
         var hintFontSize = ImGui.GetFontSize() * 0.90f;
         var hintSize = ChatVisuals.CalcTextSize(hintText, hintFontSize, innerW);
@@ -114,7 +97,7 @@ internal sealed partial class MomoTalkWindow
             statusText = Loc.Format("StaticAlreadyExists", existingStatic.Name);
             statusIsAlert = true;
         }
-        else if (staticHistoryInfo is { MessageCount: > 0 } hist)
+        else if (modal.History.Info is { MessageCount: > 0 } hist)
         {
             statusText = Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount);
         }
@@ -126,7 +109,7 @@ internal sealed partial class MomoTalkWindow
 
         var labelHeight = ImGui.GetFontSize() * 0.92f + 6f * scale;
         var inputHeight = 36f * scale;
-        var errorText = staticSaveFailed ? Loc.Text("SaveStaticFailed") : null;
+        var errorText = modal.ActionFailed ? Loc.Text("SaveStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
             : null;
@@ -191,7 +174,7 @@ internal sealed partial class MomoTalkWindow
                 draw,
                 "##static-friend-search",
                 Loc.Text("SearchFriends"),
-                ref staticFriendSearch,
+                ref modal.FriendSearch,
                 new Vector2(leftX, cursorY),
                 new Vector2(innerW, searchHeight),
                 scale
@@ -220,7 +203,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             if (pickerChild)
-                DrawStaticFriendPickerRows(snapshot, isSaving, scale);
+                DrawStaticFriendPickerRows(modal, snapshot, isSaving, scale);
         }
 
         cursorY += listBoxHeight + listBottomGap;
@@ -252,7 +235,18 @@ internal sealed partial class MomoTalkWindow
         );
         cursorY += labelHeight;
 
-        var enter = DrawStaticNameInput(draw, leftX, cursorY, innerW, inputHeight, isSaving, scale);
+        var enter = DrawStaticNameInput(
+            draw,
+            leftX,
+            cursorY,
+            innerW,
+            inputHeight,
+            isSaving,
+            scale,
+            ref modal.NameDraft,
+            ref modal.FocusNameInput,
+            ref modal.NameUserEdited
+        );
         cursorY += inputHeight;
 
         if (errorText is not null && errorBanner is { } errLayout)
@@ -277,9 +271,9 @@ internal sealed partial class MomoTalkWindow
         var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
         var canSubmit =
             !isSaving
-            && staticFriendSelection.Count >= 1
+            && modal.SelectedFriends.Count >= 1
             && existingStatic is null
-            && !string.IsNullOrWhiteSpace(staticNameDraft)
+            && !string.IsNullOrWhiteSpace(modal.NameDraft)
             && snapshot.Friends is not null;
 
         if (
@@ -312,16 +306,16 @@ internal sealed partial class MomoTalkWindow
 
         if (canSubmit && (confirmClicked || enter))
         {
-            List<PlayerIdentity> members = [session!.Player];
-            foreach (var friendId in staticFriendSelection)
+            List<PlayerIdentity> members = [CurrentSession!.Player];
+            foreach (var friendId in modal.SelectedFriends)
             {
                 if (snapshot.Friends!.TryGetValue(friendId, out var friend))
                     members.Add(friend);
             }
 
-            staticSaveFailed = false;
-            staticSave = directory.CreateStaticAsync(session, members, staticNameDraft);
-            ObserveStoreTask(staticSave, "Failed to save static group.");
+            modal.ActionFailed = false;
+            modal.SaveTask = directory.CreateStaticAsync(CurrentSession, members, modal.NameDraft);
+            ObserveStoreTask(modal.SaveTask, "Failed to save static group.");
             return;
         }
 
@@ -336,7 +330,12 @@ internal sealed partial class MomoTalkWindow
             CloseStaticModal();
     }
 
-    private void DrawStaticFriendPickerRows(SocialSnapshot snapshot, bool isSaving, float scale)
+    private void DrawStaticFriendPickerRows(
+        CreateStaticFromFriendsModal modal,
+        SocialSnapshot snapshot,
+        bool isSaving,
+        float scale
+    )
     {
         if (snapshot.Friends is null)
         {
@@ -355,7 +354,7 @@ internal sealed partial class MomoTalkWindow
                 wrapW
             );
             DrawNativeListButton(
-                session!,
+                CurrentSession!,
                 ConversationKind.Tell,
                 new Vector2(origin.X + pad, origin.Y + pad + msgSize.Y + 8f * scale),
                 wrapW,
@@ -374,8 +373,8 @@ internal sealed partial class MomoTalkWindow
             .Friends.Values.Where(friend =>
                 MatchesFriendSearch(
                     friend,
-                    staticFriendSearch,
-                    notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
+                    modal.FriendSearch,
+                    sessionState.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
                     GetFriendTags(friend.ContentId)
                 )
             )
@@ -398,11 +397,11 @@ internal sealed partial class MomoTalkWindow
         var avatarSize = 24f * scale;
         var nameFontSize = ImGui.GetFontSize() * 0.94f;
         var worldFontSize = ImGui.GetFontSize() * 0.82f;
-        var selectionFull = staticFriendSelection.Count >= 7;
+        var selectionFull = modal.SelectedFriends.Count >= 7;
 
         foreach (var friend in filtered)
         {
-            var isSelected = staticFriendSelection.Contains(friend.ContentId);
+            var isSelected = modal.SelectedFriends.Contains(friend.ContentId);
             var rowDisabled = isSaving || (!isSelected && selectionFull);
             var rowOrigin = ImGui.GetCursorScreenPos();
             var rowSize = new Vector2(availW, rowH);
@@ -499,8 +498,8 @@ internal sealed partial class MomoTalkWindow
 
             if (clicked)
             {
-                if (!staticFriendSelection.Add(friend.ContentId))
-                    staticFriendSelection.Remove(friend.ContentId);
+                if (!modal.SelectedFriends.Add(friend.ContentId))
+                    modal.SelectedFriends.Remove(friend.ContentId);
             }
         }
     }

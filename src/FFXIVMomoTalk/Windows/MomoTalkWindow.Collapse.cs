@@ -141,11 +141,11 @@ internal sealed partial class MomoTalkWindow
         if (collapsed)
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             CloseSettings(immediate: true);
             CloseStaticModal();
             ResetAemeathIdleState();
-            ClearComposerFocus();
+            sessionState.ClearComposerFocus();
         }
 
         windowCollapsed = collapsed;

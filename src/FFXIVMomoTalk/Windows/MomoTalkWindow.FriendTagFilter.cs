@@ -9,30 +9,31 @@ namespace FFXIVMomoTalk.Windows;
 internal sealed partial class MomoTalkWindow
 {
     private bool HasActiveTagFilter(string tag) =>
-        activeTagFilters.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
+        sessionState.ActiveTagFilters.Any(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
 
     private void AddActiveTagFilter(string tag)
     {
         if (!HasActiveTagFilter(tag))
-            activeTagFilters.Add(tag);
+            sessionState.ActiveTagFilters.Add(tag);
     }
 
     private void RemoveActiveTagFilter(string tag) =>
-        activeTagFilters.RemoveAll(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
+        sessionState.ActiveTagFilters.RemoveAll(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
 
     private void ToggleActiveTagFilter(string tag)
     {
         if (HasActiveTagFilter(tag))
             RemoveActiveTagFilter(tag);
         else
-            activeTagFilters.Add(tag);
+            sessionState.ActiveTagFilters.Add(tag);
     }
 
     private int GetActiveTagFilterOrder(string tag)
     {
-        for (var i = 0; i < activeTagFilters.Count; i++)
+        var activeFilters = sessionState.ActiveTagFilters;
+        for (var i = 0; i < activeFilters.Count; i++)
         {
-            if (StringComparer.OrdinalIgnoreCase.Equals(activeTagFilters[i], tag))
+            if (StringComparer.OrdinalIgnoreCase.Equals(activeFilters[i], tag))
                 return i;
         }
 
@@ -41,13 +42,14 @@ internal sealed partial class MomoTalkWindow
 
     private bool MatchesFriendTagFilter(ulong contentId)
     {
-        if (activeTagFilters.Count == 0)
+        var activeFilters = sessionState.ActiveTagFilters;
+        if (activeFilters.Count == 0)
             return true;
 
-        if (!friendTags.TryGetValue(contentId, out var tags) || tags.Count == 0)
+        if (!sessionState.FriendTags.TryGetValue(contentId, out var tags) || tags.Count == 0)
             return false;
 
-        foreach (var filter in activeTagFilters)
+        foreach (var filter in activeFilters)
         {
             if (!tags.Any(tag => StringComparer.OrdinalIgnoreCase.Equals(tag, filter)))
                 return false;
@@ -66,7 +68,7 @@ internal sealed partial class MomoTalkWindow
                 if (!MatchesFriendTagFilter(cid))
                     continue;
 
-                if (!friendTags.TryGetValue(cid, out var list))
+                if (!sessionState.FriendTags.TryGetValue(cid, out var list))
                     continue;
 
                 foreach (var tag in list)
@@ -87,8 +89,9 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawContactsTagFilterPopup(SocialSnapshot snapshot, float scale)
     {
+        var state = sessionState;
         var popupWidth = 228f * scale;
-        ImGui.SetNextWindowPos(filterPopupAnchor, ImGuiCond.Appearing);
+        ImGui.SetNextWindowPos(state.FilterPopupAnchor, ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
 
         using var colors = ImRaii
@@ -129,7 +132,7 @@ internal sealed partial class MomoTalkWindow
             scale
         );
 
-        var hasFilters = activeTagFilters.Count > 0;
+        var hasFilters = state.ActiveTagFilters.Count > 0;
         ImGui.SetCursorScreenPos(clearPos);
         bool clearClicked;
         using (ImRaii.Disabled(!hasFilters))
@@ -150,7 +153,7 @@ internal sealed partial class MomoTalkWindow
             clearLabel
         );
         if (clearClicked)
-            activeTagFilters.Clear();
+            state.ActiveTagFilters.Clear();
 
         var dividerY = origin.Y + headerH + 6f * scale;
         draw.AddLine(
@@ -166,7 +169,7 @@ internal sealed partial class MomoTalkWindow
 
         if (tagCounts.Count == 0)
         {
-            var emptyText = activeTagFilters.Count > 0 ? Loc.Text("NoMatchingFriends") : Loc.Text("NoTagsYet");
+            var emptyText = state.ActiveTagFilters.Count > 0 ? Loc.Text("NoMatchingFriends") : Loc.Text("NoTagsYet");
             var emptyFont = ImGui.GetFontSize() * 0.90f;
             var emptySize = ChatVisuals.CalcTextSize(emptyText, emptyFont, innerW);
             ChatVisuals.AddText(
@@ -387,7 +390,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (clearAll)
-            activeTagFilters.Clear();
+            sessionState.ActiveTagFilters.Clear();
         else if (removeFilter is not null)
             RemoveActiveTagFilter(removeFilter);
 
@@ -411,8 +414,9 @@ internal sealed partial class MomoTalkWindow
         var gapX = 5f * scale;
         var closeReserve = 16f * scale;
 
-        var activeChips = new List<ActiveFilterChip>(activeTagFilters.Count + 1);
-        foreach (var tag in activeTagFilters)
+        var activeFilters = sessionState.ActiveTagFilters;
+        var activeChips = new List<ActiveFilterChip>(activeFilters.Count + 1);
+        foreach (var tag in activeFilters)
         {
             var label = ChatVisuals.TruncateSingleLine(
                 tag,

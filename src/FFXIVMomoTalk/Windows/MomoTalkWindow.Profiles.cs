@@ -39,7 +39,7 @@ internal sealed partial class MomoTalkWindow
                 pos,
                 size.X,
                 subHeaderH,
-                inspectedFriend?.Name ?? Loc.Text("Friends"),
+                sessionState.InspectedFriend?.Name ?? Loc.Text("Friends"),
                 null,
                 showBack: true,
                 scale
@@ -48,7 +48,7 @@ internal sealed partial class MomoTalkWindow
             contentSize = new Vector2(size.X, MathF.Max(1f, size.Y - subHeaderH));
         }
 
-        if (inspectedFriend is not { } friend)
+        if (sessionState.InspectedFriend is not { } friend)
         {
             var prompt = snapshot.Friends is null ? Loc.Text("LoadFriends") : Loc.Text("SelectFriend");
             var fontSize = ImGui.GetFontSize();
@@ -118,7 +118,7 @@ internal sealed partial class MomoTalkWindow
         if (ChatVisuals.DrawProfileChatButton(scrollDraw, "##profile-start-chat", actionCenter, actionRadius, scale))
         {
             CommitActiveNote();
-            CommitPendingColor();
+            CloseColorPicker();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
 
@@ -181,7 +181,7 @@ internal sealed partial class MomoTalkWindow
         if (narrow)
         {
             var subHeaderH = 42f * scale;
-            var title = inspectedGroup is { } inspected
+            var title = sessionState.InspectedGroup is { } inspected
                 ? LocalizeChannelName(snapshot, inspected).DisplayName
                 : Loc.Text("Groups");
             DrawSubHeader(draw, pos, size.X, subHeaderH, title, null, showBack: true, scale);
@@ -189,7 +189,7 @@ internal sealed partial class MomoTalkWindow
             contentSize = new Vector2(size.X, MathF.Max(1f, size.Y - subHeaderH));
         }
 
-        if (inspectedGroup is not { } group)
+        if (sessionState.InspectedGroup is not { } group)
         {
             var prompt = Loc.Text("SelectGroup");
             var fontSize = ImGui.GetFontSize();
@@ -286,13 +286,15 @@ internal sealed partial class MomoTalkWindow
 
     private ProfileNoteLayout MeasureProfileNote(ConversationKey key, float maxCardTextWidth, float scale)
     {
+        var state = sessionState;
         var noteFontSize = ImGui.GetFontSize() * 0.98f;
         var maxNoteWidth = MathF.Min(280f * scale, maxCardTextWidth);
         var notePad = new Vector2(12f, 6f) * scale;
         var wrapWidth = MathF.Max(40f * scale, maxNoteWidth - notePad.X * 2f);
-        if (!notesLoaded)
+        if (!state.NotesSync.Loaded)
         {
-            var loadingOrError = notesLoadFailed ? Loc.Text("ReadNotesFailed") : Loc.Text("LoadingNotes");
+            var loadFailed = state.NotesSync.Failed;
+            var loadingOrError = loadFailed ? Loc.Text("ReadNotesFailed") : Loc.Text("LoadingNotes");
             var loadingTextSize = ChatVisuals.CalcTextSize(loadingOrError, noteFontSize, wrapWidth);
             var loadingBoxSize = new Vector2(
                 MathF.Min(maxNoteWidth, loadingTextSize.X + notePad.X * 2f),
@@ -300,7 +302,7 @@ internal sealed partial class MomoTalkWindow
             );
             var retryButtonSize = Vector2.Zero;
             var retryGap = 0f;
-            if (notesLoadFailed)
+            if (loadFailed)
             {
                 var retryFontSize = ImGui.GetFontSize() * 0.86f;
                 var retryTextSize = ChatVisuals.CalcTextSize(Loc.Text("Retry"), retryFontSize);
@@ -308,7 +310,7 @@ internal sealed partial class MomoTalkWindow
                 retryGap = 4f * scale;
             }
 
-            var loadingHeight = loadingBoxSize.Y + (notesLoadFailed ? retryGap + retryButtonSize.Y : 0f);
+            var loadingHeight = loadingBoxSize.Y + (loadFailed ? retryGap + retryButtonSize.Y : 0f);
             return new ProfileNoteLayout(
                 null,
                 loadingOrError,
@@ -318,7 +320,7 @@ internal sealed partial class MomoTalkWindow
                 loadingBoxSize,
                 IsEditing: false,
                 CanEdit: false,
-                LoadFailed: notesLoadFailed,
+                LoadFailed: loadFailed,
                 Status: null,
                 RetryButtonSize: retryButtonSize,
                 RetryGap: retryGap,
@@ -326,14 +328,14 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        var note = notes.GetValueOrDefault(key);
-        var isEditing = editingNoteFor == key;
+        var note = state.Notes.GetValueOrDefault(key);
+        var isEditing = state.EditingNoteFor == key;
         var displayNote = string.IsNullOrEmpty(note) ? Loc.Text("AddNote") : note;
         var noteTextSize = ChatVisuals.CalcTextSize(displayNote, noteFontSize, wrapWidth);
         var noteBoxSize = isEditing
             ? new Vector2(MathF.Min(260f * scale, maxCardTextWidth), 32f * scale)
             : new Vector2(MathF.Min(maxNoteWidth, noteTextSize.X + notePad.X * 2f), noteTextSize.Y + notePad.Y * 2f);
-        var edit = noteEdits.GetValueOrDefault(key);
+        var edit = state.NoteEdits.GetValueOrDefault(key);
         var status =
             edit?.Write is not null ? Loc.Text("Saving")
             : edit?.Failed == true ? Loc.Text("SaveFailed")
@@ -364,8 +366,9 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
+        var state = sessionState;
         var noteBoxSize = layout.BoxSize;
-        var edit = noteEdits.GetValueOrDefault(key);
+        var edit = state.NoteEdits.GetValueOrDefault(key);
         if (layout.Status is { } status)
         {
             var statusSize = ChatVisuals.CalcTextSize(status, layout.FontSize);
@@ -374,9 +377,8 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.AddText(draw, statusPos, layout.FontSize, ChatVisuals.Color(color), status);
         }
 
-        if (layout.IsEditing)
+        if (layout.IsEditing && state.NoteEdits.TryGetValue(key, out var activeEdit))
         {
-            var activeEdit = noteEdits[key];
             var saving = activeEdit.Write is not null;
             var inputRounding = 8f * scale;
             draw.AddRectFilled(notePos, notePos + noteBoxSize, ChatVisuals.Color(ChatVisuals.White), inputRounding);
@@ -390,10 +392,10 @@ internal sealed partial class MomoTalkWindow
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
             using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(4f * scale, inputPadY)))
             {
-                if (focusNoteInput)
+                if (state.FocusNoteInput)
                 {
                     ImGui.SetKeyboardFocusHere();
-                    focusNoteInput = false;
+                    state.FocusNoteInput = false;
                 }
 
                 ImGui.SetNextItemWidth(MathF.Max(40f * scale, noteBoxSize.X - 16f * scale));
@@ -422,8 +424,8 @@ internal sealed partial class MomoTalkWindow
 
             if (!saving && ImGui.IsKeyPressed(ImGuiKey.Escape))
             {
-                noteEdits.Remove(key);
-                editingNoteFor = null;
+                state.NoteEdits.Remove(key);
+                state.EditingNoteFor = null;
             }
             else if (!saving && (enter || (deactivated && !activeEdit.Failed)))
             {
@@ -457,12 +459,16 @@ internal sealed partial class MomoTalkWindow
                     notePos.X + (noteBoxSize.X - retrySize.X) * 0.5f,
                     notePos.Y + noteBoxSize.Y + layout.RetryGap
                 );
+                var retryingNotes = IsRetryingMigration(notesStore);
                 ImGui.SetCursorScreenPos(retryPos);
-                if (ImGui.InvisibleButton($"##note-retry-{key.StorageId}", retrySize))
-                    RetryNotesLoad();
+                using (ImRaii.Disabled(retryingNotes))
+                {
+                    if (ImGui.InvisibleButton($"##note-retry-{key.StorageId}", retrySize))
+                        RetryNotesLoad();
+                }
 
-                var hovered = ImGui.IsItemHovered();
-                var active = ImGui.IsItemActive();
+                var hovered = !retryingNotes && ImGui.IsItemHovered();
+                var active = !retryingNotes && ImGui.IsItemActive();
                 if (hovered)
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
@@ -476,7 +482,7 @@ internal sealed partial class MomoTalkWindow
                     draw,
                     retryPos + (retrySize - retryTextSize) * 0.5f,
                     retryFontSize,
-                    ChatVisuals.Color(ChatVisuals.SystemText),
+                    ChatVisuals.Color(retryingNotes ? ChatVisuals.Muted : ChatVisuals.SystemText),
                     retryLabel
                 );
             }
@@ -488,9 +494,9 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.InvisibleButton($"##note-btn-{key.StorageId}", noteBoxSize))
         {
             CommitActiveNote();
-            noteEdits.TryAdd(key, new NoteEdit(layout.Note ?? string.Empty));
-            editingNoteFor = key;
-            focusNoteInput = true;
+            state.NoteEdits.TryAdd(key, new NoteEdit(layout.Note ?? string.Empty));
+            state.EditingNoteFor = key;
+            state.FocusNoteInput = true;
         }
 
         if (ImGui.IsItemHovered())
@@ -516,109 +522,120 @@ internal sealed partial class MomoTalkWindow
 
     private void UpdateNotes()
     {
-        if (notesQuery is { IsCompleted: true } completed)
-        {
-            notesQuery = null;
-            if (completed.IsCompletedSuccessfully)
-            {
-                notesLoaded = true;
-                notesLoadFailed = false;
-                notes.Clear();
-                foreach (var (key, value) in completed.Result)
-                    notes[key] = value;
-            }
-            else
-            {
-                if (completed.Exception is { } exception)
-                    log.Error(exception, "Failed to read notes.");
-                if (!notesLoaded)
-                    notesLoadFailed = true;
-            }
-        }
-
-        if (notesQuery is not null)
+        var state = sessionState;
+        if (state.Session is not { } active)
             return;
 
-        foreach (var (key, edit) in noteEdits)
+        var anyPendingWrite = false;
+        var anyWriteSucceeded = false;
+        List<ConversationKey>? completedNoteKeys = null;
+        foreach (var (key, edit) in state.NoteEdits)
         {
-            if (edit.Write is not { IsCompleted: true } write)
+            if (edit.Write is null)
                 continue;
 
+            if (!edit.Write.IsCompleted)
+            {
+                anyPendingWrite = true;
+                continue;
+            }
+
+            var write = edit.Write;
             edit.Write = null;
             if (!write.IsCompletedSuccessfully)
             {
+                _ = write.Exception;
                 edit.Failed = true;
-                if (editingNoteFor == key)
-                    focusNoteInput = true;
+                if (state.EditingNoteFor == key)
+                    state.FocusNoteInput = true;
                 continue;
             }
 
+            anyWriteSucceeded = true;
             var saved = edit.Text.Trim();
             if (saved.Length == 0)
-                notes.Remove(key);
+                state.Notes.Remove(key);
             else
-                notes[key] = saved;
+                state.Notes[key] = saved;
 
-            noteEdits.Remove(key);
-            if (editingNoteFor == key)
-                editingNoteFor = null;
+            (completedNoteKeys ??= []).Add(key);
+            if (state.EditingNoteFor == key)
+                state.EditingNoteFor = null;
         }
 
-        if (!notesLoadFailed && notesRevision != notesStore.Revision)
+        if (completedNoteKeys is not null)
         {
-            notesRevision = notesStore.Revision;
-            notesQuery = notesStore.ReadNotesAsync(session!.ContentId);
+            foreach (var key in completedNoteKeys)
+                state.NoteEdits.Remove(key);
+        }
+
+        if (anyWriteSucceeded && state.NotesSync.Failed)
+            state.NotesSync.Invalidate();
+
+        var result = state.NotesSync.Poll(
+            notesStore.Revision,
+            () => notesStore.ReadNotesAsync(active.ContentId),
+            pauseQuery: anyPendingWrite,
+            onQueryError: exception => log.Error(exception, "Failed to read notes.")
+        );
+        if (result.HasValue)
+        {
+            state.Notes.Clear();
+            foreach (var (key, value) in result.Value!)
+                state.Notes[key] = value;
         }
     }
 
     private void RetryNotesLoad()
     {
-        if (session is null || notesQuery is not null)
+        var state = sessionState;
+        if (state.Session is not { } active || state.NotesSync.IsQuerying)
             return;
 
-        notesLoadFailed = false;
-        if (notesStore.HasMigrationFailure(session.ContentId))
+        if (notesStore.HasMigrationFailure(active.ContentId))
         {
-            ObserveStoreTask(notesStore.RetryMigrationAsync(session.ContentId), "Failed to retry notes migration.");
+            StartStoreMigrationRetry(notesStore, active.ContentId);
+            return;
         }
 
-        notesRevision = notesStore.Revision;
-        notesQuery = notesStore.ReadNotesAsync(session.ContentId);
+        state.NotesSync.Invalidate();
     }
 
     private void CommitActiveNote()
     {
-        if (editingNoteFor is not { } noteKey)
+        var state = sessionState;
+        if (state.EditingNoteFor is not { } noteKey)
             return;
 
-        if (!notesLoaded)
+        if (!state.NotesSync.Loaded)
         {
-            editingNoteFor = null;
+            state.EditingNoteFor = null;
             return;
         }
 
-        var edit = noteEdits[noteKey];
-        if (!edit.Failed)
+        if (state.NoteEdits.TryGetValue(noteKey, out var edit) && !edit.Failed)
             SaveNote(noteKey, edit);
-        editingNoteFor = null;
+        state.EditingNoteFor = null;
     }
 
     private void SaveNote(ConversationKey key, NoteEdit edit)
     {
-        if (session is null || !notesLoaded || edit.Write is not null)
+        var state = sessionState;
+        if (state.Session is not { } active || !state.NotesSync.Loaded || edit.Write is not null)
             return;
 
         var trimmed = edit.Text.Trim();
-        if (trimmed == (notes.GetValueOrDefault(key) ?? string.Empty))
+        if (trimmed == (state.Notes.GetValueOrDefault(key) ?? string.Empty))
         {
-            noteEdits.Remove(key);
-            if (editingNoteFor == key)
-                editingNoteFor = null;
+            state.NoteEdits.Remove(key);
+            if (state.EditingNoteFor == key)
+                state.EditingNoteFor = null;
             return;
         }
 
         edit.Failed = false;
-        edit.Write = notesStore.SaveNoteAsync(session.ContentId, key, trimmed);
+        state.NotesSync.MarkLocalMutation();
+        edit.Write = notesStore.SaveNoteAsync(active.ContentId, key, trimmed);
         ObserveStoreTask(edit.Write, "Failed to save note.");
     }
 
@@ -637,11 +654,4 @@ internal sealed partial class MomoTalkWindow
         float RetryGap,
         float Height
     );
-
-    private sealed class NoteEdit(string text)
-    {
-        public string Text = text;
-        public Task? Write;
-        public bool Failed;
-    }
 }

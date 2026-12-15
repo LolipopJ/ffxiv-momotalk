@@ -14,28 +14,6 @@ internal static partial class AliceTalkTheme
         draw.AddRectFilled(winPos, winPos + winSize, ChatVisuals.Color(ChatVisuals.Hex(0x7A0612, alpha)), 10f * scale);
     }
 
-    public static void DrawFullScreenFrame(
-        ImDrawListPtr draw,
-        EasterEggRenderFrame frame,
-        Vector2 winPos,
-        Vector2 winSize,
-        float alpha
-    )
-    {
-        if (alpha <= 0.001f || frame.Wrap.Width == 0 || frame.Wrap.Height == 0)
-            return;
-
-        var imgW = (float)frame.Wrap.Width;
-        var imgH = (float)frame.Wrap.Height;
-        var fitScale = MathF.Min(winSize.X / imgW, winSize.Y / imgH);
-        var drawSize = new Vector2(imgW * fitScale, imgH * fitScale);
-        var imgMin = winPos + (winSize - drawSize) * 0.5f;
-        var imgMax = imgMin + drawSize;
-        var tint = ChatVisuals.Color(new Vector4(1f, 1f, 1f, Math.Clamp(alpha, 0f, 1f)));
-        var halfTexel = new Vector2(0.5f / imgW, 0.5f / imgH);
-        draw.AddImage(frame.Wrap.Handle, imgMin, imgMax, halfTexel, Vector2.One - halfTexel, tint);
-    }
-
     public static void DrawAwakenedTransitionOverlay(
         ImDrawListPtr draw,
         Vector2 winPos,
