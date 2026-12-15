@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>Beispielantwort eingeben</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>Vorhandene Tags</value></data>
   <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>Nach diesem Tag filtern</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>Nach Tags filtern</value></data>
   <data name="FollowClient" xml:space="preserve"><value>Wie Spielclient</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>Wie Plugin-Sprache</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>Notizen konnten nicht geladen werden.</value></data>
   <data name="Remove" xml:space="preserve"><value>Entfernen</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Tag entfernen</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>Tag-Filter entfernen</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>Gruppe umbenennen</value></data>
   <data name="Reply" xml:space="preserve"><value>Antworten</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Standard</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>Stammgruppe wurde von „{0}“ in „{1}“ umbenannt.</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>Diese Stammgruppe ist nicht verfügbar.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>System-Prompt</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>Rechtsklick zum Filtern oder Entfernen</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>Du kannst nicht auf Flüsternachrichten von außerhalb dieses Inhalts antworten.</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>Die Flüsternachricht konnte wegen einer Chatbeschränkung nicht gesendet werden.</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>In diesem Inhalt kannst du keine Flüsterbefehle verwenden.</value></data>

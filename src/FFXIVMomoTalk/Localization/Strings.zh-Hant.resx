@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>輸入一條範例回覆</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>現有標籤</value></data>
   <data name="Filter" xml:space="preserve"><value>篩選</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>篩選此標籤</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>依標籤篩選</value></data>
   <data name="FollowClient" xml:space="preserve"><value>跟隨遊戲語言</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>跟隨插件語言</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>無法讀取備註。</value></data>
   <data name="Remove" xml:space="preserve"><value>移除</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>移除標籤</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>取消篩選此標籤</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>重新命名群組</value></data>
   <data name="Reply" xml:space="preserve"><value>回覆</value></data>
   <data name="ResetColor" xml:space="preserve"><value>重設</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>固定隊已從「{0}」更名為「{1}」。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>此固定隊目前無法使用。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>系統提示詞</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>右鍵可篩選或移除標籤</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>無法回覆來自目前任務外的密語。</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>聊天受到限制，無法傳送密語。</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>目前的任務中無法使用密語指令。</value></data>

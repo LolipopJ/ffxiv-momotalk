@@ -76,23 +76,6 @@ internal sealed partial class MomoTalkWindow
 
     private List<string>? GetFriendTags(ulong contentId) => friendTags.GetValueOrDefault(contentId);
 
-    private bool MatchesFriendTagFilter(ulong contentId)
-    {
-        if (activeTagFilters.Count == 0)
-            return true;
-
-        if (!friendTags.TryGetValue(contentId, out var tags) || tags.Count == 0)
-            return false;
-
-        foreach (var filter in activeTagFilters)
-        {
-            if (!tags.Any(tag => StringComparer.OrdinalIgnoreCase.Equals(tag, filter)))
-                return false;
-        }
-
-        return true;
-    }
-
     private FriendBadgeFlowLayout MeasureFriendBadgeFlow(
         ulong friendContentId,
         long? addedAt,
@@ -127,14 +110,12 @@ internal sealed partial class MomoTalkWindow
         var tags = friendTags.GetValueOrDefault(friendContentId);
         if (tags is not null)
         {
-            var removeSize = 14f * scale;
-            var removeGap = 5f * scale;
             foreach (var tag in tags)
             {
-                var textMaxW = MathF.Max(24f * scale, maxRowWidth - padX - 8f * scale - removeSize - removeGap);
+                var textMaxW = MathF.Max(24f * scale, maxRowWidth - padX * 2f);
                 var label = ChatVisuals.TruncateSingleLine(tag, fontSize, textMaxW);
                 var textSize = ChatVisuals.CalcTextSize(label, fontSize);
-                var width = MathF.Min(maxRowWidth, padX + textSize.X + removeGap + removeSize + 7f * scale);
+                var width = MathF.Min(maxRowWidth, padX * 2f + textSize.X);
                 items.Add(new FriendBadgeItem(FriendBadgeKind.Tag, label, tag, new Vector2(width, itemHeight)));
             }
         }
@@ -251,70 +232,64 @@ internal sealed partial class MomoTalkWindow
                         break;
 
                     case FriendBadgeKind.Tag:
-                        draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.ReplyCardBg), rounding);
+                        ImGui.SetCursorScreenPos(pos);
+                        ImGui.InvisibleButton($"##friend-tag-{tagIndex}", size);
+                        var tagHovered = ImGui.IsItemHovered();
+                        var tagRightClicked = tagHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
+                        var isFiltered = HasActiveTagFilter(item.FullValue);
+                        var menuOpenForTag =
+                            ImGui.IsPopupOpen("##friend-tag-menu")
+                            && contextTagFriendId == friendContentId
+                            && StringComparer.OrdinalIgnoreCase.Equals(contextTagValue, item.FullValue);
+                        var tagHighlighted = tagHovered || menuOpenForTag;
+
+                        var tagFill = isFiltered
+                            ? (tagHighlighted ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg)
+                            : (tagHighlighted ? ChatVisuals.ListHover : ChatVisuals.ReplyCardBg);
+                        var tagBorder = isFiltered
+                            ? (tagHighlighted ? ChatVisuals.HeaderPinkHover : ChatVisuals.HeaderPink)
+                            : (tagHighlighted ? ChatVisuals.ModalButtonHoverBorder : ChatVisuals.BadgeBorder);
+                        var tagBorderThickness =
+                            tagHighlighted || isFiltered ? MathF.Max(1.3f, 1.4f * scale) : MathF.Max(1f, 1.2f * scale);
+                        var tagTextColor = isFiltered || tagHighlighted ? ChatVisuals.Ink : ChatVisuals.BadgeText;
+
+                        draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(tagFill), rounding);
                         draw.AddRect(
                             pos,
                             pos + size,
-                            ChatVisuals.Color(ChatVisuals.BadgeBorder),
+                            ChatVisuals.Color(tagBorder),
                             rounding,
                             ImDrawFlags.None,
-                            MathF.Max(1f, 1.2f * scale)
+                            tagBorderThickness
                         );
 
                         var tagTextSize = ChatVisuals.CalcTextSize(item.Label, layout.FontSize);
-                        var tagTextPos = new Vector2(pos.X + layout.PadX, pos.Y + (size.Y - tagTextSize.Y) * 0.5f);
+                        var tagTextPos = pos + (size - tagTextSize) * 0.5f;
                         ChatVisuals.AddText(
                             draw,
                             tagTextPos,
                             layout.FontSize,
-                            ChatVisuals.Color(ChatVisuals.BadgeText),
+                            ChatVisuals.Color(tagTextColor),
                             item.Label
                         );
 
-                        var removeSize = 14f * scale;
-                        var removePos = new Vector2(
-                            pos.X + size.X - 7f * scale - removeSize,
-                            pos.Y + (size.Y - removeSize) * 0.5f
-                        );
-                        ImGui.SetCursorScreenPos(removePos);
-                        var removeClicked = false;
-                        using (ImRaii.Disabled(tagSaveTask is not null))
-                            removeClicked = ImGui.InvisibleButton(
-                                $"##remove-friend-tag-{tagIndex}",
-                                new Vector2(removeSize)
-                            );
-
-                        var removeHovered = ImGui.IsItemHovered();
-                        if (removeHovered)
+                        if (tagHovered)
                         {
                             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                            draw.AddCircleFilled(
-                                removePos + new Vector2(removeSize * 0.5f),
-                                removeSize * 0.5f,
-                                ChatVisuals.Color(ChatVisuals.ListHover),
-                                16
-                            );
-                            ImGui.SetTooltip(Loc.Text("RemoveTag"));
+                            if (!ImGui.IsPopupOpen("##friend-tag-menu"))
+                            {
+                                var hint = Loc.Text("TagRightClickHint");
+                                ImGui.SetTooltip(item.Label != item.FullValue ? $"{item.FullValue}\n{hint}" : hint);
+                            }
                         }
-                        else if (
-                            item.Label != item.FullValue
-                            && ImGui.IsWindowHovered()
-                            && ImGui.IsMouseHoveringRect(pos, pos + size)
-                        )
+
+                        if (tagRightClicked)
                         {
-                            ImGui.SetTooltip(item.FullValue);
+                            CommitActiveNote();
+                            contextTagFriendId = friendContentId;
+                            contextTagValue = item.FullValue;
+                            ImGui.OpenPopup("##friend-tag-menu");
                         }
-
-                        ChatVisuals.DrawCloseIcon(
-                            draw,
-                            removePos + new Vector2(removeSize * 0.5f),
-                            8.5f * scale,
-                            ChatVisuals.Color(removeHovered ? ChatVisuals.AlertText : ChatVisuals.BadgeText),
-                            MathF.Max(1.2f, 1.3f * scale)
-                        );
-
-                        if (removeClicked)
-                            RemoveFriendTag(friendContentId, item.FullValue);
 
                         tagIndex++;
                         break;
@@ -576,355 +551,53 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(innerW, MathF.Max(1f, cursorY - origin.Y)));
     }
 
-    private void DrawContactsTagFilterPopup(SocialSnapshot snapshot, float scale)
+    private void DrawFriendTagContextMenu(ulong friendContentId, float scale)
     {
-        var popupWidth = 228f * scale;
-        ImGui.SetNextWindowPos(filterPopupAnchor, ImGuiCond.Appearing);
-        ImGui.SetNextWindowSize(new Vector2(popupWidth, 0f));
-
-        using var colors = ImRaii
-            .PushColor(ImGuiCol.PopupBg, ChatVisuals.White)
-            .Push(ImGuiCol.Border, ChatVisuals.InputBorder);
-        using var style = ImRaii
-            .PushStyle(ImGuiStyleVar.PopupRounding, 10f * scale)
-            .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
-            .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
-        using var popup = ImRaii.Popup("##contacts-tag-filter-popup");
-        if (!popup)
+        if (contextTagFriendId != friendContentId || contextTagValue is not { Length: > 0 } tag)
             return;
 
-        var draw = ImGui.GetWindowDrawList();
-        var origin = ImGui.GetCursorScreenPos();
-        var innerW = MathF.Max(80f * scale, ImGui.GetContentRegionAvail().X);
-        var headerH = 24f * scale;
-
-        var titleFontSize = ImGui.GetFontSize() * 0.94f;
-        var clearFontSize = ImGui.GetFontSize() * 0.86f;
-        var clearLabel = Loc.Text("Clear");
-        var clearSize = ChatVisuals.CalcTextSize(clearLabel, clearFontSize);
-        var clearBtnSize = new Vector2(clearSize.X + 12f * scale, headerH);
-        var clearPos = new Vector2(origin.X + innerW - clearBtnSize.X, origin.Y);
-
-        var titleText = ChatVisuals.TruncateSingleLine(
-            Loc.Text("FilterByTags"),
-            titleFontSize,
-            MathF.Max(40f * scale, innerW - clearBtnSize.X - 6f * scale)
-        );
-        var titleSize = ChatVisuals.CalcTextSize(titleText, titleFontSize);
-        ChatVisuals.AddBoldText(
-            draw,
-            new Vector2(origin.X, origin.Y + (headerH - titleSize.Y) * 0.5f),
-            titleFontSize,
-            ChatVisuals.Color(ChatVisuals.Ink),
-            titleText,
-            scale
-        );
-
-        var hasFilters = activeTagFilters.Count > 0;
-        ImGui.SetCursorScreenPos(clearPos);
-        bool clearClicked;
-        using (ImRaii.Disabled(!hasFilters))
-            clearClicked = ImGui.InvisibleButton("##filter-popup-clear", clearBtnSize);
-
-        var clearHovered = hasFilters && ImGui.IsItemHovered();
-        if (clearHovered)
-        {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            draw.AddRectFilled(clearPos, clearPos + clearBtnSize, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
-        }
-
-        ChatVisuals.AddText(
-            draw,
-            clearPos + (clearBtnSize - clearSize) * 0.5f,
-            clearFontSize,
-            ChatVisuals.Color(hasFilters ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
-            clearLabel
-        );
-        if (clearClicked)
-            activeTagFilters.Clear();
-
-        var dividerY = origin.Y + headerH + 6f * scale;
-        draw.AddLine(
-            new Vector2(origin.X, dividerY),
-            new Vector2(origin.X + innerW, dividerY),
-            ChatVisuals.Color(ChatVisuals.ModalDivider),
-            1f
-        );
-
-        var tagCounts = CollectFriendTagCounts(snapshot);
-        var bodyY = dividerY + 6f * scale;
-        ImGui.SetCursorScreenPos(new Vector2(origin.X, bodyY));
-
-        if (tagCounts.Count == 0)
-        {
-            var emptyText = Loc.Text("NoTagsYet");
-            var emptyFont = ImGui.GetFontSize() * 0.90f;
-            var emptySize = ChatVisuals.CalcTextSize(emptyText, emptyFont, innerW);
-            ChatVisuals.AddText(
-                draw,
-                new Vector2(origin.X, bodyY + 4f * scale),
-                emptyFont,
-                ChatVisuals.Color(ChatVisuals.Muted),
-                emptyText,
-                innerW
-            );
-            ImGui.Dummy(new Vector2(innerW, emptySize.Y + 10f * scale));
-            return;
-        }
-
-        var rowH = 28f * scale;
-        var listH = MathF.Min(210f * scale, tagCounts.Count * rowH);
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        using var listChild = ImRaii.Child("##tag-filter-list", new Vector2(innerW, listH), false);
-        if (!listChild)
+        using var menu = ChatVisuals.BeginContextMenu("##friend-tag-menu", scale);
+        if (!menu.IsOpen)
             return;
 
-        var listDraw = ImGui.GetWindowDrawList();
-        var itemW = ImGui.GetContentRegionAvail().X;
-        var itemFontSize = ImGui.GetFontSize() * 0.92f;
-        var countFontSize = ImGui.GetFontSize() * 0.84f;
+        var isFiltered = HasActiveTagFilter(tag);
+        var filterLabel = isFiltered ? Loc.Text("RemoveTagFilter") : Loc.Text("FilterByTag");
+        var removeLabel = Loc.Text("RemoveTag");
+        var itemFontSize = ImGui.GetFontSize() * 0.96f;
+        var menuWidth = MathF.Max(
+            140f * scale,
+            MathF.Max(
+                ChatVisuals.CalcTextSize(filterLabel, itemFontSize).X + 24f * scale,
+                ChatVisuals.CalcTextSize(removeLabel, itemFontSize).X + 24f * scale
+            )
+        );
 
-        foreach (var (tag, count) in tagCounts)
+        if (ChatVisuals.ContextMenuItem("##ctx-friend-tag-filter", filterLabel, menuWidth, scale))
         {
-            var rowOrigin = ImGui.GetCursorScreenPos();
-            var rowSize = new Vector2(itemW, rowH);
-            var clicked = ImGui.InvisibleButton($"##filter-tag-{tag}", rowSize);
-            var hovered = ImGui.IsItemHovered();
-            var isChecked = activeTagFilters.Contains(tag);
-
-            if (hovered)
+            if (isFiltered)
             {
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                listDraw.AddRectFilled(
-                    rowOrigin,
-                    rowOrigin + rowSize,
-                    ChatVisuals.Color(ChatVisuals.ListHover),
-                    6f * scale
-                );
-            }
-
-            var boxSize = 14f * scale;
-            var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-            listDraw.AddRectFilled(
-                boxPos,
-                boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.White),
-                3.5f * scale
-            );
-            listDraw.AddRect(
-                boxPos,
-                boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.BadgeBorder),
-                3.5f * scale,
-                ImDrawFlags.None,
-                1.3f
-            );
-
-            if (isChecked)
-            {
-                var p1 = boxPos + new Vector2(boxSize * 0.22f, boxSize * 0.54f);
-                var p2 = boxPos + new Vector2(boxSize * 0.44f, boxSize * 0.74f);
-                var p3 = boxPos + new Vector2(boxSize * 0.78f, boxSize * 0.28f);
-                var tickCol = ChatVisuals.Color(ChatVisuals.White);
-                var tickWidth = MathF.Max(1.6f, 1.8f * scale);
-                listDraw.AddLine(p1, p2, tickCol, tickWidth);
-                listDraw.AddLine(p2, p3, tickCol, tickWidth);
-            }
-
-            var countText = count.ToString(CultureInfo.InvariantCulture);
-            var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
-            var countX = rowOrigin.X + itemW - 8f * scale - countSize.X;
-            listDraw.AddText(
-                ImGui.GetFont(),
-                countFontSize,
-                new Vector2(countX, rowOrigin.Y + (rowH - countSize.Y) * 0.5f),
-                ChatVisuals.Color(ChatVisuals.Muted),
-                countText
-            );
-
-            var textX = boxPos.X + boxSize + 8f * scale;
-            var textMaxW = MathF.Max(20f * scale, countX - 6f * scale - textX);
-            var label = ChatVisuals.TruncateSingleLine(tag, itemFontSize, textMaxW);
-            var labelSize = ChatVisuals.CalcTextSize(label, itemFontSize);
-            ChatVisuals.AddText(
-                listDraw,
-                new Vector2(textX, rowOrigin.Y + (rowH - labelSize.Y) * 0.5f),
-                itemFontSize,
-                ChatVisuals.Color(ChatVisuals.Ink),
-                label
-            );
-
-            if (clicked)
-            {
-                if (!activeTagFilters.Add(tag))
-                    activeTagFilters.Remove(tag);
-            }
-        }
-    }
-
-    private float MeasureContactsTagFilterBar(float width, float scale)
-    {
-        var chips = BuildActiveFilterChips(width, scale, out var rowsCount, out var chipHeight, out var gapY);
-        _ = chips;
-        return 6f * scale * 2f + rowsCount * chipHeight + Math.Max(0, rowsCount - 1) * gapY + MathF.Max(1f, scale);
-    }
-
-    private void DrawContactsTagFilterBar(ImDrawListPtr draw, Vector2 pos, float width, float scale)
-    {
-        var chips = BuildActiveFilterChips(width, scale, out var rowsCount, out var chipHeight, out var gapY);
-        var totalHeight =
-            6f * scale * 2f + rowsCount * chipHeight + Math.Max(0, rowsCount - 1) * gapY + MathF.Max(1f, scale);
-        draw.AddRectFilled(pos, pos + new Vector2(width, totalHeight), ChatVisuals.Color(ChatVisuals.ListBg));
-
-        var padX = 10f * scale;
-        var chipFontSize = ImGui.GetFontSize() * 0.84f;
-        var gapX = 5f * scale;
-        var x = pos.X + padX;
-        var y = pos.Y + 6f * scale;
-        var maxX = pos.X + width - padX;
-
-        string? removeFilter = null;
-        var clearAll = false;
-        var idx = 0;
-        foreach (var (label, fullTag, isClear, chipWidth) in chips)
-        {
-            if (x > pos.X + padX && x + chipWidth > maxX)
-            {
-                x = pos.X + padX;
-                y += chipHeight + gapY;
-            }
-
-            var chipPos = new Vector2(x, y);
-            var chipSize = new Vector2(chipWidth, chipHeight);
-            ImGui.SetCursorScreenPos(chipPos);
-            var clicked = ImGui.InvisibleButton($"##active-filter-chip-{idx++}", chipSize);
-            var hovered = ImGui.IsItemHovered();
-            if (hovered)
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-
-            if (isClear)
-            {
-                if (hovered)
-                    draw.AddRectFilled(
-                        chipPos,
-                        chipPos + chipSize,
-                        ChatVisuals.Color(ChatVisuals.ListHover),
-                        chipHeight * 0.5f
-                    );
-
-                var clearSize = ChatVisuals.CalcTextSize(label, chipFontSize);
-                ChatVisuals.AddText(
-                    draw,
-                    chipPos + (chipSize - clearSize) * 0.5f,
-                    chipFontSize,
-                    ChatVisuals.Color(ChatVisuals.HeaderPinkActive),
-                    label
-                );
-                if (clicked)
-                    clearAll = true;
+                RemoveActiveTagFilter(tag);
             }
             else
             {
-                var bg = hovered ? ChatVisuals.ListHover : ChatVisuals.White;
-                draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), chipHeight * 0.5f);
-                draw.AddRect(
-                    chipPos,
-                    chipPos + chipSize,
-                    ChatVisuals.Color(ChatVisuals.HeaderPink),
-                    chipHeight * 0.5f,
-                    ImDrawFlags.None,
-                    1.2f
-                );
-
-                var labelSize = ChatVisuals.CalcTextSize(label, chipFontSize);
-                var textPos = new Vector2(chipPos.X + 8f * scale, chipPos.Y + (chipHeight - labelSize.Y) * 0.5f);
-                ChatVisuals.AddText(draw, textPos, chipFontSize, ChatVisuals.Color(ChatVisuals.Ink), label);
-
-                var closeSize = 10f * scale;
-                var closeCenter = new Vector2(
-                    chipPos.X + chipWidth - 7f * scale - closeSize * 0.5f,
-                    chipPos.Y + chipHeight * 0.5f
-                );
-                ChatVisuals.DrawCloseIcon(
-                    draw,
-                    closeCenter,
-                    closeSize * 0.75f,
-                    ChatVisuals.Color(hovered ? ChatVisuals.AlertText : ChatVisuals.Muted),
-                    MathF.Max(1.1f, 1.2f * scale)
-                );
-
-                if (hovered && label != fullTag)
-                    ImGui.SetTooltip(fullTag);
-
-                if (clicked)
-                    removeFilter = fullTag;
+                AddActiveTagFilter(tag);
+                narrowShowingDetail = false;
             }
-
-            x += chipWidth + gapX;
         }
 
-        if (clearAll)
-            activeTagFilters.Clear();
-        else if (removeFilter is not null)
-            activeTagFilters.Remove(removeFilter);
-
-        var lineY = pos.Y + totalHeight - MathF.Max(1f, scale);
-        draw.AddLine(
-            new Vector2(pos.X, lineY),
-            new Vector2(pos.X + width, lineY),
-            ChatVisuals.Color(ChatVisuals.Divider),
-            MathF.Max(1f, scale)
-        );
-    }
-
-    private List<(string Label, string FullTag, bool IsClear, float Width)> BuildActiveFilterChips(
-        float width,
-        float scale,
-        out int rowsCount,
-        out float chipHeight,
-        out float gapY
-    )
-    {
-        var padX = 10f * scale;
-        var innerW = MathF.Max(40f * scale, width - padX * 2f);
-        var chipFontSize = ImGui.GetFontSize() * 0.84f;
-        chipHeight = chipFontSize + 7f * scale;
-        gapY = 4f * scale;
-        var gapX = 5f * scale;
-        var closeReserve = 16f * scale;
-
-        var chips = new List<(string Label, string FullTag, bool IsClear, float Width)>(activeTagFilters.Count + 1);
-        foreach (var tag in activeTagFilters.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))
+        if (
+            ChatVisuals.ContextMenuItem(
+                "##ctx-friend-tag-remove",
+                removeLabel,
+                menuWidth,
+                scale,
+                danger: true,
+                enabled: tagSaveTask is null
+            )
+        )
         {
-            var label = ChatVisuals.TruncateSingleLine(
-                tag,
-                chipFontSize,
-                MathF.Max(20f * scale, innerW - 14f * scale - closeReserve)
-            );
-            var chipW = MathF.Min(innerW, ChatVisuals.CalcTextSize(label, chipFontSize).X + 14f * scale + closeReserve);
-            chips.Add((label, tag, false, chipW));
+            RemoveFriendTag(friendContentId, tag);
         }
-
-        var clearLabel = Loc.Text("Clear");
-        var clearW = MathF.Min(innerW, ChatVisuals.CalcTextSize(clearLabel, chipFontSize).X + 14f * scale);
-        chips.Add((clearLabel, string.Empty, true, clearW));
-
-        rowsCount = 1;
-        var currentX = 0f;
-        foreach (var chip in chips)
-        {
-            if (currentX > 0f && currentX + chip.Width > innerW)
-            {
-                rowsCount++;
-                currentX = chip.Width + gapX;
-            }
-            else
-            {
-                currentX += chip.Width + gapX;
-            }
-        }
-
-        return chips;
     }
 
     private List<string> CollectAllUniqueTags()
@@ -942,32 +615,6 @@ internal sealed partial class MomoTalkWindow
 
         result.Sort(StringComparer.OrdinalIgnoreCase);
         return result;
-    }
-
-    private List<(string Tag, int Count)> CollectFriendTagCounts(SocialSnapshot snapshot)
-    {
-        var counts = new Dictionary<string, (string Display, int Count)>(StringComparer.OrdinalIgnoreCase);
-        if (snapshot.Friends is not null)
-        {
-            foreach (var cid in snapshot.Friends.Keys)
-            {
-                if (!friendTags.TryGetValue(cid, out var list))
-                    continue;
-
-                foreach (var tag in list)
-                {
-                    if (counts.TryGetValue(tag, out var existing))
-                        counts[tag] = (existing.Display, existing.Count + 1);
-                    else
-                        counts[tag] = (tag, 1);
-                }
-            }
-        }
-
-        foreach (var active in activeTagFilters)
-            counts.TryAdd(active, (active, 0));
-
-        return counts.Values.OrderBy(entry => entry.Display, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private void AddFriendTag(ulong friendContentId, string rawTag)

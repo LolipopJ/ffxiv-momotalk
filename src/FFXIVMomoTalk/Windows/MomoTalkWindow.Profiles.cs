@@ -150,6 +150,7 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(MathF.Max(1f, contentSize.X - 16f * scale), 1f));
 
         DrawAddTagPopup(friend.ContentId, scale);
+        DrawFriendTagContextMenu(friend.ContentId, scale);
         DrawFriendColorPopup(friend.ContentId, scale);
     }
 

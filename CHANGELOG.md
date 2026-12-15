@@ -13,6 +13,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Changed
 
+- Streamline friend tag pills with hover feedback and a right-click menu to filter or remove tags, and show only non-empty next-level tags when filtering friends by tag.
 - Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
 
 ### Fixed

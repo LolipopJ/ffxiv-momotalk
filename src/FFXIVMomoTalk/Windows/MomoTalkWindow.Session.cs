@@ -84,6 +84,8 @@ internal sealed partial class MomoTalkWindow
         friendColorSaveTask = null;
         groupColorSaveTask = null;
         colorSaveFailed = false;
+        contextTagFriendId = null;
+        contextTagValue = null;
         contextFriend = null;
         contextConversation = null;
         contextHiddenConversation = null;

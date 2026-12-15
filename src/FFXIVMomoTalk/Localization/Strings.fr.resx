@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>Saisir un exemple de réponse</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>Tags existants</value></data>
   <data name="Filter" xml:space="preserve"><value>Filtrer</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>Filtrer par ce tag</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>Filtrer par tags</value></data>
   <data name="FollowClient" xml:space="preserve"><value>Langue du jeu</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>Langue du plugin</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>Impossible de lire les notes.</value></data>
   <data name="Remove" xml:space="preserve"><value>Supprimer</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Retirer le tag</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>Retirer ce filtre de tag</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>Renommer le groupe</value></data>
   <data name="Reply" xml:space="preserve"><value>Réponses</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Réinitialiser</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>Le groupe fixe a été renommé de « {0} » en « {1} ».</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>Ce groupe fixe est indisponible.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>Instruction système</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>Clic droit pour filtrer ou retirer le tag</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>Impossible de répondre à un message privé envoyé depuis l’extérieur de la mission actuelle.</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>Impossible d’envoyer le message privé, car la discussion est restreinte.</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>Les commandes de message privé sont indisponibles dans la mission actuelle.</value></data>

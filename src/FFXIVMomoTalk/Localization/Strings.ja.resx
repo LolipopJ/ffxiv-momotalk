@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>返信例を入力</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>既存のタグ</value></data>
   <data name="Filter" xml:space="preserve"><value>絞り込み</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>このタグで絞り込む</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>タグで絞り込み</value></data>
   <data name="FollowClient" xml:space="preserve"><value>クライアントに従う</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>プラグイン言語に従う</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>メモを読み込めませんでした。</value></data>
   <data name="Remove" xml:space="preserve"><value>削除</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>タグを削除</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>このタグの絞り込みを解除</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>グループ名を変更</value></data>
   <data name="Reply" xml:space="preserve"><value>返信</value></data>
   <data name="ResetColor" xml:space="preserve"><value>リセット</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>固定パーティ名が「{0}」から「{1}」に変更されました。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>この固定パーティは利用できません。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>システムプロンプト</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>右クリックで絞り込み・削除</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>現在のコンテンツ外から受信したTellには返信できません。</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>チャットが制限されているため、Tellを送信できません。</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>現在のコンテンツではTellのテキストコマンドを使用できません。</value></data>

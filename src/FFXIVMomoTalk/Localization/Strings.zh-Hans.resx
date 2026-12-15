@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>输入一条示例回复</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>已有标签</value></data>
   <data name="Filter" xml:space="preserve"><value>筛选</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>过滤此标签</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>按标签过滤</value></data>
   <data name="FollowClient" xml:space="preserve"><value>跟随客户端</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>跟随插件语言</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>无法读取备注。</value></data>
   <data name="Remove" xml:space="preserve"><value>删除</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>移除标签</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>取消过滤此标签</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>重命名群组</value></data>
   <data name="Reply" xml:space="preserve"><value>回复</value></data>
   <data name="ResetColor" xml:space="preserve"><value>恢复默认</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>固定队已从“{0}”更名为“{1}”。</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>该固定队不可用。</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>系统提示词</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>右键可过滤或移除标签</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>无法回复来自当前任务外的私聊。</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>聊天受到限制，无法发送私聊。</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>当前任务中无法使用私聊指令。</value></data>

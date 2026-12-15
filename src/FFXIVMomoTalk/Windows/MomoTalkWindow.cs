@@ -47,7 +47,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private readonly Dictionary<ConversationKey, uint> groupAvatarColors = new();
     private readonly Dictionary<ConversationKey, GroupAvatarIcon> groupAvatarIcons = new();
     private readonly Dictionary<ConversationKey, uint> groupAvatarIconColors = new();
-    private readonly HashSet<string> activeTagFilters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> activeTagFilters = [];
     private readonly HashSet<ConversationKey> hidden = new();
     private readonly HashSet<PinKey> pinned = new();
     private readonly Dictionary<
@@ -149,6 +149,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private Task? groupColorSaveTask;
     private bool colorSaveFailed;
     private Vector2 filterPopupAnchor;
+    private ulong? contextTagFriendId;
+    private string? contextTagValue;
     private PlayerIdentity? contextFriend;
     private ConversationDescriptor? contextConversation;
     private ConversationDescriptor? contextHiddenConversation;

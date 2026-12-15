@@ -118,6 +118,7 @@
   <data name="ExampleReplyHint" xml:space="preserve"><value>Write a sample reply</value></data>
   <data name="ExistingTags" xml:space="preserve"><value>Existing Tags</value></data>
   <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="FilterByTag" xml:space="preserve"><value>Filter by tag</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>Filter by Tags</value></data>
   <data name="FollowClient" xml:space="preserve"><value>Follow game client</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>Follow plugin language</value></data>
@@ -209,6 +210,7 @@
   <data name="ReadNotesFailed" xml:space="preserve"><value>Failed to read notes.</value></data>
   <data name="Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
+  <data name="RemoveTagFilter" xml:space="preserve"><value>Remove tag filter</value></data>
   <data name="RenameGroup" xml:space="preserve"><value>Rename Group</value></data>
   <data name="Reply" xml:space="preserve"><value>Reply</value></data>
   <data name="ResetColor" xml:space="preserve"><value>Reset</value></data>
@@ -261,6 +263,7 @@
   <data name="StaticRenamed" xml:space="preserve"><value>Static renamed from "{0}" to "{1}".</value></data>
   <data name="StaticUnavailable" xml:space="preserve"><value>This static group is unavailable.</value></data>
   <data name="SystemPrompt" xml:space="preserve"><value>System Prompt</value></data>
+  <data name="TagRightClickHint" xml:space="preserve"><value>Right-click to filter or remove tag</value></data>
   <data name="TellCannotReplyOutsideDuty" xml:space="preserve"><value>Unable to reply to a Tell from outside the current duty.</value></data>
   <data name="TellChatRestricted" xml:space="preserve"><value>Unable to send the Tell because chat is restricted.</value></data>
   <data name="TellCommandUnavailableInDuty" xml:space="preserve"><value>Unable to use Tell commands in the current duty.</value></data>
