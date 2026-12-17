@@ -439,7 +439,7 @@ internal sealed partial class MomoTalkWindow
                     aemeathIdleSeconds = 0.0;
                     aemeathHasLastHitRect = false;
                     aemeathSpritePressTracking = false;
-                    easterEggSpriteTimer.Restart();
+                    ResetEasterEggSpriteTimer();
                     return;
                 }
 

@@ -292,6 +292,10 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             return;
         }
 
+        var dt = MathF.Max(0.0001f, ImGui.GetIO().DeltaTime);
+        if (!playingIntro)
+            UpdateEasterEggReveal(dt);
+
         var headerHeight = MathF.Round(HeaderLogicalHeight * scale);
         var visibleBodyHeight = MathF.Max(0f, winSize.Y - headerHeight);
         var barOnly = IsFullyCollapsed || visibleBodyHeight <= 1f;
@@ -382,8 +386,6 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             return;
         }
 
-        var dt = MathF.Max(0.0001f, ImGui.GetIO().DeltaTime);
-        UpdateEasterEggReveal(dt);
         var settingsTarget = settingsOpen && (!collapseTransitionActive || collapseAnim <= 0.30f) ? 1f : 0f;
         var settingsStep = dt / SettingsTransitionDuration;
         settingsAnim =

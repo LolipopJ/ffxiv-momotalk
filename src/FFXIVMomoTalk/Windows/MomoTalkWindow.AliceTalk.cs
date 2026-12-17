@@ -132,7 +132,7 @@ internal sealed partial class MomoTalkWindow
             previousEasterEggSpriteIndex = -1;
             pendingEasterEggSpriteIndex = -1;
             easterEggSpriteTransition = 1f;
-            easterEggSpriteTimer.Restart();
+            ResetEasterEggSpriteTimer();
         }
     }
 
@@ -397,7 +397,7 @@ internal sealed partial class MomoTalkWindow
                     aliceCinematicPhase = AliceCinematicPhase.None;
                     aliceCinematicElapsed = 0f;
                     easterEggSpriteIndex = 0;
-                    easterEggSpriteTimer.Restart();
+                    ResetEasterEggSpriteTimer();
                     if (GetActiveEasterEgg() is { } egg)
                         StartEasterEggReveal(egg.HeaderTitle);
                 }
@@ -421,7 +421,7 @@ internal sealed partial class MomoTalkWindow
                     previousEasterEggSpriteIndex = -1;
                     pendingEasterEggSpriteIndex = -1;
                     easterEggSpriteTransition = 1f;
-                    easterEggSpriteTimer.Restart();
+                    ResetEasterEggSpriteTimer();
                     sessionState.BubbleMeasurements.Clear();
                 }
 

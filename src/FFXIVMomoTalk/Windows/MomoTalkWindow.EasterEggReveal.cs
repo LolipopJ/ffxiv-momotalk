@@ -15,11 +15,13 @@ internal sealed partial class MomoTalkWindow
     private const float RevealTagDelay = 0.08f;
     private const float RevealTagDuration = 0.30f;
     private const float RevealTotalDuration = RevealFlyEnd + RevealTagDelay + RevealTagDuration + 0.06f;
-    private const float TagVisibleDuration = 10.0f;
+    private const float TagVisibleDuration = (float)ThemeEasterEggs.SpriteSwitchIntervalSeconds;
+    private const float SpriteTransitionDuration = RevealTagDuration;
 
     private bool easterEggRevealActive;
     private float easterEggRevealElapsed;
     private float easterEggTagElapsed;
+    private float easterEggSpriteElapsed;
     private string easterEggRevealPrevTitle = string.Empty;
     private Vector2 lastHeaderEggLogoPos;
     private float lastHeaderEggLogoSize;
@@ -31,13 +33,21 @@ internal sealed partial class MomoTalkWindow
     private bool IsEasterEggTagRevealStarted =>
         !easterEggRevealActive || easterEggRevealElapsed >= RevealFlyEnd + RevealTagDelay;
 
-    private void ResetEasterEggTagFadeTimer() => easterEggTagElapsed = 0f;
+    private void ResetEasterEggSpriteTimer() => easterEggSpriteElapsed = 0f;
+
+    private void ResetEasterEggCycleTimers()
+    {
+        easterEggTagElapsed = 0f;
+        easterEggSpriteElapsed = 0f;
+    }
+
+    private void ResetEasterEggTagFadeTimer() => ResetEasterEggCycleTimers();
 
     private void StartEasterEggReveal(string previousTitle)
     {
         easterEggRevealActive = true;
         easterEggRevealElapsed = 0f;
-        easterEggTagElapsed = 0f;
+        ResetEasterEggCycleTimers();
         easterEggRevealPrevTitle = previousTitle;
     }
 
@@ -47,17 +57,18 @@ internal sealed partial class MomoTalkWindow
         easterEggRevealElapsed = 0f;
         easterEggRevealPrevTitle = string.Empty;
         if (resetTagTimer)
-            easterEggTagElapsed = 0f;
+            ResetEasterEggCycleTimers();
     }
 
     private void UpdateEasterEggReveal(float dt)
     {
         var clampedDt = Math.Clamp(dt, 0f, 0.05f);
-        if (GetActiveEasterEgg() is null)
+        var activeEgg = GetActiveEasterEgg();
+        if (activeEgg is null)
         {
             if (easterEggRevealActive)
                 CancelEasterEggReveal();
-            easterEggTagElapsed = 0f;
+            ResetEasterEggCycleTimers();
             return;
         }
 
@@ -71,6 +82,11 @@ internal sealed partial class MomoTalkWindow
 
         if (easterEggTagElapsed < TagVisibleDuration + RevealTagDuration)
             easterEggTagElapsed += clampedDt;
+
+        if (!IsAemeathOutOfHeader() && GetActiveEasterEggIconCount(activeEgg) > 1)
+            easterEggSpriteElapsed += clampedDt;
+        else
+            easterEggSpriteElapsed = 0f;
     }
 
     private float GetEasterEggLandingPopScale()

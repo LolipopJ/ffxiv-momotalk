@@ -28,6 +28,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Prevent pending color edits, inline prompt undo/redo inputs, and modal or window state transitions from being dropped or left stale.
 - Improve reliability of Lodestone avatar retries, easter-egg sprite rotation, and outgoing chat/trade tracking edge cases.
 - Scope friend tag and color/avatar save failures to the target entry, keep unsaved tag drafts on failure, prevent stale list queries from overwriting optimistic changes, and complete in-flight static or chat deletion tasks even when collapsed or closed.
+- Synchronize header theme tag fade-out and multi-sprite icon rotation timing so both transition together at the 10-second mark.
 
 ## [v1.7.0.0] - 2026-12-14
 

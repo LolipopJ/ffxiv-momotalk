@@ -7,7 +7,6 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private readonly Stopwatch easterEggSpriteTimer = new();
     private readonly Stopwatch easterEggAnimTimer = new();
     private readonly Stopwatch lastOpenTimer = new();
     private ThemeEasterEggInfo? sessionEasterEgg;
@@ -65,7 +64,6 @@ internal sealed partial class MomoTalkWindow
             easterEggNeedsPreload = false;
             CancelEasterEggReveal();
             easterEggSpriteIndex = 0;
-            easterEggSpriteTimer.Reset();
             easterEggAnimTimer.Reset();
             return;
         }
@@ -73,7 +71,6 @@ internal sealed partial class MomoTalkWindow
         easterEggNeedsPreload = true;
         var iconCount = GetActiveEasterEggIconCount(egg);
         easterEggSpriteIndex = iconCount > 1 && !egg.StartWithFirstIcon ? Random.Shared.Next(iconCount) : 0;
-        easterEggSpriteTimer.Restart();
         easterEggAnimTimer.Restart();
         RefreshEasterEggGreetingOnActivate(egg);
         if (playReveal)
@@ -256,12 +253,13 @@ internal sealed partial class MomoTalkWindow
         }
         var elapsed = easterEggAnimTimer.Elapsed.TotalSeconds;
         var activeIconCount = activeEgg is not null ? GetActiveEasterEggIconCount(activeEgg) : 0;
+        var spriteSwitchedThisFrame = false;
         if (
             activeEgg is not null
             && !easterEggRevealActive
             && !IsAemeathOutOfHeader()
             && activeIconCount > 1
-            && easterEggSpriteTimer.Elapsed.TotalSeconds >= ThemeEasterEggs.SpriteSwitchIntervalSeconds
+            && easterEggSpriteElapsed >= TagVisibleDuration
         )
         {
             if (pendingEasterEggSpriteIndex < 0)
@@ -275,17 +273,28 @@ internal sealed partial class MomoTalkWindow
 
             if (TryGetActiveEasterEggFrame(activeEgg, pendingEasterEggSpriteIndex, elapsed, out _))
             {
+                var overshoot = MathF.Max(0f, easterEggSpriteElapsed - TagVisibleDuration);
                 previousEasterEggSpriteIndex = easterEggSpriteIndex;
                 easterEggSpriteIndex = pendingEasterEggSpriteIndex;
                 pendingEasterEggSpriteIndex = -1;
-                easterEggSpriteTransition = 0f;
-                easterEggSpriteTimer.Restart();
-                RefreshEasterEggGreetingSilentlyOnSpriteRotate(activeEgg);
+                easterEggSpriteTransition = MathF.Min(1f, overshoot / SpriteTransitionDuration);
+                easterEggSpriteElapsed = 0f;
+                spriteSwitchedThisFrame = true;
+                if (GetEasterEggRevealTagProgress() > 0.001f)
+                    easterEggGreetingPendingSilentRefresh = true;
+                else
+                    RefreshEasterEggGreetingSilentlyOnSpriteRotate(activeEgg);
             }
         }
 
-        if (easterEggSpriteTransition < 1f)
-            easterEggSpriteTransition = MathF.Min(1f, easterEggSpriteTransition + dt / 0.36f);
+        if (easterEggGreetingPendingSilentRefresh && activeEgg is not null && GetEasterEggRevealTagProgress() <= 0.001f)
+        {
+            easterEggGreetingPendingSilentRefresh = false;
+            RefreshEasterEggGreetingSilentlyOnSpriteRotate(activeEgg);
+        }
+
+        if (!spriteSwitchedThisFrame && easterEggSpriteTransition < 1f)
+            easterEggSpriteTransition = MathF.Min(1f, easterEggSpriteTransition + dt / SpriteTransitionDuration);
 
         var showEggInHeader = activeEgg is not null && !IsEasterEggRevealBeforeLanding && !IsAemeathOutOfHeader();
         var logoSize = 28f * scale;

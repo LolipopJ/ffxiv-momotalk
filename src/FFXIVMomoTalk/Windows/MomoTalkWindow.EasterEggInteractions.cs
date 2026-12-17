@@ -10,6 +10,7 @@ internal sealed partial class MomoTalkWindow
     private const int KeiTickleClickThreshold = 3;
 
     private EasterEggGreetingLine? activeEasterEggGreeting;
+    private bool easterEggGreetingPendingSilentRefresh;
     private EasterEggHeaderEffectState easterEggEffectState;
     private bool easterEggIconPressTracking;
     private Vector2 easterEggIconPressPos;
@@ -24,6 +25,7 @@ internal sealed partial class MomoTalkWindow
     private void ResetEasterEggInteractions()
     {
         activeEasterEggGreeting = null;
+        easterEggGreetingPendingSilentRefresh = false;
         ThemeEasterEggEffects.Reset(ref easterEggEffectState);
         easterEggIconPressTracking = false;
         easterEggIconPressPos = Vector2.Zero;
@@ -32,6 +34,7 @@ internal sealed partial class MomoTalkWindow
 
     private void RefreshEasterEggGreetingOnActivate(ThemeEasterEggInfo egg)
     {
+        easterEggGreetingPendingSilentRefresh = false;
         ThemeEasterEggEffects.Reset(ref easterEggEffectState);
         easterEggIconPressTracking = false;
         keiTickleClickTimes.Clear();
@@ -248,6 +251,7 @@ internal sealed partial class MomoTalkWindow
             forceSimulatedTimeSlot: simSlot.HasValue
         );
         activeEasterEggGreeting = resolution.Line;
+        easterEggGreetingPendingSilentRefresh = false;
 
         var marked =
             resolution.TriggeredFirstHolidayOrSpecialToday && config.MarkHolidayOrSpecialSeenToday(egg.Key, today);
@@ -266,7 +270,7 @@ internal sealed partial class MomoTalkWindow
         easterEggSpriteIndex = nextIdx;
         pendingEasterEggSpriteIndex = -1;
         easterEggSpriteTransition = 0f;
-        easterEggSpriteTimer.Restart();
+        ResetEasterEggSpriteTimer();
     }
 
     private void SwitchToKeiTickleSprite(ThemeEasterEggInfo egg)
@@ -285,7 +289,7 @@ internal sealed partial class MomoTalkWindow
             easterEggSpriteIndex = targetIdx;
             pendingEasterEggSpriteIndex = -1;
             easterEggSpriteTransition = 0f;
-            easterEggSpriteTimer.Restart();
+            ResetEasterEggSpriteTimer();
         }
     }
 
