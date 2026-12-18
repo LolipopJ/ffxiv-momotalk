@@ -8,6 +8,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
+- Add non-AI chat translation engines (Google, Bing, and DeepL with optional official API key) in General Settings.
 - Add a right-click menu on the floating entry button to quickly hide it.
 - Publish plugin download counts in the plugin manifest and display release download badges in the README.
 

@@ -30,6 +30,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private readonly IChatSender sender;
     private readonly IAvatarProvider avatars;
     private readonly IAiReplyService aiReply;
+    private readonly IChatTranslationService chatTranslation;
     private readonly Configuration config;
     private readonly Action saveConfig;
     private readonly IPluginLog log;
@@ -54,12 +55,14 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     private bool settingsOpenedThisFrame;
     private float settingsAnim;
     private bool showApiKey;
+    private bool showDeepLApiKey;
     private int aiExampleEditorRevision;
     private readonly WrappedPromptEditor aiPromptEditor = new();
     private float entrySwitchAnim;
     private float introSwitchAnim;
     private float selfAvatarSwitchAnim;
     private float friendAnniversariesSwitchAnim;
+    private float enableAiTranslationSwitchAnim;
     private readonly float[] themeSelectAnim = new float[ChatVisuals.Themes.Count];
     private readonly float[] themePopAnim = new float[ChatVisuals.Themes.Count];
     private readonly CharacterSqliteStore[] stores;
@@ -78,6 +81,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         IChatSender sender,
         IAvatarProvider avatars,
         IAiReplyService aiReply,
+        IChatTranslationService chatTranslation,
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
@@ -97,6 +101,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         this.sender = sender;
         this.avatars = avatars;
         this.aiReply = aiReply;
+        this.chatTranslation = chatTranslation;
         this.config = config;
         this.saveConfig = saveConfig;
         this.log = log;
@@ -110,6 +115,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
+        enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
 
         Flags = BaseWindowFlags;
         Size = new Vector2(DefaultExpandedWidth, DefaultExpandedHeight);

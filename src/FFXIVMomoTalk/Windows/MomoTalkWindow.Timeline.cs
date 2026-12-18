@@ -50,7 +50,7 @@ internal sealed partial class MomoTalkWindow
         float availWidth,
         bool showTyping,
         AiReplySnapshot replyState,
-        AiTranslationSnapshot translateState,
+        TranslationSnapshot translateState,
         float scale,
         long? prependAnchor,
         out float? anchorY
@@ -208,7 +208,7 @@ internal sealed partial class MomoTalkWindow
         bool prependScrollApplied,
         bool showTyping,
         AiReplySnapshot replyState,
-        AiTranslationSnapshot translateState,
+        TranslationSnapshot translateState,
         bool canSend,
         float scale
     )
@@ -461,15 +461,24 @@ internal sealed partial class MomoTalkWindow
         {
             var cachedTranslation =
                 !menuMessage.IsSystem && state.Session is not null
-                    ? aiReply.GetTranslation(state.Session.ContentId, menuMessage)
+                    ? chatTranslation.GetTranslation(state.Session.ContentId, menuMessage)
                     : null;
-            var showTranslate = !menuMessage.IsSystem && aiReply.IsConfigured;
-            var isTranslating = translateState.Status == AiTranslationStatus.Loading;
+            var traditionalProvider = GetConfiguredTraditionalProvider(config.TraditionalTranslationEngine);
+            var showTraditionalTranslate = !menuMessage.IsSystem && traditionalProvider is not null;
+            var showAiTranslate = !menuMessage.IsSystem && aiReply.IsConfigured && config.EnableAiTranslation;
+            var isTranslating = translateState.Status == TranslationStatus.Loading;
             var copyLabel = Loc.Text("CopyText");
             var copyDetailsLabel = menuMessage.Detail is { Length: > 0 } ? Loc.Text("CopyDetails") : null;
             var copyTransLabel = cachedTranslation is { Length: > 0 } ? Loc.Text("CopyTranslation") : null;
-            var translateLabel = showTranslate
-                ? (isTranslating ? Loc.Text("Translating") : Loc.Text("TranslateChat"))
+            var traditionalTranslateLabel = showTraditionalTranslate
+                ? (
+                    isTranslating
+                        ? Loc.Text("Translating")
+                        : Loc.Format("TranslateWithEngine", GetTraditionalEngineDisplayName(traditionalProvider!.Value))
+                )
+                : null;
+            var aiTranslateLabel = showAiTranslate
+                ? (isTranslating ? Loc.Text("Translating") : Loc.Text("TranslateWithAi"))
                 : null;
 
             var itemFontSize = ImGui.GetFontSize() * 0.96f;
@@ -485,10 +494,15 @@ internal sealed partial class MomoTalkWindow
                     menuWidth,
                     ChatVisuals.CalcTextSize(copyTransLabel, itemFontSize).X + 24f * scale
                 );
-            if (translateLabel is not null)
+            if (traditionalTranslateLabel is not null)
                 menuWidth = MathF.Max(
                     menuWidth,
-                    ChatVisuals.CalcTextSize(translateLabel, itemFontSize).X + 24f * scale
+                    ChatVisuals.CalcTextSize(traditionalTranslateLabel, itemFontSize).X + 24f * scale
+                );
+            if (aiTranslateLabel is not null)
+                menuWidth = MathF.Max(
+                    menuWidth,
+                    ChatVisuals.CalcTextSize(aiTranslateLabel, itemFontSize).X + 24f * scale
                 );
 
             if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale))
@@ -513,28 +527,69 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (
-                translateLabel is not null
+                traditionalTranslateLabel is not null
+                && traditionalProvider is { } traditionalKind
                 && ChatVisuals.ContextMenuItem(
-                    "##ctx-translate-chat",
-                    translateLabel,
+                    "##ctx-translate-traditional",
+                    traditionalTranslateLabel,
                     menuWidth,
                     scale,
                     enabled: !isTranslating
                 )
             )
             {
-                aiReply.TryTranslateMessages(
+                chatTranslation.TryTranslateMessages(
                     state.Session!,
                     currentConv,
                     snapshot.FormatChannelTag(currentConv),
                     view.Messages,
-                    menuMessage.Id
+                    menuMessage.Id,
+                    traditionalKind
+                );
+            }
+
+            if (
+                aiTranslateLabel is not null
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-translate-ai",
+                    aiTranslateLabel,
+                    menuWidth,
+                    scale,
+                    enabled: !isTranslating
+                )
+            )
+            {
+                chatTranslation.TryTranslateMessages(
+                    state.Session!,
+                    currentConv,
+                    snapshot.FormatChannelTag(currentConv),
+                    view.Messages,
+                    menuMessage.Id,
+                    TranslationProviderKind.Ai
                 );
             }
         }
 
         return selectedReplyOption;
     }
+
+    private static TranslationProviderKind? GetConfiguredTraditionalProvider(string engine) =>
+        engine switch
+        {
+            Configuration.TraditionalEngineGoogle => TranslationProviderKind.Google,
+            Configuration.TraditionalEngineBing => TranslationProviderKind.Bing,
+            Configuration.TraditionalEngineDeepL => TranslationProviderKind.DeepL,
+            _ => null,
+        };
+
+    private static string GetTraditionalEngineDisplayName(TranslationProviderKind kind) =>
+        kind switch
+        {
+            TranslationProviderKind.Google => "Google",
+            TranslationProviderKind.Bing => "Bing",
+            TranslationProviderKind.DeepL => "DeepL",
+            _ => string.Empty,
+        };
 
     private static float MeasureCenteredPillButtonHeight(string label, float scale)
     {
@@ -668,7 +723,7 @@ internal sealed partial class MomoTalkWindow
     private MessageBubbleLayout ComputeMessageBubbleLayout(
         ChatMessage message,
         bool isGroupStart,
-        AiTranslationSnapshot translateState,
+        TranslationSnapshot translateState,
         float availWidth,
         float fontSize,
         float scale
@@ -682,9 +737,9 @@ internal sealed partial class MomoTalkWindow
             MathF.Min(420f * scale, innerWidth * 0.78f - header.AvatarOffset - padding.X * 2f)
         );
         var measurements = sessionState.BubbleMeasurements;
-        var cachedTranslation = aiReply.GetTranslation(CurrentSession!.ContentId, message);
+        var cachedTranslation = chatTranslation.GetTranslation(CurrentSession!.ContentId, message);
         var translationPending =
-            translateState.Status == AiTranslationStatus.Loading && translateState.AnchorMessageId == message.Id;
+            translateState.Status == TranslationStatus.Loading && translateState.AnchorMessageId == message.Id;
         var displayBody = GetDisplayMessageBody(message);
         var footerText = translationPending ? Loc.Text("Translating") : cachedTranslation;
         if (

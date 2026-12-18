@@ -159,7 +159,16 @@ internal sealed partial class MomoTalkWindow
             ? ChatVisuals.MeasureSystemBanner(testBannerText, innerW, uiScale)
             : null;
         var testBannerHeight = testBannerLayout is { } tbl ? tbl.Height + 6f * uiScale : 0f;
-        var translationSectionHeight = labelHeight + inputHeight + fieldGap;
+        var showDeepLKeyField = config.TraditionalTranslationEngine == Configuration.TraditionalEngineDeepL;
+        var deepLHintText = showDeepLKeyField ? Loc.Text("DeepLApiKeyHint") : null;
+        var deepLHintHeight = deepLHintText is not null
+            ? ChatVisuals.CalcTextSize(deepLHintText, subLabelFontSize, innerW).Y
+            : 0f;
+        var deepLKeyHeight = showDeepLKeyField
+            ? rowGap + labelHeight + inputHeight + 4f * uiScale + deepLHintHeight
+            : 0f;
+        var generalTranslationHeight = themeDividerHeight + rowHeight * 2f + rowGap + deepLKeyHeight;
+        var aiTranslationSectionHeight = rowHeight + fieldGap;
         var contextSectionHeight = labelHeight + subLabelHeight + inputHeight + fieldGap;
         var advancedMetrics =
             shownTab == SettingsTab.Advanced
@@ -181,6 +190,7 @@ internal sealed partial class MomoTalkWindow
                 + themeRowHeight
                 + rowGap * 4f
                 + themeDividerHeight
+                + generalTranslationHeight
                 + padBottom,
             SettingsTab.AiSettings => padTop
                 + warnHeight
@@ -191,7 +201,7 @@ internal sealed partial class MomoTalkWindow
                 + testBtnHeight
                 + testBannerHeight
                 + fieldGap
-                + translationSectionHeight
+                + aiTranslationSectionHeight
                 + contextSectionHeight
                 + aiSettings.HeaderHeight
                 + examplesHeight
@@ -487,16 +497,117 @@ internal sealed partial class MomoTalkWindow
                         saveConfig();
                     }
                     cursorY += rowHeight;
+
+                    var translationDividerY = MathF.Round(cursorY + themeDividerHeight * 0.5f);
+                    bodyDraw.AddLine(
+                        new Vector2(leftX, translationDividerY),
+                        new Vector2(leftX + innerW, translationDividerY),
+                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
+                        MathF.Max(1f, uiScale)
+                    );
+                    cursorY += themeDividerHeight;
+
+                    DrawTranslationLanguageSetting(
+                        bodyDraw,
+                        new Vector2(leftX, cursorY),
+                        innerW,
+                        rowHeight,
+                        inputHeight,
+                        uiScale,
+                        eased,
+                        interactive
+                    );
+                    cursorY += rowHeight + rowGap;
+
+                    DrawTranslationEngineSetting(
+                        bodyDraw,
+                        new Vector2(leftX, cursorY),
+                        innerW,
+                        rowHeight,
+                        inputHeight,
+                        uiScale,
+                        eased,
+                        interactive
+                    );
+                    cursorY += rowHeight;
+
+                    if (showDeepLKeyField)
+                    {
+                        cursorY += rowGap;
+                        ChatVisuals.AddText(
+                            bodyDraw,
+                            new Vector2(leftX, cursorY),
+                            labelFontSize,
+                            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
+                            Loc.Text("DeepLApiKey")
+                        );
+                        cursorY += labelHeight;
+                        var keyToggleWidth = 58f * uiScale;
+                        var keyToggleGap = 6f * uiScale;
+                        var deepLKeyWidth = MathF.Max(60f * uiScale, innerW - keyToggleWidth - keyToggleGap);
+                        var deepLKeyValue = config.DeepLApiKey;
+                        if (
+                            DrawSettingTextField(
+                                bodyDraw,
+                                "##deepl-apikey",
+                                "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx",
+                                new Vector2(leftX, cursorY),
+                                deepLKeyWidth,
+                                inputHeight,
+                                ref deepLKeyValue,
+                                256,
+                                showDeepLApiKey ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.Password,
+                                uiScale,
+                                eased,
+                                interactive
+                            )
+                        )
+                        {
+                            config.DeepLApiKey = deepLKeyValue;
+                            saveConfig();
+                        }
+
+                        var keyTogglePos = new Vector2(leftX + deepLKeyWidth + keyToggleGap, cursorY);
+                        if (
+                            ChatVisuals.DrawModalButton(
+                                bodyDraw,
+                                "##deepl-apikey-toggle",
+                                showDeepLApiKey ? Loc.Text("Hide") : Loc.Text("Show"),
+                                keyTogglePos,
+                                new Vector2(keyToggleWidth, inputHeight),
+                                primary: false,
+                                enabled: interactive,
+                                uiScale,
+                                eased
+                            )
+                        )
+                        {
+                            showDeepLApiKey = !showDeepLApiKey;
+                        }
+
+                        cursorY += inputHeight + 4f * uiScale;
+                        if (deepLHintText is not null)
+                        {
+                            ChatVisuals.AddText(
+                                bodyDraw,
+                                new Vector2(leftX, cursorY),
+                                subLabelFontSize,
+                                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, eased)),
+                                deepLHintText,
+                                innerW
+                            );
+                            cursorY += deepLHintHeight;
+                        }
+                    }
                 }
                 else if (shownTab == SettingsTab.AiSettings)
                 {
-                    ChatVisuals.AddBoldText(
+                    ChatVisuals.AddText(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
                         labelFontSize,
                         ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("Endpoint"),
-                        uiScale
+                        Loc.Text("Endpoint")
                     );
                     cursorY += labelHeight;
                     var endpointValue = config.LlmEndpoint;
@@ -522,13 +633,12 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     cursorY += inputHeight + fieldGap;
-                    ChatVisuals.AddBoldText(
+                    ChatVisuals.AddText(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
                         labelFontSize,
                         ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("ApiKey"),
-                        uiScale
+                        Loc.Text("ApiKey")
                     );
                     cursorY += labelHeight;
                     var toggleWidth = 58f * uiScale;
@@ -575,13 +685,12 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     cursorY += inputHeight + fieldGap;
-                    ChatVisuals.AddBoldText(
+                    ChatVisuals.AddText(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
                         labelFontSize,
                         ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("Model"),
-                        uiScale
+                        Loc.Text("Model")
                     );
                     cursorY += labelHeight;
                     var modelValue = config.LlmModel;
@@ -646,31 +755,36 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     cursorY += fieldGap;
-                    ChatVisuals.AddBoldText(
-                        bodyDraw,
-                        new Vector2(leftX, cursorY),
-                        labelFontSize,
-                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("TranslationLanguage"),
-                        uiScale
-                    );
-                    cursorY += labelHeight;
-                    DrawTranslationLanguageSetting(
-                        new Vector2(leftX, cursorY),
-                        innerW,
-                        inputHeight,
-                        uiScale,
-                        interactive
-                    );
-                    cursorY += inputHeight + fieldGap;
+                    if (
+                        DrawSettingToggleRow(
+                            bodyDraw,
+                            "##setting-enable-ai-translation",
+                            Loc.Text("EnableAiTranslation"),
+                            new Vector2(leftX, cursorY),
+                            innerW,
+                            rowHeight,
+                            config.EnableAiTranslation,
+                            ref enableAiTranslationSwitchAnim,
+                            uiScale,
+                            cardScale,
+                            eased,
+                            interactive
+                        )
+                    )
+                    {
+                        config.EnableAiTranslation = !config.EnableAiTranslation;
+                        if (!config.EnableAiTranslation)
+                            chatTranslation.CancelProviderTranslations(TranslationProviderKind.Ai);
+                        saveConfig();
+                    }
+                    cursorY += rowHeight + fieldGap;
 
-                    ChatVisuals.AddBoldText(
+                    ChatVisuals.AddText(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
                         labelFontSize,
                         ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("ChatContext"),
-                        uiScale
+                        Loc.Text("ChatContext")
                     );
                     cursorY += labelHeight;
 
@@ -907,19 +1021,18 @@ internal sealed partial class MomoTalkWindow
         var buttonSize = MathF.Min(38f * scale, (maxSwatchesWidth - (slotCount - 1) * buttonGap) / slotCount);
         var swatchesWidth = slotCount * buttonSize + (slotCount - 1) * buttonGap;
 
-        var fontSize = ImGui.GetFontSize();
+        var fontSize = ImGui.GetFontSize() * 0.92f;
         var label = ChatVisuals.TruncateSingleLine(
             Loc.Text("Theme"),
             fontSize,
             MathF.Max(36f * scale, width - swatchesWidth - 10f * scale)
         );
-        ChatVisuals.AddBoldText(
+        ChatVisuals.AddText(
             draw,
             pos + new Vector2(0f, (height - fontSize) * 0.5f),
             fontSize,
             ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
-            label,
-            scale
+            label
         );
 
         var startX = pos.X + width - swatchesWidth;
@@ -1183,15 +1296,14 @@ internal sealed partial class MomoTalkWindow
     )
     {
         var comboWidth = width * 0.4f;
-        var fontSize = ImGui.GetFontSize();
+        var fontSize = ImGui.GetFontSize() * 0.92f;
         var label = ChatVisuals.TruncateSingleLine(Loc.Text("Language"), fontSize, width - comboWidth - 10f * scale);
-        ChatVisuals.AddBoldText(
+        ChatVisuals.AddText(
             draw,
             pos + new Vector2(0, (height - fontSize) * 0.5f),
             fontSize,
             ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
-            label,
-            scale
+            label
         );
 
         var selected = config.UiLanguage;
@@ -1217,19 +1329,38 @@ internal sealed partial class MomoTalkWindow
     }
 
     private void DrawTranslationLanguageSetting(
+        ImDrawListPtr draw,
         Vector2 pos,
         float width,
+        float height,
         float comboHeight,
         float scale,
+        float alpha,
         bool interactive
     )
     {
+        var comboWidth = width * 0.4f;
+        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var label = ChatVisuals.TruncateSingleLine(
+            Loc.Text("TranslationLanguage"),
+            fontSize,
+            width - comboWidth - 10f * scale
+        );
+        ChatVisuals.AddText(
+            draw,
+            pos + new Vector2(0, (height - fontSize) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            label
+        );
+
         var selected = config.LlmTranslationLanguage;
         var followPlugin = Loc.Text("FollowPluginLanguage");
         var preview = Loc.Languages.FirstOrDefault(language => language.Code == selected).Name ?? followPlugin;
+        var comboPos = pos + new Vector2(width - comboWidth, (height - comboHeight) * 0.5f);
         using var colors = ChatVisuals.PushSettingsComboColors();
         using var style = ChatVisuals.PushSettingsComboStyle(comboHeight, scale);
-        using var combo = ChatVisuals.BeginSettingsCombo("##ai-translation-language", preview, pos, width);
+        using var combo = ChatVisuals.BeginSettingsCombo("##ai-translation-language", preview, comboPos, comboWidth);
         if (!combo || !interactive)
             return;
 
@@ -1242,7 +1373,59 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.LlmTranslationLanguage != selected)
-            SaveAiConfig();
+            saveConfig();
+    }
+
+    private void DrawTranslationEngineSetting(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        float comboHeight,
+        float scale,
+        float alpha,
+        bool interactive
+    )
+    {
+        var comboWidth = width * 0.4f;
+        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var label = ChatVisuals.TruncateSingleLine(
+            Loc.Text("TranslationEngine"),
+            fontSize,
+            width - comboWidth - 10f * scale
+        );
+        ChatVisuals.AddText(
+            draw,
+            pos + new Vector2(0, (height - fontSize) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            label
+        );
+
+        var selected = config.TraditionalTranslationEngine;
+        var options = new (string Key, string Label)[]
+        {
+            (Configuration.TraditionalEngineNone, Loc.Text("TranslationEngineNone")),
+            (Configuration.TraditionalEngineGoogle, Loc.Text("TranslationEngineGoogle")),
+            (Configuration.TraditionalEngineBing, Loc.Text("TranslationEngineBing")),
+            (Configuration.TraditionalEngineDeepL, Loc.Text("TranslationEngineDeepL")),
+        };
+        var preview = options.FirstOrDefault(option => option.Key == selected).Label ?? options[1].Label;
+        var comboPos = pos + new Vector2(width - comboWidth, (height - comboHeight) * 0.5f);
+        using var colors = ChatVisuals.PushSettingsComboColors();
+        using var style = ChatVisuals.PushSettingsComboStyle(comboHeight, scale);
+        using var combo = ChatVisuals.BeginSettingsCombo("##translation-engine", preview, comboPos, comboWidth);
+        if (!combo || !interactive)
+            return;
+
+        foreach (var (key, labelText) in options)
+        {
+            if (ChatVisuals.SelectSettingsOption(labelText, key, selected == key, comboHeight))
+                config.TraditionalTranslationEngine = key;
+        }
+
+        if (config.TraditionalTranslationEngine != selected)
+            saveConfig();
     }
 
     private static bool DrawSettingsTab(
@@ -1326,18 +1509,17 @@ internal sealed partial class MomoTalkWindow
     {
         var switchWidth = 44f * uiScale;
         var switchHeight = 24f * uiScale;
-        var labelFontSize = ImGui.GetFontSize() * 1.02f * fontScale;
+        var labelFontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var maxLabelWidth = MathF.Max(40f * uiScale, width - switchWidth - 14f * uiScale);
         var labelText = ChatVisuals.TruncateSingleLine(label, labelFontSize, maxLabelWidth);
         var labelSize = ChatVisuals.CalcTextSize(labelText, labelFontSize);
         var labelPos = new Vector2(pos.X, pos.Y + (height - labelSize.Y) * 0.5f);
-        ChatVisuals.AddBoldText(
+        ChatVisuals.AddText(
             draw,
             labelPos,
             labelFontSize,
             ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
-            labelText,
-            uiScale
+            labelText
         );
 
         var switchPos = new Vector2(pos.X + width - switchWidth, pos.Y + (height - switchHeight) * 0.5f);
@@ -1349,7 +1531,10 @@ internal sealed partial class MomoTalkWindow
         saveConfig();
         aiReply.ResetConnectionTest();
         if (!aiReply.IsConfigured)
+        {
             aiReply.ClearAll();
+            chatTranslation.CancelProviderTranslations(TranslationProviderKind.Ai);
+        }
     }
 
     private enum SettingsTab

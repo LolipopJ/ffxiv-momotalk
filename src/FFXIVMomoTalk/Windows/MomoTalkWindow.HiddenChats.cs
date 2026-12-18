@@ -457,7 +457,7 @@ internal sealed partial class MomoTalkWindow
         UnhideConversation(conversationDesc.Key);
 
         aiReply.Clear(conversationDesc.Key);
-        aiReply.ClearTranslationState(conversationDesc.Key);
+        chatTranslation.ClearTranslationState(conversationDesc.Key);
         state.Drafts.Remove(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
             state.ClearConversationSelection();

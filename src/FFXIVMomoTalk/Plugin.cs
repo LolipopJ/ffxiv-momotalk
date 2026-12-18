@@ -78,6 +78,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly ChatSender sender;
     private readonly AvatarCache avatars;
     private readonly AiReplyService aiReply;
+    private readonly ChatTranslationService chatTranslation;
     private readonly GameContextMenu gameContextMenu;
     private readonly MomoTalkWindow mainWindow;
     private readonly FloatingEntryWindow entryWindow;
@@ -114,6 +115,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
+        chatTranslation = new ChatTranslationService(config, aiReply, Log);
         mainWindow = new MomoTalkWindow(
             directory,
             messages,
@@ -126,6 +128,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             sender,
             avatars,
             aiReply,
+            chatTranslation,
             config,
             SaveConfig,
             Textures,
@@ -199,6 +202,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                     friendProfiles.DisposeAsync().AsTask(),
                     groupProfiles.DisposeAsync().AsTask(),
                     avatars.DisposeAsync().AsTask(),
+                    chatTranslation.DisposeAsync().AsTask(),
                     aiReply.DisposeAsync().AsTask()
 #if DEBUG
                     ,
@@ -238,6 +242,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     {
         var snapshot = directory.Update();
         aiReply.SyncSession(snapshot.Session);
+        chatTranslation.SyncSession(snapshot.Session);
         sender.Update(snapshot.Session);
         capture.Update(snapshot);
     }
@@ -298,7 +303,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void ApplyLanguage()
     {
         Loc.SetLanguage(clientLanguage, config.UiLanguage);
-        aiReply.SyncTranslationLanguage();
+        chatTranslation.SyncTranslationLanguage();
         commandInfo.HelpMessage = Loc.Text("CommandHelp");
 #if DEBUG
         debugPromo.OnLanguageChanged(Loc.Culture.Name);

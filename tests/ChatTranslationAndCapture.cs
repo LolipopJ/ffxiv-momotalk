@@ -146,13 +146,18 @@ Check(
 
 // 3. Window selection (up to 5 before, selected, up to 4 after = 10 max)
 var aiReplyType = plugin.GetType("FFXIVMomoTalk.Chat.AiReplyService", throwOnError: true)!;
+var chatTranslationType = plugin.GetType("FFXIVMomoTalk.Chat.ChatTranslationService", throwOnError: true)!;
+var aiTranslationProviderType = plugin.GetType("FFXIVMomoTalk.Chat.AiTranslationProvider", throwOnError: true)!;
 var identityType = plugin.GetType("FFXIVMomoTalk.Chat.PlayerIdentity", throwOnError: true)!;
 var messageType = plugin.GetType("FFXIVMomoTalk.Chat.ChatMessage", throwOnError: true)!;
 var messageKindType = plugin.GetType("FFXIVMomoTalk.Chat.MessageKind", throwOnError: true)!;
 var chatKind = Enum.ToObject(messageKindType, 0);
 var descriptorType = plugin.GetType("FFXIVMomoTalk.Chat.ConversationDescriptor", throwOnError: true)!;
 var keyType = plugin.GetType("FFXIVMomoTalk.Chat.ConversationKey", throwOnError: true)!;
-var selectWindow = aiReplyType.GetMethod("SelectTranslationWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
+var selectWindow = chatTranslationType.GetMethod(
+    "SelectTranslationWindow",
+    BindingFlags.Static | BindingFlags.NonPublic
+)!;
 
 var speaker = Activator.CreateInstance(identityType, 2UL, "Akatsuki Bridge", 72u, "Tonberry")!;
 var allMessages = Array.CreateInstance(messageType, 15);
@@ -223,11 +228,11 @@ Check(
 );
 
 // 4. Translation prompt & parser
-var buildSystemPrompt = aiReplyType.GetMethod(
+var buildSystemPrompt = aiTranslationProviderType.GetMethod(
     "BuildTranslationSystemPrompt",
     BindingFlags.Static | BindingFlags.NonPublic
 )!;
-var buildUserPrompt = aiReplyType.GetMethod(
+var buildUserPrompt = aiTranslationProviderType.GetMethod(
     "BuildTranslationUserPrompt",
     BindingFlags.Static | BindingFlags.NonPublic
 )!;
@@ -332,27 +337,36 @@ var aiReplyCtor = aiReplyType
     .GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
     .Single();
 var aiReply = aiReplyCtor.Invoke([translationConfig, null, null, null]);
+var chatTranslationCtor = chatTranslationType.GetConstructor([
+    configType,
+    aiReplyType,
+    typeof(object).Assembly.GetType("System.Object")!,
+]) ?? chatTranslationType.GetConstructors(BindingFlags.Instance | BindingFlags.Public).Single();
+var chatTranslation = chatTranslationCtor.Invoke([translationConfig, aiReply, null]);
 try
 {
-    var syncTranslationLanguage = aiReplyType.GetMethod("SyncTranslationLanguage")!;
-    var translationRevisionProperty = aiReplyType.GetProperty("TranslationRevision")!;
-    syncTranslationLanguage.Invoke(aiReply, null);
-    var revisionBefore = (long)translationRevisionProperty.GetValue(aiReply)!;
+    var syncTranslationLanguage = chatTranslationType.GetMethod("SyncTranslationLanguage")!;
+    var translationRevisionProperty = chatTranslationType.GetProperty("TranslationRevision")!;
+    syncTranslationLanguage.Invoke(chatTranslation, null);
+    var revisionBefore = (long)translationRevisionProperty.GetValue(chatTranslation)!;
 
-    var translationCacheField = aiReplyType.GetField(
+    var translationCacheField = chatTranslationType.GetField(
         "translationCache",
         BindingFlags.Instance | BindingFlags.NonPublic
     )!;
-    var serviceCache = translationCacheField.GetValue(aiReply)!;
+    var serviceCache = translationCacheField.GetValue(chatTranslation)!;
     var cachedMessage = CacheMessage(501, "Cached old-language text");
     serviceCache.GetType().GetMethod("Set")!.Invoke(serviceCache, [1UL, cachedMessage, "旧译文"]);
-    var translationStatesField = aiReplyType.GetField(
+    var translationStatesField = chatTranslationType.GetField(
         "translationStates",
         BindingFlags.Instance | BindingFlags.NonPublic
     )!;
-    var translationStates = (System.Collections.IDictionary)translationStatesField.GetValue(aiReply)!;
-    var translationStateType = aiReplyType.GetNestedType("ConversationTranslationState", BindingFlags.NonPublic)!;
-    var translationStatusType = plugin.GetType("FFXIVMomoTalk.Chat.AiTranslationStatus", throwOnError: true)!;
+    var translationStates = (System.Collections.IDictionary)translationStatesField.GetValue(chatTranslation)!;
+    var translationStateType = chatTranslationType.GetNestedType(
+        "ConversationTranslationState",
+        BindingFlags.NonPublic
+    )!;
+    var translationStatusType = plugin.GetType("FFXIVMomoTalk.Chat.TranslationStatus", throwOnError: true)!;
     var translationState = Activator.CreateInstance(translationStateType)!;
     translationStateType
         .GetProperty("Status")!
@@ -373,8 +387,8 @@ try
         (string)effectiveLanguageProperty.GetValue(translationConfig)! == "en",
         "Changing the translation setting should change the effective target language."
     );
-    syncTranslationLanguage.Invoke(aiReply, null);
-    var revisionAfter = (long)translationRevisionProperty.GetValue(aiReply)!;
+    syncTranslationLanguage.Invoke(chatTranslation, null);
+    var revisionAfter = (long)translationRevisionProperty.GetValue(chatTranslation)!;
     Check(
         pendingCts.IsCancellationRequested
             && translationStates.Count == 0
@@ -383,14 +397,15 @@ try
         "Changing the effective translation language must cancel pending translations, clear cached translations, and bump the revision."
     );
 
-    syncTranslationLanguage.Invoke(aiReply, null);
+    syncTranslationLanguage.Invoke(chatTranslation, null);
     Check(
-        (long)translationRevisionProperty.GetValue(aiReply)! == revisionAfter,
+        (long)translationRevisionProperty.GetValue(chatTranslation)! == revisionAfter,
         "Syncing an unchanged translation language must not clear translations or bump the revision."
     );
 }
 finally
 {
+    await ((IAsyncDisposable)chatTranslation).DisposeAsync();
     await ((IAsyncDisposable)aiReply).DisposeAsync();
 }
 

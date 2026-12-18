@@ -1,0 +1,487 @@
+using Dalamud.Plugin.Services;
+
+namespace FFXIVMomoTalk.Chat;
+
+internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDisposable
+{
+    internal const int TranslationMessagesBefore = 5;
+    internal const int TranslationMessagesAfter = 4;
+
+    private readonly Configuration config;
+    private readonly IReadOnlyDictionary<TranslationProviderKind, ITranslationProvider> providers;
+    private readonly IPluginLog log;
+    private readonly CancellationTokenSource shutdown = new();
+    private readonly Lock gate = new();
+    private readonly Dictionary<ConversationKey, ConversationTranslationState> translationStates = new();
+    private readonly ChatTranslationCache translationCache = new();
+    private readonly Dictionary<long, Task> inFlight = new();
+
+    private PlayerSession? activeSession;
+    private string? translationLanguage;
+    private long nextGenerationId;
+    private long translationRevision;
+    private bool disposed;
+
+    public ChatTranslationService(Configuration config, AiReplyService aiReply, IPluginLog log)
+        : this(
+            config,
+            new Dictionary<TranslationProviderKind, ITranslationProvider>
+            {
+                [TranslationProviderKind.Ai] = new AiTranslationProvider(config, aiReply),
+                [TranslationProviderKind.Google] = new GoogleTranslationProvider(),
+                [TranslationProviderKind.Bing] = new BingTranslationProvider(),
+                [TranslationProviderKind.DeepL] = new DeepLTranslationProvider(config),
+            },
+            log
+        ) { }
+
+    internal ChatTranslationService(
+        Configuration config,
+        IReadOnlyDictionary<TranslationProviderKind, ITranslationProvider> providers,
+        IPluginLog log
+    )
+    {
+        this.config = config;
+        this.providers = providers;
+        this.log = log;
+        translationLanguage = config.EffectiveTranslationLanguage;
+    }
+
+    public long TranslationRevision => Interlocked.Read(ref translationRevision);
+
+    public void SyncTranslationLanguage()
+    {
+        var language = config.EffectiveTranslationLanguage;
+        lock (gate)
+        {
+            if (translationLanguage == language)
+                return;
+
+            translationLanguage = language;
+            CancelAllTranslationStatesLocked();
+            translationCache.Clear();
+            Interlocked.Increment(ref translationRevision);
+        }
+    }
+
+    public void SyncSession(PlayerSession? session)
+    {
+        lock (gate)
+        {
+            if (ReferenceEquals(activeSession, session))
+                return;
+
+            SyncSessionLocked(session);
+        }
+    }
+
+    public string? GetTranslation(ulong ownerContentId, ChatMessage message) =>
+        translationCache.TryGet(ownerContentId, message);
+
+    public TranslationSnapshot GetTranslationState(ConversationKey key)
+    {
+        lock (gate)
+        {
+            return translationStates.TryGetValue(key, out var state)
+                ? new TranslationSnapshot(state.Status, state.AnchorMessageId, state.ErrorMessage, state.GenerationId)
+                : TranslationSnapshot.Idle;
+        }
+    }
+
+    public void ClearTranslationState(ConversationKey key)
+    {
+        lock (gate)
+        {
+            if (translationStates.Remove(key, out var existing))
+            {
+                existing.Cts?.Cancel();
+                existing.Cts = null;
+            }
+        }
+    }
+
+    public void CancelProviderTranslations(TranslationProviderKind providerKind)
+    {
+        lock (gate)
+        {
+            List<ConversationKey>? toRemove = null;
+            foreach (var (key, state) in translationStates)
+            {
+                if (state.ProviderKind != providerKind)
+                    continue;
+
+                state.Cts?.Cancel();
+                state.Cts = null;
+                (toRemove ??= []).Add(key);
+            }
+
+            if (toRemove is null)
+                return;
+
+            foreach (var key in toRemove)
+                translationStates.Remove(key);
+        }
+    }
+
+    public void ClearAll()
+    {
+        lock (gate)
+            CancelAllTranslationStatesLocked();
+    }
+
+    public bool TryTranslateMessages(
+        PlayerSession session,
+        ConversationDescriptor conversation,
+        string channelTag,
+        IReadOnlyList<ChatMessage> visibleMessages,
+        long anchorMessageId,
+        TranslationProviderKind providerKind
+    )
+    {
+        if (!providers.TryGetValue(providerKind, out var provider))
+            return false;
+
+        if (providerKind == TranslationProviderKind.Ai && !config.IsAiTranslationEnabled)
+            return false;
+
+        var window = provider.SupportsBatchTranslation
+            ? SelectTranslationWindow(visibleMessages, anchorMessageId)
+            : SelectSingleMessage(visibleMessages, anchorMessageId);
+        if (window.Length == 0)
+            return false;
+
+        lock (gate)
+        {
+            if (disposed)
+                return false;
+
+            if (providerKind == TranslationProviderKind.Ai && !config.IsAiTranslationEnabled)
+                return false;
+
+            if (!ReferenceEquals(activeSession, session))
+                SyncSessionLocked(session);
+
+            if (
+                translationStates.TryGetValue(conversation.Key, out var existing)
+                && existing.Status == TranslationStatus.Loading
+            )
+            {
+                return false;
+            }
+
+            var targetLanguage = config.EffectiveTranslationLanguage;
+            var generationId = ++nextGenerationId;
+            var requestCts = new CancellationTokenSource();
+            translationStates[conversation.Key] = new ConversationTranslationState
+            {
+                ProviderKind = providerKind,
+                Status = TranslationStatus.Loading,
+                AnchorMessageId = anchorMessageId,
+                ErrorMessage = null,
+                GenerationId = generationId,
+                Cts = requestCts,
+            };
+
+            var batchRequest = new TranslationBatchRequest(
+                conversation,
+                channelTag,
+                targetLanguage,
+                window,
+                anchorMessageId
+            );
+            var request = new ActiveTranslationRequest(session, provider, batchRequest, generationId, requestCts);
+            inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
+            return true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Task[] running;
+        lock (gate)
+        {
+            if (disposed)
+                return;
+
+            disposed = true;
+            activeSession = null;
+            running = inFlight.Values.ToArray();
+            CancelAllTranslationStatesLocked();
+        }
+
+        await shutdown.CancelAsync().ConfigureAwait(false);
+
+        if (running.Length > 0)
+        {
+            try
+            {
+                await Task.WhenAll(running).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Background task exceptions are handled inside RunTranslateAsync.
+            }
+        }
+
+        foreach (var provider in providers.Values)
+        {
+            if (provider is IDisposable disposable)
+                disposable.Dispose();
+        }
+
+        shutdown.Dispose();
+    }
+
+    internal static ChatMessage[] SelectTranslationWindow(IReadOnlyList<ChatMessage> messages, long anchorMessageId)
+    {
+        var anchor = FindAnchorIndex(messages, anchorMessageId);
+        if (anchor < 0)
+            return [];
+
+        var window = new List<ChatMessage>(TranslationMessagesBefore + 1 + TranslationMessagesAfter);
+        for (var i = anchor - 1; i >= 0 && window.Count < TranslationMessagesBefore; i--)
+        {
+            if (messages[i] is { IsSystem: false, Rejection: null } previous)
+                window.Add(previous);
+        }
+
+        window.Reverse();
+        window.Add(messages[anchor]);
+        var limit = window.Count + TranslationMessagesAfter;
+        for (var i = anchor + 1; i < messages.Count && window.Count < limit; i++)
+        {
+            if (messages[i] is { IsSystem: false, Rejection: null } next)
+                window.Add(next);
+        }
+
+        return window.ToArray();
+    }
+
+    internal static ChatMessage[] SelectSingleMessage(IReadOnlyList<ChatMessage> messages, long anchorMessageId)
+    {
+        var anchor = FindAnchorIndex(messages, anchorMessageId);
+        return anchor < 0 ? [] : [messages[anchor]];
+    }
+
+    private static int FindAnchorIndex(IReadOnlyList<ChatMessage> messages, long anchorMessageId)
+    {
+        var anchor = messages.Count - 1;
+        while (anchor >= 0 && messages[anchor].Id != anchorMessageId)
+            anchor--;
+
+        return anchor >= 0 && !messages[anchor].IsSystem ? anchor : -1;
+    }
+
+    private void SyncSessionLocked(PlayerSession? session)
+    {
+        activeSession = session;
+        CancelAllTranslationStatesLocked();
+    }
+
+    private void CancelAllTranslationStatesLocked()
+    {
+        foreach (var state in translationStates.Values)
+        {
+            state.Cts?.Cancel();
+            state.Cts = null;
+        }
+
+        translationStates.Clear();
+    }
+
+    private async Task RunTranslateAsync(ActiveTranslationRequest request)
+    {
+        var kind = request.Provider.Kind;
+        try
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, request.Cts.Token);
+            var parsed = await request.Provider.TranslateAsync(request.Batch, linked.Token).ConfigureAwait(false);
+            CommitTranslationSuccess(request, parsed);
+        }
+        catch (OperationCanceledException)
+            when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
+        {
+            // Superseded, cleared, switched character, or shutting down.
+        }
+        catch (OperationCanceledException)
+        {
+            CommitTranslationError(
+                request.Session,
+                request.Batch.Conversation.Key,
+                request.GenerationId,
+                kind == TranslationProviderKind.Ai ? new("AiRequestTimedOut") : new("TranslationTimedOut")
+            );
+        }
+        catch (AiReplyService.AiRequestException exception)
+        {
+            log.Warning("{Provider} translation request failed: {Reason}", kind, exception.Message);
+            CommitTranslationError(
+                request.Session,
+                request.Batch.Conversation.Key,
+                request.GenerationId,
+                exception.DisplayMessage
+            );
+        }
+        catch (HttpRequestException exception)
+        {
+            log.Warning("{Provider} translation HTTP request failed ({FailureType}).", kind, exception.GetType().Name);
+            CommitTranslationError(
+                request.Session,
+                request.Batch.Conversation.Key,
+                request.GenerationId,
+                kind == TranslationProviderKind.Ai ? new("AiEndpointUnreachable") : new("TranslationUnreachable")
+            );
+        }
+        catch (Exception exception)
+        {
+            log.Error("Unexpected {Provider} translation failure ({FailureType}).", kind, exception.GetType().Name);
+            CommitTranslationError(
+                request.Session,
+                request.Batch.Conversation.Key,
+                request.GenerationId,
+                kind == TranslationProviderKind.Ai ? new("AiTranslateFailed") : new("TranslationFailed")
+            );
+        }
+        finally
+        {
+            lock (gate)
+            {
+                inFlight.Remove(request.GenerationId);
+                if (
+                    translationStates.TryGetValue(request.Batch.Conversation.Key, out var state)
+                    && state.GenerationId == request.GenerationId
+                )
+                {
+                    state.Cts = null;
+                }
+
+                request.Cts.Dispose();
+            }
+        }
+    }
+
+    private void CommitTranslationSuccess(
+        ActiveTranslationRequest request,
+        IReadOnlyDictionary<long, TranslationEntry> parsed
+    )
+    {
+        lock (gate)
+        {
+            if (disposed || !ReferenceEquals(activeSession, request.Session))
+                return;
+
+            if (
+                !translationStates.TryGetValue(request.Batch.Conversation.Key, out var state)
+                || state.GenerationId != request.GenerationId
+            )
+            {
+                return;
+            }
+
+            var isAi = request.Provider.Kind == TranslationProviderKind.Ai;
+            foreach (var message in request.Batch.Messages)
+            {
+                if (!parsed.TryGetValue(message.Id, out var entry))
+                    continue;
+
+                var isAnchor = message.Id == request.Batch.AnchorMessageId;
+                if (
+                    !isAnchor
+                    && ChatTranslationTextPreprocessor.AreLanguagesEquivalent(
+                        entry.DetectedSourceLanguage,
+                        request.Batch.TargetLanguage
+                    )
+                )
+                {
+                    continue;
+                }
+
+                var cleaned = NormalizeTranslation(entry.Text);
+                if (cleaned is null)
+                {
+                    if (isAi || isAnchor)
+                        translationCache.Remove(request.Session.ContentId, message.Cursor);
+                    continue;
+                }
+
+                if (IsSameAsSource(message.Body, cleaned, isAi))
+                {
+                    if (isAi || isAnchor)
+                        translationCache.Remove(request.Session.ContentId, message.Cursor);
+                    continue;
+                }
+
+                translationCache.Set(request.Session.ContentId, message, cleaned);
+            }
+
+            Interlocked.Increment(ref translationRevision);
+            translationStates.Remove(request.Batch.Conversation.Key);
+        }
+    }
+
+    private static string? NormalizeTranslation(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+        return normalized.Length == 0 ? null : normalized;
+    }
+
+    private static bool IsSameAsSource(string sourceBody, string normalizedTranslation, bool isAi)
+    {
+        var trimmedSource = sourceBody.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+        if (string.Equals(trimmedSource, normalizedTranslation, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (isAi)
+            return false;
+
+        var preprocessedSource = ChatTranslationTextPreprocessor.PrepareForTraditionalTranslation(sourceBody);
+        return string.Equals(preprocessedSource, normalizedTranslation, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void CommitTranslationError(
+        PlayerSession capturedSession,
+        ConversationKey key,
+        long generationId,
+        AiNotice errorMessage
+    )
+    {
+        lock (gate)
+        {
+            if (disposed || !ReferenceEquals(activeSession, capturedSession))
+                return;
+
+            if (!translationStates.TryGetValue(key, out var state) || state.GenerationId != generationId)
+                return;
+
+            state.Status = TranslationStatus.Error;
+            state.ErrorMessage = errorMessage;
+            state.Cts = null;
+        }
+    }
+
+    private sealed class ConversationTranslationState
+    {
+        public TranslationProviderKind ProviderKind { get; set; }
+
+        public TranslationStatus Status { get; set; }
+
+        public long? AnchorMessageId { get; set; }
+
+        public AiNotice? ErrorMessage { get; set; }
+
+        public long GenerationId { get; set; }
+
+        public CancellationTokenSource? Cts { get; set; }
+    }
+
+    private sealed record ActiveTranslationRequest(
+        PlayerSession Session,
+        ITranslationProvider Provider,
+        TranslationBatchRequest Batch,
+        long GenerationId,
+        CancellationTokenSource Cts
+    );
+}

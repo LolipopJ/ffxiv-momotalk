@@ -102,14 +102,12 @@ internal sealed partial class MomoTalkWindow
                 or "CrossWorldLinkshellUnavailable"
                 or "CrossWorldLinkshellLeft";
         var replyState = aiReply.IsConfigured ? aiReply.GetState(currentConv.Key) : AiReplySnapshot.Idle;
-        var translateState = aiReply.IsConfigured
-            ? aiReply.GetTranslationState(currentConv.Key)
-            : AiTranslationSnapshot.Idle;
+        var translateState = chatTranslation.GetTranslationState(currentConv.Key);
         var warning = draft.Warning is { AttachedToMessage: false } local ? local : state.UnassignedWarning;
         var warningText = warning is { AttachedToMessage: false } visible ? Loc.Reason(visible.Message) : null;
         var aiError = replyState.Status == AiReplyStatus.Error ? replyState.ErrorMessage?.Format() : null;
         var translateError =
-            translateState.Status == AiTranslationStatus.Error ? translateState.ErrorMessage?.Format() : null;
+            translateState.Status == TranslationStatus.Error ? translateState.ErrorMessage?.Format() : null;
         var errorStatus = warningText ?? aiError ?? translateError;
         var writeFailed = capture.FailedWriteOwner == CurrentSession!.ContentId;
         var showTyping =
@@ -151,7 +149,7 @@ internal sealed partial class MomoTalkWindow
                 || state.LastReplyStatus != replyState.Status
                 || state.LastReplyGenerationId != replyState.GenerationId
             );
-        var currentTranslationRevision = aiReply.TranslationRevision;
+        var currentTranslationRevision = chatTranslation.TranslationRevision;
         var translationsUpdated = currentTranslationRevision != state.LastTranslationRevision;
         state.LastTranslationRevision = currentTranslationRevision;
 
@@ -289,7 +287,7 @@ internal sealed partial class MomoTalkWindow
                 }
                 else
                 {
-                    aiReply.ClearTranslationState(currentConv.Key);
+                    chatTranslation.ClearTranslationState(currentConv.Key);
                 }
             }
 
@@ -709,7 +707,7 @@ internal sealed partial class MomoTalkWindow
         RerollAliceGarbleSeed();
         state.BubbleMeasurements.Clear();
         state.ContextMessage = null;
-        state.LastTranslationRevision = aiReply.TranslationRevision;
+        state.LastTranslationRevision = chatTranslation.TranslationRevision;
         state.ClearComposerFocus();
         state.ResetTimelineScrollState();
         state.Drafts.TryAdd(conversationDesc.Key, new Draft());

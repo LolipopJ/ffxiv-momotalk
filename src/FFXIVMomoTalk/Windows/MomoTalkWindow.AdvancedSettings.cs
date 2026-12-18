@@ -85,13 +85,12 @@ internal sealed partial class MomoTalkWindow
         );
         cursorY += metrics.HintHeight + metrics.FieldGap;
 
-        ChatVisuals.AddBoldText(
+        ChatVisuals.AddText(
             draw,
             new Vector2(leftX, cursorY),
             metrics.LabelFontSize,
             ink,
-            Loc.Text("SenderFilterRegex"),
-            metrics.UiScale
+            Loc.Text("SenderFilterRegex")
         );
         cursorY += metrics.LabelHeight;
 
@@ -135,13 +134,12 @@ internal sealed partial class MomoTalkWindow
         }
 
         cursorY += metrics.FieldGap;
-        ChatVisuals.AddBoldText(
+        ChatVisuals.AddText(
             draw,
             new Vector2(leftX, cursorY),
             metrics.LabelFontSize,
             ink,
-            Loc.Text("MessageFilterRegex"),
-            metrics.UiScale
+            Loc.Text("MessageFilterRegex")
         );
         cursorY += metrics.LabelHeight;
 

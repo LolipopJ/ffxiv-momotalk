@@ -349,4 +349,21 @@
   <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase 模式（隔離展示）</value></data>
   <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>開啟頭像資料夾</value></data>
   <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>重新整理頭像</value></data>
+  <data name="TranslationEngine" xml:space="preserve"><value>翻譯引擎</value></data>
+  <data name="TranslationEngineNone" xml:space="preserve"><value>關閉</value></data>
+  <data name="TranslationEngineGoogle" xml:space="preserve"><value>Google 翻譯</value></data>
+  <data name="TranslationEngineBing" xml:space="preserve"><value>Bing 翻譯</value></data>
+  <data name="TranslationEngineDeepL" xml:space="preserve"><value>DeepL 翻譯</value></data>
+  <data name="DeepLApiKey" xml:space="preserve"><value>DeepL API 金鑰（選填）</value></data>
+  <data name="DeepLApiKeyHint" xml:space="preserve"><value>填寫官方免費/Pro 金鑰以啟用批次翻譯；留空則自動使用網頁單則翻譯。</value></data>
+  <data name="EnableAiTranslation" xml:space="preserve"><value>啟用 AI 翻譯</value></data>
+  <data name="TranslateWithEngine" xml:space="preserve"><value>使用 {0} 翻譯</value></data>
+  <data name="TranslateWithAi" xml:space="preserve"><value>使用 AI 翻譯</value></data>
+  <data name="TranslationTimedOut" xml:space="preserve"><value>翻譯請求逾時。</value></data>
+  <data name="TranslationUnreachable" xml:space="preserve"><value>無法連線至翻譯服務。</value></data>
+  <data name="TranslationFailed" xml:space="preserve"><value>翻譯失敗。</value></data>
+  <data name="TranslationRateLimit" xml:space="preserve"><value>翻譯請求觸發限流，請稍後重試或切換翻譯引擎。</value></data>
+  <data name="TranslationAuthError" xml:space="preserve"><value>翻譯驗證失敗（HTTP {0}）。</value></data>
+  <data name="TranslationHttpError" xml:space="preserve"><value>翻譯服務回傳錯誤（HTTP {0}）。</value></data>
+  <data name="TranslationInvalidResponse" xml:space="preserve"><value>翻譯服務回傳了無法解析的回應。</value></data>
 </root>

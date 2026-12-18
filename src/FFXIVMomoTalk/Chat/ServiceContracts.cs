@@ -37,11 +37,96 @@ internal interface IChatSender
     void InvalidateConversation(PlayerSession session, ConversationKey conversation);
 }
 
+internal enum TranslationProviderKind
+{
+    Ai,
+    Google,
+    Bing,
+    DeepL,
+}
+
+internal enum TranslationStatus
+{
+    Idle,
+    Loading,
+    Error,
+}
+
+internal readonly record struct TranslationSnapshot(
+    TranslationStatus Status,
+    long? AnchorMessageId,
+    AiNotice? ErrorMessage,
+    long GenerationId
+)
+{
+    public static TranslationSnapshot Idle { get; } = new(TranslationStatus.Idle, null, null, 0);
+}
+
+internal readonly record struct TranslationEntry(string? Text, string? DetectedSourceLanguage = null);
+
+internal sealed record TranslationBatchRequest(
+    ConversationDescriptor Conversation,
+    string ChannelTag,
+    string TargetLanguage,
+    ChatMessage[] Messages,
+    long AnchorMessageId
+)
+{
+    internal ChatMessage? FindAnchorMessage()
+    {
+        foreach (var message in Messages)
+        {
+            if (message.Id == AnchorMessageId)
+                return message;
+        }
+
+        return null;
+    }
+}
+
+internal interface ITranslationProvider
+{
+    TranslationProviderKind Kind { get; }
+
+    bool SupportsBatchTranslation { get; }
+
+    Task<IReadOnlyDictionary<long, TranslationEntry>> TranslateAsync(
+        TranslationBatchRequest request,
+        CancellationToken ct
+    );
+}
+
+internal interface IChatTranslationService
+{
+    long TranslationRevision { get; }
+
+    string? GetTranslation(ulong ownerContentId, ChatMessage message);
+
+    TranslationSnapshot GetTranslationState(ConversationKey key);
+
+    void ClearTranslationState(ConversationKey key);
+
+    void CancelProviderTranslations(TranslationProviderKind providerKind);
+
+    void ClearAll();
+
+    void SyncSession(PlayerSession? session);
+
+    void SyncTranslationLanguage();
+
+    bool TryTranslateMessages(
+        PlayerSession session,
+        ConversationDescriptor conversation,
+        string channelTag,
+        IReadOnlyList<ChatMessage> visibleMessages,
+        long anchorMessageId,
+        TranslationProviderKind providerKind
+    );
+}
+
 internal interface IAiReplyService
 {
     bool IsConfigured { get; }
-
-    long TranslationRevision { get; }
 
     AiReplySnapshot GetState(ConversationKey key);
 
@@ -59,20 +144,6 @@ internal interface IAiReplyService
         IReadOnlyList<ChatMessage> messages,
         string? note,
         string? forcedLanguageCode = null
-    );
-
-    string? GetTranslation(ulong ownerContentId, ChatMessage message);
-
-    AiTranslationSnapshot GetTranslationState(ConversationKey key);
-
-    void ClearTranslationState(ConversationKey key);
-
-    bool TryTranslateMessages(
-        PlayerSession session,
-        ConversationDescriptor conversation,
-        string channelTag,
-        IReadOnlyList<ChatMessage> visibleMessages,
-        long anchorMessageId
     );
 
     AiConnectionTestSnapshot GetConnectionTestState();

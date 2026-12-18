@@ -349,4 +349,21 @@
   <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase-Modus (Isolierte Demo)</value></data>
   <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Avatar-Ordner öffnen</value></data>
   <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Avatare aktualisieren</value></data>
+  <data name="TranslationEngine" xml:space="preserve"><value>Übersetzungs-Engine</value></data>
+  <data name="TranslationEngineNone" xml:space="preserve"><value>Aus</value></data>
+  <data name="TranslationEngineGoogle" xml:space="preserve"><value>Google Übersetzer</value></data>
+  <data name="TranslationEngineBing" xml:space="preserve"><value>Bing Übersetzer</value></data>
+  <data name="TranslationEngineDeepL" xml:space="preserve"><value>DeepL Übersetzer</value></data>
+  <data name="DeepLApiKey" xml:space="preserve"><value>DeepL API-Schlüssel (optional)</value></data>
+  <data name="DeepLApiKeyHint" xml:space="preserve"><value>Offiziellen Free/Pro-Schlüssel für Stapelübersetzung eingeben oder leer lassen für Web-Einzelübersetzung.</value></data>
+  <data name="EnableAiTranslation" xml:space="preserve"><value>KI-Übersetzung aktivieren</value></data>
+  <data name="TranslateWithEngine" xml:space="preserve"><value>Mit {0} übersetzen</value></data>
+  <data name="TranslateWithAi" xml:space="preserve"><value>Mit KI übersetzen</value></data>
+  <data name="TranslationTimedOut" xml:space="preserve"><value>Zeitüberschreitung bei der Übersetzungsanfrage.</value></data>
+  <data name="TranslationUnreachable" xml:space="preserve"><value>Übersetzungsdienst konnte nicht erreicht werden.</value></data>
+  <data name="TranslationFailed" xml:space="preserve"><value>Übersetzung fehlgeschlagen.</value></data>
+  <data name="TranslationRateLimit" xml:space="preserve"><value>Anfragelimit erreicht. Später erneut versuchen oder Engine wechseln.</value></data>
+  <data name="TranslationAuthError" xml:space="preserve"><value>Übersetzungs-Authentifizierung fehlgeschlagen (HTTP {0}).</value></data>
+  <data name="TranslationHttpError" xml:space="preserve"><value>Übersetzungsdienst meldete HTTP {0}.</value></data>
+  <data name="TranslationInvalidResponse" xml:space="preserve"><value>Unerwartete Antwort vom Übersetzungsdienst.</value></data>
 </root>

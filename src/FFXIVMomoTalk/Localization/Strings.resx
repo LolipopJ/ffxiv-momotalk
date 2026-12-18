@@ -349,4 +349,21 @@
   <data name="DebugShowcaseMode" xml:space="preserve"><value>Showcase Mode (Isolated Demo)</value></data>
   <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Open Avatars Folder</value></data>
   <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Refresh Avatars</value></data>
+  <data name="TranslationEngine" xml:space="preserve"><value>Translation Engine</value></data>
+  <data name="TranslationEngineNone" xml:space="preserve"><value>Off</value></data>
+  <data name="TranslationEngineGoogle" xml:space="preserve"><value>Google Translate</value></data>
+  <data name="TranslationEngineBing" xml:space="preserve"><value>Bing Translate</value></data>
+  <data name="TranslationEngineDeepL" xml:space="preserve"><value>DeepL Translate</value></data>
+  <data name="DeepLApiKey" xml:space="preserve"><value>DeepL API Key (Optional)</value></data>
+  <data name="DeepLApiKeyHint" xml:space="preserve"><value>Enter an official Free/Pro key for batch translation, or leave blank to use web single-message translation.</value></data>
+  <data name="EnableAiTranslation" xml:space="preserve"><value>Enable AI Translation</value></data>
+  <data name="TranslateWithEngine" xml:space="preserve"><value>Translate with {0}</value></data>
+  <data name="TranslateWithAi" xml:space="preserve"><value>Translate with AI</value></data>
+  <data name="TranslationTimedOut" xml:space="preserve"><value>Translation request timed out.</value></data>
+  <data name="TranslationUnreachable" xml:space="preserve"><value>Could not reach the translation service.</value></data>
+  <data name="TranslationFailed" xml:space="preserve"><value>Translation failed.</value></data>
+  <data name="TranslationRateLimit" xml:space="preserve"><value>Translation rate limit reached. Try again later or switch engine.</value></data>
+  <data name="TranslationAuthError" xml:space="preserve"><value>Translation authentication failed (HTTP {0}).</value></data>
+  <data name="TranslationHttpError" xml:space="preserve"><value>Translation service returned HTTP {0}.</value></data>
+  <data name="TranslationInvalidResponse" xml:space="preserve"><value>Unexpected response from translation service.</value></data>
 </root>

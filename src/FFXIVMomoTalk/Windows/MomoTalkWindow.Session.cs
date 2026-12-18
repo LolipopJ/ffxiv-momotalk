@@ -13,7 +13,8 @@ internal sealed partial class MomoTalkWindow
             return;
 
         aiReply.SyncSession(active);
-        sessionState = new WindowSessionState(active, aiReply.TranslationRevision);
+        chatTranslation.SyncSession(active);
+        sessionState = new WindowSessionState(active, chatTranslation.TranslationRevision);
     }
 
     private void SyncLiveState(SocialSnapshot snapshot)
@@ -226,7 +227,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         aiReply.Clear(conversationDesc.Key);
-        aiReply.ClearTranslationState(conversationDesc.Key);
+        chatTranslation.ClearTranslationState(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
             state.ClearConversationSelection();
 

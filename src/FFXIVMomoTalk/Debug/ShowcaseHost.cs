@@ -175,6 +175,7 @@ internal sealed class ShowcaseHost : IAsyncDisposable
         DebugPromoController controller
     )
     {
+        AiReply.HasDeepLApiKey = () => config.HasDeepLApiKey;
         Window = new MomoTalkWindow(
             Directory,
             Messages,
@@ -186,6 +187,7 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             WriteStatus,
             Sender,
             Avatars,
+            AiReply,
             AiReply,
             config,
             saveConfig,

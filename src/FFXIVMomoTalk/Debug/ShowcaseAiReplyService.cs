@@ -5,6 +5,7 @@ namespace FFXIVMomoTalk.Debug;
 
 internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, TimeSpan? simulatedReplyDelay = null)
     : IAiReplyService,
+        IChatTranslationService,
         IDisposable
 {
     private static readonly TimeSpan DefaultSimulatedReplyDelay = TimeSpan.FromSeconds(2);
@@ -13,12 +14,14 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
     private readonly Lock gate = new();
     private readonly Dictionary<ConversationKey, AiReplySnapshot> replyStates = new();
     private readonly Dictionary<ConversationKey, CancellationTokenSource> pendingReplyTokens = new();
-    private readonly Dictionary<ConversationKey, AiTranslationSnapshot> translationStates = new();
+    private readonly Dictionary<ConversationKey, TranslationSnapshot> translationStates = new();
     private readonly ChatTranslationCache translationCache = new();
     private long nextGenerationId;
     private long translationRevision;
     private AiConnectionTestSnapshot connectionTest = AiConnectionTestSnapshot.Idle;
     private bool disposed;
+
+    internal Func<bool>? HasDeepLApiKey { get; set; }
 
     public bool IsConfigured => true;
 
@@ -211,10 +214,10 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
     public string? GetTranslation(ulong ownerContentId, ChatMessage message) =>
         translationCache.TryGet(ownerContentId, message);
 
-    public AiTranslationSnapshot GetTranslationState(ConversationKey key)
+    public TranslationSnapshot GetTranslationState(ConversationKey key)
     {
         lock (gate)
-            return translationStates.GetValueOrDefault(key, AiTranslationSnapshot.Idle);
+            return translationStates.GetValueOrDefault(key, TranslationSnapshot.Idle);
     }
 
     public void ClearTranslationState(ConversationKey key)
@@ -223,16 +226,31 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
             translationStates.Remove(key);
     }
 
+    public void CancelProviderTranslations(TranslationProviderKind providerKind)
+    {
+        _ = providerKind;
+        lock (gate)
+            translationStates.Clear();
+    }
+
+    public void SyncTranslationLanguage() { }
+
     public bool TryTranslateMessages(
         PlayerSession session,
         ConversationDescriptor conversation,
         string channelTag,
         IReadOnlyList<ChatMessage> visibleMessages,
-        long anchorMessageId
+        long anchorMessageId,
+        TranslationProviderKind providerKind
     )
     {
         _ = channelTag;
-        var window = AiReplyService.SelectTranslationWindow(visibleMessages, anchorMessageId);
+        var supportsBatch =
+            providerKind == TranslationProviderKind.Ai
+            || (providerKind == TranslationProviderKind.DeepL && HasDeepLApiKey?.Invoke() == true);
+        var window = supportsBatch
+            ? ChatTranslationService.SelectTranslationWindow(visibleMessages, anchorMessageId)
+            : ChatTranslationService.SelectSingleMessage(visibleMessages, anchorMessageId);
         if (window.Length == 0)
             return false;
 

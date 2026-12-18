@@ -29,7 +29,7 @@ internal sealed partial class AiReplyService
         return true;
     }
 
-    private async Task<string> RequestCompletionAsync(
+    internal async Task<string> RequestCompletionAsync(
         Uri endpointUri,
         string apiKey,
         string model,
@@ -140,21 +140,25 @@ internal sealed partial class AiReplyService
             statusCode == HttpStatusCode.Unauthorized ? null : ReadHttpErrorPreview(responseBody, trimmedApiKey)
         );
 
-    private static string? ReadHttpErrorPreview(string responseBody, string trimmedApiKey)
+    internal static string? RedactAndTruncateErrorPreview(string? message, string? secret)
     {
-        var message = ReadApiError(responseBody).Message;
         if (string.IsNullOrWhiteSpace(message))
             return null;
 
-        if (trimmedApiKey.Length > 0)
-            message = message.Replace(trimmedApiKey, "[redacted]", StringComparison.Ordinal);
+        var sanitized = message;
+        var trimmedSecret = secret?.Trim();
+        if (!string.IsNullOrEmpty(trimmedSecret))
+            sanitized = sanitized.Replace(trimmedSecret, "[redacted]", StringComparison.Ordinal);
 
-        var detail = AiReplyParser.CollapseSingleLine(message);
+        var detail = AiReplyParser.CollapseSingleLine(sanitized);
         if (detail.Length > MaxErrorPreviewLength)
             detail = detail[..(MaxErrorPreviewLength - 3)].TrimEnd() + "...";
 
         return detail.Length == 0 ? null : detail;
     }
+
+    private static string? ReadHttpErrorPreview(string responseBody, string trimmedApiKey) =>
+        RedactAndTruncateErrorPreview(ReadApiError(responseBody).Message, trimmedApiKey);
 
     private static AiNotice DescribeHttpError(HttpStatusCode statusCode)
     {
@@ -292,7 +296,7 @@ internal sealed partial class AiReplyService
     )]
     private static partial Regex UnsupportedResponseFormatRegex();
 
-    private sealed class AiRequestException(AiNotice summary, string? preview = null)
+    internal sealed class AiRequestException(AiNotice summary, string? preview = null)
         : Exception(summary.Format(CultureInfo.InvariantCulture))
     {
         public AiNotice DisplayMessage { get; } = summary with { Preview = preview };

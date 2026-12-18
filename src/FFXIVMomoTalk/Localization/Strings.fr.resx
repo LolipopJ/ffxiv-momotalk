@@ -349,4 +349,21 @@
   <data name="DebugShowcaseMode" xml:space="preserve"><value>Mode Showcase (démo isolée)</value></data>
   <data name="DebugOpenShowcaseAvatars" xml:space="preserve"><value>Ouvrir le dossier des avatars</value></data>
   <data name="DebugRefreshShowcaseAvatars" xml:space="preserve"><value>Actualiser les avatars</value></data>
+  <data name="TranslationEngine" xml:space="preserve"><value>Moteur de traduction</value></data>
+  <data name="TranslationEngineNone" xml:space="preserve"><value>Désactivé</value></data>
+  <data name="TranslationEngineGoogle" xml:space="preserve"><value>Google Traduction</value></data>
+  <data name="TranslationEngineBing" xml:space="preserve"><value>Bing Traduction</value></data>
+  <data name="TranslationEngineDeepL" xml:space="preserve"><value>DeepL Traduction</value></data>
+  <data name="DeepLApiKey" xml:space="preserve"><value>Clé API DeepL (optionnelle)</value></data>
+  <data name="DeepLApiKeyHint" xml:space="preserve"><value>Saisissez une clé officielle Free/Pro pour la traduction par lot, ou laissez vide pour la traduction web message par message.</value></data>
+  <data name="EnableAiTranslation" xml:space="preserve"><value>Activer la traduction IA</value></data>
+  <data name="TranslateWithEngine" xml:space="preserve"><value>Traduire avec {0}</value></data>
+  <data name="TranslateWithAi" xml:space="preserve"><value>Traduire avec l&apos;IA</value></data>
+  <data name="TranslationTimedOut" xml:space="preserve"><value>La requête de traduction a expiré.</value></data>
+  <data name="TranslationUnreachable" xml:space="preserve"><value>Impossible de joindre le service de traduction.</value></data>
+  <data name="TranslationFailed" xml:space="preserve"><value>La traduction a échoué.</value></data>
+  <data name="TranslationRateLimit" xml:space="preserve"><value>Limite de requêtes atteinte. Réessayez plus tard ou changez de moteur.</value></data>
+  <data name="TranslationAuthError" xml:space="preserve"><value>Échec d&apos;authentification de la traduction (HTTP {0}).</value></data>
+  <data name="TranslationHttpError" xml:space="preserve"><value>Le service de traduction a renvoyé HTTP {0}.</value></data>
+  <data name="TranslationInvalidResponse" xml:space="preserve"><value>Réponse inattendue du service de traduction.</value></data>
 </root>

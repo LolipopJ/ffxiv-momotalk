@@ -40,6 +40,10 @@ public sealed class Configuration : IPluginConfiguration
     public const int DefaultContextMinMessages = 5;
     public const int MinContextMinMessages = 0;
     public const int MaxContextMinMessages = 500;
+    public const string TraditionalEngineNone = "none";
+    public const string TraditionalEngineGoogle = "google";
+    public const string TraditionalEngineBing = "bing";
+    public const string TraditionalEngineDeepL = "deepl";
     private static readonly TimeSpan FilterRegexTimeout = TimeSpan.FromMilliseconds(50);
 
     private string llmEndpoint = string.Empty;
@@ -52,6 +56,8 @@ public sealed class Configuration : IPluginConfiguration
     private List<string> unseenEasterEggs = [];
     private Dictionary<string, string> easterEggHolidaySeenDates = new(StringComparer.Ordinal);
     private string? llmTranslationLanguage;
+    private string traditionalTranslationEngine = TraditionalEngineGoogle;
+    private string deepLApiKey = string.Empty;
     private AiReplyPreset? llmPreset = AiReplyPresets.Default;
     private string llmCustomPrompt = AiReplyPresets.DefaultPrompt;
     private int llmContextWindowMinutes = DefaultContextWindowMinutes;
@@ -357,6 +363,20 @@ public sealed class Configuration : IPluginConfiguration
         }
     }
 
+    public string TraditionalTranslationEngine
+    {
+        get => traditionalTranslationEngine;
+        set => traditionalTranslationEngine = NormalizeTraditionalTranslationEngine(value);
+    }
+
+    public string DeepLApiKey
+    {
+        get => deepLApiKey;
+        set => deepLApiKey = value ?? string.Empty;
+    }
+
+    public bool EnableAiTranslation { get; set; } = true;
+
     public string LlmPromptPreset
     {
         get => llmPreset?.Id ?? AiReplyPresets.CustomId;
@@ -395,6 +415,27 @@ public sealed class Configuration : IPluginConfiguration
         !string.IsNullOrWhiteSpace(LlmEndpoint)
         && !string.IsNullOrWhiteSpace(LlmApiKey)
         && !string.IsNullOrWhiteSpace(LlmModel);
+
+    [JsonIgnore]
+    public bool IsAiTranslationEnabled => IsAiReplyConfigured && EnableAiTranslation;
+
+    [JsonIgnore]
+    public bool HasDeepLApiKey => !string.IsNullOrWhiteSpace(DeepLApiKey);
+
+    internal static string NormalizeTraditionalTranslationEngine(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return TraditionalEngineGoogle;
+
+        return value.Trim().ToLowerInvariant() switch
+        {
+            TraditionalEngineNone => TraditionalEngineNone,
+            TraditionalEngineGoogle => TraditionalEngineGoogle,
+            TraditionalEngineBing => TraditionalEngineBing,
+            TraditionalEngineDeepL => TraditionalEngineDeepL,
+            _ => TraditionalEngineGoogle,
+        };
+    }
 
     [JsonIgnore]
     public string EffectiveTranslationLanguage =>

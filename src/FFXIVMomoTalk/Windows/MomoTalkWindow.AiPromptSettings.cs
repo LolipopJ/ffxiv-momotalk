@@ -20,7 +20,7 @@ internal sealed partial class MomoTalkWindow
         var presetId = config.LlmPromptPreset;
         var isCustom = customExamples is not null;
         var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
-        ChatVisuals.AddBoldText(draw, pos, metrics.FontSize, ink, Loc.Text("SystemPrompt"), metrics.Scale);
+        ChatVisuals.AddText(draw, pos, metrics.FontSize, ink, Loc.Text("SystemPrompt"));
 
         var stylePos = pos + new Vector2(0, metrics.LabelHeight);
         var copyLabel = isCustom ? null : Loc.Text("CopyToCustom");
@@ -157,7 +157,7 @@ internal sealed partial class MomoTalkWindow
         var title = ChatVisuals.TruncateSingleLine(Loc.Text("ConversationExamples"), metrics.FontSize, titleWidth);
         var titleDelta = (metrics.RowHeight - metrics.FontSize) * 0.5f;
         var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
-        ChatVisuals.AddBoldText(draw, pos + new Vector2(0, titleDelta), metrics.FontSize, ink, title, metrics.Scale);
+        ChatVisuals.AddText(draw, pos + new Vector2(0, titleDelta), metrics.FontSize, ink, title);
         var add =
             canAddExample
             && ChatVisuals.DrawCompactModalButton(
