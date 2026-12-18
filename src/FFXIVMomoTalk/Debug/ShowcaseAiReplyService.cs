@@ -235,6 +235,8 @@ internal sealed class ShowcaseAiReplyService(ShowcaseDataset.ShowcaseData data, 
 
     public void SyncTranslationLanguage() { }
 
+    public void WarmUpConfiguredTraditionalProvider() { }
+
     public bool TryTranslateMessages(
         PlayerSession session,
         ConversationDescriptor conversation,

@@ -565,6 +565,7 @@ internal sealed partial class MomoTalkWindow
                         {
                             config.DeepLApiKey = deepLKeyValue;
                             saveConfig();
+                            chatTranslation.WarmUpConfiguredTraditionalProvider();
                         }
 
                         var keyTogglePos = new Vector2(leftX + deepLKeyWidth + keyToggleGap, cursorY);
@@ -1425,7 +1426,10 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.TraditionalTranslationEngine != selected)
+        {
             saveConfig();
+            chatTranslation.WarmUpConfiguredTraditionalProvider();
+        }
     }
 
     private static bool DrawSettingsTab(

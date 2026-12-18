@@ -150,6 +150,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 
     public override void OnOpen()
     {
+        chatTranslation.WarmUpConfiguredTraditionalProvider();
         ResolveEasterEggOnOpen();
         if (suppressNextIntro)
         {

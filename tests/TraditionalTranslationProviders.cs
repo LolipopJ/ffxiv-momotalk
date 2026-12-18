@@ -78,6 +78,9 @@ async Task<IDictionary> InvokeTranslateAsync(object provider, object req, Cancel
     return (IDictionary)task.GetType().GetProperty("Result")!.GetValue(task)!;
 }
 
+Task InvokeWarmUpAsync(object provider, CancellationToken ct = default) =>
+    (Task)providerInterface.GetMethod("WarmUpAsync")!.Invoke(provider, [ct])!;
+
 // 1. Configuration v2 backward compatibility & normalization
 locType.GetMethod("SetLanguage", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, ["en", "zh-Hans"]);
 var jsonConvertType = newtonsoft.GetType("Newtonsoft.Json.JsonConvert", throwOnError: true)!;
@@ -204,6 +207,9 @@ using (var google = (IDisposable)Activator.CreateInstance(googleType, [googleHan
         aiReqExType,
         "TranslationInvalidResponse"
     );
+
+    await InvokeWarmUpAsync(google);
+    Check(lastGoogleMethod == "HEAD", "Google warmup should send a lightweight HEAD request.");
 }
 
 // 4. BingTranslationProvider (single-flight JWT caching, 401 refresh-retry, batch mapping)
@@ -275,6 +281,24 @@ using (
         "Bing 403 should refresh session and retry once."
     );
 }
+bingAuthCalls = 0;
+bingTranslateCalls = 0;
+failFirstBingWith401 = false;
+using (
+    var bingWarm = (IDisposable)Activator.CreateInstance(bingType, [bingHandler, (Func<DateTimeOffset>)(() => now)])!
+)
+{
+    await InvokeWarmUpAsync(bingWarm);
+    Check(
+        bingAuthCalls == 1 && bingTranslateCalls == 0,
+        "Bing warmup should pre-fetch /translator session without calling ttranslatev3."
+    );
+    var res = await InvokeTranslateAsync(bingWarm, MakeBatchRequest("zh-Hans", 10L, MakeMessage(10, "Warm test")));
+    Check(
+        bingAuthCalls == 1 && bingTranslateCalls == 1 && (string?)GetProp(res[10L]!, "Text") == "必应译文",
+        "First Bing translate after warmup should reuse pre-fetched session directly."
+    );
+}
 var bingJsonErrorHandler = new StubHttpHandler(
     (req, _) =>
     {
@@ -307,11 +331,17 @@ using (
 // 5. DeepLTranslationProvider (Free/Pro routing, batch, key redaction, keyless web fallback, 429)
 dynamic deeplCfg = Activator.CreateInstance(configType)!;
 var lastDeeplHost = string.Empty;
+var lastDeeplMethod = string.Empty;
+var lastDeeplHadAuth = false;
 var deeplSecret = "my-super-secret-deepl-key:fx";
 var deeplHandler = new StubHttpHandler(
     async (req, ct) =>
     {
         lastDeeplHost = req.RequestUri!.Host;
+        lastDeeplMethod = req.Method.Method;
+        lastDeeplHadAuth = req.Headers.Authorization is not null;
+        if (req.Method == HttpMethod.Head)
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
         var body = await req.Content!.ReadAsStringAsync(ct);
         if (body.Contains("trigger-redact-403", StringComparison.Ordinal))
             return new HttpResponseMessage(HttpStatusCode.Forbidden)
@@ -417,6 +447,24 @@ using (var deepl = (IDisposable)Activator.CreateInstance(deeplType, [(object)dee
         MakeBatchRequest("zh-Hans", 20L, MakeMessage(20, "Hello"), MakeMessage(21, "World"))
     );
     Check(lastDeeplHost == "api.deepl.com", "DeepL Pro key should route to api.deepl.com.");
+
+    await InvokeWarmUpAsync(deepl);
+    Check(
+        lastDeeplMethod == "HEAD" && lastDeeplHost == "api.deepl.com" && !lastDeeplHadAuth,
+        "DeepL Pro warmup should send credential-free HEAD to api.deepl.com."
+    );
+    deeplCfg.DeepLApiKey = deeplSecret;
+    await InvokeWarmUpAsync(deepl);
+    Check(
+        lastDeeplMethod == "HEAD" && lastDeeplHost == "api-free.deepl.com" && !lastDeeplHadAuth,
+        "DeepL Free warmup should send credential-free HEAD to api-free.deepl.com."
+    );
+    deeplCfg.DeepLApiKey = string.Empty;
+    await InvokeWarmUpAsync(deepl);
+    Check(
+        lastDeeplMethod == "HEAD" && lastDeeplHost == "oneshot-free.www.deepl.com" && !lastDeeplHadAuth,
+        "Keyless DeepL warmup should send credential-free HEAD to oneshot-free.www.deepl.com."
+    );
 }
 
 // 6. ChatTranslationService orchestration
@@ -432,6 +480,8 @@ contentIdBacking.SetValue(session, 999UL);
 
 var googleObservedCount = 0;
 var bingObservedCount = 0;
+var bingWarmUpCalls = 0;
+var svcNow = DateTimeOffset.UtcNow;
 var slowTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
 var dictType = typeof(Dictionary<,>).MakeGenericType(providerKindType, providerInterface);
@@ -449,16 +499,26 @@ providersDict.Add(
 );
 providersDict.Add(
     Enum.Parse(providerKindType, "Bing"),
-    ProviderProxy.Create(providerInterface, Enum.Parse(providerKindType, "Bing"), true, (req, _) =>
-    {
-        var msgs = ((IEnumerable)GetProp(req, "Messages")!).Cast<object>().ToArray();
-        bingObservedCount = msgs.Length;
-        var dict = MakeEntryDict(entryType);
-        dict.Add(100L, Activator.CreateInstance(entryType, "Bing覆盖译文", "en")!);
-        dict.Add(101L, Activator.CreateInstance(entryType, "本来就是中文", "zh-Hans")!);
-        dict.Add(102L, Activator.CreateInstance(entryType, "日语译文", "ja")!);
-        return Task.FromResult<object>(dict);
-    })
+    ProviderProxy.Create(
+        providerInterface,
+        Enum.Parse(providerKindType, "Bing"),
+        true,
+        (req, _) =>
+        {
+            var msgs = ((IEnumerable)GetProp(req, "Messages")!).Cast<object>().ToArray();
+            bingObservedCount = msgs.Length;
+            var dict = MakeEntryDict(entryType);
+            dict.Add(100L, Activator.CreateInstance(entryType, "Bing覆盖译文", "en")!);
+            dict.Add(101L, Activator.CreateInstance(entryType, "本来就是中文", "zh-Hans")!);
+            dict.Add(102L, Activator.CreateInstance(entryType, "日语译文", "ja")!);
+            return Task.FromResult<object>(dict);
+        },
+        _ =>
+        {
+            Interlocked.Increment(ref bingWarmUpCalls);
+            return Task.CompletedTask;
+        }
+    )
 );
 providersDict.Add(
     Enum.Parse(providerKindType, "DeepL"),
@@ -470,7 +530,7 @@ providersDict.Add(
 );
 
 var internalCtor = serviceType.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
-var svc = internalCtor.Invoke([(object)svcCfg, providersDict, logStub]);
+var svc = internalCtor.Invoke([(object)svcCfg, providersDict, logStub, (Func<DateTimeOffset>)(() => svcNow)]);
 try
 {
     var tryTranslate = serviceType.GetMethod("TryTranslateMessages")!;
@@ -541,6 +601,25 @@ try
         GetProp(stateAfterCancel, "Status")!.ToString() == "Idle",
         "CancelProviderTranslations should reset loading state to Idle."
     );
+
+    var warmUpMethod = serviceType.GetMethod("WarmUpConfiguredTraditionalProvider")!;
+    svcCfg.TraditionalTranslationEngine = "none";
+    warmUpMethod.Invoke(svc, null);
+    await Task.Delay(30);
+    Check(bingWarmUpCalls == 0, "Warmup must not run when traditional engine is disabled.");
+
+    svcCfg.TraditionalTranslationEngine = "bing";
+    warmUpMethod.Invoke(svc, null);
+    warmUpMethod.Invoke(svc, null);
+    for (var i = 0; i < 50 && Volatile.Read(ref bingWarmUpCalls) == 0; i++)
+        await Task.Delay(15);
+    Check(Volatile.Read(ref bingWarmUpCalls) == 1, "Warmup should deduplicate calls within cooldown.");
+
+    svcNow = svcNow.AddSeconds(61);
+    warmUpMethod.Invoke(svc, null);
+    for (var i = 0; i < 50 && Volatile.Read(ref bingWarmUpCalls) < 2; i++)
+        await Task.Delay(15);
+    Check(Volatile.Read(ref bingWarmUpCalls) == 2, "Warmup should run again after cooldown expires.");
 }
 finally
 {
@@ -616,13 +695,15 @@ public class ProviderProxy : DispatchProxy
     private object kind = null!;
     private bool supportsBatch;
     private Func<object, CancellationToken, Task<object>> translate = null!;
+    private Func<CancellationToken, Task>? warmUp;
     private Type entryType = null!;
 
     public static object Create(
         Type iface,
         object kind,
         bool supportsBatch,
-        Func<object, CancellationToken, Task<object>> translate
+        Func<object, CancellationToken, Task<object>> translate,
+        Func<CancellationToken, Task>? warmUp = null
     )
     {
         var method = typeof(DispatchProxy)
@@ -632,6 +713,7 @@ public class ProviderProxy : DispatchProxy
         proxy.kind = kind;
         proxy.supportsBatch = supportsBatch;
         proxy.translate = translate;
+        proxy.warmUp = warmUp;
         proxy.entryType = iface.Assembly.GetType("FFXIVMomoTalk.Chat.TranslationEntry", throwOnError: true)!;
         return proxy;
     }
@@ -643,6 +725,7 @@ public class ProviderProxy : DispatchProxy
             "get_Kind" => kind,
             "get_SupportsBatchTranslation" => supportsBatch,
             "TranslateAsync" => InvokeTyped(args![0]!, (CancellationToken)args[1]!),
+            "WarmUpAsync" => warmUp?.Invoke((CancellationToken)args![0]!) ?? Task.CompletedTask,
             _ => null,
         };
     }

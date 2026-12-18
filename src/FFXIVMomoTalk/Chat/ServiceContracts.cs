@@ -94,6 +94,8 @@ internal interface ITranslationProvider
         TranslationBatchRequest request,
         CancellationToken ct
     );
+
+    Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
 internal interface IChatTranslationService
@@ -113,6 +115,8 @@ internal interface IChatTranslationService
     void SyncSession(PlayerSession? session);
 
     void SyncTranslationLanguage();
+
+    void WarmUpConfiguredTraditionalProvider();
 
     bool TryTranslateMessages(
         PlayerSession session,

@@ -23,11 +23,12 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         httpClient = new HttpClient(
             handler
-                ?? new HttpClientHandler
+                ?? new SocketsHttpHandler
                 {
                     AllowAutoRedirect = false,
                     UseCookies = true,
                     CookieContainer = new CookieContainer(),
+                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
                 },
             disposeHandler: handler is null
         )
@@ -73,6 +74,8 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         var entry = ParseResponse(body);
         return new Dictionary<long, TranslationEntry> { [anchor.Id] = entry };
     }
+
+    public async Task WarmUpAsync(CancellationToken ct) => _ = await GetValidSessionAsync(ct).ConfigureAwait(false);
 
     public void Dispose()
     {

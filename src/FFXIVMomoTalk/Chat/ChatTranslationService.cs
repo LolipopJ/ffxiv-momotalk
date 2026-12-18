@@ -6,10 +6,13 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
 {
     internal const int TranslationMessagesBefore = 5;
     internal const int TranslationMessagesAfter = 4;
+    private static readonly TimeSpan WarmUpCooldown = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan WarmUpTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Configuration config;
     private readonly IReadOnlyDictionary<TranslationProviderKind, ITranslationProvider> providers;
     private readonly IPluginLog log;
+    private readonly Func<DateTimeOffset> utcNow;
     private readonly CancellationTokenSource shutdown = new();
     private readonly Lock gate = new();
     private readonly Dictionary<ConversationKey, ConversationTranslationState> translationStates = new();
@@ -20,6 +23,9 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     private string? translationLanguage;
     private long nextGenerationId;
     private long translationRevision;
+    private string? lastWarmUpTargetKey;
+    private DateTimeOffset lastWarmUpUtc;
+    private bool warmUpInFlight;
     private bool disposed;
 
     public ChatTranslationService(Configuration config, AiReplyService aiReply, IPluginLog log)
@@ -38,12 +44,14 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     internal ChatTranslationService(
         Configuration config,
         IReadOnlyDictionary<TranslationProviderKind, ITranslationProvider> providers,
-        IPluginLog log
+        IPluginLog log,
+        Func<DateTimeOffset>? utcNow = null
     )
     {
         this.config = config;
         this.providers = providers;
         this.log = log;
+        this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         translationLanguage = config.EffectiveTranslationLanguage;
     }
 
@@ -127,6 +135,40 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     {
         lock (gate)
             CancelAllTranslationStatesLocked();
+    }
+
+    public void WarmUpConfiguredTraditionalProvider()
+    {
+        var target = ResolveTraditionalWarmUpTarget();
+        if (target is not var (kind, targetKey))
+            return;
+
+        if (!providers.TryGetValue(kind, out var provider))
+            return;
+
+        lock (gate)
+        {
+            if (disposed)
+                return;
+
+            if (warmUpInFlight && string.Equals(lastWarmUpTargetKey, targetKey, StringComparison.Ordinal))
+                return;
+
+            var now = utcNow();
+            if (
+                string.Equals(lastWarmUpTargetKey, targetKey, StringComparison.Ordinal)
+                && now - lastWarmUpUtc < WarmUpCooldown
+            )
+            {
+                return;
+            }
+
+            warmUpInFlight = true;
+            lastWarmUpTargetKey = targetKey;
+            lastWarmUpUtc = now;
+            var generationId = ++nextGenerationId;
+            inFlight[generationId] = Task.Run(() => RunWarmUpAsync(provider, targetKey, generationId));
+        }
     }
 
     public bool TryTranslateMessages(
@@ -287,6 +329,61 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         }
 
         translationStates.Clear();
+    }
+
+    private (TranslationProviderKind Kind, string TargetKey)? ResolveTraditionalWarmUpTarget() =>
+        config.TraditionalTranslationEngine switch
+        {
+            Configuration.TraditionalEngineGoogle => (TranslationProviderKind.Google, "google"),
+            Configuration.TraditionalEngineBing => (TranslationProviderKind.Bing, "bing"),
+            Configuration.TraditionalEngineDeepL => (
+                TranslationProviderKind.DeepL,
+                config.HasDeepLApiKey
+                    ? (
+                        config.DeepLApiKey.Trim().EndsWith(":fx", StringComparison.OrdinalIgnoreCase)
+                            ? "deepl:free"
+                            : "deepl:pro"
+                    )
+                    : "deepl:oneshot"
+            ),
+            _ => null,
+        };
+
+    private async Task RunWarmUpAsync(ITranslationProvider provider, string targetKey, long generationId)
+    {
+        var succeeded = false;
+        try
+        {
+            using var timeoutCts = new CancellationTokenSource(WarmUpTimeout);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, timeoutCts.Token);
+            await provider.WarmUpAsync(linked.Token).ConfigureAwait(false);
+            succeeded = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down or timed out during background warmup.
+        }
+        catch (Exception exception)
+        {
+            log.Debug(
+                "Background {Provider} translation warmup skipped ({FailureType}).",
+                provider.Kind,
+                exception.GetType().Name
+            );
+        }
+        finally
+        {
+            lock (gate)
+            {
+                inFlight.Remove(generationId);
+                if (string.Equals(lastWarmUpTargetKey, targetKey, StringComparison.Ordinal))
+                {
+                    warmUpInFlight = false;
+                    if (!succeeded)
+                        lastWarmUpUtc = DateTimeOffset.MinValue;
+                }
+            }
+        }
     }
 
     private async Task RunTranslateAsync(ActiveTranslationRequest request)

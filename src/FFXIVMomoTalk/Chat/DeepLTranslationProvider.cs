@@ -21,7 +21,12 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
     {
         this.config = config;
         httpClient = new HttpClient(
-            handler ?? new HttpClientHandler { AllowAutoRedirect = false },
+            handler
+                ?? new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
+                },
             disposeHandler: handler is null
         )
         {
@@ -43,6 +48,17 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
         return apiKey.Length > 0
             ? TranslateWithOfficialApiAsync(request, apiKey, ct)
             : TranslateWithOneshotAsync(request, ct);
+    }
+
+    public async Task WarmUpAsync(CancellationToken ct)
+    {
+        var apiKey = config.DeepLApiKey.Trim();
+        var targetEndpoint = apiKey.Length > 0 ? ResolveOfficialApiEndpoint(apiKey) : OneshotFreeEndpoint;
+        var warmUpUrl = new Uri(targetEndpoint).GetLeftPart(UriPartial.Authority) + "/";
+        using var request = new HttpRequestMessage(HttpMethod.Head, warmUpUrl);
+        using var _ = await httpClient
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
     }
 
     public void Dispose() => httpClient.Dispose();

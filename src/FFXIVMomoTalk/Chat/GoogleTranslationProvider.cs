@@ -8,13 +8,19 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
 {
     private const int MaxGetUrlLength = 1800;
     private const string EndpointBase = "https://translate.googleapis.com/translate_a/single";
+    private const string WarmUpEndpoint = "https://translate.googleapis.com/generate_204";
 
     private readonly HttpClient httpClient;
 
     public GoogleTranslationProvider(HttpMessageHandler? handler = null)
     {
         httpClient = new HttpClient(
-            handler ?? new HttpClientHandler { AllowAutoRedirect = false },
+            handler
+                ?? new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
+                },
             disposeHandler: handler is null
         )
         {
@@ -52,6 +58,14 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         var entry = ParseResponse(body);
         return new Dictionary<long, TranslationEntry> { [anchor.Id] = entry };
+    }
+
+    public async Task WarmUpAsync(CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, WarmUpEndpoint);
+        using var _ = await httpClient
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
     }
 
     public void Dispose() => httpClient.Dispose();
