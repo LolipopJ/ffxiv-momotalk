@@ -159,6 +159,17 @@ internal sealed partial class MomoTalkWindow
         state.LastTranslationRevision = currentTranslationRevision;
 
         var atBottomBefore = state.LastTimelineConv == currentConv.Key && state.WasTimelineAtBottom;
+        var animations = state.TimelineAnimations;
+        animations.BeginFrame(
+            ImGui.GetTime(),
+            currentConv.Key,
+            showTyping,
+            snapHideTyping: view.AddedOutgoingMessages,
+            canAnimateIncoming: atBottomBefore && !view.RevealLatest,
+            view.ArrivedIncomingIds,
+            scale
+        );
+        var renderTyping = animations.TypingVisual.IsVisible;
         var followLatest =
             view.RevealLatest
             || (
@@ -166,11 +177,12 @@ internal sealed partial class MomoTalkWindow
                 && (
                     (view.AddedMessages && view.PrependAnchor is null)
                     || (showTyping && !state.WasShowingTyping)
+                    || animations.HasActiveLayoutAnimation
                     || replyCardAppeared
                     || translationsUpdated
                 )
             );
-        var hasTimelineItems = view.Messages.Count > 0 || showTyping || hasReplyCard;
+        var hasTimelineItems = view.Messages.Count > 0 || renderTyping || hasReplyCard;
 
         var prependScrollApplied = false;
         using var convId = ImRaii.PushId(currentConv.Key.StorageId);
@@ -184,7 +196,7 @@ internal sealed partial class MomoTalkWindow
                     view,
                     currentConv,
                     timelineContentWidth,
-                    showTyping,
+                    renderTyping,
                     replyState,
                     translateState,
                     scale,
@@ -206,7 +218,7 @@ internal sealed partial class MomoTalkWindow
                 view,
                 currentConv,
                 timelineContentWidth,
-                showTyping,
+                renderTyping,
                 replyState,
                 translateState,
                 scale,
@@ -235,7 +247,7 @@ internal sealed partial class MomoTalkWindow
                     timelineHeight,
                     followLatest,
                     prependScrollApplied,
-                    showTyping,
+                    renderTyping,
                     replyState,
                     translateState,
                     sendTarget is not null && draft.Pending is null,

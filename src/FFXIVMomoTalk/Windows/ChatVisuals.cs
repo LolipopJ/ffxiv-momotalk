@@ -94,6 +94,42 @@ internal static partial class ChatVisuals
 
     public static uint Color(Vector4 rgba) => ImGui.ColorConvertFloat4ToU32(rgba);
 
+    public static unsafe void TransformDrawVertices(
+        ImDrawListPtr draw,
+        int vtxStart,
+        Vector2 anchor,
+        Vector2 offset,
+        float scale,
+        float alpha
+    )
+    {
+        var safeStart = Math.Max(0, vtxStart);
+        var safeEnd = draw.VtxBuffer.Size;
+        if (safeStart >= safeEnd)
+            return;
+
+        var clampedAlpha = Math.Clamp(alpha, 0f, 1f);
+        var transformPos = MathF.Abs(scale - 1f) > 0.0001f || offset != Vector2.Zero;
+        var transformAlpha = clampedAlpha < 0.999f;
+        if (!transformPos && !transformAlpha)
+            return;
+
+        var data = draw.VtxBuffer.Data;
+        for (var i = safeStart; i < safeEnd; i++)
+        {
+            if (transformPos)
+                data[i].Pos = anchor + (data[i].Pos - anchor) * scale + offset;
+
+            if (transformAlpha)
+            {
+                var col = data[i].Col;
+                var origA = (col >> 24) & 0xFFu;
+                var newA = (uint)MathF.Round(origA * clampedAlpha);
+                data[i].Col = (col & 0x00FFFFFFu) | (newA << 24);
+            }
+        }
+    }
+
     public static Vector4 AdaptiveGroupIconColor(Vector4 background) =>
         GroupProfileStore.RelativeLuminance(background.X, background.Y, background.Z) > 0.30f ? Ink : White;
 

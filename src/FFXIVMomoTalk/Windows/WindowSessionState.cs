@@ -275,6 +275,7 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
     public ConversationKey? LastTimelineConv;
     public float LastTimelineScrollY;
     public bool WasTimelineAtBottom;
+    public TimelineAnimations TimelineAnimations { get; } = new();
 
     public ConversationKey? LastReplyStateConv;
     public AiReplyStatus LastReplyStatus;
@@ -310,6 +311,7 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
         LastTimelineConv = null;
         LastTimelineScrollY = 0;
         WasTimelineAtBottom = false;
+        TimelineAnimations.Reset();
     }
 
     public void ClearConversationSelection()

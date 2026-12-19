@@ -11,6 +11,7 @@ internal sealed class ConversationHistory
     private readonly List<ChatMessage> messages = new();
     private readonly List<ChatMessage> bubbles = new();
     private readonly HashSet<long> loadedIds = new();
+    private readonly List<long> arrivedIncomingIds = new();
     private Task<MessagePage>? page;
     private Task<IReadOnlyList<ChatMessage>>? updates;
     private bool initialized;
@@ -44,6 +45,10 @@ internal sealed class ConversationHistory
     public bool RevealLatest { get; private set; }
 
     public bool AddedMessages { get; private set; }
+
+    public bool AddedOutgoingMessages { get; private set; }
+
+    public IReadOnlyList<long> ArrivedIncomingIds => arrivedIncomingIds;
 
     public long? PrependAnchor { get; private set; }
 
@@ -147,6 +152,8 @@ internal sealed class ConversationHistory
     {
         RevealLatest = false;
         AddedMessages = false;
+        AddedOutgoingMessages = false;
+        arrivedIncomingIds.Clear();
         PrependAnchor = null;
     }
 
@@ -185,6 +192,10 @@ internal sealed class ConversationHistory
             {
                 TrackLoadedId(message.Id);
                 messages.Add(message);
+                if (message.Outgoing)
+                    AddedOutgoingMessages = true;
+                else if (!message.IsSystem)
+                    arrivedIncomingIds.Add(message.Id);
             }
             else
             {

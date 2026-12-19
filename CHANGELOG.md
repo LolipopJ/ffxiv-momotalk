@@ -6,6 +6,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add smooth pop-in animations for the typing bubble and newly received chat messages.
+
 ## [v1.8.0.0] - 2026-12-19
 
 ### Added

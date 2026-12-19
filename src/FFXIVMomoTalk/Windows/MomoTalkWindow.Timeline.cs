@@ -108,13 +108,19 @@ internal sealed partial class MomoTalkWindow
             sessionState.BubbleMeasurements.Clear();
         }
 
+        var animations = sessionState.TimelineAnimations;
+        var typingVisual = animations.TypingVisual;
+
         foreach (var message in view.Messages)
         {
+            var msgVisual = TimelineAnimations.BubblePopVisual.Full;
+            var hasMsgAnim = !message.IsSystem && animations.TryGetMessageVisual(message.Id, scale, out msgVisual);
+            var heightFactor = hasMsgAnim ? msgVisual.HeightFactor : 1f;
             var showTimeDivider = ChatVisuals.ShouldInsertTimeDivider(previousSentAt, message.SentAt);
             if (showTimeDivider)
             {
                 var label = GetDisplayTimeDivider(ChatVisuals.FormatTimeDivider(message.SentAt), message.SentAt);
-                totalHeight += SnapHeight(ChatVisuals.MeasureTimeDivider(label, scale).Height);
+                totalHeight += SnapHeight(ChatVisuals.MeasureTimeDivider(label, scale).Height * heightFactor);
             }
 
             if (message.IsSystem)
@@ -149,13 +155,13 @@ internal sealed partial class MomoTalkWindow
                 || previousHadRejection;
 
             if (!showTimeDivider && isGroupStart)
-                totalHeight += SnapHeight(6f * scale);
+                totalHeight += SnapHeight(6f * scale * heightFactor);
 
             var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
             if (prependAnchor == message.Id)
                 anchorY = totalHeight + layout.Header.NameOffset;
 
-            totalHeight += SnapHeight(layout.TotalHeight);
+            totalHeight += SnapHeight(layout.TotalHeight * heightFactor);
 
             if (message.Rejection is { } rejection)
             {
@@ -186,9 +192,11 @@ internal sealed partial class MomoTalkWindow
             var typingGroupStart =
                 previousSpeaker is null || !previousSpeaker.Value.Outgoing || previousHadRejection || hasReplyCard;
             if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
-                totalHeight += SnapHeight(6f * scale);
+                totalHeight += SnapHeight(6f * scale * typingVisual.HeightFactor);
 
-            totalHeight += SnapHeight(ComputeTypingBubbleLayout(typingGroupStart, fontSize, scale).TotalHeight);
+            totalHeight += SnapHeight(
+                ComputeTypingBubbleLayout(typingGroupStart, fontSize, scale).TotalHeight * typingVisual.HeightFactor
+            );
         }
 
         if (ShouldShowPhantomTyping())
@@ -288,18 +296,42 @@ internal sealed partial class MomoTalkWindow
             state.BubbleMeasurements.Clear();
         }
 
+        var animations = state.TimelineAnimations;
+        var typingVisual = animations.TypingVisual;
+
         foreach (var message in view.Messages)
         {
+            var msgVisual = TimelineAnimations.BubblePopVisual.Full;
+            var hasMsgAnim = !message.IsSystem && animations.TryGetMessageVisual(message.Id, scale, out msgVisual);
+            var heightFactor = hasMsgAnim ? msgVisual.HeightFactor : 1f;
             var showTimeDivider = ChatVisuals.ShouldInsertTimeDivider(previousSentAt, message.SentAt);
             if (showTimeDivider)
             {
                 var label = GetDisplayTimeDivider(ChatVisuals.FormatTimeDivider(message.SentAt), message.SentAt);
                 var divider = ChatVisuals.MeasureTimeDivider(label, scale);
                 var origin = ImGui.GetCursorScreenPos();
-                if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, divider.Height)))
-                    ChatVisuals.DrawTimeDivider(ImGui.GetWindowDrawList(), origin, availWidth, label, scale, divider);
+                if (
+                    (!hasMsgAnim || msgVisual.IsVisible)
+                    && ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, divider.Height))
+                )
+                {
+                    var draw = ImGui.GetWindowDrawList();
+                    var vtxStart = draw.VtxBuffer.Size;
+                    ChatVisuals.DrawTimeDivider(draw, origin, availWidth, label, scale, divider);
+                    if (hasMsgAnim && msgVisual.NeedsTransform)
+                    {
+                        ChatVisuals.TransformDrawVertices(
+                            draw,
+                            vtxStart,
+                            origin,
+                            new Vector2(0f, msgVisual.SlideY),
+                            1f,
+                            msgVisual.Alpha
+                        );
+                    }
+                }
 
-                ImGui.Dummy(new Vector2(availWidth, SnapHeight(divider.Height)));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(divider.Height * heightFactor)));
             }
 
             if (message.IsSystem)
@@ -338,7 +370,7 @@ internal sealed partial class MomoTalkWindow
                 || previousHadRejection;
 
             if (!showTimeDivider && isGroupStart)
-                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale * heightFactor)));
 
             var layout = ComputeMessageBubbleLayout(message, isGroupStart, translateState, availWidth, fontSize, scale);
             var y = ImGui.GetCursorPosY() + layout.Header.NameOffset;
@@ -360,7 +392,8 @@ internal sealed partial class MomoTalkWindow
                 layout,
                 availWidth,
                 fontSize,
-                scale
+                scale,
+                hasMsgAnim ? msgVisual : null
             );
 
             if (message.Rejection is { } rejection)
@@ -409,16 +442,17 @@ internal sealed partial class MomoTalkWindow
             var typingGroupStart =
                 previousSpeaker is null || !previousSpeaker.Value.Outgoing || previousHadRejection || hasReplyCard;
             if (typingGroupStart && view.Messages.Count > 0 && !hasReplyCard)
-                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale)));
+                ImGui.Dummy(new Vector2(availWidth, SnapHeight(6f * scale * typingVisual.HeightFactor)));
 
-            DrawTypingBubbleRow(state.Session!.Player, typingGroupStart, availWidth, scale);
+            DrawTypingBubbleRow(state.Session!.Player, typingGroupStart, availWidth, scale, typingVisual);
         }
 
         if (ShouldShowPhantomTyping())
             DrawPhantomTypingRow(availWidth, fontSize, scale);
 
         ImGui.Dummy(new Vector2(0, SnapHeight(8f * scale)));
-        if (followLatest && (view.Messages.Count > 0 || showTyping || hasReplyCard))
+        var userScrolledUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows) && ImGui.GetIO().MouseWheel > 0f;
+        if (followLatest && !userScrolledUp && (view.Messages.Count > 0 || showTyping || hasReplyCard))
         {
             var expectedBottom = MathF.Max(0f, ImGui.GetCursorPosY() - timelineHeight);
             if (ImGui.GetScrollY() < expectedBottom - 0.5f)
@@ -453,7 +487,8 @@ internal sealed partial class MomoTalkWindow
 
         state.LastTimelineConv = currentConv.Key;
         state.LastTimelineScrollY = currentScrollY;
-        state.WasTimelineAtBottom = followLatest || currentScrollY >= ImGui.GetScrollMaxY() - 2f * scale;
+        state.WasTimelineAtBottom =
+            (!userScrolledUp && followLatest) || currentScrollY >= ImGui.GetScrollMaxY() - 2f * scale;
         view.ClearScrollRequests();
 
         using var msgMenu = ChatVisuals.BeginContextMenu("##message-context-menu", scale);
@@ -767,7 +802,10 @@ internal sealed partial class MomoTalkWindow
             state.ContextMessage = null;
 
         if (state.Selected?.Key == conversationKey)
+        {
             state.Conversation?.RemoveMessage(messageId);
+            state.TimelineAnimations.RemoveMessage(messageId);
+        }
 
         state.SummariesSync.MarkLocalMutation();
         Reorder(snapshot);
@@ -972,16 +1010,25 @@ internal sealed partial class MomoTalkWindow
         MessageBubbleLayout layout,
         float availWidth,
         float fontSize,
-        float scale
+        float scale,
+        TimelineAnimations.BubblePopVisual? popVisual = null
     )
     {
         var origin = ImGui.GetCursorScreenPos();
         var header = layout.Header;
         var bubbleTop = origin.Y + header.NameOffset;
+        var heightFactor = popVisual is { } pv ? pv.HeightFactor : 1f;
+        var allocatedHeight = SnapHeight(layout.TotalHeight * heightFactor);
 
-        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight)))
+        if (
+            popVisual is not { IsVisible: false }
+            && ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight))
+        )
         {
             var draw = ImGui.GetWindowDrawList();
+            var animate = popVisual is { NeedsTransform: true };
+            var anim = popVisual ?? TimelineAnimations.BubblePopVisual.Full;
+            var slideOffset = animate ? new Vector2(0f, anim.SlideY) : Vector2.Zero;
             var bubbleX = message.Outgoing
                 ? origin.X + availWidth - header.SideMargin - header.AvatarOffset - layout.BubbleSize.X
                 : origin.X + header.SideMargin + header.AvatarOffset;
@@ -993,7 +1040,20 @@ internal sealed partial class MomoTalkWindow
                 var avatarX = message.Outgoing
                     ? origin.X + availWidth - header.SideMargin - header.AvatarSize
                     : origin.X + header.SideMargin;
-                ChatVisuals.Avatar(draw, avatars, author, new Vector2(avatarX, origin.Y), header.AvatarSize);
+                var avatarPos = new Vector2(avatarX, origin.Y);
+                var avatarVtxStart = draw.VtxBuffer.Size;
+                ChatVisuals.Avatar(draw, avatars, author, avatarPos, header.AvatarSize);
+                if (animate)
+                {
+                    ChatVisuals.TransformDrawVertices(
+                        draw,
+                        avatarVtxStart,
+                        avatarPos + new Vector2(header.AvatarSize * 0.5f),
+                        slideOffset,
+                        anim.AvatarScale,
+                        anim.Alpha
+                    );
+                }
 
                 var displayName = message.Outgoing ? Loc.Text("You") : author.Name;
                 var nameText = ChatVisuals.TruncateSingleLine(
@@ -1010,15 +1070,14 @@ internal sealed partial class MomoTalkWindow
                     : bubbleX;
                 var nameColor =
                     !message.Outgoing && isGroup ? GetGroupSpeakerNameColor(snapshot, author) : ChatVisuals.Ink;
-                ChatVisuals.AddText(
-                    draw,
-                    new Vector2(nameX, origin.Y - header.NameTopInset),
-                    header.NameFontSize,
-                    ChatVisuals.Color(nameColor),
-                    nameText
-                );
+                var namePos = new Vector2(nameX, origin.Y - header.NameTopInset);
+                var nameVtxStart = draw.VtxBuffer.Size;
+                ChatVisuals.AddText(draw, namePos, header.NameFontSize, ChatVisuals.Color(nameColor), nameText);
+                if (animate)
+                    ChatVisuals.TransformDrawVertices(draw, nameVtxStart, namePos, slideOffset, 1f, anim.Alpha);
             }
 
+            var bubbleVtxStart = draw.VtxBuffer.Size;
             if (hasBloodShadow)
                 DrawBubbleHorrorBacking(draw, bubblePos, layout.BubbleSize, scale);
 
@@ -1038,6 +1097,19 @@ internal sealed partial class MomoTalkWindow
                 layout.FooterText,
                 layout.TranslationPending
             );
+            if (animate)
+            {
+                var anchorX = message.Outgoing ? bubblePos.X + layout.BubbleSize.X : bubblePos.X;
+                var anchorY = bubblePos.Y + MathF.Min(18f * scale, layout.BubbleSize.Y * 0.5f);
+                ChatVisuals.TransformDrawVertices(
+                    draw,
+                    bubbleVtxStart,
+                    new Vector2(anchorX, anchorY),
+                    slideOffset,
+                    anim.BubbleScale,
+                    anim.Alpha
+                );
+            }
 
             if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(bubblePos, bubblePos + layout.BubbleSize))
             {
@@ -1053,7 +1125,7 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.TotalHeight)));
+        ImGui.Dummy(new Vector2(availWidth, allocatedHeight));
     }
 
     private TypingBubbleLayout ComputeTypingBubbleLayout(bool isGroupStart, float fontSize, float scale)
@@ -1063,20 +1135,42 @@ internal sealed partial class MomoTalkWindow
         return new TypingBubbleLayout(header, bubbleSize, header.TotalRowHeight(bubbleSize.Y, scale));
     }
 
-    private void DrawTypingBubbleRow(PlayerIdentity self, bool isGroupStart, float availWidth, float scale)
+    private void DrawTypingBubbleRow(
+        PlayerIdentity self,
+        bool isGroupStart,
+        float availWidth,
+        float scale,
+        TimelineAnimations.BubblePopVisual typingVisual
+    )
     {
         var origin = ImGui.GetCursorScreenPos();
         var layout = ComputeTypingBubbleLayout(isGroupStart, ImGui.GetFontSize(), scale);
         var header = layout.Header;
         var bubbleTop = origin.Y + header.NameOffset;
+        var allocatedHeight = SnapHeight(layout.TotalHeight * typingVisual.HeightFactor);
 
-        if (ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight)))
+        if (typingVisual.IsVisible && ImGui.IsRectVisible(origin, origin + new Vector2(availWidth, layout.TotalHeight)))
         {
             var draw = ImGui.GetWindowDrawList();
+            var animate = typingVisual.NeedsTransform;
+            var slideOffset = animate ? new Vector2(0f, typingVisual.SlideY) : Vector2.Zero;
             if (header.ShowName)
             {
                 var avatarX = origin.X + availWidth - header.SideMargin - header.AvatarSize;
-                ChatVisuals.Avatar(draw, avatars, self, new Vector2(avatarX, origin.Y), header.AvatarSize);
+                var avatarPos = new Vector2(avatarX, origin.Y);
+                var avatarVtxStart = draw.VtxBuffer.Size;
+                ChatVisuals.Avatar(draw, avatars, self, avatarPos, header.AvatarSize);
+                if (animate)
+                {
+                    ChatVisuals.TransformDrawVertices(
+                        draw,
+                        avatarVtxStart,
+                        avatarPos + new Vector2(header.AvatarSize * 0.5f),
+                        slideOffset,
+                        typingVisual.AvatarScale,
+                        typingVisual.Alpha
+                    );
+                }
 
                 var nameX =
                     origin.X
@@ -1084,27 +1178,45 @@ internal sealed partial class MomoTalkWindow
                     - header.SideMargin
                     - header.AvatarOffset
                     - ChatVisuals.CalcTextSize(Loc.Text("You"), header.NameFontSize).X;
+                var namePos = new Vector2(nameX, origin.Y - header.NameTopInset);
+                var nameVtxStart = draw.VtxBuffer.Size;
                 ChatVisuals.AddText(
                     draw,
-                    new Vector2(nameX, origin.Y - header.NameTopInset),
+                    namePos,
                     header.NameFontSize,
                     ChatVisuals.Color(ChatVisuals.Ink),
                     Loc.Text("You")
                 );
+                if (animate)
+                    ChatVisuals.TransformDrawVertices(draw, nameVtxStart, namePos, slideOffset, 1f, typingVisual.Alpha);
             }
 
             var bubbleX = origin.X + availWidth - header.SideMargin - header.AvatarOffset - layout.BubbleSize.X;
+            var bubblePos = new Vector2(bubbleX, bubbleTop);
+            var bubbleVtxStart = draw.VtxBuffer.Size;
             ChatVisuals.DrawTypingBubble(
                 draw,
-                new Vector2(bubbleX, bubbleTop),
+                bubblePos,
                 layout.BubbleSize,
                 (float)ImGui.GetTime(),
                 isGroupStart,
                 scale
             );
+            if (animate)
+            {
+                var anchor = new Vector2(bubblePos.X + layout.BubbleSize.X, bubblePos.Y + layout.BubbleSize.Y * 0.5f);
+                ChatVisuals.TransformDrawVertices(
+                    draw,
+                    bubbleVtxStart,
+                    anchor,
+                    slideOffset,
+                    typingVisual.BubbleScale,
+                    typingVisual.Alpha
+                );
+            }
         }
 
-        ImGui.Dummy(new Vector2(availWidth, SnapHeight(layout.TotalHeight)));
+        ImGui.Dummy(new Vector2(availWidth, allocatedHeight));
     }
 
     private readonly record struct BubbleHeader(
