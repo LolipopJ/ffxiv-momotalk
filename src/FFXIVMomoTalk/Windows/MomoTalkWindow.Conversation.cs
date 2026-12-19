@@ -526,6 +526,8 @@ internal sealed partial class MomoTalkWindow
                 completionPopup.RefocusInputNextFrame = false;
             }
 
+            var inputDraw = ImGui.GetWindowDrawList();
+            var inputVtxStart = inputDraw.VtxBuffer.Size;
             enter = ImGui.InputTextWithHint(
                 "##chat-input",
                 GetComposerHint(hint),
@@ -537,6 +539,14 @@ internal sealed partial class MomoTalkWindow
                     | ImGuiInputTextFlags.CallbackHistory
                     | ImGuiInputTextFlags.CallbackCharFilter,
                 ChatInputCallback
+            );
+            ChatVisuals.RecolorSpecialSymbols(
+                inputDraw,
+                inputVtxStart,
+                inputDraw.VtxBuffer.Size,
+                ImGui.GetFont(),
+                draft.Text,
+                ImGui.GetColorU32(ImGuiCol.Text)
             );
         }
 

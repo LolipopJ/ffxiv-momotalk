@@ -22,6 +22,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Fixed
 
+- Render FFXIV special symbols using their in-game colors across messages, previews, and input boxes.
 - Fix premature line breaks before Chinese/Japanese text when wrapping notes, chat bubbles, translations, and tooltips containing numbers or mixed scripts.
 - Clear cached chat translations and cancel in-flight translations when the effective translation language changes.
 - Match chats and hidden chats by friend custom tags in the search box.

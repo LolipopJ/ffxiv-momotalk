@@ -118,15 +118,19 @@ internal static partial class ChatVisuals
     {
         var font = ImGui.GetFont();
         var display = wrapWidth > 0f ? WrapText(text, font, fontSize, wrapWidth) : text;
+        var vtxStart = draw.VtxBuffer.Size;
         draw.AddText(font, fontSize, pos, col, display, 0f);
+        RecolorSpecialSymbols(draw, vtxStart, draw.VtxBuffer.Size, font, display, col);
     }
 
     public static void AddBoldText(ImDrawListPtr draw, Vector2 pos, float fontSize, uint col, string text, float scale)
     {
         var font = ImGui.GetFont();
         var offset = MathF.Max(0.55f, 0.6f * scale);
+        var vtxStart = draw.VtxBuffer.Size;
         draw.AddText(font, fontSize, pos, col, text);
         draw.AddText(font, fontSize, pos + new Vector2(offset, 0), col, text);
+        RecolorSpecialSymbols(draw, vtxStart, draw.VtxBuffer.Size, font, text, col);
     }
 
     public static string TruncateSingleLine(string text, float fontSize, float maxWidth)

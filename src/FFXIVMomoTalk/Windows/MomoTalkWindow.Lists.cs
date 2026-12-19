@@ -262,7 +262,17 @@ internal sealed partial class MomoTalkWindow
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(4f * scale, padY)))
         {
             ImGui.SetNextItemWidth(inputWidth);
+            var searchDraw = ImGui.GetWindowDrawList();
+            var searchVtxStart = searchDraw.VtxBuffer.Size;
             ImGui.InputTextWithHint(id, hint, ref query, 128);
+            ChatVisuals.RecolorSpecialSymbols(
+                searchDraw,
+                searchVtxStart,
+                searchDraw.VtxBuffer.Size,
+                ImGui.GetFont(),
+                query,
+                ImGui.GetColorU32(ImGuiCol.Text)
+            );
         }
 
         var borderCol = ImGui.IsItemActive() ? ChatVisuals.InputFocus : ChatVisuals.InputBorder;

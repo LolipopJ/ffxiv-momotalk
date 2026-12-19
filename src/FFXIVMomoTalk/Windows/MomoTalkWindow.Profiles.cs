@@ -401,12 +401,22 @@ internal sealed partial class MomoTalkWindow
                 }
 
                 ImGui.SetNextItemWidth(MathF.Max(40f * scale, noteBoxSize.X - 16f * scale));
+                var noteDraw = ImGui.GetWindowDrawList();
+                var noteVtxStart = noteDraw.VtxBuffer.Size;
                 enter = ImGui.InputTextWithHint(
                     $"##note-input-{key.StorageId}",
                     Loc.Text("AddNote"),
                     ref activeEdit.Text,
                     160,
                     ImGuiInputTextFlags.EnterReturnsTrue
+                );
+                ChatVisuals.RecolorSpecialSymbols(
+                    noteDraw,
+                    noteVtxStart,
+                    noteDraw.VtxBuffer.Size,
+                    ImGui.GetFont(),
+                    activeEdit.Text,
+                    ImGui.GetColorU32(ImGuiCol.Text)
                 );
             }
 

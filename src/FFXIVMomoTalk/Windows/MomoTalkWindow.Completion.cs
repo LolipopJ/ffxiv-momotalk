@@ -83,8 +83,6 @@ internal sealed class ChatCompletionPopupState
 
 internal sealed partial class MomoTalkWindow
 {
-    private static readonly Vector4 AutoTranslateOpenColor = new(0.18f, 0.72f, 0.34f, 1f);
-    private static readonly Vector4 AutoTranslateCloseColor = new(0.86f, 0.28f, 0.28f, 1f);
     private static readonly string AutoTranslateOpenGlyph = ((char)SeIconChar.AutoTranslateOpen).ToString();
     private static readonly string AutoTranslateCloseGlyph = ((char)SeIconChar.AutoTranslateClose).ToString();
 
@@ -990,7 +988,7 @@ internal sealed partial class MomoTalkWindow
             draw,
             new Vector2(x, textY),
             fontSize,
-            ChatVisuals.Color(AutoTranslateOpenColor),
+            ChatVisuals.Color(ChatVisuals.AutoTranslateOpenLightBgColor),
             AutoTranslateOpenGlyph
         );
         ChatVisuals.AddText(
@@ -1004,7 +1002,7 @@ internal sealed partial class MomoTalkWindow
             draw,
             new Vector2(x + openSize.X + innerSize.X, textY),
             fontSize,
-            ChatVisuals.Color(AutoTranslateCloseColor),
+            ChatVisuals.Color(ChatVisuals.AutoTranslateCloseLightBgColor),
             AutoTranslateCloseGlyph
         );
     }
