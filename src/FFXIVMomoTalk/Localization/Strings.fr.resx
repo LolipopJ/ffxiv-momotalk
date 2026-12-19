@@ -221,7 +221,7 @@
   <data name="RetryNoteByClick" xml:space="preserve"><value>Cliquer pour réessayer d’enregistrer la note</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>Appuyez sur Entrée pour réessayer d’enregistrer la note.</value></data>
   <data name="Save" xml:space="preserve"><value>Enregistrer</value></data>
-  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>Enregistrez l’équipe actuelle en tant que groupe fixe pour conserver l’historique de discussion d’équipe.</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>Enregistrez l’équipe en tant que groupe fixe pour partager un historique entre les prochaines sessions.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Échec de l’enregistrement</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>Impossible d’enregistrer le groupe fixe. Réessayez.</value></data>
   <data name="Saving" xml:space="preserve"><value>Enregistrement…</value></data>
@@ -366,4 +366,18 @@
   <data name="TranslationAuthError" xml:space="preserve"><value>Échec d&apos;authentification de la traduction (HTTP {0}).</value></data>
   <data name="TranslationHttpError" xml:space="preserve"><value>Le service de traduction a renvoyé HTTP {0}.</value></data>
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>Réponse inattendue du service de traduction.</value></data>
+  <data name="TempParty" xml:space="preserve"><value>Équipe</value></data>
+  <data name="TempAlliance" xml:space="preserve"><value>Alliance</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>Donnez un nom pour conserver les messages.&#10;Laissez vide pour rétablir le nom par défaut et la suppression automatique.</value></data>
+  <data name="TempRetention" xml:space="preserve"><value>Conservation des discussions temporaires</value></data>
+  <data name="TempRetentionHint" xml:space="preserve"><value>Seules les discussions d’équipe et d’alliance sans nom sont supprimées. « Ne pas conserver » supprime immédiatement à l’archivage, y compris les archives existantes.</value></data>
+  <data name="TempUnavailable" xml:space="preserve"><value>Cette discussion est inactive. L’historique reste consultable.</value></data>
+  <data name="TempExpiry" xml:space="preserve"><value>Suppression le {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="TempActive" xml:space="preserve"><value>{0}({1:MM.dd HH:mm})</value></data>
+  <data name="TempEndedSameDay" xml:space="preserve"><value>{0}({1:MM.dd HH:mm}-{2:HH:mm})</value></data>
+  <data name="TempEnded" xml:space="preserve"><value>{0}({1:MM.dd HH:mm}-{2:MM.dd HH:mm})</value></data>
+  <data name="WriteParty" xml:space="preserve"><value>Écrire à l’équipe…</value></data>
+  <data name="WriteAlliance" xml:space="preserve"><value>Écrire à l’alliance…</value></data>
+  <data name="TempRetentionDays" xml:space="preserve"><value>{0} jours</value></data>
+  <data name="TempRetentionNone" xml:space="preserve"><value>Ne pas conserver</value></data>
 </root>

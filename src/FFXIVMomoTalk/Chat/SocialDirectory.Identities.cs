@@ -62,7 +62,7 @@ internal sealed unsafe partial class SocialDirectory
         // The game omits PlayerPayload for the local player's own chat lines and may abbreviate the display name.
         if (
             !parsed.HasPlayerPayload
-            && (worldId == 0 || worldId == session.Player.WorldId)
+            && SocialSnapshot.MatchesWorld(session.Player, parsed)
             && SocialSnapshot.MatchesCharacterName(session.Player.Name, name, allowAbbreviation: true)
         )
         {
@@ -70,8 +70,18 @@ internal sealed unsafe partial class SocialDirectory
             return session.Player;
         }
 
-        // In Static/Party, match against current party first before defaulting world.
+        // Resolve roster members before assuming a home world for abbreviated names.
         var lookupPeer = new TellPeer(name, worldId, worldName.Length > 0 ? worldName : null, parsed.HasPlayerPayload);
+        if (kind == ConversationKind.TempAlliance)
+        {
+            if (snapshot.Alliance?.Resolve(lookupPeer) is { } member)
+            {
+                outgoing = member.ContentId == session.ContentId;
+                return member;
+            }
+            if (chatType is XivChatType.Shout or XivChatType.Yell)
+                return null;
+        }
         if (kind == ConversationKind.Static && snapshot.ResolvePartyMember(lookupPeer) is { } partyMember)
         {
             outgoing = partyMember.ContentId == session.ContentId;
@@ -80,7 +90,14 @@ internal sealed unsafe partial class SocialDirectory
 
         if (
             worldId == 0
-            && (kind is ConversationKind.FreeCompany or ConversationKind.Linkshell or ConversationKind.Static)
+            && (
+                kind
+                is ConversationKind.FreeCompany
+                    or ConversationKind.Linkshell
+                    or ConversationKind.Static
+                    or ConversationKind.TempParty
+                    or ConversationKind.TempAlliance
+            )
         )
         {
             worldId = session.Player.WorldId;

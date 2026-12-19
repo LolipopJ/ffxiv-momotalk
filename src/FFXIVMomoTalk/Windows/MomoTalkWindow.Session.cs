@@ -23,6 +23,28 @@ internal sealed partial class MomoTalkWindow
         if (state.Selected is { } currentSelected)
             state.Selected = snapshot.RefreshDescriptor(currentSelected);
 
+        var social = directory as SocialDirectory;
+        if (state.LastParty != snapshot.TempParty || state.LastAlliance != snapshot.TempAlliance)
+        {
+            if (
+                state.Selected is { } selected
+                && (selected.Key == state.LastParty?.Key || selected.Key == state.LastAlliance?.Key)
+                && selected.Key != snapshot.TempParty?.Key
+                && selected.Key != snapshot.TempAlliance?.Key
+            )
+            {
+                if (social?.TempSessions.DeferredChat is { } ended && ended.Key == selected.Key)
+                    state.Selected = ended;
+                else if (selected.EndedAt == 0)
+                    state.Selected = selected with { EndedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+            }
+            state.LastParty = snapshot.TempParty;
+            state.LastAlliance = snapshot.TempAlliance;
+            Reorder(snapshot);
+        }
+
+        social?.TempSessions.SetViewed(activeTab == NavTab.Chats ? state.Selected?.Key : null);
+
         if (!ReferenceEquals(state.LastStatics, snapshot.Statics))
         {
             state.LastStatics = snapshot.Statics;
@@ -107,7 +129,8 @@ internal sealed partial class MomoTalkWindow
         if (result.HasValue)
         {
             state.Hidden.Clear();
-            state.Hidden.UnionWith(result.Value!);
+            state.HiddenTimes = result.Value!;
+            state.Hidden.UnionWith(state.HiddenTimes.Keys);
             Reorder(snapshot);
         }
         else if (result.QueryFailed)
@@ -179,6 +202,18 @@ internal sealed partial class MomoTalkWindow
 
         var previous = state.Summaries;
         state.Summaries = result.Value!;
+        if (state.Selected is { Key.IsTemporary: true } selected)
+        {
+            var updated = state.Summaries.FirstOrDefault(row => row.Conversation.Key == selected.Key);
+            if (updated != null)
+                state.Selected = updated.Conversation;
+            else if (
+                snapshot.TempParty?.Key != selected.Key
+                && snapshot.TempAlliance?.Key != selected.Key
+                && (directory is not SocialDirectory social || social.TempSessions.DeferredChat?.Key != selected.Key)
+            )
+                state.ClearConversationSelection();
+        }
         if (wasLoaded && state.Hidden.Count > 0)
         {
             var previousLatest = new Dictionary<ConversationKey, ChatMessage>(previous.Count);
@@ -193,6 +228,7 @@ internal sealed partial class MomoTalkWindow
             {
                 if (
                     row.Latest is { } latest
+                    && !row.Conversation.Key.IsTemporary
                     && state.Hidden.Contains(row.Conversation.Key)
                     && (
                         !previousLatest.TryGetValue(row.Conversation.Key, out var oldLatest)
@@ -221,7 +257,10 @@ internal sealed partial class MomoTalkWindow
         state.Hidden.Add(conversationDesc.Key);
         if (!cache.IsIncompatibleFor(active.ContentId))
         {
-            var write = cache.HideConversationAsync(active.ContentId, conversationDesc.Key);
+            var write =
+                conversationDesc.Key.IsTemporary && directory is SocialDirectory social
+                    ? social.TempSessions.SetHidden(active.ContentId, conversationDesc.Key, true)
+                    : cache.HideConversationAsync(active.ContentId, conversationDesc.Key);
             ObserveStoreTask(write, "Failed to hide conversation.");
             state.HiddenSync.TrackWrite(write);
         }

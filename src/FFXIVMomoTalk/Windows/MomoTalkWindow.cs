@@ -590,6 +590,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
     )
     {
         var key = conversation.Key;
+        if (key.IsTemporary && !conversation.IsCustomNamed)
+            return conversation with { DisplayName = Loc.TempName(conversation) };
         var channel = key.Kind switch
         {
             ConversationKind.FreeCompany => snapshot.FreeCompany,
@@ -628,6 +630,8 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             ConversationKind.Linkshell => Loc.Text("LinkshellTag"),
             ConversationKind.CrossWorldLinkshell => Loc.Text("CrossWorldLinkshellTag"),
             ConversationKind.Static => Loc.Text("Static"),
+            ConversationKind.TempParty => Loc.Text("TempParty"),
+            ConversationKind.TempAlliance => Loc.Text("TempAlliance"),
             _ => string.Empty,
         };
         return snapshot.FindActiveSlot(conversation.Key) is { } slot ? $"{label} {slot}" : label;

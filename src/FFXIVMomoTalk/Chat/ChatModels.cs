@@ -9,6 +9,8 @@ internal enum ConversationKind
     Linkshell = 2,
     CrossWorldLinkshell = 3,
     Static = 4,
+    TempParty = 5,
+    TempAlliance = 6,
 }
 
 internal enum MessageKind
@@ -29,6 +31,12 @@ internal readonly record struct PinKey(PinScope Scope, ConversationKey Conversat
 
 internal readonly record struct ConversationKey(ConversationKind Kind, string StableKey)
 {
+    public bool IsTemporary => Kind is ConversationKind.TempParty or ConversationKind.TempAlliance;
+
+    public static ConversationKey TempParty() => new(ConversationKind.TempParty, Guid.NewGuid().ToString("N"));
+
+    public static ConversationKey TempAlliance() => new(ConversationKind.TempAlliance, Guid.NewGuid().ToString("N"));
+
     public bool IsGroup => Kind != ConversationKind.Tell;
 
     public string StorageId => $"{(int)Kind}:{StableKey}";
@@ -156,6 +164,10 @@ internal sealed record ConversationDescriptor(
     string WorldName = ""
 )
 {
+    public bool IsCustomNamed { get; init; }
+    public long StartedAt { get; init; }
+    public long EndedAt { get; init; }
+
     public static ConversationDescriptor FromFriend(PlayerIdentity peer) =>
         new(ConversationKey.Tell(peer.ContentId), peer.Name, peer.WorldId, peer.World);
 
@@ -275,6 +287,29 @@ internal readonly record struct StaticPartyMatchState(
     public bool HasMultiplePresent => PresentCount >= 2;
 }
 
+internal sealed record ActiveAlliance(IReadOnlyList<PlayerIdentity> Members)
+{
+    public static ActiveAlliance? Merge(IEnumerable<PlayerIdentity> local, IEnumerable<PlayerIdentity> cross)
+    {
+        var members = new List<PlayerIdentity>();
+        foreach (var player in local.Concat(cross))
+        {
+            var index = members.FindIndex(m =>
+                m.ContentId != 0 && player.ContentId != 0
+                    ? m.ContentId == player.ContentId
+                    : m.WorldId == player.WorldId && StringComparer.OrdinalIgnoreCase.Equals(m.Name, player.Name)
+            );
+            if (index < 0)
+                members.Add(player);
+            else if (player.ContentId != 0)
+                members[index] = player;
+        }
+        return members.Count == 0 ? null : new(members);
+    }
+
+    public PlayerIdentity? Resolve(TellPeer peer) => SocialSnapshot.MatchPlayer(Members, peer);
+}
+
 internal sealed class ActiveParty(string rosterKey, IReadOnlyList<PlayerIdentity> members)
 {
     public string RosterKey { get; } = rosterKey;
@@ -337,6 +372,10 @@ internal sealed record SocialSnapshot(
         return friend;
     }
 
+    public ActiveAlliance? Alliance { get; init; }
+    public ConversationDescriptor? TempParty { get; init; }
+    public ConversationDescriptor? TempAlliance { get; init; }
+
     public SendTarget? FindSendTarget(ConversationKey key, out string? unavailable)
     {
         switch (key.Kind)
@@ -386,6 +425,19 @@ internal sealed record SocialSnapshot(
                     ? "CrossWorldLinkshellLeft"
                     : "CrossWorldLinkshellUnavailable";
                 return null;
+
+            case ConversationKind.TempParty:
+            case ConversationKind.TempAlliance:
+                var active =
+                    key.Kind == ConversationKind.TempParty
+                        ? TempParty?.Key == key
+                            && Party is { HasConfirmedRoster: true }
+                            && !PartyUnresolved
+                            && Statics != null
+                            && FindMatchedStatic() == null
+                        : TempAlliance?.Key == key && Alliance != null;
+                unavailable = active ? null : "TempUnavailable";
+                return active ? new SendTarget(key, key.Kind == ConversationKind.TempParty ? "/p" : "/a") : null;
 
             case ConversationKind.Static:
                 if (Statics is null)
@@ -494,6 +546,8 @@ internal sealed record SocialSnapshot(
                 : "CWLS",
             ConversationKind.Linkshell => FindActiveSlot(conversation.Key) is { } lsSlot ? $"LS {lsSlot}" : "LS",
             ConversationKind.Static => "Static",
+            ConversationKind.TempParty => "Party",
+            ConversationKind.TempAlliance => "Alliance",
             _ => string.Empty,
         };
 
@@ -501,6 +555,10 @@ internal sealed record SocialSnapshot(
     {
         switch (conversation.Key.Kind)
         {
+            case ConversationKind.TempParty when TempParty?.Key == conversation.Key:
+                return TempParty;
+            case ConversationKind.TempAlliance when TempAlliance?.Key == conversation.Key:
+                return TempAlliance;
             case ConversationKind.Tell:
                 if (
                     Friends is not null
@@ -661,6 +719,7 @@ internal sealed record CapturedMessage(
     string? Detail = null
 )
 {
+    public bool IsAreaChat { get; init; }
     public bool IsSilentSystem => Kind == MessageKind.SilentSystem;
 }
 

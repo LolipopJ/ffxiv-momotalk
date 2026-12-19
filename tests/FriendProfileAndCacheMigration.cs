@@ -7,6 +7,7 @@
 #:include ../src/FFXIVMomoTalk/Chat/CharacterSqliteStore.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V3ToV4.cs
 #:include ../src/FFXIVMomoTalk/Chat/CacheStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/FriendProfileStore.cs
 
@@ -128,7 +129,7 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
         throw new InvalidOperationException("V1 cached channels were not preserved after migration.");
 
     var hidden = await cache.ReadHiddenConversationsAsync(owner);
-    if (!hidden.Contains(ConversationKey.Tell(5001)))
+    if (!hidden.ContainsKey(ConversationKey.Tell(5001)))
         throw new InvalidOperationException("V1 hidden conversations were not preserved after migration.");
 
     using (var check = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
@@ -137,8 +138,8 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
         using var ver = check.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         var version = Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (version != 3)
-            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 3, got {version}.");
+        if (version != 4)
+            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 4, got {version}.");
     }
 
     await cache.SyncFriendsAsync(

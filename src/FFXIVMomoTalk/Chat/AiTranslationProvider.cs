@@ -83,6 +83,8 @@ internal sealed class AiTranslationProvider(Configuration config, AiReplyService
             ConversationKind.Linkshell => "Linkshell",
             ConversationKind.CrossWorldLinkshell => "Cross-World Linkshell",
             ConversationKind.Static => "Static Party",
+            ConversationKind.TempParty => "Party",
+            ConversationKind.TempAlliance => "Alliance",
             _ => "Chat",
         };
 

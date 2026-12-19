@@ -11,13 +11,13 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
         SchemaVersion,
         Schema,
         Indexes,
-        [V1ToV2.Migration, V2ToV3.Migration],
+        [V1ToV2.Migration, V2ToV3.Migration, V3ToV4.Migration],
         onInfo
     )
 {
     internal const long MergeIntervalMs = 500;
     private const int PageSize = 40;
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS conversations (
@@ -29,6 +29,9 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             world_name TEXT NOT NULL,
             last_message_id INTEGER,
             last_sent_at INTEGER,
+            is_custom_named INTEGER NOT NULL DEFAULT 0,
+            started_at INTEGER NOT NULL DEFAULT 0,
+            ended_at INTEGER NOT NULL DEFAULT 0,
             UNIQUE (kind, stable_key)
         );
 
@@ -280,7 +283,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                 SELECT m.id, m.sent_at, m.outgoing,
                        m.sender_content_id, m.sender_name, m.sender_world_id, m.sender_world_name,
                        m.body, r.reason, m.kind, m.detail,
-                       c.kind, c.stable_key, c.display_name, c.world_id, c.world_name, c.last_sent_at
+                       c.kind, c.stable_key, c.display_name, c.world_id, c.world_name, c.last_sent_at, c.is_custom_named, c.started_at, c.ended_at
                 FROM conversations c JOIN messages m ON m.id = c.last_message_id
                 LEFT JOIN message_rejections r ON r.message_id = m.id
                 """;
@@ -294,7 +297,12 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                     reader.GetString(13),
                     (uint)reader.GetInt64(14),
                     reader.GetString(15)
-                );
+                )
+                {
+                    IsCustomNamed = reader.GetBoolean(17),
+                    StartedAt = reader.GetInt64(18),
+                    EndedAt = reader.GetInt64(19),
+                };
                 conversations.Add(new ConversationSummary(descriptor, ReadMessage(reader), reader.GetInt64(16)));
             }
 
@@ -589,25 +597,28 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
     {
         using var conversation = connection.CreateCommand();
         conversation.Transaction = transaction;
-        conversation.CommandText = updateDisplayName
-            ? """
-                INSERT INTO conversations (kind, stable_key, display_name, world_id, world_name)
-                VALUES ($kind, $stableKey, $name, $world, $worldName)
-                ON CONFLICT (kind, stable_key) DO UPDATE SET
-                    display_name = excluded.display_name,
-                    world_id = excluded.world_id,
-                    world_name = excluded.world_name
-                RETURNING id, last_message_id, last_sent_at
-                """
-            : """
-                INSERT INTO conversations (kind, stable_key, display_name, world_id, world_name)
-                VALUES ($kind, $stableKey, $name, $world, $worldName)
-                ON CONFLICT (kind, stable_key) DO UPDATE SET
-                    world_id = excluded.world_id,
-                    world_name = excluded.world_name
-                RETURNING id, last_message_id, last_sent_at
-                """;
+        conversation.CommandText =
+            updateDisplayName && !captured.Conversation.Key.IsTemporary
+                ? """
+                    INSERT INTO conversations (kind, stable_key, display_name, world_id, world_name, started_at, is_custom_named)
+                    VALUES ($kind, $stableKey, $name, $world, $worldName, $started, $custom)
+                    ON CONFLICT (kind, stable_key) DO UPDATE SET
+                        display_name = excluded.display_name,
+                        world_id = excluded.world_id,
+                        world_name = excluded.world_name
+                    RETURNING id, last_message_id, last_sent_at
+                    """
+                : """
+                    INSERT INTO conversations (kind, stable_key, display_name, world_id, world_name, started_at, is_custom_named)
+                    VALUES ($kind, $stableKey, $name, $world, $worldName, $started, $custom)
+                    ON CONFLICT (kind, stable_key) DO UPDATE SET
+                        world_id = excluded.world_id,
+                        world_name = excluded.world_name
+                    RETURNING id, last_message_id, last_sent_at
+                    """;
         BindConversationKey(conversation, captured.Conversation.Key);
+        conversation.Parameters.AddWithValue("$started", captured.Conversation.StartedAt);
+        conversation.Parameters.AddWithValue("$custom", captured.Conversation.IsCustomNamed);
         conversation.Parameters.AddWithValue("$name", captured.Conversation.DisplayName);
         conversation.Parameters.AddWithValue("$world", (long)captured.Conversation.WorldId);
         conversation.Parameters.AddWithValue("$worldName", captured.Conversation.WorldName);

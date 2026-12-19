@@ -673,6 +673,7 @@ internal sealed partial class MomoTalkWindow
             var pinLabel = IsItemPinned(PinScope.Chat, menuConv.Key) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
             if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, 156f * scale, scale))
                 TogglePin(snapshot, PinScope.Chat, menuConv.Key);
+            DrawTempRenameItem(menuConv, scale);
             if (menuConv.ToTellPeer() is { } tellPeer)
             {
                 if (ChatVisuals.ContextMenuItem("##ctx-chat-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
@@ -689,7 +690,8 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (
-                state.Summaries.Any(row => row.Conversation.Key == menuConv.Key)
+                (!menuConv.Key.IsTemporary || menuConv.EndedAt != 0)
+                && state.Summaries.Any(row => row.Conversation.Key == menuConv.Key)
                 && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale)
             )
                 HideChatFromList(snapshot, menuConv);
@@ -899,8 +901,15 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        IEnumerable<ConversationSummary> visible = state
-            .Summaries.Where(row => !state.Hidden.Contains(row.Conversation.Key))
+        IEnumerable<ConversationSummary> rows = state.Summaries;
+        if (snapshot.TempParty is { } tempParty && !state.Summaries.Any(row => row.Conversation.Key == tempParty.Key))
+            rows = rows.Append(new(tempParty, null, tempParty.StartedAt));
+        if (
+            snapshot.TempAlliance is { } tempAlliance
+            && !state.Summaries.Any(row => row.Conversation.Key == tempAlliance.Key)
+        )
+            rows = rows.Append(new(tempAlliance, null, tempAlliance.StartedAt));
+        IEnumerable<ConversationSummary> visible = rows.Where(row => !state.Hidden.Contains(row.Conversation.Key))
             .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) });
         if (
             state.Selected is { } current

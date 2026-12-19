@@ -97,7 +97,7 @@ internal sealed partial class ChatCapture(
         if (snapshot.Statics is not null)
         {
             while (waitingParty.TryDequeue(out var partyMessage))
-                ArchiveIfMatchedStatic(snapshot, partyMessage);
+                ArchiveParty(snapshot, partyMessage);
         }
 
         FlushPendingSystemQueues(snapshot);
@@ -383,6 +383,9 @@ internal sealed partial class ChatCapture(
                 kind = ConversationKind.CrossWorldLinkshell;
                 slot = 8;
                 return true;
+            case XivChatType.Alliance or XivChatType.Yell or XivChatType.Shout:
+                kind = ConversationKind.TempAlliance;
+                return true;
             case XivChatType.Party or XivChatType.CrossParty:
                 kind = ConversationKind.Static;
                 return true;
@@ -541,6 +544,12 @@ internal sealed partial class ChatCapture(
         }
 
         if (
+            incoming.Kind == ConversationKind.TempAlliance
+            && (snapshot.Alliance == null || snapshot.TempAlliance == null)
+        )
+            return;
+
+        if (
             directory.ResolveGroupSender(snapshot, incoming.ChatType, incoming.Kind, incoming.Peer, out var outgoing)
             is not { } sender
         )
@@ -601,6 +610,24 @@ internal sealed partial class ChatCapture(
                     );
                 break;
 
+            case ConversationKind.TempAlliance:
+                Archive(
+                    new CapturedMessage(
+                        session,
+                        snapshot.TempAlliance!,
+                        sender,
+                        incoming.SentAt,
+                        outgoing,
+                        incoming.Body
+                    )
+                    {
+                        IsAreaChat = incoming.ChatType is XivChatType.Yell or XivChatType.Shout,
+                    },
+                    updateDisplayName: false,
+                    filtered: incoming.Filtered
+                );
+                break;
+
             case ConversationKind.Static:
                 if (snapshot.Party is not { } party)
                     return;
@@ -615,7 +642,7 @@ internal sealed partial class ChatCapture(
                 );
                 if (snapshot.Statics is not null)
                 {
-                    ArchiveIfMatchedStatic(snapshot, partyMsg);
+                    ArchiveParty(snapshot, partyMsg);
                     return;
                 }
 
@@ -646,20 +673,20 @@ internal sealed partial class ChatCapture(
         Archive(captured, updateDisplayName: true, filtered: tell.Filtered);
     }
 
-    private void ArchiveIfMatchedStatic(SocialSnapshot snapshot, UnresolvedPartyMessage message)
+    private void ArchiveParty(SocialSnapshot snapshot, UnresolvedPartyMessage message)
     {
-        if (
-            snapshot.Session is not { } session
-            || snapshot.Statics is null
-            || !snapshot.Statics.TryGetValue(message.RosterKey, out var group)
-        )
-        {
+        if (snapshot.Session is not { } session || snapshot.Statics is null)
             return;
-        }
+        var target =
+            snapshot.Statics.TryGetValue(message.RosterKey, out var group) ? group.ToDescriptor()
+            : message.Kind == MessageKind.Chat ? snapshot.TempParty
+            : null;
+        if (target is null)
+            return;
 
         var captured = new CapturedMessage(
             session,
-            group.ToDescriptor(),
+            target,
             message.Sender,
             message.SentAt,
             message.Outgoing,

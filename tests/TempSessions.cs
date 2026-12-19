@@ -1,0 +1,201 @@
+#!/usr/bin/env dotnet
+#:property PublishAot=false
+#:package Microsoft.Data.Sqlite@10.0.8
+#:package SQLitePCLRaw.bundle_e_sqlite3@3.0.3
+#:include ../src/FFXIVMomoTalk/Chat/ChatModels.cs
+#:include ../src/FFXIVMomoTalk/Chat/CharacterSqliteStore.cs
+#:include ../src/FFXIVMomoTalk/Chat/MessageStore.cs
+#:include ../src/FFXIVMomoTalk/Chat/CacheStore.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V3ToV4.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Messages/V1ToV2.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Messages/V2ToV3.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Messages/V3ToV4.cs
+#:include ../src/FFXIVMomoTalk/Chat/MessageStore.Descriptors.cs
+#:include ../src/FFXIVMomoTalk/Chat/MessageStore.Temp.cs
+#:include ../src/FFXIVMomoTalk/Chat/GroupProfileStore.cs
+#:include ../src/FFXIVMomoTalk/Chat/NotesStore.cs
+#:include ../src/FFXIVMomoTalk/Chat/TempSessionCoordinator.cs
+#:include ../src/FFXIVMomoTalk/Migrations/GroupProfiles/V1ToV2.cs
+using FFXIVMomoTalk.Chat;
+
+var me = new PlayerIdentity(1, "First Player", 1, "One");
+var other = new PlayerIdentity(0, "Other Player", 2, "Two");
+var main = ActiveAlliance.Merge([me, other], [])!;
+Check(main.Resolve(new("O. Player", 2, null)) == other);
+Check(main.Resolve(new("Other Player", 1, null, true)) == null);
+var known = other with { ContentId = 3 };
+Check(ActiveAlliance.Merge([], [me, known])!.Members.Count == 2);
+Check(ActiveAlliance.Merge([me, other], [known, me])!.Members.SequenceEqual([me, known]));
+Check(ActiveAlliance.Merge([], []) == null);
+
+var root = Directory.CreateTempSubdirectory();
+try
+{
+    await using var messages = new MessageStore(root.FullName);
+    await using var cache = new CacheStore(root.FullName);
+    await using var notes = new NotesStore(root.FullName);
+    await using var profiles = new GroupProfileStore(root.FullName);
+    var coordinator = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    var session = new PlayerSession(1, me);
+    var roster = ConversationKey.BuildStaticRosterKey([1, 3]);
+    var snapshot = SocialSnapshot.Empty(session) with
+    {
+        Party = new(roster, [me, known]),
+        Alliance = main,
+        Statics = new Dictionary<string, StaticGroup>(),
+    };
+    coordinator.Update(snapshot, 30);
+    await coordinator.ReadyAsync();
+    var active = coordinator.Update(snapshot, 30);
+    var chat = active.TempParty!;
+    Check(active.FindSendTarget(chat.Key, out _)?.CommandPrefix == "/p");
+    Check(active.FindSendTarget(active.TempAlliance!.Key, out _)?.CommandPrefix == "/a");
+    Check(chat.StartedAt > 0 && active.TempAlliance != null && (await messages.ReadConversationsAsync(1)).Count == 0);
+    Check(coordinator.Update(active with { Party = null, PartyUnresolved = true }, 30).TempParty == chat);
+    await messages.RecordAsync(new(session, chat, known, 1000, false, "keep"));
+    var full = coordinator.Update(
+        active with
+        {
+            Statics = new Dictionary<string, StaticGroup> { { roster, new(roster, "Team", 1, [me, known]) } },
+        },
+        30
+    );
+    Check(full.FindSendTarget(chat.Key, out var reason) == null && reason == "TempUnavailable");
+    Check(full.TempParty == null && full.TempAlliance == active.TempAlliance);
+    var next = coordinator.Update(snapshot, 30);
+    Check(next.TempParty!.Key != chat.Key);
+    await coordinator.Rename(1, next.TempParty, "Empty");
+    await coordinator.EndAll();
+    var ended = (await messages.ReadConversationsAsync(1)).Single().Conversation;
+    Check(ended.EndedAt > 0 && ended.DisplayName == $"{chat.StartedAt}-{ended.EndedAt}");
+    var hidden = (await cache.ReadHiddenConversationsAsync(1)).Single();
+    Check(
+        hidden.Key == chat.Key
+            && TempSessionCoordinator.Expiry(ended, hidden.Value, 30) == hidden.Value + 30L * 86400000
+    );
+    Check(
+        TempSessionCoordinator.Expiry(ended, 0, 0) == null
+            && TempSessionCoordinator.Expiry(ended with { Key = ConversationKey.Tell(3) }, 1, 0) == null
+    );
+    await coordinator.SetHidden(1, chat.Key, false);
+    coordinator.Update(SocialSnapshot.Empty(session), 0);
+    await coordinator.EndAll();
+    Check((await messages.ReadConversationsAsync(1)).Count == 1);
+    await coordinator.Rename(1, ended, "Named");
+    await coordinator.SetHidden(1, chat.Key, true);
+    var named = (await messages.ReadConversationsAsync(1)).Single().Conversation;
+    Check(
+        named.IsCustomNamed
+            && named.DisplayName == "Named"
+            && (await cache.ReadHiddenConversationsAsync(1))[chat.Key] >= hidden.Value
+    );
+    await notes.SaveNoteAsync(1, chat.Key, "note");
+    await profiles.SaveNameColorAsync(1, chat.Key, 1);
+    await cache.PinItemAsync(1, new(PinScope.Chat, chat.Key));
+    await coordinator.Rename(1, named, " ");
+    Check(
+        (await messages.ReadConversationsAsync(1)).Count == 0
+            && (await cache.ReadHiddenConversationsAsync(1)).Count == 0
+            && (await notes.ReadNotesAsync(1)).Count == 0
+            && (await cache.ReadPinnedItemsAsync(1)).Count == 0
+            && (await profiles.ReadAllAsync(1)).NameColors.Count == 0
+    );
+
+    var last = coordinator.Update(snapshot, 0);
+    await coordinator.Rename(1, last.TempAlliance!, "Raid");
+    await messages.RecordAsync(new(session, last.TempAlliance!, other, 2000, false, "alliance"));
+    await messages.RecordAsync(new(session, last.TempParty!, known, 2001, false, "party"));
+    coordinator.Update(SocialSnapshot.Empty(null), 0);
+    await coordinator.EndAll();
+    var preserved = (await messages.ReadConversationsAsync(1)).Single().Conversation;
+    Check(
+        preserved.Key == last.TempAlliance!.Key
+            && preserved.EndedAt > 0
+            && preserved.IsCustomNamed
+            && preserved.DisplayName == "Raid"
+    );
+    Check((await cache.ReadHiddenConversationsAsync(1)).Single().Key == preserved.Key);
+
+    // Ending a currently-viewed temporary chat defers archiving until focus leaves.
+    coordinator.Update(snapshot, 30);
+    await coordinator.ReadyAsync();
+    var focused = coordinator.Update(snapshot, 30);
+    var viewedParty = focused.TempParty!;
+    await messages.RecordAsync(new(session, viewedParty, known, 3000, false, "still reading"));
+    await coordinator.SetViewed(viewedParty.Key);
+    var leftParty = coordinator.Update(focused with { Party = null }, 30);
+    Check(leftParty.TempParty == null && coordinator.DeferredChat?.Key == viewedParty.Key);
+    await coordinator.SetViewed(viewedParty.Key);
+    Check(!(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(viewedParty.Key));
+    await coordinator.SetViewed(null);
+    Check(
+        coordinator.DeferredChat == null && (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(viewedParty.Key)
+    );
+
+    // Plugin restart in the same party/alliance reuses the existing temporary sessions.
+    var beforeRestart = coordinator.Update(snapshot, 30);
+    var restartParty = beforeRestart.TempParty!;
+    var restartAlliance = beforeRestart.TempAlliance!;
+    await messages.RecordAsync(new(session, restartParty, known, 4000, false, "before reload party"));
+    await messages.RecordAsync(new(session, restartAlliance, other, 4001, false, "before reload alliance"));
+    await coordinator.SuspendAll();
+
+    var restarted = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    restarted.Update(snapshot, 30);
+    await restarted.ReadyAsync();
+    var resumed = restarted.Update(snapshot, 30);
+    Check(
+        resumed.TempParty?.Key == restartParty.Key
+            && resumed.TempAlliance?.Key == restartAlliance.Key
+            && !(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartParty.Key)
+            && !(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartAlliance.Key)
+    );
+    await restarted.SuspendAll();
+
+    // Plugin restart after leaving party/alliance archives the suspended sessions.
+    var afterLeave = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    var soloSnapshot = SocialSnapshot.Empty(session) with { Statics = new Dictionary<string, StaticGroup>() };
+    afterLeave.Update(soloSnapshot, 30);
+    await afterLeave.ReadyAsync();
+    var soloActive = afterLeave.Update(soloSnapshot, 30);
+    await afterLeave.EndAll();
+    Check(
+        soloActive.TempParty == null
+            && soloActive.TempAlliance == null
+            && (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartParty.Key)
+            && (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartAlliance.Key)
+    );
+}
+finally
+{
+    root.Delete(true);
+}
+
+static void Check(bool ok)
+{
+    if (!ok)
+        throw new InvalidOperationException("Temporary session check failed");
+}

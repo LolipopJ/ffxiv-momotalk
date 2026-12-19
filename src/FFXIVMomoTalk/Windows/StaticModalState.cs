@@ -60,6 +60,7 @@ internal sealed class CreateStaticFromPartyModal(ActiveParty party) : StaticModa
 
 internal sealed class RenameStaticModal(string stableKey, string currentName) : StaticModal
 {
+    public ConversationDescriptor? Temporary { get; init; }
     public string StableKey { get; } = stableKey;
     public string NameDraft = currentName;
     public bool FocusNameInput = true;

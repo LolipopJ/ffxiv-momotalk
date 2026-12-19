@@ -247,7 +247,7 @@ internal sealed class ChatSender(
 
     private void OnCaptured(CapturedMessage captured, Task<long>? archive)
     {
-        if (!captured.Outgoing || captured.Kind != MessageKind.Chat)
+        if (!captured.Outgoing || captured.IsAreaChat || captured.Kind != MessageKind.Chat)
             return;
 
         var body = NormalizeBody(captured.Body);

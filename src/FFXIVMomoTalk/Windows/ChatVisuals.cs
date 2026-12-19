@@ -67,6 +67,8 @@ internal static partial class ChatVisuals
     public static readonly Vector4 GroupCwlsBg = Hex(0x4AA3A8);
     public static readonly Vector4 GroupLsBg = Hex(0x5EA47C);
     public static readonly Vector4 GroupStaticBg = Hex(0x4A8AC6);
+    public static readonly Vector4 GroupTempPartyBg = Hex(0x6B8FD4);
+    public static readonly Vector4 GroupTempAllianceBg = Hex(0xC86B85);
     public static readonly Vector4 MatchSuccessBg = Hex(0xE4F2EC);
     public static readonly Vector4 MatchSuccessText = Hex(0x2F7B58);
     public static Vector4 ReplyCardBg => ActivePalette.ReplyCardBg;

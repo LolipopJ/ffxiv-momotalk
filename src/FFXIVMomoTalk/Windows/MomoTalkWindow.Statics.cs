@@ -53,7 +53,16 @@ internal sealed partial class MomoTalkWindow
         sessionState.ActiveModal = new DisbandStaticModal(group);
     }
 
-    private void OpenRenameStaticModal(string stableKey, string currentName)
+    private void DrawTempRenameItem(ConversationDescriptor chat, float scale)
+    {
+        if (
+            chat.Key.IsTemporary
+            && ChatVisuals.ContextMenuItem("##rename-temp", Loc.Text("RenameGroup"), 156f * scale, scale)
+        )
+            OpenRenameStaticModal(chat.Key.StableKey, chat.IsCustomNamed ? chat.DisplayName : string.Empty, chat);
+    }
+
+    private void OpenRenameStaticModal(string stableKey, string currentName, ConversationDescriptor? temporary = null)
     {
         if (CurrentSession is null || HasPendingStaticModalTask)
             return;
@@ -62,7 +71,7 @@ internal sealed partial class MomoTalkWindow
         CloseColorPicker();
         CloseSettings(immediate: true);
         sessionState.ClearComposerFocus();
-        sessionState.ActiveModal = new RenameStaticModal(stableKey, currentName);
+        sessionState.ActiveModal = new RenameStaticModal(stableKey, currentName) { Temporary = temporary };
     }
 
     private void CloseStaticModal()
@@ -236,8 +245,10 @@ internal sealed partial class MomoTalkWindow
             rosterListHeight = MathF.Min(132f * scale, rowsCount * rowH + 8f * scale) + 12f * scale;
         }
 
-        var historyText = create?.History.Info is { MessageCount: > 0 } hist
-            ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
+        var historyText =
+            rename?.Temporary != null ? Loc.Text("TempRenameHint")
+            : create?.History.Info is { MessageCount: > 0 } hist
+                ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
             : null;
         ChatVisuals.BannerLayout? historyBanner = historyText is not null
             ? ChatVisuals.MeasureSystemBanner(historyText, innerW, scale)
@@ -391,7 +402,7 @@ internal sealed partial class MomoTalkWindow
         var cancelPos = new Vector2(leftX, cursorY);
         var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
         var draft = create is not null ? create.NameDraft : rename!.NameDraft;
-        var canSubmit = !isSaving && !string.IsNullOrWhiteSpace(draft);
+        var canSubmit = !isSaving && (rename?.Temporary != null || !string.IsNullOrWhiteSpace(draft));
 
         if (
             ChatVisuals.DrawModalButton(
@@ -430,6 +441,24 @@ internal sealed partial class MomoTalkWindow
             {
                 create.SaveTask = directory.CreateStaticAsync(CurrentSession!, create.Party, create.NameDraft);
                 ObserveStoreTask(create.SaveTask, "Failed to save static group.");
+            }
+            else if (rename?.Temporary is { } temp && directory is SocialDirectory social)
+            {
+                var snapshot = directory.Current;
+                var current = sessionState
+                    .Summaries.FirstOrDefault(row => row.Conversation.Key == temp.Key)
+                    ?.Conversation
+                    ?? (
+                        snapshot.TempParty?.Key == temp.Key ? snapshot.TempParty
+                        : snapshot.TempAlliance?.Key == temp.Key ? snapshot.TempAlliance
+                        : null
+                    );
+                if (current != null)
+                    ObserveStoreTask(
+                        social.TempSessions.Rename(CurrentSession!.ContentId, current, rename.NameDraft),
+                        "Failed to rename temporary chat."
+                    );
+                CloseStaticModal();
             }
             else
             {

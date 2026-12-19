@@ -218,7 +218,10 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
 {
     public PlayerSession? Session { get; } = session;
 
-    public StoreSync<HashSet<ConversationKey>> HiddenSync { get; } = new();
+    public Dictionary<ConversationKey, long> HiddenTimes = [];
+    public ConversationDescriptor? LastParty;
+    public ConversationDescriptor? LastAlliance;
+    public StoreSync<Dictionary<ConversationKey, long>> HiddenSync { get; } = new();
     public StoreSync<HashSet<PinKey>> PinnedSync { get; } = new();
     public StoreSync<IReadOnlyList<ConversationSummary>> SummariesSync { get; } = new();
     public StoreSync<IReadOnlyDictionary<ConversationKey, string>> NotesSync { get; } = new();

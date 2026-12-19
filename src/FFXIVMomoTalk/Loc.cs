@@ -59,6 +59,18 @@ internal static class Loc
         Culture = CultureInfo.GetCultureInfo(code);
     }
 
+    public static string TempName(Chat.ConversationDescriptor chat)
+    {
+        var label = Text(chat.Key.Kind == Chat.ConversationKind.TempParty ? "TempParty" : "TempAlliance");
+        var start = DateTimeOffset.FromUnixTimeMilliseconds(chat.StartedAt).LocalDateTime;
+        if (chat.EndedAt == 0)
+            return Format("TempActive", label, start);
+        var end = DateTimeOffset.FromUnixTimeMilliseconds(chat.EndedAt).LocalDateTime;
+        return start.Date == end.Date
+            ? Format("TempEndedSameDay", label, start, end)
+            : Format("TempEnded", label, start, end);
+    }
+
     public static string Text(string key) => TextFor(Culture, key);
 
     public static string TextFor(CultureInfo culture, string key) =>

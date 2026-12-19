@@ -122,8 +122,8 @@ async Task VerifyFreshMessageStoreAndNoMergeAsync(string root)
         using var ver = verify.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         Check(
-            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
-            "Fresh MessageStore must initialize at user_version 3."
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 4,
+            "Fresh MessageStore must initialize at user_version 4."
         );
     }
 
@@ -282,8 +282,8 @@ async Task VerifyV1ToV2MigrationWithBackupAsync(string root)
         using var ver = migrated.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         Check(
-            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
-            "Migrated messages.sqlite3 must be at user_version 3."
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 4,
+            "Migrated messages.sqlite3 must be at user_version 4."
         );
     }
 
@@ -403,8 +403,8 @@ async Task VerifyV2ToV3MigrationWithBackupAsync(string root)
         using var ver = migrated.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         Check(
-            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 3,
-            "Migrated messages.sqlite3 must be at user_version 3."
+            Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) == 4,
+            "Migrated messages.sqlite3 must be at user_version 4."
         );
     }
 
@@ -973,7 +973,9 @@ void VerifyAiSystemHandling()
         "AI reply prompt should include system emote messages and flattened system detail summaries."
     );
 
-    var selectWindow = aiReplyType.GetMethod("SelectTranslationWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var selectWindow = aiReplyType
+        .Assembly.GetType("FFXIVMomoTalk.Chat.ChatTranslationService")!
+        .GetMethod("SelectTranslationWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
     var window = ((IEnumerable)selectWindow.Invoke(null, [messages, 1L])!).Cast<object>().ToArray();
     Check(
         window.Length == 2 && (long)Get(window[0], "Id")! == 1L && (long)Get(window[1], "Id")! == 3L,

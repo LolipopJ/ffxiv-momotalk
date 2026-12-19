@@ -13,6 +13,52 @@ internal sealed unsafe partial class SocialDirectory
         bool IsUnresolved
     );
 
+    private ActiveAlliance? ReadAlliance(PlayerSession session)
+    {
+        var manager = GroupManager.Instance();
+        var group = manager == null ? null : manager->GetGroup();
+        var proxy = InfoProxyCrossRealm.Instance();
+        var mainAlliance = group != null && (group->IsAlliance || group->IsSmallGroupAlliance);
+        var crossAlliance = proxy != null && (proxy->IsInAllianceRaid || proxy->GroupCount > 1);
+        if (!mainAlliance && !crossAlliance)
+            return null;
+
+        var worlds = data.GetExcelSheet<World>();
+        var local = new List<PlayerIdentity>();
+        var cross = new List<PlayerIdentity>();
+        void Add(List<PlayerIdentity> list, ulong id, string name, uint world)
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+                list.Add(
+                    id == session.ContentId
+                        ? session.Player
+                        : new(id, name.Trim(), world, ResolveWorldName(worlds, world))
+                );
+        }
+        if (mainAlliance)
+        {
+            foreach (
+                ref var member in group->PartyMembers[..Math.Min((int)group->MemberCount, group->PartyMembers.Length)]
+            )
+                Add(local, member.ContentId, member.NameString, member.HomeWorld);
+            foreach (ref var member in group->AllianceMembers)
+                Add(local, member.ContentId, member.NameString, member.HomeWorld);
+        }
+        if (crossAlliance)
+        {
+            foreach (
+                ref var team in proxy->CrossRealmGroups[
+                    ..Math.Min((int)proxy->GroupCount, proxy->CrossRealmGroups.Length)
+                ]
+            )
+            foreach (
+                ref var member in team.GroupMembers[..Math.Min((int)team.GroupMemberCount, team.GroupMembers.Length)]
+            )
+                Add(cross, member.ContentId, member.NameString, (uint)Math.Max(0, (int)member.HomeWorld));
+        }
+        return ActiveAlliance.Merge(local, cross);
+    }
+
     private ActiveParty? ReadActiveParty(PlayerSession session, out bool unresolved)
     {
         var worlds = data.GetExcelSheet<World>();
@@ -199,6 +245,22 @@ internal sealed unsafe partial class SocialDirectory
             return;
 
         ObserveTask(statics.SyncMemberIdentitiesAsync(owner.ContentId, changed), "Failed to sync static member names.");
+    }
+
+    private static bool AllianceChanged(ActiveAlliance? previous, ActiveAlliance? next)
+    {
+        if (previous is null && next is null)
+            return false;
+        if (previous is null || next is null || previous.Members.Count != next.Members.Count)
+            return true;
+
+        for (var i = 0; i < previous.Members.Count; i++)
+        {
+            if (previous.Members[i] != next.Members[i])
+                return true;
+        }
+
+        return false;
     }
 
     private static bool PartyChanged(ActiveParty? previous, ActiveParty? next)

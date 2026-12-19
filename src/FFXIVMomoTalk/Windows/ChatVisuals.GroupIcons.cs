@@ -30,6 +30,8 @@ internal static partial class ChatVisuals
                     ConversationKind.CrossWorldLinkshell => GroupCwlsBg,
                     ConversationKind.Linkshell => GroupLsBg,
                     ConversationKind.Static => GroupStaticBg,
+                    ConversationKind.TempParty => GroupTempPartyBg,
+                    ConversationKind.TempAlliance => GroupTempAllianceBg,
                     _ => AvatarFallbackBg,
                 }
             );

@@ -221,7 +221,7 @@
   <data name="RetryNoteByClick" xml:space="preserve"><value>點擊重試儲存備註</value></data>
   <data name="RetryNoteWithEnter" xml:space="preserve"><value>按 Enter 鍵重試儲存備註。</value></data>
   <data name="Save" xml:space="preserve"><value>儲存</value></data>
-  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>將目前小隊儲存為固定隊，即可保留小隊聊天記錄。</value></data>
+  <data name="SaveCurrentPartyHint" xml:space="preserve"><value>將目前小隊儲存為固定隊，日後全員組隊時共用同一份聊天記錄。</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>儲存失敗</value></data>
   <data name="SaveStaticFailed" xml:space="preserve"><value>無法儲存固定隊，請再試一次。</value></data>
   <data name="Saving" xml:space="preserve"><value>儲存中…</value></data>
@@ -366,4 +366,18 @@
   <data name="TranslationAuthError" xml:space="preserve"><value>翻譯驗證失敗（HTTP {0}）。</value></data>
   <data name="TranslationHttpError" xml:space="preserve"><value>翻譯服務回傳錯誤（HTTP {0}）。</value></data>
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>翻譯服務回傳了無法解析的回應。</value></data>
+  <data name="TempParty" xml:space="preserve"><value>小隊</value></data>
+  <data name="TempAlliance" xml:space="preserve"><value>團隊</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>命名後保留聊天記錄。&#10;留空儲存可恢復自動命名與自動清除規則。</value></data>
+  <data name="TempRetention" xml:space="preserve"><value>臨時會話保留時間</value></data>
+  <data name="TempRetentionHint" xml:space="preserve"><value>僅自動清除未命名的臨時小隊和團隊會話。選擇「不保留」後，封存時立即刪除，已封存的此類會話也會立即刪除。</value></data>
+  <data name="TempUnavailable" xml:space="preserve"><value>此會話已結束，僅可查看歷史訊息。</value></data>
+  <data name="TempExpiry" xml:space="preserve"><value>將於 {0:yyyy-MM-dd HH:mm} 自動刪除</value></data>
+  <data name="TempActive" xml:space="preserve"><value>{0}({1:MM.dd HH:mm})</value></data>
+  <data name="TempEndedSameDay" xml:space="preserve"><value>{0}({1:MM.dd HH:mm}-{2:HH:mm})</value></data>
+  <data name="TempEnded" xml:space="preserve"><value>{0}({1:MM.dd HH:mm}-{2:MM.dd HH:mm})</value></data>
+  <data name="WriteParty" xml:space="preserve"><value>輸入小隊訊息…</value></data>
+  <data name="WriteAlliance" xml:space="preserve"><value>輸入團隊訊息…</value></data>
+  <data name="TempRetentionDays" xml:space="preserve"><value>{0} 天</value></data>
+  <data name="TempRetentionNone" xml:space="preserve"><value>不保留</value></data>
 </root>

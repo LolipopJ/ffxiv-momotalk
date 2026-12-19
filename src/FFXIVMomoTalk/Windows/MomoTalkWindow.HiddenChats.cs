@@ -33,15 +33,23 @@ internal sealed partial class MomoTalkWindow
 
             anyMatch = true;
             var isSelected = state.Selected?.Key == conversationDesc.Key;
-            var subtitle = row.Latest is { } latest
+            var preview = row.Latest is { } latest
                 ? FormatPreview(conversationDesc.Key, latest)
                 : Loc.Text("NoMessagesPreview");
+            var expiry = TempSessionCoordinator.Expiry(
+                conversationDesc,
+                state.HiddenTimes.GetValueOrDefault(conversationDesc.Key),
+                config.TempConversationRetentionDays
+            );
+            var expiryText = expiry is { } time
+                ? Loc.Format("TempExpiry", DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime)
+                : null;
             var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
                 ? GetFriendNameColor(tellCid)
                 : GetGroupNameColor(conversationDesc.Key);
             DrawHiddenChatRow(
                 display,
-                subtitle,
+                preview,
                 tag,
                 isSelected,
                 conversationDesc.Key.StorageId,
@@ -49,7 +57,8 @@ internal sealed partial class MomoTalkWindow
                 out var restoreClicked,
                 out var rightClicked,
                 scale,
-                nameColor
+                nameColor,
+                expiryText
             );
 
             if (restoreClicked)
@@ -75,6 +84,7 @@ internal sealed partial class MomoTalkWindow
         using var hiddenMenu = ChatVisuals.BeginContextMenu("##hidden-chat-row-menu", scale);
         if (hiddenMenu.IsOpen && state.ContextHiddenConversation is { } menuConv)
         {
+            DrawTempRenameItem(menuConv, scale);
             if (
                 ChatVisuals.ContextMenuItem(
                     "##ctx-hidden-restore-open",
@@ -108,7 +118,8 @@ internal sealed partial class MomoTalkWindow
         out bool restoreClicked,
         out bool rightClicked,
         float scale,
-        Vector4? nameColor = null
+        Vector4? nameColor,
+        string? expiryText = null
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -229,6 +240,14 @@ internal sealed partial class MomoTalkWindow
         {
             var subFontSize = ImGui.GetFontSize() * 0.88f;
             var subText = ChatVisuals.TruncateSingleLine(subtitle, subFontSize, textWidth);
+            if (!string.IsNullOrEmpty(expiryText) && rowHovered)
+            {
+                ImGui.BeginTooltip();
+                ImGui.TextUnformatted(subtitle);
+                ImGui.TextUnformatted(string.Empty);
+                ImGui.TextColored(ChatVisuals.AlertText, expiryText);
+                ImGui.EndTooltip();
+            }
             var subSize = ChatVisuals.CalcTextSize(subText, subFontSize);
             var lineGap = 3f * scale;
             var blockY = origin.Y + (rowHeight - nameSize.Y - subSize.Y - lineGap) * 0.5f;

@@ -66,6 +66,23 @@ public sealed class Configuration : IPluginConfiguration
     private CompiledRegexFilter senderFilter = CompiledRegexFilter.Empty;
     private CompiledRegexFilter messageFilter = CompiledRegexFilter.Empty;
 
+    public static readonly int[] TempRetentionOptions = [90, 30, 14, 7, 3, 0];
+
+    public int TempConversationRetentionDays
+    {
+        get;
+        set =>
+            field = value switch
+            {
+                <= 0 => 0,
+                <= 3 => 3,
+                <= 7 => 7,
+                <= 14 => 14,
+                <= 30 => 30,
+                _ => 90,
+            };
+    } = 30;
+
     public int Version { get; set; } = CurrentVersion;
 
     public string? UiLanguage { get; set; }

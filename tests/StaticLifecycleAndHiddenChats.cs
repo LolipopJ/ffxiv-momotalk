@@ -668,7 +668,7 @@ async Task VerifyCacheStoreHiddenConversationsAsync(string root)
 
     var readHidden1 = (Task)Call(store, "ReadHiddenConversationsAsync", owner)!;
     await readHidden1;
-    var hiddenSet1 = ((IEnumerable)Get(readHidden1, "Result")!).Cast<object>().ToArray();
+    var hiddenSet1 = ((IDictionary)Get(readHidden1, "Result")!).Keys.Cast<object>().ToArray();
     Check(
         hiddenSet1.Length == 2 && hiddenSet1.Contains(friendKey) && hiddenSet1.Contains(staticKey),
         "ReadHiddenConversationsAsync must contain both hidden conversation keys."
@@ -680,7 +680,7 @@ async Task VerifyCacheStoreHiddenConversationsAsync(string root)
 
     var readHidden2 = (Task)Call(store, "ReadHiddenConversationsAsync", owner)!;
     await readHidden2;
-    var hiddenSet2 = ((IEnumerable)Get(readHidden2, "Result")!).Cast<object>().ToArray();
+    var hiddenSet2 = ((IDictionary)Get(readHidden2, "Result")!).Keys.Cast<object>().ToArray();
     Check(
         hiddenSet2.Length == 1 && !hiddenSet2.Contains(friendKey) && hiddenSet2.Contains(staticKey),
         "ReadHiddenConversationsAsync must remove unhidden key while keeping remaining keys."

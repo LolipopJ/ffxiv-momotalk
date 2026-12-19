@@ -55,6 +55,8 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
             ConversationKind.CrossWorldLinkshell => GroupAvatarIcon.CrossWorld,
             ConversationKind.Linkshell => GroupAvatarIcon.Linkshell,
             ConversationKind.Static => GroupAvatarIcon.Groups,
+            ConversationKind.TempParty => GroupAvatarIcon.Groups,
+            ConversationKind.TempAlliance => GroupAvatarIcon.Flag,
             _ => GroupAvatarIcon.Groups,
         };
 
@@ -155,6 +157,16 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
             return new GroupCustomizations(nameColors, avatarColors, avatarIcons, avatarIconColors);
         });
 
+    public Task DeleteAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM group_styles WHERE kind=$kind AND stable_key=$stableKey";
+            BindConversationKey(command, key);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref revision);
+            return true;
+        });
+
     public Task SaveNameColorAsync(ulong owner, ConversationKey key, uint? colorRgb) =>
         SaveColumnColorAsync(owner, key, "name_color_rgb", colorRgb);
 
@@ -229,6 +241,8 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
             ConversationKind.CrossWorldLinkshell => 0x4AA3A8,
             ConversationKind.Linkshell => 0x5EA47C,
             ConversationKind.Static => 0x4A8AC6,
+            ConversationKind.TempParty => 0x6B8FD4,
+            ConversationKind.TempAlliance => 0xC86B85,
             _ => 0xD5DEE6,
         };
 

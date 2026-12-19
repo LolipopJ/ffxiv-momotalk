@@ -49,6 +49,32 @@ try
         sender.GetType().GetField("pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(sender)!;
     var pendingType = sender.GetType().GetNestedType("PendingMessage", BindingFlags.NonPublic)!;
 
+    // A public shout can share the alliance conversation and body without acknowledging /a.
+    var allianceKey = TypeOf("ConversationKey").GetMethod("TempAlliance")!.Invoke(null, null)!;
+    var allianceChat = New("ConversationDescriptor", allianceKey, "Raid", 0U, "");
+    var allianceAttempt = Activator.CreateInstance(
+        pendingType,
+        session,
+        New("SendTarget", allianceKey, "/a", null),
+        body
+    )!;
+    pending.Add(allianceAttempt);
+    var shout = New(
+        "CapturedMessage",
+        session,
+        allianceChat,
+        owner,
+        1000L,
+        true,
+        body,
+        Enum.ToObject(TypeOf("MessageKind"), 0),
+        null
+    );
+    shout.GetType().GetProperty("IsAreaChat")!.SetValue(shout, true);
+    Call(sender, "OnCaptured", shout, null);
+    Check(!(bool)Get(allianceAttempt, "EchoObserved")!, "Shout must not confirm /a.");
+    pending.Clear();
+
     var rejected = Submit();
     Call(sender, "Reject", rejected, busy);
     var retry = Submit();

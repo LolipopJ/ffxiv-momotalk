@@ -238,6 +238,8 @@ internal sealed partial class MomoTalkWindow
                 ? Loc.Format("ChannelSlot", Loc.Text("Linkshell"), lsSlot)
                 : Loc.Text("Linkshell"),
             ConversationKind.Static => Loc.Text("Static"),
+            ConversationKind.TempParty => Loc.Text("TempParty"),
+            ConversationKind.TempAlliance => Loc.Text("TempAlliance"),
             _ => string.Empty,
         };
         badgeLabel = ChatVisuals.TruncateSingleLine(

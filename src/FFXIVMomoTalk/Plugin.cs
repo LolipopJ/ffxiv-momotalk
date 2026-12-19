@@ -110,7 +110,13 @@ public sealed class Plugin : IAsyncDalamudPlugin
             statics,
             messages,
             Log
-        );
+        )
+        {
+            Config = config,
+            TempSessions = new(messages, cache, notes, groupProfiles, Loc.TempName, ex =>
+                Log.Error(ex, "Temporary chat operation failed.")
+            ),
+        };
         capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
         sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
@@ -194,6 +200,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         }
         finally
         {
+            await directory.TempSessions.SuspendAll().ConfigureAwait(false);
             await Task.WhenAll(
                     messages.DisposeAsync().AsTask(),
                     notes.DisposeAsync().AsTask(),

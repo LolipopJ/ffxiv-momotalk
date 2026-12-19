@@ -69,6 +69,9 @@ internal sealed unsafe partial class SocialDirectory(
     private volatile bool cacheReloadRequested;
     private readonly Dictionary<ulong, PlayerIdentity> syncedPartyMembers = new();
 
+    public required TempSessionCoordinator TempSessions { get; init; }
+    public required Configuration Config { get; init; }
+
     public SocialSnapshot Current => Volatile.Read(ref current);
 
     public void ReloadStatics() => staticsReloadRequested = true;
@@ -146,14 +149,16 @@ internal sealed unsafe partial class SocialDirectory(
             if (
                 snapshot.LiveChannels != ChannelAvailability.None
                 || snapshot.Party is not null
-                || snapshot.PartyUnresolved
+                || snapshot.Alliance is not null
+                || !snapshot.PartyUnresolved
             )
                 Publish(
                     snapshot with
                     {
                         LiveChannels = ChannelAvailability.None,
                         Party = null,
-                        PartyUnresolved = false,
+                        PartyUnresolved = true,
+                        Alliance = null,
                     }
                 );
 
@@ -194,6 +199,9 @@ internal sealed unsafe partial class SocialDirectory(
             ReadSocialState(session);
         }
 
+        var updated = TempSessions.Update(Current, Config.TempConversationRetentionDays);
+        if (!ReferenceEquals(updated, Current))
+            Publish(updated);
         return Current;
     }
 
@@ -247,7 +255,7 @@ internal sealed unsafe partial class SocialDirectory(
         staticsReloadRequested = false;
         staticsRevision = statics.Revision;
         staticsQuery = session is not null ? statics.ReadStaticsAsync(session.ContentId) : null;
-        Publish(SocialSnapshot.Empty(session));
+        Publish(TempSessions.Update(SocialSnapshot.Empty(session), Config.TempConversationRetentionDays));
     }
 
     private void LoadCachedLists(PlayerSession? session)

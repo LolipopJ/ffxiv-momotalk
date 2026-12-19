@@ -10,15 +10,21 @@ internal sealed class CacheStore(string charactersDirectory)
         "cache",
         SchemaVersion,
         Schema,
-        migrations: [Migrations.Cache.V1ToV2.Migration, Migrations.Cache.V2ToV3.Migration]
+        migrations:
+        [
+            Migrations.Cache.V1ToV2.Migration,
+            Migrations.Cache.V2ToV3.Migration,
+            Migrations.Cache.V3ToV4.Migration,
+        ]
     )
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
     private const string FriendsCachedMetaKey = "friends_cached_at";
     private const string FreeCompanyCachedMetaKey = "fc_cached_at";
     private const string FreeCompanyAnnouncementMetaPrefix = "fc_announcement:";
     private const string LinkshellsCachedMetaKey = "ls_cached_at";
     private const string CrossWorldLinkshellsCachedMetaKey = "cwls_cached_at";
+    private const string ActiveTempSessionsMetaKey = "active_temp_sessions";
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS cached_friends (
@@ -39,6 +45,7 @@ internal sealed class CacheStore(string charactersDirectory)
         );
 
         CREATE TABLE IF NOT EXISTS hidden_conversations (
+            hidden_at INTEGER NOT NULL DEFAULT 0,
             kind INTEGER NOT NULL,
             stable_key TEXT NOT NULL,
             PRIMARY KEY (kind, stable_key)
@@ -236,25 +243,27 @@ internal sealed class CacheStore(string charactersDirectory)
         });
     }
 
-    public Task<HashSet<ConversationKey>> ReadHiddenConversationsAsync(ulong owner) => Enqueue(owner, connection =>
+    public Task<Dictionary<ConversationKey, long>> ReadHiddenConversationsAsync(ulong owner) =>
+        Enqueue(owner, connection =>
         {
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT kind, stable_key FROM hidden_conversations";
+            command.CommandText = "SELECT kind, stable_key, hidden_at FROM hidden_conversations";
             using var reader = command.ExecuteReader();
-            var hidden = new HashSet<ConversationKey>();
+            var times = new Dictionary<ConversationKey, long>();
             while (reader.Read())
-                hidden.Add(new ConversationKey((ConversationKind)reader.GetInt32(0), reader.GetString(1)));
-
-            return hidden;
+                times.Add(new((ConversationKind)reader.GetInt32(0), reader.GetString(1)), reader.GetInt64(2));
+            return times;
         });
 
     public Task HideConversationAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = """
-                INSERT OR IGNORE INTO hidden_conversations (kind, stable_key)
-                VALUES ($kind, $stableKey)
+                INSERT INTO hidden_conversations (kind, stable_key, hidden_at)
+                VALUES ($kind, $stableKey, $now)
+                ON CONFLICT(kind, stable_key) DO UPDATE SET hidden_at = excluded.hidden_at
                 """;
+            command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             BindConversationKey(command, key);
             if (command.ExecuteNonQuery() != 0)
                 Interlocked.Increment(ref hiddenRevision);
@@ -314,6 +323,34 @@ internal sealed class CacheStore(string charactersDirectory)
             if (command.ExecuteNonQuery() != 0)
                 Interlocked.Increment(ref pinnedRevision);
 
+            return true;
+        });
+
+    public Task<string?> ReadActiveTempSessionsAsync(ulong owner) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT value FROM store_meta WHERE key = $key";
+            command.Parameters.AddWithValue("$key", ActiveTempSessionsMetaKey);
+            return command.ExecuteScalar() as string;
+        });
+
+    public Task SaveActiveTempSessionsAsync(ulong owner, string? json) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            if (string.IsNullOrEmpty(json))
+            {
+                command.CommandText = "DELETE FROM store_meta WHERE key = $key";
+            }
+            else
+            {
+                command.CommandText = """
+                    INSERT INTO store_meta (key, value) VALUES ($key, $value)
+                    ON CONFLICT (key) DO UPDATE SET value = excluded.value
+                    """;
+                command.Parameters.AddWithValue("$value", json);
+            }
+            command.Parameters.AddWithValue("$key", ActiveTempSessionsMetaKey);
+            command.ExecuteNonQuery();
             return true;
         });
 

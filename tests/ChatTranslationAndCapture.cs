@@ -30,6 +30,28 @@ var dalamud = Assembly.LoadFrom(Path.Combine(dalamudPath, "Dalamud.dll"));
 
 // 1. User-configured regex message filtering
 var chatCapture = plugin.GetType("FFXIVMomoTalk.Chat.ChatCapture", throwOnError: true)!;
+var mapChat = chatCapture.GetMethod("TryMapChatType", BindingFlags.Static | BindingFlags.NonPublic)!;
+var buildCommand = plugin
+    .GetType("FFXIVMomoTalk.Chat.ChatSender")!
+    .GetMethod("TryBuildCommand", BindingFlags.Static | BindingFlags.NonPublic)!;
+foreach (var channel in new[] { "Alliance", "Shout", "Yell", "Party", "CrossParty" })
+{
+    var type = mapChat.GetParameters()[0].ParameterType;
+    object?[] mapped = [Enum.Parse(type, channel), null, null];
+    var partyChannel = channel is "Party" or "CrossParty";
+    Check(
+        (bool)mapChat.Invoke(null, mapped)! && mapped[1]!.ToString() == (partyChannel ? "Static" : "TempAlliance"),
+        channel
+    );
+    var key = plugin
+        .GetType("FFXIVMomoTalk.Chat.ConversationKey")!
+        .GetMethod(partyChannel ? "TempParty" : "TempAlliance")!
+        .Invoke(null, null);
+    var prefix = partyChannel ? "/p" : "/a";
+    var target = Activator.CreateInstance(buildCommand.GetParameters()[0].ParameterType, key, prefix, null);
+    object?[] commandArgs = [target, "hello", null, null, null];
+    Check((bool)buildCommand.Invoke(null, commandArgs)! && (string)commandArgs[3]! == prefix + " hello", channel);
+}
 var shouldFilter = chatCapture.GetMethod("ShouldFilterMessage", BindingFlags.Static | BindingFlags.NonPublic)!;
 var readPeer = chatCapture.GetMethod("ReadPeer", BindingFlags.Static | BindingFlags.NonPublic)!;
 var configType = plugin.GetType("FFXIVMomoTalk.Configuration", throwOnError: true)!;

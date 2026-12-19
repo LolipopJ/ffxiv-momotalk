@@ -498,6 +498,8 @@ internal sealed partial class MomoTalkWindow
             ConversationKind.CrossWorldLinkshell => Loc.Text("WriteCrossWorldLinkshell"),
             ConversationKind.Linkshell => Loc.Text("WriteLinkshell"),
             ConversationKind.Static => Loc.Text("WriteStatic"),
+            ConversationKind.TempParty => Loc.Text("WriteParty"),
+            ConversationKind.TempAlliance => Loc.Text("WriteAlliance"),
             _ => Loc.Text("WriteMessage"),
         };
 
@@ -686,7 +688,11 @@ internal sealed partial class MomoTalkWindow
         state.Hidden.Remove(key);
         if (!cache.IsIncompatibleFor(active.ContentId))
         {
-            var write = cache.UnhideConversationAsync(active.ContentId, key);
+            state.HiddenTimes.Remove(key);
+            var write =
+                key.IsTemporary && directory is SocialDirectory social
+                    ? social.TempSessions.SetHidden(active.ContentId, key, false)
+                    : cache.UnhideConversationAsync(active.ContentId, key);
             ObserveStoreTask(write, "Failed to unhide conversation.");
             state.HiddenSync.TrackWrite(write);
         }

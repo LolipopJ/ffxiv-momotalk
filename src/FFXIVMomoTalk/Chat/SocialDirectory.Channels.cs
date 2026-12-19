@@ -112,6 +112,7 @@ internal sealed unsafe partial class SocialDirectory
         var canReadMembership = ui is not null && ui->IsUIReady() && !IsInCrossWorldDuty();
         var readHomeWorld = canReadMembership && IsOnHomeWorld();
         var readHomeDataCenter = canReadMembership && IsOnHomeDataCenter();
+        var alliance = ReadAlliance(owner);
         var party = ReadActiveParty(owner, out var partyUnresolved);
 
         var snapshot = Current;
@@ -178,6 +179,7 @@ internal sealed unsafe partial class SocialDirectory
         if (
             snapshot.LiveChannels != liveChannels
             || changed
+            || AllianceChanged(snapshot.Alliance, alliance)
             || PartyChanged(snapshot.Party, party)
             || snapshot.PartyUnresolved != partyUnresolved
         )
@@ -187,6 +189,7 @@ internal sealed unsafe partial class SocialDirectory
                 {
                     Party = party,
                     PartyUnresolved = partyUnresolved,
+                    Alliance = alliance,
                     LiveChannels = liveChannels,
                 }
             );

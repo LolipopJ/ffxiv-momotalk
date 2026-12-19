@@ -8,13 +8,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
-- Add non-AI chat translation engines (Google, Bing, and DeepL with optional official API key) in General Settings.
+- Add temporary party and alliance chats with automatic archiving. Name a chat to keep it or set how long unnamed chats stay hidden before deletion.
+- Add non-AI chat translation engines (Google, Bing, and DeepL with optional official API key).
 - Add a right-click menu on the floating entry button to quickly hide it.
-- Publish plugin download counts in the plugin manifest and display release download badges in the README.
 
 ### Changed
 
-- Streamline friend tag pills with hover feedback and a right-click menu to filter or remove tags, and show only non-empty next-level tags when filtering friends by tag.
+- Streamline friend tag pills with a right-click menu to filter or remove tags.
+- Show only non-empty next-level tags when filtering friends by tag.
 - Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
 
 ### Fixed

@@ -167,6 +167,10 @@ internal sealed partial class MomoTalkWindow
         var deepLKeyHeight = showDeepLKeyField
             ? rowGap + labelHeight + inputHeight + 4f * uiScale + deepLHintHeight
             : 0f;
+        var retentionHint = config.TempConversationRetentionDays == 0 ? Loc.Text("TempRetentionHint") : null;
+        var retentionHintHeight = retentionHint is not null
+            ? 4f * uiScale + ChatVisuals.CalcTextSize(retentionHint, subLabelFontSize, innerW).Y
+            : 0f;
         var generalTranslationHeight = themeDividerHeight + rowHeight * 2f + rowGap + deepLKeyHeight;
         var aiTranslationSectionHeight = rowHeight + fieldGap;
         var contextSectionHeight = labelHeight + subLabelHeight + inputHeight + fieldGap;
@@ -190,6 +194,9 @@ internal sealed partial class MomoTalkWindow
                 + themeRowHeight
                 + rowGap * 4f
                 + themeDividerHeight
+                + rowGap
+                + rowHeight
+                + retentionHintHeight
                 + generalTranslationHeight
                 + padBottom,
             SettingsTab.AiSettings => padTop
@@ -496,7 +503,31 @@ internal sealed partial class MomoTalkWindow
                         config.ShowFriendAnniversaries = !config.ShowFriendAnniversaries;
                         saveConfig();
                     }
+                    cursorY += rowHeight + rowGap;
+                    DrawTempRetentionSetting(
+                        bodyDraw,
+                        new Vector2(leftX, cursorY),
+                        innerW,
+                        rowHeight,
+                        inputHeight,
+                        uiScale,
+                        eased,
+                        interactive
+                    );
                     cursorY += rowHeight;
+                    if (retentionHint is not null)
+                    {
+                        cursorY += 4f * uiScale;
+                        ChatVisuals.AddText(
+                            bodyDraw,
+                            new Vector2(leftX, cursorY),
+                            subLabelFontSize,
+                            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.AlertText, eased)),
+                            retentionHint,
+                            innerW
+                        );
+                        cursorY += retentionHintHeight - 4f * uiScale;
+                    }
 
                     var translationDividerY = MathF.Round(cursorY + themeDividerHeight * 0.5f);
                     bodyDraw.AddLine(
@@ -1376,6 +1407,61 @@ internal sealed partial class MomoTalkWindow
         if (config.LlmTranslationLanguage != selected)
             saveConfig();
     }
+
+    private void DrawTempRetentionSetting(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        float comboHeight,
+        float scale,
+        float alpha,
+        bool interactive
+    )
+    {
+        var comboWidth = width * 0.4f;
+        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var label = ChatVisuals.TruncateSingleLine(
+            Loc.Text("TempRetention"),
+            fontSize,
+            width - comboWidth - 10f * scale
+        );
+        ChatVisuals.AddText(
+            draw,
+            pos + new Vector2(0, (height - fontSize) * 0.5f),
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            label
+        );
+
+        var selected = config.TempConversationRetentionDays;
+        var preview = FormatTempRetentionOption(selected);
+        var comboPos = pos + new Vector2(width - comboWidth, (height - comboHeight) * 0.5f);
+        using var colors = ChatVisuals.PushSettingsComboColors();
+        using var style = ChatVisuals.PushSettingsComboStyle(comboHeight, scale);
+        using var combo = ChatVisuals.BeginSettingsCombo("##temp-retention", preview, comboPos, comboWidth);
+        if (!combo || !interactive)
+            return;
+
+        foreach (var option in Configuration.TempRetentionOptions)
+        {
+            if (
+                ChatVisuals.SelectSettingsOption(
+                    FormatTempRetentionOption(option),
+                    option.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    selected == option,
+                    comboHeight
+                )
+            )
+                config.TempConversationRetentionDays = option;
+        }
+
+        if (config.TempConversationRetentionDays != selected)
+            saveConfig();
+    }
+
+    private static string FormatTempRetentionOption(int days) =>
+        days == 0 ? Loc.Text("TempRetentionNone") : Loc.Format("TempRetentionDays", days);
 
     private void DrawTranslationEngineSetting(
         ImDrawListPtr draw,
