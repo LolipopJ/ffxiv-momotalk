@@ -150,6 +150,26 @@ internal sealed class ConversationHistory
         PrependAnchor = null;
     }
 
+    public void RemoveMessage(long messageId)
+    {
+        var removed = false;
+        for (var i = messages.Count - 1; i >= 0; i--)
+        {
+            if (messages[i].Id == messageId)
+            {
+                messages.RemoveAt(i);
+                loadedIds.Remove(messageId);
+                removed = true;
+            }
+        }
+
+        if (!removed)
+            return;
+
+        minLoadedId = messages.Count == 0 ? 0 : messages.Min(message => message.Id);
+        RebuildBubbles();
+    }
+
     private void ApplyUpdates(IReadOnlyList<ChatMessage> incoming)
     {
         MessageCursor? earliest = HasOlder && messages.Count > 0 ? messages[0].Cursor : null;

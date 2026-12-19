@@ -439,6 +439,107 @@ internal sealed partial class MessageStore
             return deleted;
         });
 
+    public Task<bool> DeleteMessageAsync(ulong owner, ConversationKey key, long messageId) =>
+        Enqueue(owner, connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            long conversationId;
+            long? lastMessageId;
+            using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = """
+                    SELECT id, last_message_id
+                    FROM conversations
+                    WHERE kind = $kind AND stable_key = $stableKey
+                    """;
+                BindConversationKey(select, key);
+                using var reader = select.ExecuteReader();
+                if (!reader.Read())
+                {
+                    transaction.Commit();
+                    return false;
+                }
+
+                conversationId = reader.GetInt64(0);
+                lastMessageId = reader.IsDBNull(1) ? null : reader.GetInt64(1);
+            }
+
+            int deletedRejections;
+            using (var deleteRejections = connection.CreateCommand())
+            {
+                deleteRejections.Transaction = transaction;
+                deleteRejections.CommandText = """
+                    DELETE FROM message_rejections
+                    WHERE message_id = $messageId
+                      AND EXISTS (SELECT 1 FROM messages WHERE id = $messageId AND conversation_id = $conversation)
+                    """;
+                deleteRejections.Parameters.AddWithValue("$messageId", messageId);
+                deleteRejections.Parameters.AddWithValue("$conversation", conversationId);
+                deletedRejections = deleteRejections.ExecuteNonQuery();
+            }
+
+            bool deleted;
+            using (var deleteMessage = connection.CreateCommand())
+            {
+                deleteMessage.Transaction = transaction;
+                deleteMessage.CommandText =
+                    "DELETE FROM messages WHERE id = $messageId AND conversation_id = $conversation";
+                deleteMessage.Parameters.AddWithValue("$messageId", messageId);
+                deleteMessage.Parameters.AddWithValue("$conversation", conversationId);
+                deleted = deleteMessage.ExecuteNonQuery() != 0;
+            }
+
+            if (!deleted)
+            {
+                transaction.Commit();
+                return false;
+            }
+
+            if (lastMessageId == messageId)
+            {
+                long? nextLastId = null;
+                long? nextLastSentAt = null;
+                using (var findLatest = connection.CreateCommand())
+                {
+                    findLatest.Transaction = transaction;
+                    findLatest.CommandText = """
+                        SELECT id, sent_at
+                        FROM messages
+                        WHERE conversation_id = $conversation AND kind != $silentKind
+                        ORDER BY sent_at DESC, id DESC
+                        LIMIT 1
+                        """;
+                    findLatest.Parameters.AddWithValue("$conversation", conversationId);
+                    findLatest.Parameters.AddWithValue("$silentKind", (int)MessageKind.SilentSystem);
+                    using var reader = findLatest.ExecuteReader();
+                    if (reader.Read())
+                    {
+                        nextLastId = reader.GetInt64(0);
+                        nextLastSentAt = reader.GetInt64(1);
+                    }
+                }
+
+                using var updateConv = connection.CreateCommand();
+                updateConv.Transaction = transaction;
+                updateConv.CommandText = """
+                    UPDATE conversations
+                    SET last_message_id = $lastId, last_sent_at = $lastSentAt
+                    WHERE id = $conversation
+                    """;
+                updateConv.Parameters.AddWithValue("$conversation", conversationId);
+                updateConv.Parameters.AddWithValue("$lastId", (object?)nextLastId ?? DBNull.Value);
+                updateConv.Parameters.AddWithValue("$lastSentAt", (object?)nextLastSentAt ?? DBNull.Value);
+                updateConv.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+            if (deletedRejections > 0)
+                Interlocked.Increment(ref rejectionRevision);
+            Interlocked.Increment(ref revision);
+            return true;
+        });
+
     internal static bool IsPlaceholderChannelName(ConversationKind kind, string name)
     {
         var trimmed = name.Trim();

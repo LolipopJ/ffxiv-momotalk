@@ -384,4 +384,7 @@
   <data name="WriteAlliance" xml:space="preserve"><value>Message Alliance...</value></data>
   <data name="TempRetentionDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="TempRetentionNone" xml:space="preserve"><value>Do not keep</value></data>
+  <data name="DeleteMessage" xml:space="preserve"><value>Delete Message</value></data>
+  <data name="DeleteMessageConfirm" xml:space="preserve"><value>Delete this message permanently? Any send-failure error linked to it will also be removed. This cannot be undone.</value></data>
+  <data name="DeleteMessageFailed" xml:space="preserve"><value>Could not delete this message. Please try again.</value></data>
 </root>

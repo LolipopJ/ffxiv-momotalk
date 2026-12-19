@@ -11,6 +11,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Add Tab auto-translate completion in the chat input box with keyword search, category browsing, and keyboard shortcuts.
 - Add temporary party and alliance chats with automatic archiving. Name a chat to keep it or set how long unnamed chats stay hidden before deletion.
 - Add non-AI chat translation engines (Google, Bing, and DeepL with optional official API key).
+- Add a right-click Delete Message option with confirmation for any chat message.
 - Add a right-click menu on the floating entry button to quickly hide it.
 
 ### Changed

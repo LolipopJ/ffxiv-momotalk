@@ -384,4 +384,7 @@
   <data name="WriteAlliance" xml:space="preserve"><value>An die Allianz schreiben…</value></data>
   <data name="TempRetentionDays" xml:space="preserve"><value>{0} Tage</value></data>
   <data name="TempRetentionNone" xml:space="preserve"><value>Nicht aufbewahren</value></data>
+  <data name="DeleteMessage" xml:space="preserve"><value>Nachricht löschen</value></data>
+  <data name="DeleteMessageConfirm" xml:space="preserve"><value>Diese Nachricht endgültig löschen? Alle verknüpften Sendefehler werden ebenfalls entfernt. Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="DeleteMessageFailed" xml:space="preserve"><value>Die Nachricht konnte nicht gelöscht werden. Bitte versuche es erneut.</value></data>
 </root>

@@ -384,4 +384,7 @@
   <data name="WriteAlliance" xml:space="preserve"><value>Écrire à l’alliance…</value></data>
   <data name="TempRetentionDays" xml:space="preserve"><value>{0} jours</value></data>
   <data name="TempRetentionNone" xml:space="preserve"><value>Ne pas conserver</value></data>
+  <data name="DeleteMessage" xml:space="preserve"><value>Supprimer le message</value></data>
+  <data name="DeleteMessageConfirm" xml:space="preserve"><value>Supprimer définitivement ce message ? Toute erreur d’envoi associée sera également supprimée. Cette action est irréversible.</value></data>
+  <data name="DeleteMessageFailed" xml:space="preserve"><value>Impossible de supprimer ce message. Veuillez réessayer.</value></data>
 </root>

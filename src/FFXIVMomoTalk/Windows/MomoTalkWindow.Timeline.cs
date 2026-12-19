@@ -480,6 +480,7 @@ internal sealed partial class MomoTalkWindow
             var aiTranslateLabel = showAiTranslate
                 ? (isTranslating ? Loc.Text("Translating") : Loc.Text("TranslateWithAi"))
                 : null;
+            var deleteLabel = menuMessage.Id > 0 ? Loc.Text("DeleteMessage") : null;
 
             var itemFontSize = ImGui.GetFontSize() * 0.96f;
             var menuWidth = 140f * scale;
@@ -504,6 +505,8 @@ internal sealed partial class MomoTalkWindow
                     menuWidth,
                     ChatVisuals.CalcTextSize(aiTranslateLabel, itemFontSize).X + 24f * scale
                 );
+            if (deleteLabel is not null)
+                menuWidth = MathF.Max(menuWidth, ChatVisuals.CalcTextSize(deleteLabel, itemFontSize).X + 24f * scale);
 
             if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale))
                 ImGui.SetClipboardText(menuMessage.Body);
@@ -568,6 +571,14 @@ internal sealed partial class MomoTalkWindow
                     TranslationProviderKind.Ai
                 );
             }
+
+            if (
+                deleteLabel is not null
+                && ChatVisuals.ContextMenuItem("##ctx-delete-message", deleteLabel, menuWidth, scale, danger: true)
+            )
+            {
+                OpenDeleteMessageModal(currentConv.Key, menuMessage);
+            }
         }
 
         return selectedReplyOption;
@@ -590,6 +601,177 @@ internal sealed partial class MomoTalkWindow
             TranslationProviderKind.DeepL => "DeepL",
             _ => string.Empty,
         };
+
+    private void OpenDeleteMessageModal(ConversationKey conversationKey, ChatMessage message)
+    {
+        if (CurrentSession is null || HasPendingStaticModalTask || message.Id <= 0)
+            return;
+
+        CommitActiveNote();
+        CloseColorPicker();
+        CloseSettings(immediate: true);
+        sessionState.ClearComposerFocus();
+        sessionState.ActiveModal = new DeleteMessageModal(conversationKey, message);
+    }
+
+    private void DrawDeleteMessageModal(DeleteMessageModal modal, Vector2 winPos, Vector2 winSize, float scale)
+    {
+        var justOpened = modal.OpenedThisFrame;
+        modal.OpenedThisFrame = false;
+
+        var isDeleting = modal.IsBusy;
+        if (!isDeleting && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
+        {
+            CloseStaticModal();
+            return;
+        }
+
+        ImGui.SetCursorScreenPos(winPos);
+        using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        using var overlay = ImRaii.Child(
+            "##static-modal-overlay",
+            winSize,
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+        );
+        if (!overlay)
+            return;
+
+        var draw = ImGui.GetWindowDrawList();
+        var cardWidth = MathF.Min(380f * scale, MathF.Max(270f * scale, winSize.X - 36f * scale));
+        var headerHeight = 50f * scale;
+        var padX = 22f * scale;
+        var padTop = 16f * scale;
+        var padBottom = 20f * scale;
+        var innerW = MathF.Max(80f * scale, cardWidth - padX * 2f);
+
+        var bodyText = Loc.Text("DeleteMessageConfirm");
+        var bodyFontSize = ImGui.GetFontSize() * 0.96f;
+        var bodySize = ChatVisuals.CalcTextSize(bodyText, bodyFontSize, innerW);
+
+        var errorText = modal.ActionFailed ? Loc.Text("DeleteMessageFailed") : null;
+        ChatVisuals.BannerLayout? errorBanner = errorText is not null
+            ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
+            : null;
+        var errorHeight = errorBanner is { } eb ? eb.Height + 6f * scale : 0f;
+        var buttonsHeight = 34f * scale;
+        var buttonsTopGap = 16f * scale;
+
+        var cardHeight = headerHeight + padTop + bodySize.Y + errorHeight + buttonsTopGap + buttonsHeight + padBottom;
+        cardHeight = MathF.Min(cardHeight, MathF.Max(180f * scale, winSize.Y - 28f * scale));
+
+        var cardSize = new Vector2(cardWidth, cardHeight);
+        var cardPos = winPos + (winSize - cardSize) * 0.5f;
+        if (
+            !BeginStaticModalCard(
+                draw,
+                winPos,
+                winSize,
+                cardPos,
+                cardSize,
+                headerHeight,
+                Loc.Text("DeleteMessage"),
+                isDeleting,
+                scale
+            )
+        )
+            return;
+
+        var cursorY = cardPos.Y + headerHeight + padTop;
+        var leftX = cardPos.X + padX;
+        ChatVisuals.AddText(
+            draw,
+            new Vector2(leftX, cursorY),
+            bodyFontSize,
+            ChatVisuals.Color(ChatVisuals.Ink),
+            bodyText,
+            innerW
+        );
+        cursorY += bodySize.Y;
+
+        if (errorText is not null && errorBanner is { } errLayout)
+        {
+            cursorY += 6f * scale;
+            ChatVisuals.DrawSystemBanner(
+                draw,
+                new Vector2(cardPos.X, cursorY),
+                cardWidth,
+                errorText,
+                isAlert: true,
+                scale,
+                errLayout
+            );
+            cursorY += errLayout.Height;
+        }
+
+        cursorY += buttonsTopGap;
+        var btnGap = 10f * scale;
+        var btnWidth = (innerW - btnGap) * 0.5f;
+        var cancelPos = new Vector2(leftX, cursorY);
+        var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##static-modal-cancel",
+                Loc.Text("Cancel"),
+                cancelPos,
+                new Vector2(btnWidth, buttonsHeight),
+                primary: false,
+                enabled: !isDeleting,
+                scale
+            )
+        )
+        {
+            CloseStaticModal();
+            return;
+        }
+
+        if (
+            ChatVisuals.DrawModalButton(
+                draw,
+                "##static-modal-confirm",
+                isDeleting ? Loc.Text("Deleting") : Loc.Text("Delete"),
+                confirmPos,
+                new Vector2(btnWidth, buttonsHeight),
+                primary: true,
+                enabled: !isDeleting,
+                scale,
+                danger: true
+            )
+        )
+        {
+            modal.ActionFailed = false;
+            var active = CurrentSession!;
+            modal.DeleteTask = messages.DeleteMessageAsync(active.ContentId, modal.Conversation, modal.Target.Id);
+            ObserveStoreTask(modal.DeleteTask, "Failed to delete message.");
+            return;
+        }
+
+        var inCard = ImGui.IsMouseHoveringRect(cardPos, cardPos + cardSize);
+        if (
+            !isDeleting
+            && !justOpened
+            && !inCard
+            && ImGui.IsWindowHovered()
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
+        )
+            CloseStaticModal();
+    }
+
+    private void CompleteDeleteMessage(SocialSnapshot snapshot, ConversationKey conversationKey, long messageId)
+    {
+        var state = sessionState;
+        if (state.ContextMessage?.Id == messageId)
+            state.ContextMessage = null;
+
+        if (state.Selected?.Key == conversationKey)
+            state.Conversation?.RemoveMessage(messageId);
+
+        state.SummariesSync.MarkLocalMutation();
+        Reorder(snapshot);
+    }
 
     private static float MeasureCenteredPillButtonHeight(string label, float scale)
     {

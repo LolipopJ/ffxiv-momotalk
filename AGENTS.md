@@ -75,9 +75,18 @@ FFXIV MomoTalk 是《最终幻想 XIV》国际服的好友私聊与群聊插件�
 
 仅为复现已报告的回归或保护易被忽略的行为新增最小测试或支架。长日志先提取相关诊断和结果。汇报实际执行的检查及结果，说明未验证项与原因。
 
+## OpenSpec 规范同步规则
+
+- 禁止在未经人工确认的情况下，直接修改 `openspec/specs/` 下的主规格文件。
+- 当实现阶段（`/opsx:apply`）的所有任务完成后，请对比代码改动与当前变更提案中的 `spec.md`：
+  1. 如果实现与规格有偏差，列出差异点，询问我是修改代码还是更新提案中的增量规格。
+  2. 如果实现完全符合规格，提醒我运行 `/opsx:verify` 进行验收，并在验收通过后执行 `/opsx:archive` 完成归档与主规格同步。
+- 若本次为未走 OpenSpec 提案的临时小改动，但影响了已有功能行为，请在结束时指出受影响的 `openspec/specs/` 路径，并询问是否需要更新。
+
 ## 变更日志与提交
 
-- 每次完成代码修改后，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 同步更新 [英文日志](CHANGELOG.md) 和 [简体中文日志](CHANGELOG.zh.md) 的 `## [Unreleased]`，保持文末版本对比链接有效。
-- 使用标准分类 `Added`（新增）、`Changed`（变更）、`Deprecated`（弃用）、`Removed`（移除）、`Fixed`（修复）、`Security`（安全）。发版时条目会转为纯文本写入 Dalamud 清单，用简短一句概括用户可感知的变化，省略实现细节。
-- 破坏性变更分别标记 `**Breaking:**` 和 `**破坏性变更：**`，在两份日志中说明升级、回退方法及限制。
-- 编码任务完成后，用 `caveman-commit` 技能生成简短的 Conventional Commit 消息。
+- 仅当修改包含**用户可感知的显著变化**时，按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 同步更新 `CHANGELOG.md` 和 `CHANGELOG.zh.md` 的 `## [Unreleased]`，并保持文末版本对比链接有效。纯重构、测试、文档、CI 或未发布功能的中间修复不写入日志。
+- 分类标题：`CHANGELOG.md` 使用 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security`；`CHANGELOG.zh.md` 对应使用 `新增`、`变更`、`弃用`、`移除`、`修复`、`安全`（不保留空分类）。
+- 条目写法：发版时会转为纯文本写入 Dalamud 清单，每条用简短一句概括用户可感知的变化，省略实现细节，不使用嵌套列表或代码块。
+- 破坏性变更：分别以 `**Breaking:**` 和 `**破坏性变更：**` 开头，在两份日志中说明升级、回退方法及限制。
+- 提交消息：编码任务完成后，调用 `caveman-commit` 技能生成简短的 Conventional Commit 消息，不要自动执行 `git commit`。

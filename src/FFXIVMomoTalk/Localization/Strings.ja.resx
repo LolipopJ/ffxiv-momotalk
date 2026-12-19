@@ -384,4 +384,7 @@
   <data name="WriteAlliance" xml:space="preserve"><value>アライアンスにメッセージを入力…</value></data>
   <data name="TempRetentionDays" xml:space="preserve"><value>{0} 日</value></data>
   <data name="TempRetentionNone" xml:space="preserve"><value>保存しない</value></data>
+  <data name="DeleteMessage" xml:space="preserve"><value>メッセージを削除</value></data>
+  <data name="DeleteMessageConfirm" xml:space="preserve"><value>このメッセージを完全に削除しますか？関連する送信失敗などのエラー情報もあわせて削除されます。この操作は取り消せません。</value></data>
+  <data name="DeleteMessageFailed" xml:space="preserve"><value>メッセージを削除できませんでした。もう一度お試しください。</value></data>
 </root>

@@ -97,3 +97,12 @@ internal sealed class DeleteChatModal(ConversationDescriptor target) : StaticMod
 
     public override bool IsBusy => DeleteTask is not null;
 }
+
+internal sealed class DeleteMessageModal(ConversationKey conversation, ChatMessage target) : StaticModal
+{
+    public ConversationKey Conversation { get; } = conversation;
+    public ChatMessage Target { get; } = target;
+    public Task<bool>? DeleteTask;
+
+    public override bool IsBusy => DeleteTask is not null;
+}

@@ -384,4 +384,7 @@
   <data name="WriteAlliance" xml:space="preserve"><value>输入团队消息…</value></data>
   <data name="TempRetentionDays" xml:space="preserve"><value>{0} 天</value></data>
   <data name="TempRetentionNone" xml:space="preserve"><value>不保留</value></data>
+  <data name="DeleteMessage" xml:space="preserve"><value>删除消息</value></data>
+  <data name="DeleteMessageConfirm" xml:space="preserve"><value>确定永久删除此消息吗？如果该消息关联了发送失败等错误信息，也会一并删除。此操作无法撤销。</value></data>
+  <data name="DeleteMessageFailed" xml:space="preserve"><value>删除消息失败，请重试。</value></data>
 </root>

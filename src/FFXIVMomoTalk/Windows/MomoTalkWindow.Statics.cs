@@ -156,6 +156,22 @@ internal sealed partial class MomoTalkWindow
                     delete.ActionFailed = true;
                 }
                 break;
+
+            case DeleteMessageModal deleteMsg when deleteMsg.DeleteTask is { IsCompleted: true } completed:
+                deleteMsg.DeleteTask = null;
+                if (completed.IsCompletedSuccessfully)
+                {
+                    var convKey = deleteMsg.Conversation;
+                    var messageId = deleteMsg.Target.Id;
+                    CloseStaticModal();
+                    CompleteDeleteMessage(snapshot, convKey, messageId);
+                }
+                else
+                {
+                    _ = completed.Exception;
+                    deleteMsg.ActionFailed = true;
+                }
+                break;
         }
     }
 
@@ -177,6 +193,9 @@ internal sealed partial class MomoTalkWindow
                 break;
             case DeleteChatModal delete:
                 DrawDeleteChatModal(delete, snapshot, winPos, winSize, scale);
+                break;
+            case DeleteMessageModal deleteMsg:
+                DrawDeleteMessageModal(deleteMsg, winPos, winSize, scale);
                 break;
         }
     }
