@@ -72,7 +72,7 @@
   <data name="ExpandWindow" xml:space="preserve"><value>展开</value></data>
   <data name="ColorHexHint" xml:space="preserve"><value>#RRGGBB</value></data>
   <data name="ColorPresets" xml:space="preserve"><value>预设颜色</value></data>
-  <data name="CommandHelp" xml:space="preserve"><value>打开或关闭 FFXIV MomoTalk 窗口。</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>打开或关闭 FFXIV MomoTalk 窗口。子命令：settings（打开设置）、entry（切换悬浮按钮）。</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>无法读取配置文件，已保留原文件。</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>发送给 AI 的消息上限（1–500）。</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>发送给 AI 的消息下限，必要时补入更早的消息（0–500）。</value></data>

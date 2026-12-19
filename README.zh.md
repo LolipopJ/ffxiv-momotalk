@@ -41,7 +41,7 @@ https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/pluginmaster.json
 
 ### 基本用法
 
-1. 输入 `/momotalk` 或点击悬浮图标打开 MomoTalk。
+1. 输入 `/momotalk` 或 `/momo`，或点击悬浮图标打开 MomoTalk。
 2. 在游戏内打开 **社交** → **好友名单**，刷新好友列表。
 3. 开始 Talk 吧！
 

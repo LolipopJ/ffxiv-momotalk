@@ -72,7 +72,7 @@
   <data name="ExpandWindow" xml:space="preserve"><value>展開</value></data>
   <data name="ColorHexHint" xml:space="preserve"><value>#RRGGBB</value></data>
   <data name="ColorPresets" xml:space="preserve"><value>プリセット</value></data>
-  <data name="CommandHelp" xml:space="preserve"><value>FFXIV モモトークのウィンドウを開閉します。</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>FFXIV モモトークのウィンドウを開閉します。サブコマンド: settings（設定を開く）、entry（フローティングボタン切替）。</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>既存の設定ファイルを読み込めなかったため、そのまま保持しました。</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>AIに送信するメッセージの最大件数（1～500件）。</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>必要に応じて時間範囲より前のメッセージで補う最小件数（0～500件）。</value></data>

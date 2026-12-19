@@ -9,6 +9,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Added
 
 - Add smooth pop-in animations for the typing bubble and newly received chat messages.
+- Add `/momo` as a shortcut command and `settings` / `entry` subcommands to open settings or toggle the floating entry button.
 
 ## [v1.8.0.0] - 2026-12-19
 

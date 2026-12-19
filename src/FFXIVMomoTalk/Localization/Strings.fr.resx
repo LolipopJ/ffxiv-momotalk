@@ -72,7 +72,7 @@
   <data name="ExpandWindow" xml:space="preserve"><value>Développer</value></data>
   <data name="ColorHexHint" xml:space="preserve"><value>#RRGGBB</value></data>
   <data name="ColorPresets" xml:space="preserve"><value>Préréglages</value></data>
-  <data name="CommandHelp" xml:space="preserve"><value>Ouvre ou ferme la fenêtre de FFXIV MomoTalk.</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>Ouvre ou ferme la fenêtre de FFXIV MomoTalk. Sous-commandes : settings (ouvrir les paramètres), entry (afficher/masquer le bouton flottant).</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>Le fichier de configuration existant n’a pas pu être lu. Il a été conservé.</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>Nombre maximal de messages envoyés à l’IA (1 à 500).</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>Nombre minimal de messages, complété au besoin par des messages plus anciens (0 à 500).</value></data>

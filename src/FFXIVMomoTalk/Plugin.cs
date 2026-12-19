@@ -17,6 +17,7 @@ namespace FFXIVMomoTalk;
 public sealed class Plugin : IAsyncDalamudPlugin
 {
     private const string CommandName = "/momotalk";
+    private const string ShortCommandName = "/momo";
 
     [PluginService]
     internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
@@ -192,6 +193,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             windows.AddWindow(mainWindow);
             mainWindow.PreloadAssets();
             CommandManager.AddHandler(CommandName, commandInfo);
+            CommandManager.AddHandler(ShortCommandName, commandInfo);
             PluginInterface.UiBuilder.Draw += Draw;
             PluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
             PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
@@ -236,6 +238,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.Draw -= Draw;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
+        CommandManager.RemoveHandler(ShortCommandName);
         CommandManager.RemoveHandler(CommandName);
         windows.RemoveAllWindows();
 #if DEBUG
@@ -263,7 +266,48 @@ public sealed class Plugin : IAsyncDalamudPlugin
         capture.Update(snapshot);
     }
 
-    private void OnCommand(string command, string arguments) => ToggleMainWindow();
+    private void OnCommand(string command, string arguments)
+    {
+        switch (ParseCommandAction(arguments))
+        {
+            case CommandAction.ToggleWindow:
+                ToggleMainWindow();
+                break;
+            case CommandAction.OpenSettings:
+                OpenConfigUi();
+                break;
+            case CommandAction.ToggleFloatingEntry:
+                ToggleFloatingEntry();
+                break;
+            case CommandAction.ShowHelp:
+                Chat.Print(Loc.Text("CommandHelp"));
+                break;
+        }
+    }
+
+    internal static CommandAction ParseCommandAction(string arguments)
+    {
+        var token = arguments.Trim();
+        var separatorIndex = token.IndexOf(' ');
+        if (separatorIndex >= 0)
+            token = token[..separatorIndex];
+
+        return token.ToLowerInvariant() switch
+        {
+            "" => CommandAction.ToggleWindow,
+            "settings" or "config" => CommandAction.OpenSettings,
+            "entry" or "float" or "floating" or "button" => CommandAction.ToggleFloatingEntry,
+            _ => CommandAction.ShowHelp,
+        };
+    }
+
+    internal enum CommandAction
+    {
+        ToggleWindow,
+        OpenSettings,
+        ToggleFloatingEntry,
+        ShowHelp,
+    }
 
     private MomoTalkWindow ActiveMainWindow =>
 #if DEBUG
@@ -273,6 +317,12 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #endif
 
     private void ToggleMainWindow() => ActiveMainWindow.Toggle();
+
+    private void ToggleFloatingEntry()
+    {
+        config.ShowFloatingEntry = !config.ShowFloatingEntry;
+        SaveConfig();
+    }
 
     private void OpenMainUi()
     {

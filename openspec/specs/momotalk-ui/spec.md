@@ -315,11 +315,15 @@
 - **WHEN** 玩家右键点击悬浮入口并在菜单中点击 `Hide Floating Entry`
 - **THEN** 悬浮入口立即隐藏，配置中的 `ShowFloatingEntry` 保存为 `false`，在常规设置重新开启 `Show Floating Entry` 后悬浮入口按既有位置限位恢复显示
 
+#### Scenario: 通过命令快速切换悬浮入口显示
+- **WHEN** 玩家输入 `/momotalk entry` 或 `/momo entry`（亦支持 `float` / `floating` / `button` 别名）
+- **THEN** 插件立即切换 `ShowFloatingEntry` 状态并持久化保存，悬浮入口同步显示或隐藏
+
 ### Requirement: 打开 MomoTalk 时的入场动画
 插件 SHALL 在启用入场动画配置且主窗口由关闭转为打开时，先在窗口内以当前激活角色主题的主色完整铺满圆角背景，并在其上居中绘制透明背景的 `momotalk-cover.png` 执行快速跳动入场动画，随后淡入 MomoTalk 主界面。
 
 #### Scenario: 正常打开主窗口播放入场动画
-- **WHEN** 玩家启用了入场动画并通过悬浮入口、`/momotalk` 命令或主界面入口打开关闭中的 MomoTalk 窗口
+- **WHEN** 玩家启用了入场动画并通过悬浮入口、`/momotalk` 或 `/momo` 命令或主界面入口打开关闭中的 MomoTalk 窗口
 - **THEN** 窗口先呈现无缝铺底的封面图并执行快速弹跳动画，动画结束后平滑进入主界面
 
 #### Scenario: 不同角色主题下入场动画使用对应主题背景色
@@ -351,6 +355,10 @@
 #### Scenario: 通过 Dalamud 设置入口直达设置弹窗
 - **WHEN** 玩家在 Dalamud 插件列表中点击本插件的「设置」按钮
 - **THEN** 插件打开并将 MomoTalk 主窗口置前，同时自动展开设置弹窗；点击遮罩空白处、弹窗关闭按钮或按下 ESC 可关闭设置弹窗而不关闭主窗口
+
+#### Scenario: 通过命令快速打开主窗口并进入设置弹窗
+- **WHEN** 玩家输入 `/momotalk settings` 或 `/momo settings`（亦支持 `config` 别名）
+- **THEN** 插件立即打开（若已折叠则展开）并将 MomoTalk 主窗口置前，跳过入场动画并直接展开设置弹窗
 
 #### Scenario: 在 AI Settings 标签页配置 LLM、测试连通性、切换密钥显隐与控制 AI 翻译开关
 - **WHEN** 玩家在设置弹窗顶部切换至 `AI Settings`（简体中文「AI 配置」）标签页，填写或修改 `Endpoint`、`API Key` 与 `Model`，切换密钥显隐控制、点击 `Test Connection`，或在测试连接按钮下方切换「启用 AI 翻译」开关

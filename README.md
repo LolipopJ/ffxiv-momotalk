@@ -41,7 +41,7 @@ The interface follows the game client language by default. Choose English, Japan
 
 ### Basic Usage
 
-1. Type `/momotalk` in the in-game chat box, or click the floating MomoTalk icon to open the window.
+1. Type `/momotalk` or `/momo` in the in-game chat box, or click the floating MomoTalk icon to open the window.
 2. Open **Social** → **Friend List** in-game to refresh your friend list.
 3. Start Talking!
 

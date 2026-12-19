@@ -72,7 +72,7 @@
   <data name="ExpandWindow" xml:space="preserve"><value>Ausklappen</value></data>
   <data name="ColorHexHint" xml:space="preserve"><value>#RRGGBB</value></data>
   <data name="ColorPresets" xml:space="preserve"><value>Vorlagen</value></data>
-  <data name="CommandHelp" xml:space="preserve"><value>Öffnet oder schließt das FFXIV-MomoTalk-Fenster.</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>Öffnet oder schließt das FFXIV-MomoTalk-Fenster. Unterbefehle: settings (Einstellungen öffnen), entry (schwebende Schaltfläche umschalten).</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>Die vorhandene Konfigurationsdatei konnte nicht gelesen werden und wurde beibehalten.</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>Höchstzahl der Nachrichten für die KI (1–500).</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>Mindestzahl der Nachrichten, bei Bedarf mit älteren Nachrichten ergänzt (0–500).</value></data>
