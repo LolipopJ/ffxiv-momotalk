@@ -245,7 +245,7 @@ internal sealed partial class MomoTalkWindow
         ChatVisuals.AddText(draw, dateTextPos, fontSize, ChatVisuals.Color(ChatVisuals.BadgeText), dateLabel);
 
         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(dateOrigin, dateOrigin + dateSize))
-            ImGui.SetTooltip(FormatStaticDuration(createdDate, DateOnly.FromDateTime(DateTime.Now)));
+            ChatVisuals.SetTooltip(FormatStaticDuration(createdDate, DateOnly.FromDateTime(DateTime.Now)));
 
         return bottomY;
     }
@@ -331,7 +331,7 @@ internal sealed partial class MomoTalkWindow
             && ImGui.IsWindowHovered()
             && ImGui.IsMouseHoveringRect(statusPos, statusPos + statusSize)
         )
-            ImGui.SetTooltip(statusLabel);
+            ChatVisuals.SetTooltip(statusLabel);
 
         return topY + statusSize.Y;
     }
@@ -394,7 +394,7 @@ internal sealed partial class MomoTalkWindow
             if (inParty)
                 tooltip = $"{tooltip}\n{Loc.Text("MemberInCurrentParty")}";
 
-            ImGui.SetTooltip(tooltip);
+            ChatVisuals.SetTooltip(tooltip);
         }
 
         if (rightClicked)

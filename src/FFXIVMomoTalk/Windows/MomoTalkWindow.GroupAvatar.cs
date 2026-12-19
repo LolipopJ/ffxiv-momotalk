@@ -115,9 +115,9 @@ internal sealed partial class MomoTalkWindow
         ChatVisuals.DrawProfileChatButtonVisuals(draw, actionCenter, actionRadius, chatHovered, chatActive, scale);
 
         if (chatHovered)
-            ImGui.SetTooltip(Loc.Text("OpenChat"));
+            ChatVisuals.SetTooltip(Loc.Text("OpenChat"));
         else if (avatarHovered)
-            ImGui.SetTooltip(Loc.Text("EditAvatarStyle"));
+            ChatVisuals.SetTooltip(Loc.Text("EditAvatarStyle"));
 
         if (chatClicked)
         {

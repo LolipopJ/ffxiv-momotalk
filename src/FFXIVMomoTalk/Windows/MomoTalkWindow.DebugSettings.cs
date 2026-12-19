@@ -174,7 +174,7 @@ internal sealed partial class MomoTalkWindow
             if (hovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip(FormatEasterEggOption(egg.Key));
+                ChatVisuals.SetTooltip(FormatEasterEggOption(egg.Key));
             }
 
             if (isSelected)

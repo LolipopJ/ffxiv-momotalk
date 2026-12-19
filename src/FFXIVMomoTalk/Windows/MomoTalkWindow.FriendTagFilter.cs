@@ -380,7 +380,7 @@ internal sealed partial class MomoTalkWindow
                 );
 
                 if (hovered && chip.Label != chip.FullTag)
-                    ImGui.SetTooltip(chip.FullTag);
+                    ChatVisuals.SetTooltip(chip.FullTag);
 
                 if (clicked)
                     removeFilter = chip.FullTag;

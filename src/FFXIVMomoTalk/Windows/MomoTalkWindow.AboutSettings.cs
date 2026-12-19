@@ -181,7 +181,7 @@ internal sealed partial class MomoTalkWindow
             if (githubHovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip($"{Loc.Text("AboutOpenGitHub")}\n{m.RepoUrl}");
+                ChatVisuals.SetTooltip($"{Loc.Text("AboutOpenGitHub")}\n{m.RepoUrl}");
             }
         }
 
@@ -335,7 +335,7 @@ internal sealed partial class MomoTalkWindow
             if (hovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip($"{tooltip}\n{url}");
+                ChatVisuals.SetTooltip($"{tooltip}\n{url}");
             }
         }
 

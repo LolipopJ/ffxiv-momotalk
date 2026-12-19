@@ -85,7 +85,10 @@ internal sealed partial class MomoTalkWindow
                 && pending.Submission.Result
                 && draft.Revision == pending.Revision
             )
+            {
                 draft.Text = string.Empty;
+                draft.AutoTranslateTokens.Clear();
+            }
 
             draft.Pending = null;
         }
@@ -353,6 +356,7 @@ internal sealed partial class MomoTalkWindow
             {
                 CommitActiveNote();
                 CloseColorPicker();
+                ResetCompletionState();
                 sessionState.ClearComposerFocus();
                 sessionState.NarrowShowingDetail = false;
             }
@@ -515,12 +519,24 @@ internal sealed partial class MomoTalkWindow
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, inputPadY)))
         {
             ImGui.SetNextItemWidth(MathF.Max(20f * scale, pillWidth - inputPadX * 2f));
+            PrepareCompletionForInput(currentConv.Key, draft);
+            if (completionPopup.RefocusInputNextFrame)
+            {
+                ImGui.SetKeyboardFocusHere();
+                completionPopup.RefocusInputNextFrame = false;
+            }
+
             enter = ImGui.InputTextWithHint(
                 "##chat-input",
                 GetComposerHint(hint),
                 ref draft.Text,
                 2048,
                 ImGuiInputTextFlags.EnterReturnsTrue
+                    | ImGuiInputTextFlags.CallbackAlways
+                    | ImGuiInputTextFlags.CallbackCompletion
+                    | ImGuiInputTextFlags.CallbackHistory
+                    | ImGuiInputTextFlags.CallbackCharFilter,
+                ChatInputCallback
             );
         }
 
@@ -528,8 +544,10 @@ internal sealed partial class MomoTalkWindow
             draft.Revision++;
 
         var inputActive = ImGui.IsItemActive();
+        HandleCompletionAfterInput(currentConv.Key, draft, previousText, inputActive, ref enter);
         if (enter && target is not null && draft.Pending is null)
         {
+            ResetCompletionState();
             SubmitDraft(target, draft);
             ImGui.SetKeyboardFocusHere(-1);
         }
@@ -588,7 +606,7 @@ internal sealed partial class MomoTalkWindow
 
             if (aiHovered && !aiMenuOpen)
             {
-                ImGui.SetTooltip(
+                ChatVisuals.SetTooltip(
                     aiLoading ? Loc.Text("GeneratingReplies")
                     : !canGenerate ? Loc.Text("CannotGenerateReplies")
                     : Loc.Text("GenerateAiReplies")
@@ -654,7 +672,12 @@ internal sealed partial class MomoTalkWindow
         ChatVisuals.DrawSendIcon(draw, sendPos + new Vector2(sendSize * 0.5f), 20f * scale, ChatVisuals.Color(iconCol));
 
         if (clicked && target is not null)
+        {
+            ResetCompletionState();
             SubmitDraft(target, draft);
+        }
+
+        DrawCompletionPopup(draft, pillPos, pillWidth, inputActive, scale);
     }
 
     public void OpenFriendConversation(PlayerIdentity friend)
@@ -714,6 +737,7 @@ internal sealed partial class MomoTalkWindow
         state.BubbleMeasurements.Clear();
         state.ContextMessage = null;
         state.LastTranslationRevision = chatTranslation.TranslationRevision;
+        ResetCompletionState();
         state.ClearComposerFocus();
         state.ResetTimelineScrollState();
         state.Drafts.TryAdd(conversationDesc.Key, new Draft());
@@ -721,17 +745,24 @@ internal sealed partial class MomoTalkWindow
 
     private void SubmitDraft(SendTarget target, Draft draft)
     {
-        if (draft.Pending is null && SubmitText(target, draft, draft.Text) is { } submission)
+        if (draft.Pending is null && SubmitText(target, draft, draft.Text, draft.AutoTranslateTokens) is { } submission)
             draft.Pending = (draft.Revision, submission);
     }
 
     private void SubmitReplyOption(SendTarget target, Draft draft, string replyText) =>
-        SubmitText(target, draft, replyText);
+        SubmitText(target, draft, replyText, autoTranslateTokens: null);
 
-    private Task<bool>? SubmitText(SendTarget target, Draft draft, string text)
+    private Task<bool>? SubmitText(
+        SendTarget target,
+        Draft draft,
+        string text,
+        IReadOnlyList<DraftAutoTranslateToken>? autoTranslateTokens
+    )
     {
         var state = sessionState;
-        if (!sender.TrySubmit(state.Session!, target, text, out var submission, out var error))
+        if (
+            !sender.TrySubmitDraft(state.Session!, target, text, autoTranslateTokens, out var submission, out var error)
+        )
         {
             draft.Warning = new SendWarning(state.Session!, target.Key, error);
             return null;

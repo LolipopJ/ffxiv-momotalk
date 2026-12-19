@@ -228,11 +228,19 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        var cardWidth = MathF.Min(380f * scale, MathF.Max(270f * scale, winSize.X - 36f * scale));
         var headerHeight = 50f * scale;
         var padX = 22f * scale;
         var padTop = 16f * scale;
         var padBottom = 20f * scale;
+        var renameHintFontSize = ImGui.GetFontSize() * 0.80f;
+        var renameHintText = rename?.Temporary != null ? Loc.Text("TempRenameHint") : null;
+        var desiredCardWidth = 380f * scale;
+        if (renameHintText is not null)
+            desiredCardWidth = MathF.Max(
+                desiredCardWidth,
+                ChatVisuals.CalcTextSize(renameHintText, renameHintFontSize).X + padX * 2f
+            );
+        var cardWidth = MathF.Min(desiredCardWidth, MathF.Max(270f * scale, winSize.X - 36f * scale));
         var innerW = MathF.Max(80f * scale, cardWidth - padX * 2f);
 
         var rosterListHeight = 0f;
@@ -245,10 +253,8 @@ internal sealed partial class MomoTalkWindow
             rosterListHeight = MathF.Min(132f * scale, rowsCount * rowH + 8f * scale) + 12f * scale;
         }
 
-        var historyText =
-            rename?.Temporary != null ? Loc.Text("TempRenameHint")
-            : create?.History.Info is { MessageCount: > 0 } hist
-                ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
+        var historyText = create?.History.Info is { MessageCount: > 0 } hist
+            ? Loc.Format("StaticHistoryReuseNotice", hist.DisplayName, hist.MessageCount)
             : null;
         ChatVisuals.BannerLayout? historyBanner = historyText is not null
             ? ChatVisuals.MeasureSystemBanner(historyText, innerW, scale)
@@ -257,6 +263,8 @@ internal sealed partial class MomoTalkWindow
 
         var labelHeight = ImGui.GetFontSize() * 0.92f + 6f * scale;
         var inputHeight = 36f * scale;
+        var renameHintGap = 6f * scale;
+        var renameHintHeight = renameHintText is not null ? renameHintGap + renameHintFontSize : 0f;
         var errorText = modal.ActionFailed ? Loc.Text("SaveStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
@@ -273,6 +281,7 @@ internal sealed partial class MomoTalkWindow
             + historyHeight
             + labelHeight
             + inputHeight
+            + renameHintHeight
             + errorHeight
             + buttonsTopGap
             + buttonsHeight
@@ -380,6 +389,28 @@ internal sealed partial class MomoTalkWindow
                 ref rename.FocusNameInput
             );
         cursorY += inputHeight;
+
+        if (renameHintText is not null)
+        {
+            cursorY += renameHintGap;
+            var visibleHint = ChatVisuals.TruncateSingleLine(renameHintText, renameHintFontSize, innerW);
+            ChatVisuals.AddText(
+                draw,
+                new Vector2(leftX, cursorY),
+                renameHintFontSize,
+                ChatVisuals.Color(ChatVisuals.Muted),
+                visibleHint
+            );
+            if (
+                visibleHint != renameHintText
+                && ImGui.IsMouseHoveringRect(
+                    new Vector2(leftX, cursorY),
+                    new Vector2(leftX + innerW, cursorY + renameHintFontSize)
+                )
+            )
+                ChatVisuals.SetTooltip(renameHintText);
+            cursorY += renameHintFontSize;
+        }
 
         if (errorText is not null && errorBanner is { } errLayout)
         {

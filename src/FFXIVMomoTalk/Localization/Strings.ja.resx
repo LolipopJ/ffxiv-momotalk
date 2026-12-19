@@ -50,6 +50,10 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLMのレスポンスの形式に対応していません。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>APIキー</value></data>
   <data name="AppName" xml:space="preserve"><value>モモトーク</value></data>
+  <data name="AutoTranslateHint" xml:space="preserve"><value>Tab/↑↓ 選択 · 1-9 決定 · Enter 確定 · Esc 閉じる</value></data>
+  <data name="AutoTranslateNoMatches" xml:space="preserve"><value>一致する定型文がありません</value></data>
+  <data name="AutoTranslateTitle" xml:space="preserve"><value>定型文</value></data>
+  <data name="AutoTranslateUnavailable" xml:space="preserve"><value>定型文辞書はまだ準備できていません</value></data>
   <data name="AvatarIconPresets" xml:space="preserve"><value>アイコン一覧</value></data>
   <data name="AvatarStyle" xml:space="preserve"><value>グループアイコン</value></data>
   <data name="AvatarTabBackground" xml:space="preserve"><value>背景色</value></data>
@@ -368,7 +372,7 @@
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>翻訳サービスから不正な応答を受信しました。</value></data>
   <data name="TempParty" xml:space="preserve"><value>パーティ</value></data>
   <data name="TempAlliance" xml:space="preserve"><value>アライアンス</value></data>
-  <data name="TempRenameHint" xml:space="preserve"><value>名前を付けると履歴が保護されます。&#10;空欄で保存すると自動命名と自動削除に戻ります。</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>名前を付けると履歴が保護されます。空欄で保存すると自動命名と自動削除に戻ります。</value></data>
   <data name="TempRetention" xml:space="preserve"><value>一時チャットの保存期間</value></data>
   <data name="TempRetentionHint" xml:space="preserve"><value>名前を付けていないパーティとアライアンスのチャットのみが対象です。「保存しない」を選ぶと非表示にした時点で削除され、すでに非表示の履歴も即座に削除されます。</value></data>
   <data name="TempUnavailable" xml:space="preserve"><value>このチャットは終了しました。履歴のみ閲覧できます。</value></data>

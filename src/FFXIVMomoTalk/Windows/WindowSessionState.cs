@@ -209,6 +209,7 @@ internal sealed class NoteEdit(string text)
 internal sealed class Draft
 {
     public string Text = string.Empty;
+    public List<DraftAutoTranslateToken> AutoTranslateTokens { get; } = [];
     public long Revision;
     public (long Revision, Task<bool> Submission)? Pending;
     public SendWarning? Warning;

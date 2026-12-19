@@ -153,7 +153,7 @@ internal sealed partial class MomoTalkWindow
                 OpenCreateStaticFromFriendsModal();
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Loc.Text("CreateStaticFromFriends"));
+                ChatVisuals.SetTooltip(Loc.Text("CreateStaticFromFriends"));
         }
 
         if (showFilter)
@@ -180,7 +180,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(Loc.Text("FilterByTags"));
+                ChatVisuals.SetTooltip(Loc.Text("FilterByTags"));
 
             DrawContactsTagFilterPopup(snapshot, scale);
         }
@@ -205,7 +205,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(sortByRecent ? Loc.Text("SortRecentHint") : Loc.Text("SortNameHint"));
+                ChatVisuals.SetTooltip(sortByRecent ? Loc.Text("SortRecentHint") : Loc.Text("SortNameHint"));
 
             var dirPos = new Vector2(sortPos.X + sortWidth + dirGap, sortPos.Y);
             var dirSize = new Vector2(dirWidth, sortSize.Y);
@@ -216,7 +216,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(sortAscending ? Loc.Text("SortAscendingHint") : Loc.Text("SortDescendingHint"));
+                ChatVisuals.SetTooltip(sortAscending ? Loc.Text("SortAscendingHint") : Loc.Text("SortDescendingHint"));
         }
 
         var lineY = pos.Y + size.Y - MathF.Max(1f, scale);
@@ -579,7 +579,7 @@ internal sealed partial class MomoTalkWindow
         }
         else if (visibleBtnLabel != btnLabel && ImGui.IsItemHovered())
         {
-            ImGui.SetTooltip(btnLabel);
+            ChatVisuals.SetTooltip(btnLabel);
         }
 
         ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + bannerH));

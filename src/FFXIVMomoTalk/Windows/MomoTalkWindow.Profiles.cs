@@ -123,7 +123,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Loc.Text("OpenChat"));
+            ChatVisuals.SetTooltip(Loc.Text("OpenChat"));
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + 16f * scale);
         DrawInteractiveFriendName(
@@ -422,7 +422,7 @@ internal sealed partial class MomoTalkWindow
             );
 
             if (activeEdit.Failed && ImGui.IsItemHovered())
-                ImGui.SetTooltip(Loc.Text("RetryNoteWithEnter"));
+                ChatVisuals.SetTooltip(Loc.Text("RetryNoteWithEnter"));
 
             if (!saving && ImGui.IsKeyPressed(ImGuiKey.Escape))
             {
@@ -504,7 +504,7 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.IsItemHovered())
         {
             draw.AddRectFilled(notePos, notePos + noteBoxSize, ChatVisuals.Color(ChatVisuals.ListBg), 8f * scale);
-            ImGui.SetTooltip(edit?.Failed == true ? Loc.Text("RetryNoteByClick") : Loc.Text("EditNote"));
+            ChatVisuals.SetTooltip(edit?.Failed == true ? Loc.Text("RetryNoteByClick") : Loc.Text("EditNote"));
         }
 
         var noteColor = string.IsNullOrEmpty(layout.Note) ? ChatVisuals.Placeholder : ChatVisuals.Muted;

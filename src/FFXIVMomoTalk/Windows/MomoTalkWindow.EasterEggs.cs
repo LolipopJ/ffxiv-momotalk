@@ -507,7 +507,7 @@ internal sealed partial class MomoTalkWindow
                     && ImGui.IsMouseHoveringRect(eggMin, eggMax)
                 )
                 {
-                    ImGui.SetTooltip(eggTooltip);
+                    ChatVisuals.SetTooltip(eggTooltip);
                 }
             }
         }

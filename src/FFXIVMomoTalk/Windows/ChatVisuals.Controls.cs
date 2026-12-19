@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace FFXIVMomoTalk.Windows;
@@ -117,6 +118,30 @@ internal static partial class ChatVisuals
             .Push(ImGuiCol.HeaderHovered, ModalButtonHover)
             .Push(ImGuiCol.HeaderActive, ModalButtonActive);
 
+    public static void SetTooltip(string text)
+    {
+        using var tooltip = BeginTooltip();
+        ImGui.TextUnformatted(text);
+    }
+
+    public static TooltipScope BeginTooltip()
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale, 6f * scale));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 6f * scale);
+        ImGui.BeginTooltip();
+        return new TooltipScope();
+    }
+
+    public readonly struct TooltipScope : IDisposable
+    {
+        public void Dispose()
+        {
+            ImGui.EndTooltip();
+            ImGui.PopStyleVar(2);
+        }
+    }
+
     public static ImRaii.StyleDisposable PushSettingsComboStyle(float height, float scale)
     {
         var paddingY = MathF.Max(0f, (height - ImGui.GetFontSize()) * 0.5f);
@@ -124,7 +149,8 @@ internal static partial class ChatVisuals
             .PushStyle(ImGuiStyleVar.FramePadding, new Vector2(10f * scale, paddingY))
             .Push(ImGuiStyleVar.FrameRounding, 7f * scale)
             .Push(ImGuiStyleVar.FrameBorderSize, MathF.Max(1f, scale))
-            .Push(ImGuiStyleVar.WindowPadding, new Vector2(8f * scale))
+            .Push(ImGuiStyleVar.WindowPadding, new Vector2(0f, 4f * scale))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(0f, 2f * scale))
             .Push(ImGuiStyleVar.PopupRounding, 7f * scale)
             .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.SelectableTextAlign, new Vector2(0f, 0.5f));
@@ -143,7 +169,7 @@ internal static partial class ChatVisuals
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             if (preview != label)
-                ImGui.SetTooltip(label);
+                SetTooltip(label);
         }
 
         return combo;
@@ -151,18 +177,57 @@ internal static partial class ChatVisuals
 
     public static bool SelectSettingsOption(string label, string id, bool selected, float height)
     {
-        var visibleLabel = TruncateSingleLine(label, ImGui.GetFontSize(), ImGui.GetContentRegionAvail().X);
-        var clicked = ImGui.Selectable(
-            $"{visibleLabel}###{id}",
-            selected,
-            ImGuiSelectableFlags.None,
-            new Vector2(0f, height)
-        );
-        if (ImGui.IsItemHovered())
+        var scale = ImGuiHelpers.GlobalScale;
+        var textPadX = 10f * scale;
+        var winPos = ImGui.GetWindowPos();
+        var winSize = ImGui.GetWindowSize();
+        var scrollbarW = ImGui.GetScrollMaxY() > 0f ? ImGui.GetStyle().ScrollbarSize : 0f;
+        var fullWidth = MathF.Max(1f, winSize.X - scrollbarW);
+        var fontSize = ImGui.GetFontSize();
+        var visibleLabel = TruncateSingleLine(label, fontSize, MathF.Max(0f, fullWidth - textPadX * 2f));
+
+        bool clicked;
+        using (
+            ImRaii
+                .PushColor(ImGuiCol.Header, Vector4.Zero)
+                .Push(ImGuiCol.HeaderHovered, Vector4.Zero)
+                .Push(ImGuiCol.HeaderActive, Vector4.Zero)
+        )
+            clicked = ImGui.Selectable($"###{id}", selected, ImGuiSelectableFlags.None, new Vector2(0f, height));
+
+        var itemMin = ImGui.GetItemRectMin();
+        var itemMax = ImGui.GetItemRectMax();
+        var rowMin = new Vector2(winPos.X, itemMin.Y);
+        var rowMax = new Vector2(winPos.X + fullWidth, itemMax.Y);
+        var hovered = ImGui.IsItemHovered() || (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(rowMin, rowMax));
+        var active = ImGui.IsItemActive() || (hovered && ImGui.IsMouseDown(ImGuiMouseButton.Left));
+        if (!clicked && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        {
+            clicked = true;
+            ImGui.CloseCurrentPopup();
+        }
+
+        var draw = ImGui.GetWindowDrawList();
+        if (active || hovered || selected)
+        {
+            var bg =
+                active ? ModalButtonActive
+                : hovered ? ModalButtonHover
+                : ModalButtonBg;
+            var bgMin = new Vector2(MathF.Max(rowMin.X, draw.GetClipRectMin().X), rowMin.Y);
+            var bgMax = new Vector2(MathF.Min(rowMax.X, draw.GetClipRectMax().X), rowMax.Y);
+            draw.AddRectFilled(bgMin, bgMax, Color(bg), 5f * scale);
+        }
+
+        var textSize = CalcTextSize(visibleLabel, fontSize);
+        var textPos = new Vector2(rowMin.X + textPadX, rowMin.Y + ((rowMax.Y - rowMin.Y) - textSize.Y) * 0.5f);
+        AddText(draw, textPos, fontSize, Color(Ink), visibleLabel);
+
+        if (hovered)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             if (visibleLabel != label)
-                ImGui.SetTooltip(label);
+                SetTooltip(label);
         }
 
         if (selected)
@@ -188,7 +253,7 @@ internal static partial class ChatVisuals
         var visibleLabel = TruncateSingleLine(label, ImGui.GetFontSize() * 0.96f, size.X - 12f * scale);
         var clicked = DrawModalButton(draw, id, visibleLabel, pos, size, primary: false, enabled, scale, alpha);
         if (enabled && visibleLabel != label && ImGui.IsItemHovered())
-            ImGui.SetTooltip(label);
+            SetTooltip(label);
 
         return clicked;
     }

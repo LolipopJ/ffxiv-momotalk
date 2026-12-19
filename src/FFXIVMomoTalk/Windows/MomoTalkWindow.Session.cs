@@ -14,6 +14,7 @@ internal sealed partial class MomoTalkWindow
 
         aiReply.SyncSession(active);
         chatTranslation.SyncSession(active);
+        ResetCompletionState();
         sessionState = new WindowSessionState(active, chatTranslation.TranslationRevision);
     }
 

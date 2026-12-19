@@ -187,6 +187,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             CloseStaticModal();
         CommitActiveNote();
         CloseColorPicker();
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
     }
 
@@ -197,6 +198,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             !settingsOpen
             && !IsStaticModalOpen
             && sessionState.EditingNoteFor is null
+            && !completionPopup.IsOpen
             && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.PushStyleColor(ImGuiCol.Text, ChatVisuals.Ink);
@@ -508,7 +510,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             scale
         );
         if (settingsHovered)
-            ImGui.SetTooltip(Loc.Text("Settings"));
+            ChatVisuals.SetTooltip(Loc.Text("Settings"));
 
         DrawCollapseHeaderButton(draw, collapsePos, btnSize, scale);
 

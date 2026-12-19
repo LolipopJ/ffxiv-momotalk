@@ -201,13 +201,10 @@ internal static partial class ChatVisuals
 
             if (hoveredAny && option.Translation is { Length: > 0 } translation)
             {
-                using var tooltip = ImRaii.Tooltip();
-                if (tooltip.Alive)
-                {
-                    var tipWrapWidth = MathF.Max(160f * scale, MathF.Min(maxCardWidth, 360f * scale));
-                    var wrapped = WrapText(translation, ImGui.GetFont(), ImGui.GetFontSize(), tipWrapWidth);
-                    ImGui.TextUnformatted(wrapped);
-                }
+                using var tooltip = BeginTooltip();
+                var tipWrapWidth = MathF.Max(160f * scale, MathF.Min(maxCardWidth, 360f * scale));
+                var wrapped = WrapText(translation, ImGui.GetFont(), ImGui.GetFontSize(), tipWrapWidth);
+                ImGui.TextUnformatted(wrapped);
             }
 
             cursorY += btnSize.Y + buttonGap;

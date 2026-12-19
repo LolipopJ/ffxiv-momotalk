@@ -212,6 +212,6 @@ internal sealed partial class MomoTalkWindow
             collapseAnim
         );
         if (hovered)
-            ImGui.SetTooltip(Loc.Text(windowCollapsed ? "ExpandWindow" : "CollapseWindow"));
+            ChatVisuals.SetTooltip(Loc.Text(windowCollapsed ? "ExpandWindow" : "CollapseWindow"));
     }
 }

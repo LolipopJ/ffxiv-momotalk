@@ -228,7 +228,7 @@ internal sealed partial class MomoTalkWindow
                         );
 
                         if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(pos, pos + size))
-                            ImGui.SetTooltip(item.FullValue);
+                            ChatVisuals.SetTooltip(item.FullValue);
                         break;
 
                     case FriendBadgeKind.Tag:
@@ -279,7 +279,9 @@ internal sealed partial class MomoTalkWindow
                             if (!ImGui.IsPopupOpen("##friend-tag-menu"))
                             {
                                 var hint = Loc.Text("TagRightClickHint");
-                                ImGui.SetTooltip(item.Label != item.FullValue ? $"{item.FullValue}\n{hint}" : hint);
+                                ChatVisuals.SetTooltip(
+                                    item.Label != item.FullValue ? $"{item.FullValue}\n{hint}" : hint
+                                );
                             }
                         }
 
@@ -302,7 +304,7 @@ internal sealed partial class MomoTalkWindow
                         if (addHovered)
                         {
                             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                            ImGui.SetTooltip(Loc.Text("AddTag"));
+                            ChatVisuals.SetTooltip(Loc.Text("AddTag"));
                         }
 
                         var btnFill =

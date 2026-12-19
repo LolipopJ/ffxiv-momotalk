@@ -151,7 +151,7 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(Vector2.Zero);
 
         if (restoreHovered)
-            ImGui.SetTooltip(Loc.Text("RestoreToChats"));
+            ChatVisuals.SetTooltip(Loc.Text("RestoreToChats"));
 
         if (!ImGui.IsRectVisible(origin, origin + size))
             return;
@@ -242,11 +242,10 @@ internal sealed partial class MomoTalkWindow
             var subText = ChatVisuals.TruncateSingleLine(subtitle, subFontSize, textWidth);
             if (!string.IsNullOrEmpty(expiryText) && rowHovered)
             {
-                ImGui.BeginTooltip();
+                using var tooltip = ChatVisuals.BeginTooltip();
                 ImGui.TextUnformatted(subtitle);
                 ImGui.TextUnformatted(string.Empty);
                 ImGui.TextColored(ChatVisuals.AlertText, expiryText);
-                ImGui.EndTooltip();
             }
             var subSize = ChatVisuals.CalcTextSize(subText, subFontSize);
             var lineGap = 3f * scale;

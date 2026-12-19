@@ -50,6 +50,10 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM response contained an unsupported content format.</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AutoTranslateHint" xml:space="preserve"><value>Tab/↑↓ Select · 1-9 Pick · Enter Confirm · Esc Close</value></data>
+  <data name="AutoTranslateNoMatches" xml:space="preserve"><value>No matching phrases</value></data>
+  <data name="AutoTranslateTitle" xml:space="preserve"><value>Auto-Translate</value></data>
+  <data name="AutoTranslateUnavailable" xml:space="preserve"><value>Auto-translate dictionary is not ready yet</value></data>
   <data name="AvatarIconPresets" xml:space="preserve"><value>Icons</value></data>
   <data name="AvatarStyle" xml:space="preserve"><value>Group Avatar</value></data>
   <data name="AvatarTabBackground" xml:space="preserve"><value>Background</value></data>
@@ -368,7 +372,7 @@
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>Unexpected response from translation service.</value></data>
   <data name="TempParty" xml:space="preserve"><value>Party</value></data>
   <data name="TempAlliance" xml:space="preserve"><value>Alliance</value></data>
-  <data name="TempRenameHint" xml:space="preserve"><value>Name this chat to keep its messages.&#10;Leave blank to restore the default name and automatic deletion.</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>Name this chat to keep its messages. Leave blank to restore the default name and automatic deletion.</value></data>
   <data name="TempRetention" xml:space="preserve"><value>Temporary chat retention</value></data>
   <data name="TempRetentionHint" xml:space="preserve"><value>Only unnamed party and alliance chats are deleted. Selecting &quot;Do not keep&quot; deletes them on archive, including chats already archived.</value></data>
   <data name="TempUnavailable" xml:space="preserve"><value>This chat is no longer active. You can still read its history.</value></data>

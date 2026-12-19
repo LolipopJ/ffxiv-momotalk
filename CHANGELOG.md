@@ -8,6 +8,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Added
 
+- Add Tab auto-translate completion in the chat input box with keyword search, category browsing, and keyboard shortcuts.
 - Add temporary party and alliance chats with automatic archiving. Name a chat to keep it or set how long unnamed chats stay hidden before deletion.
 - Add non-AI chat translation engines (Google, Bing, and DeepL with optional official API key).
 - Add a right-click menu on the floating entry button to quickly hide it.
@@ -17,6 +18,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Streamline friend tag pills with a right-click menu to filter or remove tags.
 - Show only non-empty next-level tags when filtering friends by tag.
 - Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
+- Optimize display of tooltip and dropdown options.
 
 ### Fixed
 

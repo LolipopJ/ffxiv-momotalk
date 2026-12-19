@@ -1112,7 +1112,7 @@ internal sealed partial class MomoTalkWindow
                 else
                 {
                     ClearHoveredEggMenu();
-                    ImGui.SetTooltip(Loc.Text(theme.LocKey));
+                    ChatVisuals.SetTooltip(Loc.Text(theme.LocKey));
                 }
             }
 

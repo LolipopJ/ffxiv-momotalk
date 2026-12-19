@@ -50,6 +50,10 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM 回應使用了不支援的內容格式。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API 金鑰</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AutoTranslateHint" xml:space="preserve"><value>Tab/↑↓ 切換 · 1-9 選取 · Enter 確認 · Esc 關閉</value></data>
+  <data name="AutoTranslateNoMatches" xml:space="preserve"><value>沒有符合的定型文</value></data>
+  <data name="AutoTranslateTitle" xml:space="preserve"><value>定型文</value></data>
+  <data name="AutoTranslateUnavailable" xml:space="preserve"><value>定型文辭典尚未載入</value></data>
   <data name="AvatarIconPresets" xml:space="preserve"><value>可選圖示</value></data>
   <data name="AvatarStyle" xml:space="preserve"><value>群組頭像</value></data>
   <data name="AvatarTabBackground" xml:space="preserve"><value>背景色</value></data>
@@ -368,7 +372,7 @@
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>翻譯服務回傳了無法解析的回應。</value></data>
   <data name="TempParty" xml:space="preserve"><value>小隊</value></data>
   <data name="TempAlliance" xml:space="preserve"><value>團隊</value></data>
-  <data name="TempRenameHint" xml:space="preserve"><value>命名後保留聊天記錄。&#10;留空儲存可恢復自動命名與自動清除規則。</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>命名後保留聊天記錄。留空儲存可恢復自動命名與自動清除規則。</value></data>
   <data name="TempRetention" xml:space="preserve"><value>臨時會話保留時間</value></data>
   <data name="TempRetentionHint" xml:space="preserve"><value>僅自動清除未命名的臨時小隊和團隊會話。選擇「不保留」後，封存時立即刪除，已封存的此類會話也會立即刪除。</value></data>
   <data name="TempUnavailable" xml:space="preserve"><value>此會話已結束，僅可查看歷史訊息。</value></data>

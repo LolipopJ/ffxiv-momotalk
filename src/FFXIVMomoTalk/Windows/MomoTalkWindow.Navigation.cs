@@ -270,7 +270,7 @@ internal sealed partial class MomoTalkWindow
 
         if (hovered)
         {
-            ImGui.SetTooltip(
+            ChatVisuals.SetTooltip(
                 tab switch
                 {
                     NavTab.Contacts => Loc.Text("Friends"),

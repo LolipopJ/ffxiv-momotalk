@@ -211,7 +211,7 @@ internal sealed partial class MomoTalkWindow
         draw.PopClipRect();
 
         if (hovered && subText != countdown)
-            ImGui.SetTooltip(countdown);
+            ChatVisuals.SetTooltip(countdown);
     }
 
     private static List<FriendAnniversaryEntry> CollectUpcomingAnniversaries(

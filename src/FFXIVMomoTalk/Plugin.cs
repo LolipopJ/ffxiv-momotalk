@@ -75,6 +75,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly GroupProfileStore groupProfiles;
     private readonly SocialDirectory directory;
     private readonly ChatCapture capture;
+    private readonly ChatCompletionService completion;
     private readonly ChatSender sender;
     private readonly AvatarCache avatars;
     private readonly AiReplyService aiReply;
@@ -118,7 +119,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
             ),
         };
         capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
-        sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator);
+        completion = new ChatCompletionService(SeStringEvaluator, Log);
+        sender = new ChatSender(Framework, Chat, directory, capture, Log, SeStringEvaluator)
+        {
+            Completion = completion,
+        };
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
         chatTranslation = new ChatTranslationService(config, aiReply, Log);
@@ -139,7 +144,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
             SaveConfig,
             Textures,
             Log
-        );
+        )
+        {
+            Completion = completion,
+        };
         gameContextMenu = new GameContextMenu(
             ContextMenu,
             Data,
@@ -247,6 +255,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void Update(IFramework framework)
     {
+        completion.RefreshFromGame();
         var snapshot = directory.Update();
         aiReply.SyncSession(snapshot.Session);
         chatTranslation.SyncSession(snapshot.Session);

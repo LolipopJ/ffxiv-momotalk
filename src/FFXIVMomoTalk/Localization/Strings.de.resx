@@ -50,6 +50,10 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>Das Inhaltsformat der LLM-Antwort wird nicht unterstützt.</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API-Schlüssel</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AutoTranslateHint" xml:space="preserve"><value>Tab/↑↓ Wählen · 1-9 Übernehmen · Enter Bestätigen · Esc Schließen</value></data>
+  <data name="AutoTranslateNoMatches" xml:space="preserve"><value>Keine passenden Begriffe</value></data>
+  <data name="AutoTranslateTitle" xml:space="preserve"><value>Auto-Übersetzung</value></data>
+  <data name="AutoTranslateUnavailable" xml:space="preserve"><value>Auto-Übersetzungs-Wörterbuch noch nicht bereit</value></data>
   <data name="AvatarIconPresets" xml:space="preserve"><value>Symbole</value></data>
   <data name="AvatarStyle" xml:space="preserve"><value>Gruppen-Avatar</value></data>
   <data name="AvatarTabBackground" xml:space="preserve"><value>Hintergrund</value></data>
@@ -368,7 +372,7 @@
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>Unerwartete Antwort vom Übersetzungsdienst.</value></data>
   <data name="TempParty" xml:space="preserve"><value>Gruppe</value></data>
   <data name="TempAlliance" xml:space="preserve"><value>Allianz</value></data>
-  <data name="TempRenameHint" xml:space="preserve"><value>Ein Name schützt den Verlauf.&#10;Leer lassen, um den Standardnamen und das automatische Löschen wiederherzustellen.</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>Ein Name schützt den Verlauf. Leer lassen, um den Standardnamen und das automatische Löschen wiederherzustellen.</value></data>
   <data name="TempRetention" xml:space="preserve"><value>Temporäre Chats aufbewahren</value></data>
   <data name="TempRetentionHint" xml:space="preserve"><value>Nur unbenannte Gruppen- und Allianzchats werden gelöscht. „Nicht aufbewahren“ löscht sie beim Archivieren sowie bereits archivierte Chats sofort.</value></data>
   <data name="TempUnavailable" xml:space="preserve"><value>Dieser Chat ist inaktiv. Der Verlauf bleibt lesbar.</value></data>

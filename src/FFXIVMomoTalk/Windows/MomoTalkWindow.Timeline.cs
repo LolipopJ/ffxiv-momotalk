@@ -659,23 +659,20 @@ internal sealed partial class MomoTalkWindow
                 {
                     if (!string.IsNullOrWhiteSpace(message.Detail))
                     {
-                        using var tooltip = ImRaii.Tooltip();
-                        if (tooltip.Alive)
-                        {
-                            var wrapped = ChatVisuals.WrapText(
-                                message.Detail,
-                                ImGui.GetFont(),
-                                ImGui.GetFontSize(),
-                                360f * scale
-                            );
-                            ImGui.TextUnformatted(wrapped);
-                            ImGui.Separator();
-                            ImGui.TextDisabled(ChatVisuals.FormatFullTime(message.SentAt));
-                        }
+                        using var tooltip = ChatVisuals.BeginTooltip();
+                        var wrapped = ChatVisuals.WrapText(
+                            message.Detail,
+                            ImGui.GetFont(),
+                            ImGui.GetFontSize(),
+                            360f * scale
+                        );
+                        ImGui.TextUnformatted(wrapped);
+                        ImGui.Separator();
+                        ImGui.TextDisabled(ChatVisuals.FormatFullTime(message.SentAt));
                     }
                     else
                     {
-                        ImGui.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
+                        ChatVisuals.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
                     }
                 }
             }
@@ -869,7 +866,7 @@ internal sealed partial class MomoTalkWindow
                 }
                 else if (!ImGui.IsPopupOpen("##message-context-menu"))
                 {
-                    ImGui.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
+                    ChatVisuals.SetTooltip(ChatVisuals.FormatFullTime(message.SentAt));
                 }
             }
         }

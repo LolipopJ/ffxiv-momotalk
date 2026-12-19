@@ -32,6 +32,8 @@ internal sealed class ChatSender(
 
     private readonly List<PendingMessage> pending = new();
     private readonly ConcurrentQueue<SendWarning> warnings = new();
+    public IChatCompletionService? Completion { get; set; }
+
     private PendingMessage? submitting;
     private bool disposed;
 
@@ -60,15 +62,36 @@ internal sealed class ChatSender(
         string draft,
         out Task<bool> submission,
         out string error
+    ) => TrySubmitDraft(session, target, draft, autoTranslateTokens: null, out submission, out error);
+
+    public bool TrySubmitDraft(
+        PlayerSession session,
+        SendTarget target,
+        string draft,
+        IReadOnlyList<DraftAutoTranslateToken>? autoTranslateTokens,
+        out Task<bool> submission,
+        out string error
     )
     {
-        if (!TryBuildCommand(target, draft, out var body, out _, out error))
+        if (
+            !TryBuildEncodedCommand(
+                target,
+                draft,
+                autoTranslateTokens,
+                out var body,
+                out var normalizedTokens,
+                out _,
+                out error
+            )
+        )
         {
             submission = Task.FromResult(false);
             return false;
         }
 
-        submission = DispatchAsync(new PendingMessage(session, target, body));
+        submission = DispatchAsync(
+            new PendingMessage(session, target, body) { AutoTranslateTokens = normalizedTokens }
+        );
         return true;
     }
 
@@ -125,8 +148,60 @@ internal sealed class ChatSender(
         out string error
     )
     {
-        body = string.Empty;
         command = string.Empty;
+        if (!TryNormalizeBody(draft, out body, out error))
+            return false;
+
+        command = $"{target.CommandPrefix} {body}";
+        if (Encoding.UTF8.GetByteCount(command) > MaxCommandBytes)
+        {
+            error = "MessageTooLong";
+            return false;
+        }
+
+        return true;
+    }
+
+    internal bool TryBuildEncodedCommand(
+        SendTarget target,
+        string draft,
+        IReadOnlyList<DraftAutoTranslateToken>? autoTranslateTokens,
+        out string body,
+        out IReadOnlyList<DraftAutoTranslateToken> normalizedTokens,
+        out byte[] encodedCommand,
+        out string error
+    )
+    {
+        normalizedTokens = [];
+        encodedCommand = [];
+        if (!TryNormalizeBody(draft, out body, out error))
+            return false;
+
+        normalizedTokens = ChatCompletionService.RebaseTokensForTrimmedBody(draft, body, autoTranslateTokens);
+        if (Completion is not null && body.Contains((char)SeIconChar.AutoTranslateOpen))
+            return Completion.TryEncodeCommand(
+                target.CommandPrefix,
+                body,
+                normalizedTokens,
+                out encodedCommand,
+                out error
+            );
+
+        var command = $"{target.CommandPrefix} {body}";
+        var bytes = Encoding.UTF8.GetBytes(command);
+        if (bytes.Length > MaxCommandBytes)
+        {
+            error = "MessageTooLong";
+            return false;
+        }
+
+        encodedCommand = bytes;
+        return true;
+    }
+
+    private static bool TryNormalizeBody(string draft, out string body, out string error)
+    {
+        body = string.Empty;
         if (draft.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029'))
         {
             error = "MessageMustBeSingleLine";
@@ -140,13 +215,6 @@ internal sealed class ChatSender(
         }
 
         body = NormalizeBody(draft);
-        command = $"{target.CommandPrefix} {body}";
-        if (Encoding.UTF8.GetByteCount(command) > MaxCommandBytes)
-        {
-            error = "MessageTooLong";
-            return false;
-        }
-
         error = string.Empty;
         return true;
     }
@@ -189,7 +257,17 @@ internal sealed class ChatSender(
         }
 
         request.Target = target;
-        if (!TryBuildCommand(target, request.Body, out _, out var command, out var error))
+        if (
+            !TryBuildEncodedCommand(
+                target,
+                request.Body,
+                request.AutoTranslateTokens,
+                out _,
+                out _,
+                out var encodedCommand,
+                out var error
+            )
+        )
         {
             Warn(request, error);
             return;
@@ -202,19 +280,22 @@ internal sealed class ChatSender(
             return;
         }
 
-        var input = Utf8String.FromString(command);
-        if (input is null)
-        {
-            Warn(request, "GameCouldNotPrepareMessage");
-            return;
-        }
+        Utf8String input = default;
+        fixed (byte* bytesPtr = encodedCommand)
+            input.Ctor_FromSequence(bytesPtr, (nuint)encodedCommand.Length);
 
         var submitted = false;
         try
         {
-            // Match the native chat input filter before submitting the original text.
-            input->SanitizeString((AllowedEntities)0x27F);
-            if (input->ToString() != command)
+            if (input.StringPtr.Value is null)
+            {
+                Warn(request, "GameCouldNotPrepareMessage");
+                return;
+            }
+
+            // Match the native chat input filter before submitting the original bytes.
+            input.SanitizeString((AllowedEntities)0x27F);
+            if (!input.AsSpan().SequenceEqual(encodedCommand))
             {
                 Warn(request, "GameCannotSendText");
                 return;
@@ -224,7 +305,7 @@ internal sealed class ChatSender(
             submitting = request;
             request.StartedAt = Stopwatch.GetTimestamp();
             request.SentAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            ui->ProcessChatBoxEntry(input);
+            ui->ProcessChatBoxEntry(&input);
             submitted = true;
         }
         catch
@@ -241,7 +322,7 @@ internal sealed class ChatSender(
         finally
         {
             submitting = null;
-            input->Dtor(true);
+            input.Dtor();
         }
     }
 
@@ -638,6 +719,8 @@ internal sealed class ChatSender(
         public SendTarget Target { get; set; } = target;
 
         public string Body { get; } = body;
+
+        public IReadOnlyList<DraftAutoTranslateToken> AutoTranslateTokens { get; init; } = [];
 
         public Task<long>? Echo { get; set; }
 

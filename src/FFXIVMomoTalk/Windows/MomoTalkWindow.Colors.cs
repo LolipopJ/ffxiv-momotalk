@@ -191,7 +191,7 @@ internal sealed partial class MomoTalkWindow
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             draw.AddRectFilled(boxPos, boxPos + boxSize, ChatVisuals.Color(ChatVisuals.ListBg), 8f * scale);
-            ImGui.SetTooltip(Loc.Text("EditNameColor"));
+            ChatVisuals.SetTooltip(Loc.Text("EditNameColor"));
         }
 
         ChatVisuals.AddBoldText(draw, namePos, nameFontSize, ChatVisuals.Color(nameColor), nameText, scale);
@@ -436,7 +436,7 @@ internal sealed partial class MomoTalkWindow
             if (hovered)
             {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip(FriendProfileStore.FormatHexColor(presetRgb));
+                ChatVisuals.SetTooltip(FriendProfileStore.FormatHexColor(presetRgb));
             }
 
             var isCurrent = picker.LivePreview && activeRgb == presetRgb;

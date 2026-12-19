@@ -112,7 +112,7 @@ internal sealed partial class MomoTalkWindow
         var active = interactive && ImGui.IsItemActive();
         var hovered = interactive && ImGui.IsItemHovered();
         if (hovered && !string.IsNullOrEmpty(tooltip))
-            ImGui.SetTooltip(tooltip);
+            ChatVisuals.SetTooltip(tooltip);
 
         var borderCol =
             active ? ChatVisuals.InputFocus

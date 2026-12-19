@@ -145,7 +145,7 @@ internal sealed class FloatingEntryWindow : Window
             onToggleMain();
 
         if (hovered && !dragging && !menuOpen)
-            ImGui.SetTooltip(Loc.Text("AppName"));
+            ChatVisuals.SetTooltip(Loc.Text("AppName"));
 
         using (var menu = ChatVisuals.BeginContextMenu(ContextMenuId, scale))
         {

@@ -32,6 +32,15 @@ internal interface IChatSender
 {
     bool TrySubmit(PlayerSession session, SendTarget target, string draft, out Task<bool> submission, out string error);
 
+    bool TrySubmitDraft(
+        PlayerSession session,
+        SendTarget target,
+        string draft,
+        IReadOnlyList<DraftAutoTranslateToken>? autoTranslateTokens,
+        out Task<bool> submission,
+        out string error
+    ) => TrySubmit(session, target, draft, out submission, out error);
+
     SendWarning? TakeWarning();
 
     void InvalidateConversation(PlayerSession session, ConversationKey conversation);
@@ -162,4 +171,21 @@ internal interface IChatWriteStatus
     ulong FailedWriteOwner { get; }
 
     void ClearFailedWrite(ulong contentId);
+}
+
+internal interface IChatCompletionService
+{
+    bool IsReady { get; }
+
+    IReadOnlyList<CompletionCategory> Categories { get; }
+
+    CompletionSearchResult SearchAtCursor(string text, int cursorCharIndex);
+
+    bool TryEncodeCommand(
+        string commandPrefix,
+        string body,
+        IReadOnlyList<DraftAutoTranslateToken>? tokens,
+        out byte[] encodedCommand,
+        out string error
+    );
 }

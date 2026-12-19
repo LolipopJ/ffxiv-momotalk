@@ -50,6 +50,10 @@
   <data name="AiUnsupportedContent" xml:space="preserve"><value>Le format du contenu de la réponse du LLM n’est pas pris en charge.</value></data>
   <data name="ApiKey" xml:space="preserve"><value>Clé API</value></data>
   <data name="AppName" xml:space="preserve"><value>MomoTalk</value></data>
+  <data name="AutoTranslateHint" xml:space="preserve"><value>Tab/↑↓ Choisir · 1-9 Sélectionner · Entrée Valider · Échap Fermer</value></data>
+  <data name="AutoTranslateNoMatches" xml:space="preserve"><value>Aucune expression correspondante</value></data>
+  <data name="AutoTranslateTitle" xml:space="preserve"><value>Traduction auto</value></data>
+  <data name="AutoTranslateUnavailable" xml:space="preserve"><value>Le dictionnaire de traduction auto n'est pas encore prêt</value></data>
   <data name="AvatarIconPresets" xml:space="preserve"><value>Icônes</value></data>
   <data name="AvatarStyle" xml:space="preserve"><value>Avatar du groupe</value></data>
   <data name="AvatarTabBackground" xml:space="preserve"><value>Fond</value></data>
@@ -368,7 +372,7 @@
   <data name="TranslationInvalidResponse" xml:space="preserve"><value>Réponse inattendue du service de traduction.</value></data>
   <data name="TempParty" xml:space="preserve"><value>Équipe</value></data>
   <data name="TempAlliance" xml:space="preserve"><value>Alliance</value></data>
-  <data name="TempRenameHint" xml:space="preserve"><value>Donnez un nom pour conserver les messages.&#10;Laissez vide pour rétablir le nom par défaut et la suppression automatique.</value></data>
+  <data name="TempRenameHint" xml:space="preserve"><value>Donnez un nom pour conserver les messages. Laissez vide pour rétablir le nom par défaut et la suppression automatique.</value></data>
   <data name="TempRetention" xml:space="preserve"><value>Conservation des discussions temporaires</value></data>
   <data name="TempRetentionHint" xml:space="preserve"><value>Seules les discussions d’équipe et d’alliance sans nom sont supprimées. « Ne pas conserver » supprime immédiatement à l’archivage, y compris les archives existantes.</value></data>
   <data name="TempUnavailable" xml:space="preserve"><value>Cette discussion est inactive. L’historique reste consultable.</value></data>
