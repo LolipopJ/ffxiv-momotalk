@@ -95,6 +95,7 @@ internal sealed partial class MomoTalkWindow
 
         var sendTarget = snapshot.FindSendTarget(currentConv.Key, out var unavailableReason);
         var unavailable = unavailableReason is not null ? Loc.Reason(unavailableReason) : null;
+        var isTempEnded = unavailableReason == "TempUnavailable";
         var needsNativeList =
             unavailableReason
             is "OpenFriendsToSendTell"
@@ -120,9 +121,10 @@ internal sealed partial class MomoTalkWindow
             && !string.IsNullOrWhiteSpace(draft.Text);
 
         var bannerMaxWidth = MathF.Max(80f * scale, size.X - 36f * scale);
-        ChatVisuals.BannerLayout? infoBanner = unavailable is not null
-            ? ChatVisuals.MeasureSystemBanner(unavailable, bannerMaxWidth, scale, closable: false)
-            : null;
+        ChatVisuals.BannerLayout? infoBanner =
+            unavailable is not null && !isTempEnded
+                ? ChatVisuals.MeasureSystemBanner(unavailable, bannerMaxWidth, scale, closable: false)
+                : null;
         ChatVisuals.BannerLayout? errorBanner = errorStatus is not null
             ? ChatVisuals.MeasureSystemBanner(errorStatus, bannerMaxWidth, scale, closable: true)
             : null;
@@ -330,7 +332,8 @@ internal sealed partial class MomoTalkWindow
             sendBarPos,
             new Vector2(size.X, sendBarHeight),
             bottomCorners,
-            scale
+            scale,
+            disabledHint: isTempEnded ? unavailable : null
         );
     }
 
@@ -470,7 +473,8 @@ internal sealed partial class MomoTalkWindow
         Vector2 pos,
         Vector2 size,
         ImDrawFlags bottomCorners,
-        float scale
+        float scale,
+        string? disabledHint = null
     )
     {
         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.SendBarBg), 10f * scale, bottomCorners);
@@ -488,10 +492,11 @@ internal sealed partial class MomoTalkWindow
         var pillPos = new Vector2(pos.X + padX, pillY);
         var pillRounding = pillH * 0.5f;
 
+        var inputDisabled = disabledHint is not null;
         draw.AddRectFilled(
             pillPos,
             pillPos + new Vector2(pillWidth, pillH),
-            ChatVisuals.Color(ChatVisuals.White),
+            ChatVisuals.Color(inputDisabled ? ChatVisuals.ListBg : ChatVisuals.White),
             pillRounding
         );
 
@@ -508,64 +513,95 @@ internal sealed partial class MomoTalkWindow
         };
 
         var inputPadX = 14f * scale;
-        var inputPadY = MathF.Max(2f, (pillH - ImGui.GetFontSize()) * 0.5f);
-        var previousText = draft.Text;
-        var enter = false;
-        ImGui.SetCursorScreenPos(new Vector2(pillPos.X + inputPadX, pillPos.Y));
-        using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
-        using (ImRaii.PushColor(ImGuiCol.FrameBgHovered, Vector4.Zero))
-        using (ImRaii.PushColor(ImGuiCol.FrameBgActive, Vector4.Zero))
-        using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
-        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, inputPadY)))
+        var inputActive = false;
+        if (inputDisabled)
         {
-            ImGui.SetNextItemWidth(MathF.Max(20f * scale, pillWidth - inputPadX * 2f));
-            PrepareCompletionForInput(currentConv.Key, draft);
-            if (completionPopup.RefocusInputNextFrame)
+            if (completionPopup.ActiveInputConversation == currentConv.Key)
+                ResetCompletionState();
+            sessionState.InputFocused = false;
+            sessionState.InputFocusedConversation = null;
+
+            var textMaxWidth = MathF.Max(20f * scale, pillWidth - inputPadX * 2f);
+            var fontSize = ImGui.GetFontSize();
+            var displayHint = ChatVisuals.TruncateSingleLine(disabledHint!, fontSize, textMaxWidth);
+            var textSize = ChatVisuals.CalcTextSize(displayHint, fontSize);
+            var textPos = new Vector2(pillPos.X + inputPadX, pillPos.Y + (pillH - textSize.Y) * 0.5f);
+            ChatVisuals.AddText(draw, textPos, fontSize, ChatVisuals.Color(ChatVisuals.Muted), displayHint);
+
+            if (displayHint != disabledHint)
             {
-                ImGui.SetKeyboardFocusHere();
-                completionPopup.RefocusInputNextFrame = false;
+                var cursorBackup = ImGui.GetCursorScreenPos();
+                ImGui.SetCursorScreenPos(pillPos);
+                ImGui.InvisibleButton("##chat-input-disabled", new Vector2(pillWidth, pillH));
+                if (ImGui.IsItemHovered())
+                    ChatVisuals.SetTooltip(disabledHint!);
+                ImGui.SetCursorScreenPos(cursorBackup);
+            }
+        }
+        else
+        {
+            var inputPadY = MathF.Max(2f, (pillH - ImGui.GetFontSize()) * 0.5f);
+            var previousText = draft.Text;
+            var enter = false;
+            ImGui.SetCursorScreenPos(new Vector2(pillPos.X + inputPadX, pillPos.Y));
+            using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
+            using (ImRaii.PushColor(ImGuiCol.FrameBgHovered, Vector4.Zero))
+            using (ImRaii.PushColor(ImGuiCol.FrameBgActive, Vector4.Zero))
+            using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
+            using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2f * scale, inputPadY)))
+            {
+                ImGui.SetNextItemWidth(MathF.Max(20f * scale, pillWidth - inputPadX * 2f));
+                PrepareCompletionForInput(currentConv.Key, draft);
+                if (completionPopup.RefocusInputNextFrame)
+                {
+                    ImGui.SetKeyboardFocusHere();
+                    completionPopup.RefocusInputNextFrame = false;
+                }
+
+                var inputDraw = ImGui.GetWindowDrawList();
+                var inputVtxStart = inputDraw.VtxBuffer.Size;
+                enter = ImGui.InputTextWithHint(
+                    "##chat-input",
+                    GetComposerHint(hint),
+                    ref draft.Text,
+                    2048,
+                    ImGuiInputTextFlags.EnterReturnsTrue
+                        | ImGuiInputTextFlags.CallbackAlways
+                        | ImGuiInputTextFlags.CallbackCompletion
+                        | ImGuiInputTextFlags.CallbackHistory
+                        | ImGuiInputTextFlags.CallbackCharFilter,
+                    ChatInputCallback
+                );
+                ChatVisuals.RecolorSpecialSymbols(
+                    inputDraw,
+                    inputVtxStart,
+                    inputDraw.VtxBuffer.Size,
+                    ImGui.GetFont(),
+                    draft.Text,
+                    ImGui.GetColorU32(ImGuiCol.Text)
+                );
             }
 
-            var inputDraw = ImGui.GetWindowDrawList();
-            var inputVtxStart = inputDraw.VtxBuffer.Size;
-            enter = ImGui.InputTextWithHint(
-                "##chat-input",
-                GetComposerHint(hint),
-                ref draft.Text,
-                2048,
-                ImGuiInputTextFlags.EnterReturnsTrue
-                    | ImGuiInputTextFlags.CallbackAlways
-                    | ImGuiInputTextFlags.CallbackCompletion
-                    | ImGuiInputTextFlags.CallbackHistory
-                    | ImGuiInputTextFlags.CallbackCharFilter,
-                ChatInputCallback
-            );
-            ChatVisuals.RecolorSpecialSymbols(
-                inputDraw,
-                inputVtxStart,
-                inputDraw.VtxBuffer.Size,
-                ImGui.GetFont(),
-                draft.Text,
-                ImGui.GetColorU32(ImGuiCol.Text)
-            );
+            if (draft.Text != previousText)
+                draft.Revision++;
+
+            inputActive = ImGui.IsItemActive();
+            HandleCompletionAfterInput(currentConv.Key, draft, previousText, inputActive, ref enter);
+            if (enter && target is not null && draft.Pending is null)
+            {
+                ResetCompletionState();
+                SubmitDraft(target, draft);
+                ImGui.SetKeyboardFocusHere(-1);
+            }
+
+            sessionState.InputFocused = inputActive;
+            sessionState.InputFocusedConversation = inputActive ? currentConv.Key : null;
         }
 
-        if (draft.Text != previousText)
-            draft.Revision++;
-
-        var inputActive = ImGui.IsItemActive();
-        HandleCompletionAfterInput(currentConv.Key, draft, previousText, inputActive, ref enter);
-        if (enter && target is not null && draft.Pending is null)
-        {
-            ResetCompletionState();
-            SubmitDraft(target, draft);
-            ImGui.SetKeyboardFocusHere(-1);
-        }
-
-        sessionState.InputFocused = inputActive;
-        sessionState.InputFocusedConversation = inputActive ? currentConv.Key : null;
-
-        var borderCol = inputActive ? ChatVisuals.InputFocus : ChatVisuals.InputBorder;
+        var borderCol =
+            inputDisabled ? ChatVisuals.Divider
+            : inputActive ? ChatVisuals.InputFocus
+            : ChatVisuals.InputBorder;
         draw.AddRect(
             pillPos,
             pillPos + new Vector2(pillWidth, pillH),

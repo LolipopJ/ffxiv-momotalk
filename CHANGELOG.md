@@ -15,6 +15,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ### Changed
 
+- Show the ended-chat notice directly inside a disabled input box and prevent focusing or typing in ended temporary chats.
 - Streamline friend tag pills with a right-click menu to filter or remove tags.
 - Show only non-empty next-level tags when filtering friends by tag.
 - Show red notification dots on theme buttons only for newly unlocked themes and clear each dot after its first selection.
