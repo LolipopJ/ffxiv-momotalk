@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v1.8.0.0] - 2026-12-19
+
 ### 新增
 
 - 为聊天输入框新增类似游戏内的 Tab 定型文补全，支持关键词匹配、分类浏览与快捷按键选取。
@@ -323,7 +325,8 @@
 - 将游戏原生发出的私聊拒发错误附着至对应消息气泡或会话横幅。
 - 在登出、标题画面与选角界面隐藏悬浮入口按钮。
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.7.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.8.0.0...main
+[v1.8.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.7.0.0...v1.8.0.0
 [v1.7.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.3.0...v1.7.0.0
 [v1.6.3.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.2.0...v1.6.3.0
 [v1.6.2.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.1.0...v1.6.2.0
