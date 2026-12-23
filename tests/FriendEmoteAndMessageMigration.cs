@@ -1289,7 +1289,7 @@ async Task VerifyRenameAndTransferNoticesAsync(string root)
         Call(store, "ReadPageAsync", 30UL, keyType.GetMethod("Tell")!.Invoke(null, [41UL]), null)!;
     await untouchedPageTask;
     Check(
-        ((IEnumerable)Get(Get(untouchedPageTask, "Result")!, "Messages")!).Cast<object>().Count() == 0,
+        !((IEnumerable)Get(Get(untouchedPageTask, "Result")!, "Messages")!).Cast<object>().Any(),
         "Friend rename/transfer must not create empty conversations for untouched friends."
     );
 

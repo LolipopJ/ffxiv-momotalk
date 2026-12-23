@@ -645,8 +645,10 @@ internal sealed partial class MomoTalkWindow
         CommitActiveNote();
         CloseColorPicker();
         CloseSettings(immediate: true);
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
-        sessionState.ActiveModal = new DeleteMessageModal(conversationKey, message);
+        var messageIds = sessionState.Conversation?.GetBubbleMessageIds(message.Id) ?? [message.Id];
+        sessionState.ActiveModal = new DeleteMessageModal(conversationKey, message, messageIds);
     }
 
     private void DrawDeleteMessageModal(DeleteMessageModal modal, Vector2 winPos, Vector2 winSize, float scale)
@@ -779,7 +781,7 @@ internal sealed partial class MomoTalkWindow
         {
             modal.ActionFailed = false;
             var active = CurrentSession!;
-            modal.DeleteTask = messages.DeleteMessageAsync(active.ContentId, modal.Conversation, modal.Target.Id);
+            modal.DeleteTask = messages.DeleteMessagesAsync(active.ContentId, modal.Conversation, modal.MessageIds);
             ObserveStoreTask(modal.DeleteTask, "Failed to delete message.");
             return;
         }
@@ -795,16 +797,21 @@ internal sealed partial class MomoTalkWindow
             CloseStaticModal();
     }
 
-    private void CompleteDeleteMessage(SocialSnapshot snapshot, ConversationKey conversationKey, long messageId)
+    private void CompleteDeleteMessage(
+        SocialSnapshot snapshot,
+        ConversationKey conversationKey,
+        IReadOnlyList<long> messageIds
+    )
     {
         var state = sessionState;
-        if (state.ContextMessage?.Id == messageId)
+        if (state.ContextMessage is { } contextMessage && messageIds.Contains(contextMessage.Id))
             state.ContextMessage = null;
 
         if (state.Selected?.Key == conversationKey)
         {
-            state.Conversation?.RemoveMessage(messageId);
-            state.TimelineAnimations.RemoveMessage(messageId);
+            state.Conversation?.RemoveMessages(messageIds);
+            foreach (var messageId in messageIds)
+                state.TimelineAnimations.RemoveMessage(messageId);
         }
 
         state.SummariesSync.MarkLocalMutation();
@@ -929,7 +936,6 @@ internal sealed partial class MomoTalkWindow
             nameFontSize,
             nameTopInset,
             avatarSize,
-            showAvatarSlot,
             avatarOffset,
             showName,
             nameOffset,
@@ -1224,7 +1230,6 @@ internal sealed partial class MomoTalkWindow
         float NameFontSize,
         float NameTopInset,
         float AvatarSize,
-        bool ShowAvatarSlot,
         float AvatarOffset,
         bool ShowName,
         float NameOffset,

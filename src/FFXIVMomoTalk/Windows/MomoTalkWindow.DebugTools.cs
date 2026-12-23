@@ -80,6 +80,7 @@ internal sealed partial class MomoTalkWindow
             settingsAnim = 1f;
             SyncThemeAnimations(triggerPop: false);
             showApiKey = false;
+            showDeepLApiKey = false;
         }
         else
         {
@@ -140,9 +141,8 @@ internal sealed partial class MomoTalkWindow
         introTimer.Restart();
     }
 
-    private void UpdateDebugPromoTools(ImDrawListPtr draw, Vector2 winPos, Vector2 winSize, float scale)
+    private void UpdateDebugPromoTools(Vector2 winPos, Vector2 winSize, float scale)
     {
-        _ = draw;
         if (debugPromoController is null)
             return;
 

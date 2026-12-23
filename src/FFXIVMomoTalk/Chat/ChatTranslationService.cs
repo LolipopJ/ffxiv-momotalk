@@ -1,3 +1,4 @@
+using System.Net;
 using Dalamud.Plugin.Services;
 
 namespace FFXIVMomoTalk.Chat;
@@ -24,6 +25,7 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     private long nextGenerationId;
     private long translationRevision;
     private string? lastWarmUpTargetKey;
+    private long lastWarmUpGenerationId;
     private DateTimeOffset lastWarmUpUtc;
     private bool warmUpInFlight;
     private bool disposed;
@@ -91,7 +93,7 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         lock (gate)
         {
             return translationStates.TryGetValue(key, out var state)
-                ? new TranslationSnapshot(state.Status, state.AnchorMessageId, state.ErrorMessage, state.GenerationId)
+                ? new TranslationSnapshot(state.Status, state.AnchorMessageId, state.ErrorMessage)
                 : TranslationSnapshot.Idle;
         }
     }
@@ -131,15 +133,10 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         }
     }
 
-    public void ClearAll()
-    {
-        lock (gate)
-            CancelAllTranslationStatesLocked();
-    }
-
     public void WarmUpConfiguredTraditionalProvider()
     {
-        var target = ResolveTraditionalWarmUpTarget();
+        var deepLApiKey = config.DeepLApiKey;
+        var target = ResolveTraditionalWarmUpTarget(deepLApiKey);
         if (target is not var (kind, targetKey))
             return;
 
@@ -163,11 +160,12 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
                 return;
             }
 
+            var generationId = ++nextGenerationId;
             warmUpInFlight = true;
             lastWarmUpTargetKey = targetKey;
+            lastWarmUpGenerationId = generationId;
             lastWarmUpUtc = now;
-            var generationId = ++nextGenerationId;
-            inFlight[generationId] = Task.Run(() => RunWarmUpAsync(provider, targetKey, generationId));
+            inFlight[generationId] = Task.Run(() => RunWarmUpAsync(provider, targetKey, deepLApiKey, generationId));
         }
     }
 
@@ -230,7 +228,13 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
                 targetLanguage,
                 window,
                 anchorMessageId
-            );
+            )
+            {
+                LlmEndpoint = config.LlmEndpoint,
+                LlmApiKey = config.LlmApiKey,
+                LlmModel = config.LlmModel,
+                DeepLApiKey = config.DeepLApiKey,
+            };
             var request = new ActiveTranslationRequest(session, provider, batchRequest, generationId, requestCts);
             inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
             return true;
@@ -331,16 +335,26 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         translationStates.Clear();
     }
 
-    private (TranslationProviderKind Kind, string TargetKey)? ResolveTraditionalWarmUpTarget() =>
+    internal static AiReplyService.AiRequestException CreateTraditionalHttpError(HttpStatusCode statusCode) =>
+        statusCode switch
+        {
+            HttpStatusCode.TooManyRequests => new AiReplyService.AiRequestException(new("TranslationRateLimit")),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new AiReplyService.AiRequestException(
+                new("TranslationAuthError", (int)statusCode)
+            ),
+            _ => new AiReplyService.AiRequestException(new("TranslationHttpError", (int)statusCode)),
+        };
+
+    private (TranslationProviderKind Kind, string TargetKey)? ResolveTraditionalWarmUpTarget(string deepLApiKey) =>
         config.TraditionalTranslationEngine switch
         {
             Configuration.TraditionalEngineGoogle => (TranslationProviderKind.Google, "google"),
             Configuration.TraditionalEngineBing => (TranslationProviderKind.Bing, "bing"),
             Configuration.TraditionalEngineDeepL => (
                 TranslationProviderKind.DeepL,
-                config.HasDeepLApiKey
+                !string.IsNullOrWhiteSpace(deepLApiKey)
                     ? (
-                        config.DeepLApiKey.Trim().EndsWith(":fx", StringComparison.OrdinalIgnoreCase)
+                        deepLApiKey.Trim().EndsWith(":fx", StringComparison.OrdinalIgnoreCase)
                             ? "deepl:free"
                             : "deepl:pro"
                     )
@@ -349,14 +363,22 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             _ => null,
         };
 
-    private async Task RunWarmUpAsync(ITranslationProvider provider, string targetKey, long generationId)
+    private async Task RunWarmUpAsync(
+        ITranslationProvider provider,
+        string targetKey,
+        string deepLApiKey,
+        long generationId
+    )
     {
         var succeeded = false;
         try
         {
             using var timeoutCts = new CancellationTokenSource(WarmUpTimeout);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, timeoutCts.Token);
-            await provider.WarmUpAsync(linked.Token).ConfigureAwait(false);
+            if (provider is DeepLTranslationProvider deepL)
+                await deepL.WarmUpAsync(deepLApiKey, linked.Token).ConfigureAwait(false);
+            else
+                await provider.WarmUpAsync(linked.Token).ConfigureAwait(false);
             succeeded = true;
         }
         catch (OperationCanceledException)
@@ -376,7 +398,10 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             lock (gate)
             {
                 inFlight.Remove(generationId);
-                if (string.Equals(lastWarmUpTargetKey, targetKey, StringComparison.Ordinal))
+                if (
+                    lastWarmUpGenerationId == generationId
+                    && string.Equals(lastWarmUpTargetKey, targetKey, StringComparison.Ordinal)
+                )
                 {
                     warmUpInFlight = false;
                     if (!succeeded)

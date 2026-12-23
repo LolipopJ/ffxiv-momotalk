@@ -1,7 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
-using Lumina.Excel;
-using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
 
@@ -23,16 +21,13 @@ internal sealed unsafe partial class SocialDirectory
         if (!mainAlliance && !crossAlliance)
             return null;
 
-        var worlds = data.GetExcelSheet<World>();
         var local = new List<PlayerIdentity>();
         var cross = new List<PlayerIdentity>();
         void Add(List<PlayerIdentity> list, ulong id, string name, uint world)
         {
             if (!string.IsNullOrWhiteSpace(name))
                 list.Add(
-                    id == session.ContentId
-                        ? session.Player
-                        : new(id, name.Trim(), world, ResolveWorldName(worlds, world))
+                    id == session.ContentId ? session.Player : new(id, name.Trim(), world, ResolveWorldName(world))
                 );
         }
         if (mainAlliance)
@@ -61,9 +56,8 @@ internal sealed unsafe partial class SocialDirectory
 
     private ActiveParty? ReadActiveParty(PlayerSession session, out bool unresolved)
     {
-        var worlds = data.GetExcelSheet<World>();
-        var main = ReadMainGroupParty(session, worlds);
-        PartyReadResult? cross = InfoProxyCrossRealm.IsCrossRealmParty() ? ReadCrossRealmParty(session, worlds) : null;
+        var main = ReadMainGroupParty(session);
+        PartyReadResult? cross = InfoProxyCrossRealm.IsCrossRealmParty() ? ReadCrossRealmParty(session) : null;
         return ResolveActiveParty(session, main, cross, out unresolved);
     }
 
@@ -139,7 +133,7 @@ internal sealed unsafe partial class SocialDirectory
         return true;
     }
 
-    private static PartyReadResult ReadMainGroupParty(PlayerSession session, ExcelSheet<World> worlds)
+    private PartyReadResult ReadMainGroupParty(PlayerSession session)
     {
         var groupManager = GroupManager.Instance();
         if (groupManager is null)
@@ -172,7 +166,7 @@ internal sealed unsafe partial class SocialDirectory
                 return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             var worldId = (uint)member.HomeWorld;
-            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worldId));
             if (!members.TryAdd(member.ContentId, identity))
                 return new PartyReadResult(reportedCount, null, IsUnresolved: true);
         }
@@ -183,7 +177,7 @@ internal sealed unsafe partial class SocialDirectory
         return new PartyReadResult(reportedCount, members, IsUnresolved: false);
     }
 
-    private static PartyReadResult ReadCrossRealmParty(PlayerSession session, ExcelSheet<World> worlds)
+    private PartyReadResult ReadCrossRealmParty(PlayerSession session)
     {
         var crossRealm = InfoProxyCrossRealm.Instance();
         if (crossRealm is null)
@@ -217,7 +211,7 @@ internal sealed unsafe partial class SocialDirectory
                 return new PartyReadResult(reportedCount, null, IsUnresolved: true);
 
             var worldId = member.HomeWorld > 0 ? (uint)(ushort)member.HomeWorld : 0u;
-            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worlds, worldId));
+            var identity = new PlayerIdentity(member.ContentId, name, worldId, ResolveWorldName(worldId));
             if (!members.TryAdd(member.ContentId, identity))
                 return new PartyReadResult(reportedCount, null, IsUnresolved: true);
         }

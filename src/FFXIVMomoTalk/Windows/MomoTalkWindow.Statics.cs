@@ -21,6 +21,7 @@ internal sealed partial class MomoTalkWindow
         if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
         sessionState.ActiveModal = new CreateStaticFromPartyModal(party);
     }
@@ -49,6 +50,7 @@ internal sealed partial class MomoTalkWindow
         if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
         sessionState.ActiveModal = new DisbandStaticModal(group);
     }
@@ -70,6 +72,7 @@ internal sealed partial class MomoTalkWindow
         CommitActiveNote();
         CloseColorPicker();
         CloseSettings(immediate: true);
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
         sessionState.ActiveModal = new RenameStaticModal(stableKey, currentName) { Temporary = temporary };
     }
@@ -162,9 +165,9 @@ internal sealed partial class MomoTalkWindow
                 if (completed.IsCompletedSuccessfully)
                 {
                     var convKey = deleteMsg.Conversation;
-                    var messageId = deleteMsg.Target.Id;
+                    var messageIds = deleteMsg.MessageIds;
                     CloseStaticModal();
-                    CompleteDeleteMessage(snapshot, convKey, messageId);
+                    CompleteDeleteMessage(snapshot, convKey, messageIds);
                 }
                 else
                 {
@@ -492,22 +495,22 @@ internal sealed partial class MomoTalkWindow
                 create.SaveTask = directory.CreateStaticAsync(CurrentSession!, create.Party, create.NameDraft);
                 ObserveStoreTask(create.SaveTask, "Failed to save static group.");
             }
-            else if (rename?.Temporary is { } temp && directory is SocialDirectory social)
+            else if (rename?.Temporary is { } temp)
             {
-                var snapshot = directory.Current;
-                var current = sessionState
-                    .Summaries.FirstOrDefault(row => row.Conversation.Key == temp.Key)
-                    ?.Conversation
-                    ?? (
+                if (directory is SocialDirectory social)
+                {
+                    var snapshot = directory.Current;
+                    var current =
                         snapshot.TempParty?.Key == temp.Key ? snapshot.TempParty
                         : snapshot.TempAlliance?.Key == temp.Key ? snapshot.TempAlliance
-                        : null
-                    );
-                if (current != null)
-                    ObserveStoreTask(
-                        social.TempSessions.Rename(CurrentSession!.ContentId, current, rename.NameDraft),
-                        "Failed to rename temporary chat."
-                    );
+                        : social.TempSessions.DeferredChat?.Key == temp.Key ? social.TempSessions.DeferredChat
+                        : sessionState.Summaries.FirstOrDefault(row => row.Conversation.Key == temp.Key)?.Conversation;
+                    if (current is not null)
+                        ObserveStoreTask(
+                            social.TempSessions.Rename(CurrentSession!.ContentId, current, rename.NameDraft),
+                            "Failed to rename temporary chat."
+                        );
+                }
                 CloseStaticModal();
             }
             else

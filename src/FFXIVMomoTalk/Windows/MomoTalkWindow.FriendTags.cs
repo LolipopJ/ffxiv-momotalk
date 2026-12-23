@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -420,7 +419,7 @@ internal sealed partial class MomoTalkWindow
                 "##add-tag-input",
                 Loc.Text("EnterTagName"),
                 ref tagEditor.Draft,
-                FriendProfileStore.MaxTagLength * 2,
+                FriendProfileStore.MaxTagLength * 4,
                 ImGuiInputTextFlags.EnterReturnsTrue
             );
         }
@@ -480,6 +479,7 @@ internal sealed partial class MomoTalkWindow
             var chipX = origin.X;
             var chipGap = 5f * scale;
 
+            var quickTagIndex = 0;
             foreach (var tag in allTags)
             {
                 var assigned =
@@ -502,9 +502,9 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetCursorScreenPos(chipPos);
                 bool clicked;
                 using (ImRaii.Disabled(tagEditor.IsSaving))
-                    clicked = ImGui.InvisibleButton($"##quick-tag-{tag}", chipSize);
+                    clicked = ImGui.InvisibleButton($"##quick-tag-{quickTagIndex++}", chipSize);
 
-                var hovered = ImGui.IsItemHovered();
+                var hovered = !tagEditor.IsSaving && ImGui.IsItemHovered();
                 if (hovered)
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 

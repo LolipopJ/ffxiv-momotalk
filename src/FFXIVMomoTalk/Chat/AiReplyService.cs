@@ -63,7 +63,14 @@ internal sealed partial class AiReplyService(
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private readonly HttpClient httpClient = new(new HttpClientHandler { AllowAutoRedirect = false })
+    private readonly HttpClient httpClient = new(
+        new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
+        }
+    )
     {
         Timeout = TimeSpan.FromSeconds(30),
         MaxResponseContentBufferSize = 1024 * 1024,

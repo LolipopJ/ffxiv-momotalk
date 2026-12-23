@@ -28,7 +28,7 @@ internal sealed partial class MomoTalkWindow
             ? 0
             : ChatVisuals.MeasureCompactModalButton(copyLabel, metrics.Scale, metrics.Width * 0.60f);
         var comboWidth = copyLabel is null ? metrics.Width : metrics.Width - copyWidth - metrics.Gap;
-        var selectedPreset = DrawAiPresetCombo(stylePos, presetId, comboWidth, metrics);
+        var selectedPreset = DrawAiPresetCombo(stylePos, presetId, comboWidth, metrics, interactive);
         var copy =
             copyLabel is not null
             && ChatVisuals.DrawCompactModalButton(
@@ -99,7 +99,13 @@ internal sealed partial class MomoTalkWindow
         return bottom;
     }
 
-    private static string? DrawAiPresetCombo(Vector2 pos, string presetId, float width, AiSettingsMetrics metrics)
+    private static string? DrawAiPresetCombo(
+        Vector2 pos,
+        string presetId,
+        float width,
+        AiSettingsMetrics metrics,
+        bool interactive
+    )
     {
         var customLabel = Loc.Text("AiPresetCustom");
         var preview =
@@ -109,7 +115,7 @@ internal sealed partial class MomoTalkWindow
         using var colors = ChatVisuals.PushSettingsComboColors();
         using var style = ChatVisuals.PushSettingsComboStyle(metrics.RowHeight, metrics.Scale);
         using var combo = ChatVisuals.BeginSettingsCombo("##ai-preset", preview, pos, width);
-        if (!combo)
+        if (!combo || !interactive)
             return null;
 
         if (

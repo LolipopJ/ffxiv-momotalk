@@ -49,6 +49,8 @@ internal sealed partial class AiReplyService
             throw new AiRequestException(new("AiInvalidApiKeyFormat"));
         }
 
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, token);
+        var effectiveToken = linked.Token;
         var trimmedModel = model.Trim();
         var result = await SendOnceAsync(
                 endpointUri,
@@ -57,7 +59,7 @@ internal sealed partial class AiReplyService
                 systemPrompt,
                 userPrompt,
                 includeResponseFormat: true,
-                token
+                effectiveToken
             )
             .ConfigureAwait(false);
 
@@ -78,7 +80,7 @@ internal sealed partial class AiReplyService
                     systemPrompt,
                     userPrompt,
                     includeResponseFormat: false,
-                    token
+                    effectiveToken
                 )
                 .ConfigureAwait(false);
         }
@@ -152,7 +154,12 @@ internal sealed partial class AiReplyService
 
         var detail = AiReplyParser.CollapseSingleLine(sanitized);
         if (detail.Length > MaxErrorPreviewLength)
-            detail = detail[..(MaxErrorPreviewLength - 3)].TrimEnd() + "...";
+        {
+            var cut = MaxErrorPreviewLength - 3;
+            if (cut > 0 && char.IsHighSurrogate(detail[cut - 1]))
+                cut--;
+            detail = detail[..cut].TrimEnd() + "...";
+        }
 
         return detail.Length == 0 ? null : detail;
     }

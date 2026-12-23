@@ -185,7 +185,7 @@ internal static partial class ChatVisuals
         draw.AddCircleFilled(tip, thickness * 0.48f, col, 8);
     }
 
-    public static void DrawSettingsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col, float scale)
+    public static void DrawSettingsIcon(ImDrawListPtr draw, Vector2 center, float size, uint col)
     {
         var ringRadius = size * 0.25f;
         var ringThickness = MathF.Max(1.8f, size * 0.13f);

@@ -16,7 +16,7 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
     private readonly HttpClient httpClient;
     private readonly SemaphoreSlim sessionGate = new(1, 1);
     private readonly Func<DateTimeOffset> utcNow;
-    private BingWebSession? cachedSession;
+    private volatile BingWebSession? cachedSession;
 
     public BingTranslationProvider(HttpMessageHandler? handler = null, Func<DateTimeOffset>? utcNow = null)
     {
@@ -203,6 +203,9 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
                 return current;
             }
 
+            if (current is not null && string.Equals(current.Token, failedSession.Token, StringComparison.Ordinal))
+                cachedSession = null;
+
             var refreshed = await FetchSessionAsync(ct).ConfigureAwait(false);
             cachedSession = refreshed;
             return refreshed;
@@ -296,8 +299,8 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
             return true;
 
         return statusCode == HttpStatusCode.OK
-            && body.TrimStart().StartsWith('{')
-            && body.Contains("\"statusCode\"", StringComparison.Ordinal);
+            && TryReadJsonErrorStatusCode(body, out var jsonStatusCode)
+            && jsonStatusCode is 205 or 401 or 403;
     }
 
     private static bool TryReadJsonErrorStatusCode(string body, out int statusCode)
@@ -330,14 +333,7 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
     }
 
     private static AiReplyService.AiRequestException CreateHttpError(HttpStatusCode statusCode) =>
-        statusCode switch
-        {
-            HttpStatusCode.TooManyRequests => new AiReplyService.AiRequestException(new("TranslationRateLimit")),
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new AiReplyService.AiRequestException(
-                new("TranslationAuthError", (int)statusCode)
-            ),
-            _ => new AiReplyService.AiRequestException(new("TranslationHttpError", (int)statusCode)),
-        };
+        ChatTranslationService.CreateTraditionalHttpError(statusCode);
 
     [GeneratedRegex("IG:\"([A-Za-z0-9]+)\"", RegexOptions.CultureInvariant)]
     private static partial Regex IgRegex();

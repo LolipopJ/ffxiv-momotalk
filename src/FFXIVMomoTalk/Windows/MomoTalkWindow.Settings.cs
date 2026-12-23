@@ -19,6 +19,9 @@ internal sealed partial class MomoTalkWindow
     ];
 
     private SettingsTab settingsTab = SettingsTab.General;
+    private int? pendingContextMinutes;
+    private int? pendingContextMaxMessages;
+    private int? pendingContextMinMessages;
 
     public void OpenSettings()
     {
@@ -38,6 +41,11 @@ internal sealed partial class MomoTalkWindow
         settingsOpenedThisFrame = true;
         SyncThemeAnimations(triggerPop: true);
         showApiKey = false;
+        showDeepLApiKey = false;
+        pendingContextMinutes = null;
+        pendingContextMaxMessages = null;
+        pendingContextMinMessages = null;
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
     }
 
@@ -45,6 +53,10 @@ internal sealed partial class MomoTalkWindow
     {
         settingsOpen = false;
         showApiKey = false;
+        showDeepLApiKey = false;
+        pendingContextMinutes = null;
+        pendingContextMaxMessages = null;
+        pendingContextMinMessages = null;
         ClearHoveredEggMenu();
         ResetAboutLogoClicks();
         aiReply.ResetConnectionTest();
@@ -399,7 +411,8 @@ internal sealed partial class MomoTalkWindow
                         rowHeight,
                         inputHeight,
                         uiScale,
-                        eased
+                        eased,
+                        interactive
                     );
                     cursorY += rowHeight + rowGap;
                     DrawThemeSetting(
@@ -849,23 +862,31 @@ internal sealed partial class MomoTalkWindow
                     );
                     cursorY += subLabelHeight;
 
-                    var minutesValue = config.LlmContextWindowMinutes;
-                    if (
-                        DrawSettingIntField(
-                            bodyDraw,
-                            "##ai-ctx-minutes",
-                            new Vector2(leftX, cursorY),
-                            colW,
-                            inputHeight,
-                            ref minutesValue,
-                            Loc.Text("ContextMinutesHint"),
-                            uiScale,
-                            eased,
-                            interactive,
-                            out var minutesDeactivated
-                        )
-                    )
+                    var minutesValue = pendingContextMinutes ?? config.LlmContextWindowMinutes;
+                    var minutesChanged = DrawSettingIntField(
+                        bodyDraw,
+                        "##ai-ctx-minutes",
+                        new Vector2(leftX, cursorY),
+                        colW,
+                        inputHeight,
+                        ref minutesValue,
+                        Loc.Text("ContextMinutesHint"),
+                        uiScale,
+                        eased,
+                        interactive,
+                        out var minutesDeactivated
+                    );
+                    var minutesActive = interactive && ImGui.IsItemActive();
+                    var saveContext = false;
+                    if (minutesDeactivated)
                     {
+                        pendingContextMinutes = null;
+                        config.LlmContextWindowMinutes = minutesValue;
+                        saveContext = true;
+                    }
+                    else if (minutesChanged)
+                    {
+                        pendingContextMinutes = minutesValue;
                         if (
                             minutesValue
                             is >= Configuration.MinContextWindowMinutes
@@ -873,33 +894,44 @@ internal sealed partial class MomoTalkWindow
                         )
                         {
                             config.LlmContextWindowMinutes = minutesValue;
-                            saveConfig();
+                            saveContext = true;
                         }
                     }
-
-                    if (minutesDeactivated)
+                    else if (!minutesActive)
                     {
-                        config.LlmContextWindowMinutes = minutesValue;
-                        saveConfig();
+                        pendingContextMinutes = null;
                     }
 
-                    var maxMessagesValue = config.LlmContextMaxMessages;
-                    if (
-                        DrawSettingIntField(
-                            bodyDraw,
-                            "##ai-ctx-max",
-                            new Vector2(minColX, cursorY),
-                            colW,
-                            inputHeight,
-                            ref maxMessagesValue,
-                            Loc.Text("ContextMaximumHint"),
-                            uiScale,
-                            eased,
-                            interactive,
-                            out var maxDeactivated
-                        )
-                    )
+                    var maxMessagesValue = pendingContextMaxMessages ?? config.LlmContextMaxMessages;
+                    var maxChanged = DrawSettingIntField(
+                        bodyDraw,
+                        "##ai-ctx-max",
+                        new Vector2(minColX, cursorY),
+                        colW,
+                        inputHeight,
+                        ref maxMessagesValue,
+                        Loc.Text("ContextMaximumHint"),
+                        uiScale,
+                        eased,
+                        interactive,
+                        out var maxDeactivated
+                    );
+                    var maxActive = interactive && ImGui.IsItemActive();
+                    if (maxDeactivated)
                     {
+                        pendingContextMaxMessages = null;
+                        config.LlmContextMaxMessages = maxMessagesValue;
+                        if (config.LlmContextMinMessages > config.LlmContextMaxMessages)
+                        {
+                            config.LlmContextMinMessages = config.LlmContextMaxMessages;
+                            pendingContextMinMessages = null;
+                        }
+
+                        saveContext = true;
+                    }
+                    else if (maxChanged)
+                    {
+                        pendingContextMaxMessages = maxMessagesValue;
                         if (
                             maxMessagesValue
                             is >= Configuration.MinContextMaxMessages
@@ -907,50 +939,60 @@ internal sealed partial class MomoTalkWindow
                         )
                         {
                             config.LlmContextMaxMessages = maxMessagesValue;
-                            saveConfig();
+                            if (config.LlmContextMinMessages > config.LlmContextMaxMessages)
+                            {
+                                config.LlmContextMinMessages = config.LlmContextMaxMessages;
+                                pendingContextMinMessages = null;
+                            }
+
+                            saveContext = true;
                         }
                     }
-
-                    if (maxDeactivated)
+                    else if (!maxActive)
                     {
-                        config.LlmContextMaxMessages = maxMessagesValue;
-                        if (config.LlmContextMinMessages > config.LlmContextMaxMessages)
-                            config.LlmContextMinMessages = config.LlmContextMaxMessages;
-                        saveConfig();
+                        pendingContextMaxMessages = null;
                     }
 
-                    var minMessagesValue = config.LlmContextMinMessages;
-                    if (
-                        DrawSettingIntField(
-                            bodyDraw,
-                            "##ai-ctx-min",
-                            new Vector2(maxColX, cursorY),
-                            MathF.Max(40f * uiScale, innerW - (colW + colGap) * 2f),
-                            inputHeight,
-                            ref minMessagesValue,
-                            Loc.Text("ContextMinimumHint"),
-                            uiScale,
-                            eased,
-                            interactive,
-                            out var minDeactivated
-                        )
-                    )
+                    var minMessagesValue = pendingContextMinMessages ?? config.LlmContextMinMessages;
+                    var minChanged = DrawSettingIntField(
+                        bodyDraw,
+                        "##ai-ctx-min",
+                        new Vector2(maxColX, cursorY),
+                        MathF.Max(40f * uiScale, innerW - (colW + colGap) * 2f),
+                        inputHeight,
+                        ref minMessagesValue,
+                        Loc.Text("ContextMinimumHint"),
+                        uiScale,
+                        eased,
+                        interactive,
+                        out var minDeactivated
+                    );
+                    var minActive = interactive && ImGui.IsItemActive();
+                    if (minDeactivated)
                     {
+                        pendingContextMinMessages = null;
+                        config.LlmContextMinMessages = Math.Min(minMessagesValue, config.LlmContextMaxMessages);
+                        saveContext = true;
+                    }
+                    else if (minChanged)
+                    {
+                        pendingContextMinMessages = minMessagesValue;
                         if (
                             minMessagesValue >= Configuration.MinContextMinMessages
                             && minMessagesValue <= config.LlmContextMaxMessages
                         )
                         {
                             config.LlmContextMinMessages = minMessagesValue;
-                            saveConfig();
+                            saveContext = true;
                         }
                     }
-
-                    if (minDeactivated)
+                    else if (!minActive)
                     {
-                        config.LlmContextMinMessages = Math.Min(minMessagesValue, config.LlmContextMaxMessages);
-                        saveConfig();
+                        pendingContextMinMessages = null;
                     }
+
+                    if (saveContext)
+                        saveConfig();
 
                     cursorY = DrawAiPromptSettings(
                         bodyDraw,
@@ -1324,7 +1366,8 @@ internal sealed partial class MomoTalkWindow
         float height,
         float comboHeight,
         float scale,
-        float alpha
+        float alpha,
+        bool interactive
     )
     {
         var comboWidth = width * 0.4f;
@@ -1345,7 +1388,7 @@ internal sealed partial class MomoTalkWindow
         using var colors = ChatVisuals.PushSettingsComboColors();
         using var style = ChatVisuals.PushSettingsComboStyle(comboHeight, scale);
         using var combo = ChatVisuals.BeginSettingsCombo("##setting-language", preview, comboPos, comboWidth);
-        if (!combo)
+        if (!combo || !interactive)
             return;
 
         if (ChatVisuals.SelectSettingsOption(followClient, "follow-client", selected is null, comboHeight))

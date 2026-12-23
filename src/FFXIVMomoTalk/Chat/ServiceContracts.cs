@@ -64,11 +64,10 @@ internal enum TranslationStatus
 internal readonly record struct TranslationSnapshot(
     TranslationStatus Status,
     long? AnchorMessageId,
-    AiNotice? ErrorMessage,
-    long GenerationId
+    AiNotice? ErrorMessage
 )
 {
-    public static TranslationSnapshot Idle { get; } = new(TranslationStatus.Idle, null, null, 0);
+    public static TranslationSnapshot Idle { get; } = new(TranslationStatus.Idle, null, null);
 }
 
 internal readonly record struct TranslationEntry(string? Text, string? DetectedSourceLanguage = null);
@@ -81,6 +80,14 @@ internal sealed record TranslationBatchRequest(
     long AnchorMessageId
 )
 {
+    public string? LlmEndpoint { get; init; }
+
+    public string? LlmApiKey { get; init; }
+
+    public string? LlmModel { get; init; }
+
+    public string? DeepLApiKey { get; init; }
+
     internal ChatMessage? FindAnchorMessage()
     {
         foreach (var message in Messages)
@@ -118,8 +125,6 @@ internal interface IChatTranslationService
     void ClearTranslationState(ConversationKey key);
 
     void CancelProviderTranslations(TranslationProviderKind providerKind);
-
-    void ClearAll();
 
     void SyncSession(PlayerSession? session);
 

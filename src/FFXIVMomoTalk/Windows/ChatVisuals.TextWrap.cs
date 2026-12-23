@@ -58,7 +58,7 @@ internal static partial class ChatVisuals
             return text;
 
         var sb = new StringBuilder(text.Length + 16);
-        var lineAtoms = new List<(string Text, float Width, bool IsAsciiSpace)>(32);
+        var lineAtoms = new List<(int Start, int Length, bool IsAsciiSpace)>(32);
         var index = 0;
         var firstParagraph = true;
 
@@ -151,7 +151,7 @@ internal static partial class ChatVisuals
         float wrapWidth,
         Func<Rune, float> measureRune,
         StringBuilder sb,
-        List<(string Text, float Width, bool IsAsciiSpace)> lineAtoms
+        List<(int Start, int Length, bool IsAsciiSpace)> lineAtoms
     )
     {
         lineAtoms.Clear();
@@ -163,7 +163,7 @@ internal static partial class ChatVisuals
         {
             var atomStart = pos;
             var atomWidth = ReadNextUtf16Atom(paragraph, ref pos, out var isAsciiSpace, measureRune);
-            var atomSpan = paragraph[atomStart..pos];
+            var atomLength = pos - atomStart;
 
             if (isAsciiSpace && lineAtoms.Count == 0 && hasWrittenLine)
                 continue;
@@ -172,19 +172,21 @@ internal static partial class ChatVisuals
             {
                 if (isAsciiSpace)
                 {
-                    FlushLine(sb, lineAtoms, ref hasWrittenLine);
+                    FlushLine(sb, paragraph, lineAtoms, ref hasWrittenLine);
                     currentWidth = 0f;
                     continue;
                 }
 
-                FlushLine(sb, lineAtoms, ref hasWrittenLine);
+                FlushLine(sb, paragraph, lineAtoms, ref hasWrittenLine);
                 currentWidth = 0f;
             }
 
             if (lineAtoms.Count == 0 && !isAsciiSpace && atomWidth > wrapWidth + WrapEpsilon)
             {
                 AppendOversizedAtom(
-                    atomSpan,
+                    paragraph,
+                    atomStart,
+                    atomLength,
                     wrapWidth,
                     measureRune,
                     sb,
@@ -195,24 +197,27 @@ internal static partial class ChatVisuals
                 continue;
             }
 
-            lineAtoms.Add((atomSpan.ToString(), atomWidth, isAsciiSpace));
+            lineAtoms.Add((atomStart, atomLength, isAsciiSpace));
             currentWidth += atomWidth;
         }
 
         if (lineAtoms.Count > 0)
-            FlushLine(sb, lineAtoms, ref hasWrittenLine, trimTrailingSpaces: false);
+            FlushLine(sb, paragraph, lineAtoms, ref hasWrittenLine, trimTrailingSpaces: false);
     }
 
     private static void AppendOversizedAtom(
-        ReadOnlySpan<char> atom,
+        ReadOnlySpan<char> paragraph,
+        int atomStart,
+        int atomLength,
         float wrapWidth,
         Func<Rune, float> measureRune,
         StringBuilder sb,
-        List<(string Text, float Width, bool IsAsciiSpace)> lineAtoms,
+        List<(int Start, int Length, bool IsAsciiSpace)> lineAtoms,
         ref float currentWidth,
         ref bool hasWrittenLine
     )
     {
+        var atom = paragraph.Slice(atomStart, atomLength);
         var i = 0;
         var chunkStart = 0;
         var chunkWidth = 0f;
@@ -231,8 +236,8 @@ internal static partial class ChatVisuals
             var rw = measureRune(rune);
             if (i > chunkStart && chunkWidth + rw > wrapWidth + WrapEpsilon)
             {
-                lineAtoms.Add((atom[chunkStart..i].ToString(), chunkWidth, false));
-                FlushLine(sb, lineAtoms, ref hasWrittenLine);
+                lineAtoms.Add((atomStart + chunkStart, i - chunkStart, false));
+                FlushLine(sb, paragraph, lineAtoms, ref hasWrittenLine);
                 chunkStart = i;
                 chunkWidth = 0f;
             }
@@ -243,14 +248,15 @@ internal static partial class ChatVisuals
 
         if (chunkStart < atom.Length)
         {
-            lineAtoms.Add((atom[chunkStart..].ToString(), chunkWidth, false));
+            lineAtoms.Add((atomStart + chunkStart, atom.Length - chunkStart, false));
             currentWidth = chunkWidth;
         }
     }
 
     private static void FlushLine(
         StringBuilder sb,
-        List<(string Text, float Width, bool IsAsciiSpace)> lineAtoms,
+        ReadOnlySpan<char> paragraph,
+        List<(int Start, int Length, bool IsAsciiSpace)> lineAtoms,
         ref bool hasWrittenLine,
         bool trimTrailingSpaces = true
     )
@@ -266,7 +272,7 @@ internal static partial class ChatVisuals
             sb.Append('\n');
 
         for (var i = 0; i < end; i++)
-            sb.Append(lineAtoms[i].Text);
+            sb.Append(paragraph.Slice(lineAtoms[i].Start, lineAtoms[i].Length));
 
         lineAtoms.Clear();
         hasWrittenLine = true;

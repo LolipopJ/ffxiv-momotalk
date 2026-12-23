@@ -8,6 +8,7 @@ using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MomoTalkTests;
 
 const string defaultV1Prompt = """
     You are a player chatting casually in FINAL FANTASY XIV.
@@ -109,8 +110,8 @@ try
     Check(
         errors.Any(error =>
             error.Contains("Configuration")
-            && error.Contains("1")
-            && error.Contains("2")
+            && error.Contains('1')
+            && error.Contains('2')
             && error.Contains("replace", StringComparison.OrdinalIgnoreCase)
         ),
         "A failed replacement should log the data domain, versions, and failed step."
@@ -570,16 +571,20 @@ static void Check(bool condition, string message)
         throw new InvalidOperationException(message);
 }
 
-public class ConfigTestProxy : DispatchProxy
+namespace MomoTalkTests
 {
-    private Func<MethodInfo, object?[], object?>? handle;
-
-    public static object Create(Type interfaceType, Func<MethodInfo, object?[], object?> handle)
+    public class ConfigTestProxy : DispatchProxy
     {
-        var proxy = (ConfigTestProxy)DispatchProxy.Create(interfaceType, typeof(ConfigTestProxy));
-        proxy.handle = handle;
-        return proxy;
-    }
+        private Func<MethodInfo, object?[], object?>? handle;
 
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => handle!(targetMethod!, args ?? []);
+        public static object Create(Type interfaceType, Func<MethodInfo, object?[], object?> handle)
+        {
+            var proxy = (ConfigTestProxy)DispatchProxy.Create(interfaceType, typeof(ConfigTestProxy));
+            proxy.handle = handle;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            handle!(targetMethod!, args ?? []);
+    }
 }

@@ -40,11 +40,12 @@ internal sealed partial class SocialDirectory
             return Task.FromResult<StaticGroup?>(existing);
 
         var group = new StaticGroup(rosterKey, trimmed, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), orderedMembers);
+        var culture = Loc.Culture;
 
         return statics
             .CreateStaticAsync(owner.ContentId, group)
             .ContinueWith<StaticGroup?>(
-                completed => ConfirmStaticCreate(owner, completed.GetAwaiter().GetResult()),
+                completed => ConfirmStaticCreate(owner, completed.GetAwaiter().GetResult(), culture),
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default
@@ -126,10 +127,13 @@ internal sealed partial class SocialDirectory
             );
     }
 
-    private StaticGroup ConfirmStaticCreate(PlayerSession owner, StaticGroup group)
+    private StaticGroup ConfirmStaticCreate(
+        PlayerSession owner,
+        StaticGroup group,
+        System.Globalization.CultureInfo culture
+    )
     {
         confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
-        var culture = Loc.Culture;
         var reformNotice = string.Format(culture, Loc.TextFor(culture, "StaticReformed"), group.Name);
         ObserveTask(
             messages.RecordStaticReformedAsync(owner.ContentId, group.Key, group.Name, reformNotice, owner.Player),
@@ -182,30 +186,36 @@ internal sealed partial class SocialDirectory
             }
         }
 
-        while (confirmedStatics.TryDequeue(out var confirmed))
+        if (Current.Statics is not null)
         {
-            if (!ReferenceEquals(confirmed.Owner, session))
-                continue;
-
-            var snapshot = Current;
-            var next = snapshot.Statics is { } groups
-                ? new Dictionary<string, StaticGroup>(groups, StringComparer.Ordinal)
-                : new Dictionary<string, StaticGroup>(StringComparer.Ordinal);
-            if (confirmed.Group is { } group)
+            while (confirmedStatics.TryDequeue(out var confirmed))
             {
-                next[group.StableKey] = next.TryGetValue(group.StableKey, out var currentGroup)
-                    ? currentGroup with
-                    {
-                        Name = group.Name,
-                    }
-                    : group;
-            }
-            else
-            {
-                next.Remove(confirmed.StableKey);
-            }
+                if (!ReferenceEquals(confirmed.Owner, session))
+                    continue;
 
-            Publish(snapshot with { Statics = next });
+                var snapshot = Current;
+                var next = new Dictionary<string, StaticGroup>(snapshot.Statics!, StringComparer.Ordinal);
+                if (confirmed.Group is { } group)
+                {
+                    next[group.StableKey] = next.TryGetValue(group.StableKey, out var currentGroup)
+                        ? currentGroup with
+                        {
+                            Name = group.Name,
+                        }
+                        : group;
+                }
+                else
+                {
+                    next.Remove(confirmed.StableKey);
+                }
+
+                Publish(snapshot with { Statics = next });
+            }
+        }
+        else
+        {
+            while (confirmedStatics.TryPeek(out var head) && !ReferenceEquals(head.Owner, session))
+                confirmedStatics.TryDequeue(out _);
         }
 
         if (staticsReloadRequested)

@@ -9,6 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
+using MomoTalkTests;
 
 var pluginPath = Path.GetFullPath("src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll");
 var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
@@ -168,6 +169,13 @@ var googleHandler = new StubHttpHandler(
             {
                 Content = new StringContent("Too many requests"),
             };
+        if (url.Contains("forbidden", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        if (url.Contains("empty-segments", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[[],null,\"en\"]", Encoding.UTF8, "application/json"),
+            };
         if (url.Contains("bad-json", StringComparison.Ordinal))
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not json") };
         return new HttpResponseMessage(HttpStatusCode.OK)
@@ -206,6 +214,16 @@ using (var google = (IDisposable)Activator.CreateInstance(googleType, [googleHan
         () => InvokeTranslateAsync(google, MakeBatchRequest("zh-Hans", 4L, MakeMessage(4, "bad-json"))),
         aiReqExType,
         "TranslationInvalidResponse"
+    );
+    await CheckThrowsDisplayKey(
+        () => InvokeTranslateAsync(google, MakeBatchRequest("zh-Hans", 5L, MakeMessage(5, "empty-segments"))),
+        aiReqExType,
+        "TranslationInvalidResponse"
+    );
+    await CheckThrowsDisplayKey(
+        () => InvokeTranslateAsync(google, MakeBatchRequest("zh-Hans", 6L, MakeMessage(6, "forbidden"))),
+        aiReqExType,
+        "TranslationAuthError"
     );
 
     await InvokeWarmUpAsync(google);
@@ -299,15 +317,19 @@ using (
         "First Bing translate after warmup should reuse pre-fetched session directly."
     );
 }
+var bingJsonErrAuthCalls = 0;
+var bingJsonErrTranslateCalls = 0;
 var bingJsonErrorHandler = new StubHttpHandler(
     (req, _) =>
     {
         if (req.RequestUri!.AbsolutePath == "/translator")
         {
+            Interlocked.Increment(ref bingJsonErrAuthCalls);
             var html =
                 "<html><script>IG:\"IG1\";var params_AbusePreventionHelper = [123456,\"TOK1\",3600000];</script><div data-iid=\"translator.5023\"></div></html>";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) });
         }
+        Interlocked.Increment(ref bingJsonErrTranslateCalls);
         return Task.FromResult(
             new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -325,6 +347,10 @@ using (
         () => InvokeTranslateAsync(bingJsonErr, MakeBatchRequest("zh-Hans", 10L, MakeMessage(10, "Rate limit"))),
         aiReqExType,
         "TranslationRateLimit"
+    );
+    Check(
+        bingJsonErrAuthCalls == 1 && bingJsonErrTranslateCalls == 1,
+        $"Bing JSON 429 must not refresh session or retry, got auth={bingJsonErrAuthCalls}, translate={bingJsonErrTranslateCalls}."
     );
 }
 
@@ -677,67 +703,70 @@ file sealed class StubHttpHandler(Func<HttpRequestMessage, CancellationToken, Ta
     ) => handler(request, cancellationToken);
 }
 
-public class NoOpLogProxy : DispatchProxy
+namespace MomoTalkTests
 {
-    public static object Create(Type iface)
+    public class NoOpLogProxy : DispatchProxy
     {
-        var method = typeof(DispatchProxy)
-            .GetMethod(nameof(DispatchProxy.Create), Type.EmptyTypes)!
-            .MakeGenericMethod(iface, typeof(NoOpLogProxy));
-        return method.Invoke(null, null)!;
-    }
-
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => null;
-}
-
-public class ProviderProxy : DispatchProxy
-{
-    private object kind = null!;
-    private bool supportsBatch;
-    private Func<object, CancellationToken, Task<object>> translate = null!;
-    private Func<CancellationToken, Task>? warmUp;
-    private Type entryType = null!;
-
-    public static object Create(
-        Type iface,
-        object kind,
-        bool supportsBatch,
-        Func<object, CancellationToken, Task<object>> translate,
-        Func<CancellationToken, Task>? warmUp = null
-    )
-    {
-        var method = typeof(DispatchProxy)
-            .GetMethod(nameof(DispatchProxy.Create), Type.EmptyTypes)!
-            .MakeGenericMethod(iface, typeof(ProviderProxy));
-        var proxy = (ProviderProxy)method.Invoke(null, null)!;
-        proxy.kind = kind;
-        proxy.supportsBatch = supportsBatch;
-        proxy.translate = translate;
-        proxy.warmUp = warmUp;
-        proxy.entryType = iface.Assembly.GetType("FFXIVMomoTalk.Chat.TranslationEntry", throwOnError: true)!;
-        return proxy;
-    }
-
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-    {
-        return targetMethod!.Name switch
+        public static object Create(Type iface)
         {
-            "get_Kind" => kind,
-            "get_SupportsBatchTranslation" => supportsBatch,
-            "TranslateAsync" => InvokeTyped(args![0]!, (CancellationToken)args[1]!),
-            "WarmUpAsync" => warmUp?.Invoke((CancellationToken)args![0]!) ?? Task.CompletedTask,
-            _ => null,
-        };
+            var method = typeof(DispatchProxy)
+                .GetMethod(nameof(DispatchProxy.Create), Type.EmptyTypes)!
+                .MakeGenericMethod(iface, typeof(NoOpLogProxy));
+            return method.Invoke(null, null)!;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => null;
     }
 
-    private object InvokeTyped(object req, CancellationToken ct)
+    public class ProviderProxy : DispatchProxy
     {
-        var helper = typeof(ProviderProxy)
-            .GetMethod(nameof(CastTaskAsync), BindingFlags.Static | BindingFlags.NonPublic)!
-            .MakeGenericMethod(entryType);
-        return helper.Invoke(null, [translate(req, ct)])!;
-    }
+        private object kind = null!;
+        private bool supportsBatch;
+        private Func<object, CancellationToken, Task<object>> translate = null!;
+        private Func<CancellationToken, Task>? warmUp;
+        private Type entryType = null!;
 
-    private static async Task<IReadOnlyDictionary<long, T>> CastTaskAsync<T>(Task<object> task) =>
-        (IReadOnlyDictionary<long, T>)await task;
+        public static object Create(
+            Type iface,
+            object kind,
+            bool supportsBatch,
+            Func<object, CancellationToken, Task<object>> translate,
+            Func<CancellationToken, Task>? warmUp = null
+        )
+        {
+            var method = typeof(DispatchProxy)
+                .GetMethod(nameof(DispatchProxy.Create), Type.EmptyTypes)!
+                .MakeGenericMethod(iface, typeof(ProviderProxy));
+            var proxy = (ProviderProxy)method.Invoke(null, null)!;
+            proxy.kind = kind;
+            proxy.supportsBatch = supportsBatch;
+            proxy.translate = translate;
+            proxy.warmUp = warmUp;
+            proxy.entryType = iface.Assembly.GetType("FFXIVMomoTalk.Chat.TranslationEntry", throwOnError: true)!;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            return targetMethod!.Name switch
+            {
+                "get_Kind" => kind,
+                "get_SupportsBatchTranslation" => supportsBatch,
+                "TranslateAsync" => InvokeTyped(args![0]!, (CancellationToken)args[1]!),
+                "WarmUpAsync" => warmUp?.Invoke((CancellationToken)args![0]!) ?? Task.CompletedTask,
+                _ => null,
+            };
+        }
+
+        private object InvokeTyped(object req, CancellationToken ct)
+        {
+            var helper = typeof(ProviderProxy)
+                .GetMethod(nameof(CastTaskAsync), BindingFlags.Static | BindingFlags.NonPublic)!
+                .MakeGenericMethod(entryType);
+            return helper.Invoke(null, [translate(req, ct)])!;
+        }
+
+        private static async Task<IReadOnlyDictionary<long, T>> CastTaskAsync<T>(Task<object> task) =>
+            (IReadOnlyDictionary<long, T>)await task;
+    }
 }

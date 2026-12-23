@@ -171,7 +171,7 @@ internal sealed class ColorPickerState
         return anyCompleted;
     }
 
-    private static Vector3 RgbToVec3(uint rgb) =>
+    internal static Vector3 RgbToVec3(uint rgb) =>
         new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
 }
 

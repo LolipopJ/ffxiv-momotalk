@@ -297,7 +297,6 @@
   <data name="TellUnavailableInPvP" xml:space="preserve"><value>PvP 期間無法使用密語。</value></data>
   <data name="TestConnection" xml:space="preserve"><value>測試連線</value></data>
   <data name="Testing" xml:space="preserve"><value>測試中…</value></data>
-  <data name="TranslateChat" xml:space="preserve"><value>翻譯聊天</value></data>
   <data name="Translating" xml:space="preserve"><value>正在翻譯…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻譯語言</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>不支援此對話類型。</value></data>

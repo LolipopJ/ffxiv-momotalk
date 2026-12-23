@@ -297,7 +297,6 @@
   <data name="TellUnavailableInPvP" xml:space="preserve"><value>PvP中はTellを利用できません。</value></data>
   <data name="TestConnection" xml:space="preserve"><value>接続をテスト</value></data>
   <data name="Testing" xml:space="preserve"><value>テスト中…</value></data>
-  <data name="TranslateChat" xml:space="preserve"><value>チャットを翻訳</value></data>
   <data name="Translating" xml:space="preserve"><value>翻訳中…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻訳言語</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>この種類の会話には対応していません。</value></data>

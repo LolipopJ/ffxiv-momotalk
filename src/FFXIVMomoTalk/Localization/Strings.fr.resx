@@ -297,7 +297,6 @@
   <data name="TellUnavailableInPvP" xml:space="preserve"><value>Les messages privés sont indisponibles en JcJ.</value></data>
   <data name="TestConnection" xml:space="preserve"><value>Tester la connexion</value></data>
   <data name="Testing" xml:space="preserve"><value>Test en cours…</value></data>
-  <data name="TranslateChat" xml:space="preserve"><value>Traduire la discussion</value></data>
   <data name="Translating" xml:space="preserve"><value>Traduction…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>Langue de traduction</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>Ce type de discussion n’est pas pris en charge.</value></data>

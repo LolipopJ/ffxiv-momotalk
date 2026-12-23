@@ -97,7 +97,7 @@ async Task VerifyStaticStoreLifecycleAsync(string root)
     var readAfterDelete = (Task)Call(store, "ReadStaticsAsync", owner)!;
     await readAfterDelete;
     Check(
-        ((IEnumerable)Get(readAfterDelete, "Result")!).Cast<object>().Count() == 0,
+        !((IEnumerable)Get(readAfterDelete, "Result")!).Cast<object>().Any(),
         "ReadStaticsAsync must be empty after disbanding the only static group."
     );
 
@@ -292,7 +292,7 @@ async Task VerifyMessageStoreStaticReuseAsync(string root)
     var missingPageTask = (Task)Call(store, "ReadPageAsync", owner, missingKey, null)!;
     await missingPageTask;
     Check(
-        ((IEnumerable)Get(Get(missingPageTask, "Result")!, "Messages")!).Cast<object>().Count() == 0,
+        !((IEnumerable)Get(Get(missingPageTask, "Result")!, "Messages")!).Cast<object>().Any(),
         "RecordStaticReformedAsync on missing conversation must not create messages."
     );
 
@@ -430,7 +430,7 @@ async Task VerifyPermanentConversationDeleteAsync(string root)
     var deletedPageTask = (Task)Call(store, "ReadPageAsync", owner, targetKey, null)!;
     await deletedPageTask;
     Check(
-        ((IEnumerable)Get(Get(deletedPageTask, "Result")!, "Messages")!).Cast<object>().Count() == 0,
+        !((IEnumerable)Get(Get(deletedPageTask, "Result")!, "Messages")!).Cast<object>().Any(),
         "ReadPageAsync must return no messages for the deleted conversation."
     );
 

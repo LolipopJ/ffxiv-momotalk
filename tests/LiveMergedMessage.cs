@@ -44,6 +44,20 @@ try
         throw new InvalidOperationException("Live history missed the merged line in its lower-ID latest bubble.");
     }
 
+    var out1 = await store.RecordAsync(new(owner, conversation, owner.Player, 2_000, true, "Out 1"));
+    var out2 = await store.RecordAsync(new(owner, conversation, owner.Player, 2_300, true, "Out 2"));
+    history.Update();
+    await store.ReadPageAsync(owner.ContentId, conversation.Key);
+    history.Update();
+
+    var mergedIds = history.GetBubbleMessageIds(out1);
+    if (mergedIds.Count != 2 || mergedIds[0] != out1 || mergedIds[1] != out2)
+        throw new InvalidOperationException("Merged outgoing bubble did not track all constituent message IDs.");
+
+    history.RemoveMessages(mergedIds);
+    if (history.Messages.Count != 2)
+        throw new InvalidOperationException("Removing a merged outgoing bubble left constituent rows behind.");
+
     Console.WriteLine("Live history refreshed the lower-ID bubble after an out-of-order write.");
 }
 finally

@@ -34,11 +34,7 @@ internal sealed partial class MomoTalkWindow
 
         var bodyTop = pos.Y + headerHeight;
         if (activeTab == NavTab.Contacts && sessionState.ActiveTagFilters.Count > 0)
-        {
-            var filterBarHeight = MeasureContactsTagFilterBar(size.X, scale);
-            DrawContactsTagFilterBar(draw, new Vector2(pos.X, bodyTop), size.X, scale);
-            bodyTop += filterBarHeight;
-        }
+            bodyTop += DrawContactsTagFilterBar(draw, new Vector2(pos.X, bodyTop), size.X, scale);
 
         var bodyPos = new Vector2(pos.X, bodyTop);
         var bodySize = new Vector2(size.X, MathF.Max(1f, pos.Y + size.Y - bodyTop));
@@ -937,17 +933,29 @@ internal sealed partial class MomoTalkWindow
                     .ThenBy(row => row.LastSentAt is null ? 1 : 0)
                     .ThenBy(row => row.LastSentAt)
                     .ThenBy(row => row.Latest?.Id)
-                    .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(
+                        row => LocalizeChannelName(snapshot, row.Conversation).DisplayName,
+                        StringComparer.OrdinalIgnoreCase
+                    )
                 : pinnedFirst
                     .ThenByDescending(row => row.LastSentAt)
                     .ThenByDescending(row => row.Latest?.Id)
-                    .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
+                    .ThenBy(
+                        row => LocalizeChannelName(snapshot, row.Conversation).DisplayName,
+                        StringComparer.OrdinalIgnoreCase
+                    );
         }
         else
         {
             ranked = sortAscending
-                ? pinnedFirst.ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
-                : pinnedFirst.ThenByDescending(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase);
+                ? pinnedFirst.ThenBy(
+                    row => LocalizeChannelName(snapshot, row.Conversation).DisplayName,
+                    StringComparer.OrdinalIgnoreCase
+                )
+                : pinnedFirst.ThenByDescending(
+                    row => LocalizeChannelName(snapshot, row.Conversation).DisplayName,
+                    StringComparer.OrdinalIgnoreCase
+                );
         }
 
         state.Rows = ranked
@@ -960,7 +968,10 @@ internal sealed partial class MomoTalkWindow
             .Select(row => row with { Conversation = snapshot.RefreshDescriptor(row.Conversation) })
             .OrderByDescending(row => row.LastSentAt)
             .ThenByDescending(row => row.Latest?.Id)
-            .ThenBy(row => row.Conversation.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(
+                row => LocalizeChannelName(snapshot, row.Conversation).DisplayName,
+                StringComparer.OrdinalIgnoreCase
+            )
             .ThenBy(row => row.Conversation.WorldName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Conversation.Key.StorageId, StringComparer.Ordinal)
             .ToArray();

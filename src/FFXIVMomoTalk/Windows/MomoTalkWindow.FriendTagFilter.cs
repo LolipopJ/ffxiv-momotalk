@@ -203,6 +203,7 @@ internal sealed partial class MomoTalkWindow
         var countFontSize = ImGui.GetFontSize() * 0.84f;
         var drewSectionDivider = false;
         string? toggledTag = null;
+        var filterTagIndex = 0;
 
         foreach (var (tag, count) in tagCounts)
         {
@@ -223,7 +224,7 @@ internal sealed partial class MomoTalkWindow
 
             var rowOrigin = ImGui.GetCursorScreenPos();
             var rowSize = new Vector2(itemW, rowH);
-            var clicked = ImGui.InvisibleButton($"##filter-tag-{tag}", rowSize);
+            var clicked = ImGui.InvisibleButton($"##filter-tag-{filterTagIndex++}", rowSize);
             var hovered = ImGui.IsItemHovered();
 
             if (hovered)
@@ -296,10 +297,7 @@ internal sealed partial class MomoTalkWindow
             ToggleActiveTagFilter(toggledTag);
     }
 
-    private float MeasureContactsTagFilterBar(float width, float scale) =>
-        BuildContactsFilterBarLayout(width, scale).TotalHeight;
-
-    private void DrawContactsTagFilterBar(ImDrawListPtr draw, Vector2 pos, float width, float scale)
+    private float DrawContactsTagFilterBar(ImDrawListPtr draw, Vector2 pos, float width, float scale)
     {
         var layout = BuildContactsFilterBarLayout(width, scale);
         draw.AddRectFilled(pos, pos + new Vector2(width, layout.TotalHeight), ChatVisuals.Color(ChatVisuals.ListBg));
@@ -401,6 +399,7 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.Color(ChatVisuals.Divider),
             MathF.Max(1f, scale)
         );
+        return layout.TotalHeight;
     }
 
     private ContactsFilterBarLayout BuildContactsFilterBarLayout(float width, float scale)

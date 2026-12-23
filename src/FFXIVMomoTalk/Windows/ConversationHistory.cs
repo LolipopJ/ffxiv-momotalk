@@ -10,6 +10,7 @@ internal sealed class ConversationHistory
     private readonly ConversationKey conversation;
     private readonly List<ChatMessage> messages = new();
     private readonly List<ChatMessage> bubbles = new();
+    private readonly Dictionary<long, long[]> mergedBubbleIds = new();
     private readonly HashSet<long> loadedIds = new();
     private readonly List<long> arrivedIncomingIds = new();
     private Task<MessagePage>? page;
@@ -67,7 +68,7 @@ internal sealed class ConversationHistory
         }
 
         MessageCursor? before = messages.Count > 0 ? messages[0].Cursor : null;
-        page = store.ReadPageAsync(owner, conversation, before);
+        page = ObserveFault(store.ReadPageAsync(owner, conversation, before));
     }
 
     public void Update()
@@ -128,7 +129,9 @@ internal sealed class ConversationHistory
             var latestDisplayedId = bubbles.Count == 0 ? 0 : bubbles[^1].Id;
             long? rejectionMinId =
                 currentRejectionRevision != rejectionRevision && messages.Count > 0 ? minLoadedId : null;
-            updates = store.ReadUpdatesAsync(owner, conversation, latestId, latestDisplayedId, rejectionMinId);
+            updates = ObserveFault(
+                store.ReadUpdatesAsync(owner, conversation, latestId, latestDisplayedId, rejectionMinId)
+            );
             rejectionRevision = currentRejectionRevision;
         }
     }
@@ -157,15 +160,26 @@ internal sealed class ConversationHistory
         PrependAnchor = null;
     }
 
-    public void RemoveMessage(long messageId)
+    public IReadOnlyList<long> GetBubbleMessageIds(long bubbleId) =>
+        mergedBubbleIds.TryGetValue(bubbleId, out var ids) ? ids : [bubbleId];
+
+    public void RemoveMessage(long messageId) => RemoveMessages([messageId]);
+
+    public void RemoveMessages(IReadOnlyList<long> messageIds)
     {
+        if (messageIds.Count == 0)
+            return;
+
         var removed = false;
+        var targets = messageIds.Count == 1 ? null : new HashSet<long>(messageIds);
+        var singleId = messageIds[0];
         for (var i = messages.Count - 1; i >= 0; i--)
         {
-            if (messages[i].Id == messageId)
+            var id = messages[i].Id;
+            if (targets is not null ? targets.Contains(id) : id == singleId)
             {
                 messages.RemoveAt(i);
-                loadedIds.Remove(messageId);
+                loadedIds.Remove(id);
                 removed = true;
             }
         }
@@ -220,10 +234,12 @@ internal sealed class ConversationHistory
     private void RebuildBubbles()
     {
         bubbles.Clear();
+        mergedBubbleIds.Clear();
         for (var index = 0; index < messages.Count; index++)
         {
             var first = messages[index];
             StringBuilder? mergedBody = null;
+            List<long>? constituentIds = null;
             if (first is { Outgoing: true, Rejection: null, Kind: MessageKind.Chat })
             {
                 while (
@@ -234,14 +250,31 @@ internal sealed class ConversationHistory
                 {
                     mergedBody ??= new StringBuilder(first.Body);
                     mergedBody.Append('\n').Append(next.Body);
+                    if (constituentIds is null)
+                        constituentIds = [first.Id];
+                    constituentIds.Add(next.Id);
                     if (PrependAnchor == next.Id)
                         PrependAnchor = first.Id;
                     index++;
                 }
             }
 
+            if (constituentIds is not null)
+                mergedBubbleIds[first.Id] = constituentIds.ToArray();
+
             bubbles.Add(mergedBody is null ? first : first with { Body = mergedBody.ToString() });
         }
+    }
+
+    private static Task<T> ObserveFault<T>(Task<T> task)
+    {
+        _ = task.ContinueWith(
+            static completed => _ = completed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
+        return task;
     }
 
     private void TrackLoadedId(long id) => minLoadedId = minLoadedId == 0 ? id : Math.Min(minLoadedId, id);

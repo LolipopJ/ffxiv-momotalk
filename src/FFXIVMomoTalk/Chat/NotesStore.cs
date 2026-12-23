@@ -46,13 +46,14 @@ internal sealed class NotesStore(string charactersDirectory)
                 command.CommandText = """
                     INSERT INTO conversation_notes (kind, stable_key, note) VALUES ($kind, $stableKey, $note)
                     ON CONFLICT (kind, stable_key) DO UPDATE SET note = excluded.note
+                    WHERE note <> excluded.note
                     """;
                 BindConversationKey(command, key);
                 command.Parameters.AddWithValue("$note", trimmed);
             }
 
-            command.ExecuteNonQuery();
-            Interlocked.Increment(ref revision);
+            if (command.ExecuteNonQuery() != 0)
+                Interlocked.Increment(ref revision);
             return true;
         });
 }

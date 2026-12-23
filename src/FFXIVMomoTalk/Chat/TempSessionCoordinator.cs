@@ -70,7 +70,7 @@ internal sealed class TempSessionCoordinator(
         if (!resumeLoaded)
         {
             if (resumeTask is not { IsCompleted: true })
-                return snapshot;
+                return snapshot.TempReady ? snapshot with { TempReady = false } : snapshot;
 
             resumeLoaded = true;
             var saved = resumeTask.Status == TaskStatus.RanToCompletion ? resumeTask.Result : null;
@@ -167,12 +167,13 @@ internal sealed class TempSessionCoordinator(
         if (stateChanged)
             PersistResumeState(id, now);
 
-        return snapshot.TempParty == party && snapshot.TempAlliance == alliance
+        return snapshot.TempParty == party && snapshot.TempAlliance == alliance && snapshot.TempReady
             ? snapshot
             : snapshot with
             {
                 TempParty = party,
                 TempAlliance = alliance,
+                TempReady = true,
             };
     }
 
@@ -217,7 +218,7 @@ internal sealed class TempSessionCoordinator(
             deferred = null;
             ArchiveEnded(item.Owner, item.Chat, days);
         }
-        if (owner != 0)
+        if (owner != 0 && resumeLoaded)
             PersistResumeState(owner, Now);
         party = null;
         alliance = null;
@@ -228,18 +229,27 @@ internal sealed class TempSessionCoordinator(
 
     public Task EndAll()
     {
-        var hadActive = party != null || alliance != null;
+        var savedParty = pendingPartyResume;
+        var savedAlliance = pendingAllianceResume;
+        pendingPartyResume = null;
+        pendingAllianceResume = null;
+        var hadActive = party != null || alliance != null || savedParty != null || savedAlliance != null;
+        var now = Now;
         End(ref party, immediate: true);
         End(ref alliance, immediate: true);
         partyMembers = null;
         allianceMembers = null;
+        if (savedParty is not null && owner != 0)
+            ArchiveStale(owner, ConversationKind.TempParty, savedParty, now, days);
+        if (savedAlliance is not null && owner != 0)
+            ArchiveStale(owner, ConversationKind.TempAlliance, savedAlliance, now, days);
         if (deferred is { } item)
         {
             deferred = null;
             ArchiveEnded(item.Owner, item.Chat, days);
         }
         if (hadActive && owner != 0)
-            PersistResumeState(owner, Now);
+            PersistResumeState(owner, now);
         return pending;
     }
 
@@ -310,8 +320,11 @@ internal sealed class TempSessionCoordinator(
 
     public Task SetHidden(ulong id, ConversationKey key, bool hidden)
     {
-        if (hidden && deferred?.Chat.Key == key)
+        if (hidden && deferred is { } item && item.Chat.Key == key)
+        {
             deferred = null;
+            return ArchiveEnded(item.Owner, item.Chat, days);
+        }
         var retention = days;
         return Queue(async () =>
         {
@@ -336,7 +349,14 @@ internal sealed class TempSessionCoordinator(
         try
         {
             var json = await cache.ReadActiveTempSessionsAsync(id).ConfigureAwait(false);
-            return string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<SavedTempState>(json);
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+
+            var parsed = JsonSerializer.Deserialize<SavedTempState>(json);
+            if (parsed is null)
+                return null;
+
+            return new SavedTempState(NormalizeSavedSlot(parsed.Party), NormalizeSavedSlot(parsed.Alliance));
         }
         catch (Exception error)
         {
@@ -344,6 +364,16 @@ internal sealed class TempSessionCoordinator(
             return null;
         }
     }
+
+    private static SavedTempSlot? NormalizeSavedSlot(SavedTempSlot? slot) =>
+        slot is null || string.IsNullOrWhiteSpace(slot.StableKey)
+            ? null
+            : slot with
+            {
+                DisplayName = slot.DisplayName ?? string.Empty,
+                MemberIds = slot.MemberIds ?? [],
+                MemberNames = slot.MemberNames ?? [],
+            };
 
     private void PersistResumeState(ulong id, long now)
     {

@@ -46,6 +46,7 @@ public sealed class Configuration : IPluginConfiguration
     public const string TraditionalEngineDeepL = "deepl";
     private static readonly TimeSpan FilterRegexTimeout = TimeSpan.FromMilliseconds(50);
 
+    private string? uiLanguage;
     private string llmEndpoint = string.Empty;
     private string llmApiKey = string.Empty;
     private string llmModel = string.Empty;
@@ -85,7 +86,21 @@ public sealed class Configuration : IPluginConfiguration
 
     public int Version { get; set; } = CurrentVersion;
 
-    public string? UiLanguage { get; set; }
+    public string? UiLanguage
+    {
+        get => uiLanguage;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                uiLanguage = null;
+                return;
+            }
+
+            var normalized = Loc.NormalizeLanguageCode(value);
+            uiLanguage = Loc.Languages.Any(language => language.Code == normalized) ? normalized : null;
+        }
+    }
 
     public string Theme
     {
@@ -120,8 +135,11 @@ public sealed class Configuration : IPluginConfiguration
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in value)
             {
-                if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(item) is { } key && seen.Add(key))
-                    unlockedEasterEggs.Add(key);
+                if (
+                    FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(item) is { AlwaysUnlocked: false } egg
+                    && seen.Add(egg.Key)
+                )
+                    unlockedEasterEggs.Add(egg.Key);
             }
         }
     }
@@ -520,6 +538,7 @@ public sealed class Configuration : IPluginConfiguration
             throw new JsonSerializationException("Settings do not match the current configuration.");
         }
 
+        config.LlmContextMinMessages = Math.Min(config.LlmContextMinMessages, config.LlmContextMaxMessages);
         config.PruneUnseenEasterEggs();
         config.PruneExpiredEasterEggHolidayDates(DateOnly.FromDateTime(DateTime.Now));
         return config;

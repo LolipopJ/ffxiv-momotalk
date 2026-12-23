@@ -217,9 +217,19 @@ internal sealed partial class MomoTalkWindow
         }
 
         var displayName = LocalizeChannelName(snapshot, group).DisplayName;
-        var avatarSize = Math.Clamp(MathF.Min(contentSize.X * 0.42f, contentSize.Y * 0.36f), 64f * scale, 112f * scale);
+        ImGui.SetCursorScreenPos(contentPos);
+        using var groupPad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        using var groupSpacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        using var groupBody = ImRaii.Child("##group-detail-body", contentSize, false);
+        if (!groupBody)
+            return;
 
-        var maxCardTextWidth = MathF.Max(60f * scale, contentSize.X - 36f * scale);
+        var bodyDraw = ImGui.GetWindowDrawList();
+        var bodyOrigin = ImGui.GetCursorScreenPos();
+        var bodyAvailW = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
+        var avatarSize = Math.Clamp(MathF.Min(bodyAvailW * 0.42f, contentSize.Y * 0.36f), 64f * scale, 112f * scale);
+
+        var maxCardTextWidth = MathF.Max(60f * scale, bodyAvailW - 36f * scale);
         var nameFontSize = ImGui.GetFontSize() * 1.24f;
         var nameText = ChatVisuals.TruncateSingleLine(displayName, nameFontSize, maxCardTextWidth);
         var nameSize = ChatVisuals.CalcTextSize(nameText, nameFontSize);
@@ -253,21 +263,32 @@ internal sealed partial class MomoTalkWindow
         var nameGap = 18f * scale;
         var noteGap = 10f * scale;
         var badgeGap = 14f * scale;
+        var bottomPad = 24f * scale;
         var totalHeight = avatarSize + nameGap + nameSize.Y + noteGap + noteLayout.Height + badgeGap + badgeSize.Y;
-        var startY = contentPos.Y + MathF.Max(24f * scale, (contentSize.Y - totalHeight) * 0.44f);
-        var centerX = contentPos.X + contentSize.X * 0.5f;
+        var topOffset = MathF.Max(24f * scale, (contentSize.Y - totalHeight) * 0.44f);
+        var startY = bodyOrigin.Y + topOffset;
+        var centerX = bodyOrigin.X + bodyAvailW * 0.5f;
 
         var avatarPos = new Vector2(centerX - avatarSize * 0.5f, startY);
-        DrawInteractiveGroupAvatar(draw, group, displayName, avatarPos, avatarSize, scale);
+        DrawInteractiveGroupAvatar(bodyDraw, group, displayName, avatarPos, avatarSize, scale);
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + nameGap);
-        DrawInteractiveGroupName(draw, group.Key, nameText, nameFontSize, namePos, nameSize, maxCardTextWidth, scale);
+        DrawInteractiveGroupName(
+            bodyDraw,
+            group.Key,
+            nameText,
+            nameFontSize,
+            namePos,
+            nameSize,
+            maxCardTextWidth,
+            scale
+        );
 
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + noteGap);
-        DrawProfileNote(draw, group.Key, notePos, noteLayout, scale);
+        DrawProfileNote(bodyDraw, group.Key, notePos, noteLayout, scale);
 
         var badgePos = new Vector2(centerX - badgeSize.X * 0.5f, notePos.Y + noteLayout.Height + badgeGap);
-        draw.AddRect(
+        bodyDraw.AddRect(
             badgePos,
             badgePos + badgeSize,
             ChatVisuals.Color(ChatVisuals.BadgeBorder),
@@ -276,12 +297,15 @@ internal sealed partial class MomoTalkWindow
             MathF.Max(1.5f, 1.6f * scale)
         );
         ChatVisuals.AddText(
-            draw,
+            bodyDraw,
             badgePos + badgePad,
             badgeFontSize,
             ChatVisuals.Color(ChatVisuals.BadgeText),
             badgeLabel
         );
+
+        ImGui.SetCursorScreenPos(bodyOrigin);
+        ImGui.Dummy(new Vector2(bodyAvailW, topOffset + totalHeight + bottomPad));
 
         DrawGroupColorPopup(group.Key, displayName, scale);
     }

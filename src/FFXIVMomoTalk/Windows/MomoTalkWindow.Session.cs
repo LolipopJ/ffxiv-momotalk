@@ -15,6 +15,7 @@ internal sealed partial class MomoTalkWindow
         aiReply.SyncSession(active);
         chatTranslation.SyncSession(active);
         ResetCompletionState();
+        (directory as SocialDirectory)?.TempSessions.SetViewed(null);
         sessionState = new WindowSessionState(active, chatTranslation.TranslationRevision);
     }
 
@@ -206,14 +207,25 @@ internal sealed partial class MomoTalkWindow
         if (state.Selected is { Key.IsTemporary: true } selected)
         {
             var updated = state.Summaries.FirstOrDefault(row => row.Conversation.Key == selected.Key);
+            var deferred = (directory as SocialDirectory)?.TempSessions.DeferredChat;
             if (updated != null)
-                state.Selected = updated.Conversation;
+            {
+                var next = updated.Conversation;
+                if (deferred?.Key == selected.Key)
+                    next = deferred;
+                else if (selected.EndedAt > 0 && next.EndedAt == 0)
+                    next = next with { EndedAt = selected.EndedAt };
+                state.Selected = next;
+            }
             else if (
                 snapshot.TempParty?.Key != selected.Key
                 && snapshot.TempAlliance?.Key != selected.Key
-                && (directory is not SocialDirectory social || social.TempSessions.DeferredChat?.Key != selected.Key)
+                && deferred?.Key != selected.Key
             )
+            {
                 state.ClearConversationSelection();
+                ResetCompletionState();
+            }
         }
         if (wasLoaded && state.Hidden.Count > 0)
         {

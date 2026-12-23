@@ -32,7 +32,7 @@ internal sealed partial class MomoTalkWindow
         keiTickleClickTimes.Clear();
     }
 
-    private void RefreshEasterEggGreetingOnActivate(ThemeEasterEggInfo egg)
+    private void RefreshEasterEggGreetingOnActivate(ThemeEasterEggInfo egg, bool recordSeen = true)
     {
         easterEggGreetingPendingSilentRefresh = false;
         ThemeEasterEggEffects.Reset(ref easterEggEffectState);
@@ -45,7 +45,7 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        ResolveAndApplyGreeting(egg, interactionKey: null, avoidPrevious: false);
+        ResolveAndApplyGreeting(egg, interactionKey: null, avoidPrevious: false, recordSeen: recordSeen);
         ThemeEasterEggEffects.TriggerTagAppear(ref easterEggEffectState, egg.Key);
     }
 
@@ -228,11 +228,16 @@ internal sealed partial class MomoTalkWindow
         ThemeEasterEggEffects.TriggerIconClick(ref easterEggEffectState, egg.Key);
     }
 
-    private void ResolveAndApplyGreeting(ThemeEasterEggInfo egg, string? interactionKey, bool avoidPrevious)
+    private void ResolveAndApplyGreeting(
+        ThemeEasterEggInfo egg,
+        string? interactionKey,
+        bool avoidPrevious,
+        bool recordSeen = true
+    )
     {
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
-        var pruned = config.PruneExpiredEasterEggHolidayDates(today);
+        var pruned = recordSeen && config.PruneExpiredEasterEggHolidayDates(today);
         var seenToday = config.HasSeenHolidayOrSpecialToday(egg.Key, today);
         var spriteResourceName = GetActiveSpriteResourceName(egg);
         GetDebugSimulationOverrides(out var simSlot, out var simHoliday, out var simSpecial);
@@ -252,6 +257,9 @@ internal sealed partial class MomoTalkWindow
         );
         activeEasterEggGreeting = resolution.Line;
         easterEggGreetingPendingSilentRefresh = false;
+
+        if (!recordSeen)
+            return;
 
         var marked =
             resolution.TriggeredFirstHolidayOrSpecialToday && config.MarkHolidayOrSpecialSeenToday(egg.Key, today);

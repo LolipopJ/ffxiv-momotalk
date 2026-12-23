@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_PY="${SCRIPT_DIR}/release_tools.py"
 
 normalize_version() {
-  local raw trimmed stripped p0 p1 p2 p3 part
+  local raw trimmed stripped part
   local -a parts
   raw="${1}"
   trimmed="${raw#"${raw%%[![:space:]]*}"}"
@@ -167,12 +167,12 @@ download_dalamud() {
   local dalamud_dir download_url
   dalamud_dir="${RUNNER_TEMP}/dalamud"
   mkdir -p "${dalamud_dir}"
-  download_url="$(curl -fsSL 'https://kamori.goats.dev/Dalamud/Release/VersionInfo?track=release' | jq -r '.downloadUrl')"
+  download_url="$(curl -fsSL --retry 3 --retry-all-errors 'https://kamori.goats.dev/Dalamud/Release/VersionInfo?track=release' | jq -er '.downloadUrl')"
   if [[ -z "${download_url}" || "${download_url}" == "null" ]]; then
     echo "::error::Failed to resolve Dalamud downloadUrl from VersionInfo."
     exit 1
   fi
-  curl -fsSL "${download_url}" -o "${RUNNER_TEMP}/dalamud.zip"
+  curl -fsSL --retry 3 --retry-all-errors "${download_url}" -o "${RUNNER_TEMP}/dalamud.zip"
   unzip -q "${RUNNER_TEMP}/dalamud.zip" -d "${dalamud_dir}"
   test -f "${dalamud_dir}/Dalamud.dll"
   echo "DALAMUD_HOME=${dalamud_dir}" >> "${GITHUB_ENV}"

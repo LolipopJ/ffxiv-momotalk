@@ -530,10 +530,26 @@ internal sealed partial class ChatCapture
             return;
         }
 
-        if (write.Result > 0)
-            Captured?.Invoke(captured, write);
+        if (disposed)
+            return;
 
-        if (useCacheStore)
+        if (write.Result > 0)
+        {
+            if (framework is not null)
+            {
+                _ = framework.RunOnFrameworkThread(() =>
+                {
+                    if (!disposed)
+                        Captured?.Invoke(captured, write);
+                });
+            }
+            else
+            {
+                Captured?.Invoke(captured, write);
+            }
+        }
+
+        if (useCacheStore && !disposed)
             await ObserveCacheAsync(cache.SaveFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey, dedupKey))
                 .ConfigureAwait(false);
     }

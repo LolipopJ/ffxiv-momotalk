@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
-using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
 
@@ -66,7 +65,6 @@ internal sealed unsafe partial class SocialDirectory
         }
 
         const int minValidAddedAt = 946_684_800; // 2000-01-01T00:00:00Z
-        var worlds = data.GetExcelSheet<World>();
         var friends = new Dictionary<ulong, PlayerIdentity>((int)count);
         var friendAddedAt = new Dictionary<ulong, long>();
         var timestamps = list->TimeStamps;
@@ -77,8 +75,7 @@ internal sealed unsafe partial class SocialDirectory
                 entry.ContentId == 0
                 || entry.WaitingForFriendListApproval
                 || (entry.State & InfoProxyCommonList.CharacterData.OnlineStatus.WaitingForFriendListApproval) != 0
-                || !worlds.TryGetRow(entry.HomeWorld, out var world)
-                || !world.IsPublic
+                || !TryGetPublicWorldName(entry.HomeWorld, out var worldName)
             )
                 continue;
 
@@ -86,7 +83,7 @@ internal sealed unsafe partial class SocialDirectory
             if (string.IsNullOrWhiteSpace(name))
                 continue;
 
-            var friend = new PlayerIdentity(entry.ContentId, name, world.RowId, world.Name.ToString());
+            var friend = new PlayerIdentity(entry.ContentId, name, entry.HomeWorld, worldName);
             if (!friends.TryAdd(friend.ContentId, friend))
                 continue;
 

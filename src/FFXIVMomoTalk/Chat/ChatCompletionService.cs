@@ -52,8 +52,11 @@ internal sealed class ChatCompletionService : IChatCompletionService
 
     private IReadOnlyList<CompletionCategory> categories = [];
     private CompletionEntry[] allEntries = [];
+    private static readonly TimeSpan RefreshFailureBackoff = TimeSpan.FromSeconds(10);
     private Dictionary<string, CompletionEntry> entriesByText = new(StringComparer.Ordinal);
     private int maxCatalogPhraseWords = 1;
+    private volatile bool ready;
+    private long lastRefreshFailureTimestamp;
     private bool loggedLoadFailure;
 
     public ChatCompletionService(ISeStringEvaluator? evaluator = null, IPluginLog? log = null)
@@ -72,14 +75,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
     internal static ChatCompletionService FromCategories(IReadOnlyList<CompletionCategory> staticCategories) =>
         new(staticCategories);
 
-    public bool IsReady
-    {
-        get
-        {
-            lock (sync)
-                return categories.Count > 0;
-        }
-    }
+    public bool IsReady => ready;
 
     public IReadOnlyList<CompletionCategory> Categories
     {
@@ -90,21 +86,15 @@ internal sealed class ChatCompletionService : IChatCompletionService
         }
     }
 
-    public void Invalidate()
-    {
-        lock (sync)
-        {
-            categories = [];
-            allEntries = [];
-            entriesByText = new Dictionary<string, CompletionEntry>(StringComparer.Ordinal);
-            maxCatalogPhraseWords = 1;
-            loggedLoadFailure = false;
-        }
-    }
-
     public unsafe void RefreshFromGame()
     {
-        if (!useGameModule || IsReady)
+        if (!useGameModule || ready)
+            return;
+
+        if (
+            lastRefreshFailureTimestamp != 0
+            && System.Diagnostics.Stopwatch.GetElapsedTime(lastRefreshFailureTimestamp) < RefreshFailureBackoff
+        )
             return;
 
         try
@@ -170,6 +160,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
         }
         catch (Exception ex)
         {
+            lastRefreshFailureTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!loggedLoadFailure)
             {
                 loggedLoadFailure = true;
@@ -490,7 +481,10 @@ internal sealed class ChatCompletionService : IChatCompletionService
             }
             else
             {
-                var prefixBefore = rawDraft.Substring(leadingTrim, Math.Max(0, tok.StartCharIndex - leadingTrim));
+                if (tok.StartCharIndex < leadingTrim || tok.LengthChars < 0 || tok.EndCharIndex > rawDraft.Length)
+                    continue;
+
+                var prefixBefore = rawDraft.Substring(leadingTrim, tok.StartCharIndex - leadingTrim);
                 var normalizedPrefix = prefixBefore.Normalize(NormalizationForm.FormC);
                 var normalizedToken = rawDraft
                     .Substring(tok.StartCharIndex, tok.LengthChars)
@@ -710,17 +704,22 @@ internal sealed class ChatCompletionService : IChatCompletionService
 
         foreach (var entry in entries)
         {
-            if (InvariantCompare.Compare(entry.Text, query, MatchOptions) == 0)
+            if (allowSubstring)
             {
-                scored.Add((0, entry));
+                var idx = InvariantCompare.IndexOf(entry.Text, query, MatchOptions);
+                if (idx < 0)
+                    continue;
+
+                var tier =
+                    idx > 0 ? 2
+                    : InvariantCompare.Compare(entry.Text, query, MatchOptions) == 0 ? 0
+                    : 1;
+                scored.Add((tier, entry));
             }
             else if (InvariantCompare.IsPrefix(entry.Text, query, MatchOptions))
             {
-                scored.Add((1, entry));
-            }
-            else if (allowSubstring && InvariantCompare.IndexOf(entry.Text, query, MatchOptions) > 0)
-            {
-                scored.Add((2, entry));
+                var tier = InvariantCompare.Compare(entry.Text, query, MatchOptions) == 0 ? 0 : 1;
+                scored.Add((tier, entry));
             }
         }
 
@@ -805,6 +804,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
             allEntries = [.. flat];
             entriesByText = byText;
             maxCatalogPhraseWords = maxWords;
+            ready = builtCategories.Count > 0;
         }
     }
 

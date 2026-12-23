@@ -94,7 +94,7 @@ internal sealed partial class ChatCapture(
                 ArchiveIfFriend(snapshot, tell);
         }
 
-        if (snapshot.Statics is not null)
+        if (snapshot.Statics is not null && snapshot.TempReady)
         {
             while (waitingParty.TryDequeue(out var partyMessage))
                 ArchiveParty(snapshot, partyMessage);
@@ -254,7 +254,7 @@ internal sealed partial class ChatCapture(
                     builder.Append('@');
                     break;
                 case ITextProvider textProvider:
-                    builder.Append(textProvider.Text.Replace(SeIconChar.CrossWorld.ToIconString(), "@"));
+                    builder.Append(textProvider.Text.Replace((char)SeIconChar.CrossWorld, '@'));
                     break;
             }
         }
@@ -640,7 +640,7 @@ internal sealed partial class ChatCapture(
                     incoming.Body,
                     Filtered: incoming.Filtered
                 );
-                if (snapshot.Statics is not null)
+                if (snapshot.Statics is not null && snapshot.TempReady)
                 {
                     ArchiveParty(snapshot, partyMsg);
                     return;
@@ -675,11 +675,14 @@ internal sealed partial class ChatCapture(
 
     private void ArchiveParty(SocialSnapshot snapshot, UnresolvedPartyMessage message)
     {
-        if (snapshot.Session is not { } session || snapshot.Statics is null)
+        if (snapshot.Session is not { } session || snapshot.Statics is null || !snapshot.TempReady)
             return;
         var target =
             snapshot.Statics.TryGetValue(message.RosterKey, out var group) ? group.ToDescriptor()
-            : message.Kind == MessageKind.Chat ? snapshot.TempParty
+            : message.Kind == MessageKind.Chat
+            && snapshot.Party is { } currentParty
+            && StringComparer.Ordinal.Equals(currentParty.RosterKey, message.RosterKey)
+                ? snapshot.TempParty
             : null;
         if (target is null)
             return;

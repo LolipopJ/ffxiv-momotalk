@@ -144,7 +144,9 @@ internal sealed partial class MomoTalkWindow
             CloseColorPicker();
             CloseSettings(immediate: true);
             CloseStaticModal();
+            CancelAliceCinematics();
             ResetAemeathIdleState();
+            ResetCompletionState();
             sessionState.ClearComposerFocus();
         }
 
@@ -177,17 +179,6 @@ internal sealed partial class MomoTalkWindow
         applyRestoredSizeOnce = true;
     }
 #endif
-
-    private void ResetCollapseOnClose()
-    {
-        if (!windowCollapsed && !collapseTransitionActive)
-            return;
-
-        windowCollapsed = false;
-        collapseTransitionActive = false;
-        collapseAnim = 0f;
-        applyRestoredSizeOnce = hasObservedWindowSize;
-    }
 
     private void DrawCollapseHeaderButton(ImDrawListPtr draw, Vector2 pos, float btnSize, float scale)
     {

@@ -17,6 +17,7 @@ internal sealed partial class MomoTalkWindow
         if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
         sessionState.ActiveModal = new CreateStaticFromFriendsModal();
     }

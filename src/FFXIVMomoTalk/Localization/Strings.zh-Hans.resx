@@ -297,7 +297,6 @@
   <data name="TellUnavailableInPvP" xml:space="preserve"><value>PvP 期间无法使用私聊。</value></data>
   <data name="TestConnection" xml:space="preserve"><value>测试连接</value></data>
   <data name="Testing" xml:space="preserve"><value>正在测试…</value></data>
-  <data name="TranslateChat" xml:space="preserve"><value>翻译聊天</value></data>
   <data name="Translating" xml:space="preserve"><value>正在翻译…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>翻译语言</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>不支持该会话类型。</value></data>

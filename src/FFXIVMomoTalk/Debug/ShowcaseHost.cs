@@ -204,7 +204,6 @@ internal sealed class ShowcaseHost : IAsyncDisposable
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
 
-        Window?.Dispose();
         AiReply.Dispose();
         await DisposeStoresAsync(Messages, Notes, Statics, Cache, FriendProfiles, GroupProfiles).ConfigureAwait(false);
         await DeleteDirectoryWithRetryAsync(SandboxRoot).ConfigureAwait(false);

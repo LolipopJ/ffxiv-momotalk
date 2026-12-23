@@ -22,7 +22,10 @@ internal sealed class AiTranslationProvider(Configuration config, AiReplyService
         CancellationToken ct
     )
     {
-        if (!AiReplyService.TryBuildCompletionsUri(config.LlmEndpoint, out var endpointUri) || endpointUri is null)
+        var endpoint = request.LlmEndpoint ?? config.LlmEndpoint;
+        var apiKey = request.LlmApiKey ?? config.LlmApiKey;
+        var model = request.LlmModel ?? config.LlmModel;
+        if (!AiReplyService.TryBuildCompletionsUri(endpoint, out var endpointUri) || endpointUri is null)
             throw new AiReplyService.AiRequestException(new("AiInvalidEndpoint"));
 
         var systemPrompt = BuildTranslationSystemPrompt(request.TargetLanguage);
@@ -34,7 +37,7 @@ internal sealed class AiTranslationProvider(Configuration config, AiReplyService
         );
 
         var rawContent = await aiReply
-            .RequestCompletionAsync(endpointUri, config.LlmApiKey, config.LlmModel, systemPrompt, userPrompt, ct)
+            .RequestCompletionAsync(endpointUri, apiKey, model, systemPrompt, userPrompt, ct)
             .ConfigureAwait(false);
 
         if (

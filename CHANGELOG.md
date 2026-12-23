@@ -11,6 +11,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Add smooth pop-in animations for the typing bubble and newly received chat messages.
 - Add `/momo` as a shortcut command and `settings` / `entry` subcommands to open settings or toggle the floating entry button.
 
+### Fixed
+
+- Delete all constituent messages when deleting a merged outgoing chat bubble and clean up empty temporary chats when their last message is deleted.
+- Prevent untargeted emotes and unrelated system logs from being misattributed to friend chats, and preserve temporary chats and party messages across login, rename, and window close.
+- Fix Tab auto-translate Escape and Backspace handling, composer clearing after sending, and popup dismissal when switching tabs or opening modals.
+- Fix friend tag `###` collisions and UTF-8 length limits, add scrolling to non-static group detail panels, and improve settings context-limit editing, DeepL API key visibility reset, and holiday theme greeting timing.
+- Fix Google, Bing, and DeepL translation error handling, including auth status reporting, empty response validation, DeepL API key format checks, and skipping redundant Bing session retries on rate limits.
+
 ## [v1.8.0.0] - 2026-12-19
 
 ### Added

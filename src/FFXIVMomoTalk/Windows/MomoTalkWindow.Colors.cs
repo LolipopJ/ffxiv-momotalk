@@ -357,11 +357,12 @@ internal sealed partial class MomoTalkWindow
             scale
         );
 
+        var resetEnabled = hasCustom && !isSaving;
         ImGui.SetCursorScreenPos(resetPos);
-        using (ImRaii.Disabled(!hasCustom || isSaving))
+        using (ImRaii.Disabled(!resetEnabled))
             resetClicked = ImGui.InvisibleButton("##color-reset-btn", resetBtnSize);
 
-        var resetHovered = hasCustom && ImGui.IsItemHovered();
+        var resetHovered = resetEnabled && ImGui.IsItemHovered();
         if (resetHovered)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
@@ -372,7 +373,7 @@ internal sealed partial class MomoTalkWindow
             draw,
             resetPos + (resetBtnSize - resetSize) * 0.5f,
             resetFont,
-            ChatVisuals.Color(hasCustom ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
+            ChatVisuals.Color(resetEnabled ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
             resetLabel
         );
 
@@ -563,7 +564,7 @@ internal sealed partial class MomoTalkWindow
         {
             if (FriendProfileStore.TryParseHexColor(picker.Hex, allowShortForm: false, out var liveRgb))
             {
-                picker.Rgb = RgbToVec3(liveRgb);
+                picker.Rgb = ColorPickerState.RgbToVec3(liveRgb);
                 picker.LivePreview = true;
                 picker.HexInvalid = false;
                 picker.Dirty = true;
@@ -733,9 +734,6 @@ internal sealed partial class MomoTalkWindow
             }
         }
     }
-
-    private static Vector3 RgbToVec3(uint rgb) =>
-        new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
 
     private static uint Vec3ToRgb(Vector3 rgb)
     {

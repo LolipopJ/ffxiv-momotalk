@@ -15,7 +15,7 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
     )
 {
     private const int SchemaVersion = 2;
-    private const float DarkForegroundLuminanceThreshold = 0.30f;
+    internal const float DarkForegroundLuminanceThreshold = 0.30f;
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS group_styles (
@@ -234,7 +234,7 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
         });
     }
 
-    private static uint GetDefaultKindColorRgb(ConversationKind kind) =>
+    internal static uint GetDefaultKindColorRgb(ConversationKind kind) =>
         kind switch
         {
             ConversationKind.FreeCompany => 0xE09258,

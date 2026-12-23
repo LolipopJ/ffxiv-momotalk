@@ -19,6 +19,7 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
                 ?? new SocketsHttpHandler
                 {
                     AllowAutoRedirect = false,
+                    UseCookies = false,
                     PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
                 },
             disposeHandler: handler is null
@@ -94,6 +95,7 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
                 throw new AiReplyService.AiRequestException(new("TranslationInvalidResponse"));
 
             var sb = new StringBuilder();
+            var hasSegment = false;
             foreach (var segment in segments.EnumerateArray())
             {
                 if (
@@ -103,8 +105,12 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
                 )
                 {
                     sb.Append(segment[0].GetString());
+                    hasSegment = true;
                 }
             }
+
+            if (!hasSegment)
+                throw new AiReplyService.AiRequestException(new("TranslationInvalidResponse"));
 
             string? detectedSource = null;
             if (doc.RootElement.GetArrayLength() > 2 && doc.RootElement[2].ValueKind == JsonValueKind.String)
@@ -132,9 +138,5 @@ internal sealed class GoogleTranslationProvider : ITranslationProvider, IDisposa
     }
 
     private static AiReplyService.AiRequestException CreateHttpError(HttpStatusCode statusCode) =>
-        statusCode switch
-        {
-            HttpStatusCode.TooManyRequests => new(new("TranslationRateLimit")),
-            _ => new(new("TranslationHttpError", (int)statusCode)),
-        };
+        ChatTranslationService.CreateTraditionalHttpError(statusCode);
 }

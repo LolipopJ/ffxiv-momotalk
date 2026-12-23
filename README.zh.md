@@ -49,11 +49,11 @@ https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/pluginmaster.json
 
 ### 创建固定队群组
 
-想保存固定队名单，在游戏小队列表中右键点击一位成员，选择 **Create Static Group**。
+想保存固定队名单，在游戏小队列表中右键点击一位成员，选择 **创建固定队**。
 
 ### 启用 AI 回复建议
 
-1. 在插件设置的 **AI Reply** 中填写 **Endpoint**、**API Key** 和 **Model**。
+1. 在插件设置的 **AI 配置** 中填写 **Endpoint**、**API Key** 和 **Model**。
 2. 点击聊天栏的星光按钮，将近期聊天和当前会话备注发送到该接口以生成建议。点击建议即可发送。
 
 为了安全性考量，远程接口需使用 HTTPS，`localhost` 等回环地址可用 HTTP。

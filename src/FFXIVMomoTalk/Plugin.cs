@@ -211,6 +211,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
         finally
         {
             await directory.TempSessions.SuspendAll().ConfigureAwait(false);
+            await chatTranslation.DisposeAsync().ConfigureAwait(false);
+            await aiReply.DisposeAsync().ConfigureAwait(false);
             await Task.WhenAll(
                     messages.DisposeAsync().AsTask(),
                     notes.DisposeAsync().AsTask(),
@@ -218,9 +220,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                     cache.DisposeAsync().AsTask(),
                     friendProfiles.DisposeAsync().AsTask(),
                     groupProfiles.DisposeAsync().AsTask(),
-                    avatars.DisposeAsync().AsTask(),
-                    chatTranslation.DisposeAsync().AsTask(),
-                    aiReply.DisposeAsync().AsTask()
+                    avatars.DisposeAsync().AsTask()
 #if DEBUG
                     ,
                     debugPromo.DisposeAsync().AsTask()
@@ -235,6 +235,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         if (!attached)
             return;
 
+        attached = false;
         PluginInterface.UiBuilder.Draw -= Draw;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
@@ -244,7 +245,6 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #if DEBUG
         debugPromo.Detach();
 #endif
-        mainWindow.Dispose();
         uiFont?.Dispose();
         uiFont = null;
 
@@ -372,7 +372,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         chatTranslation.SyncTranslationLanguage();
         commandInfo.HelpMessage = Loc.Text("CommandHelp");
 #if DEBUG
-        debugPromo.OnLanguageChanged(Loc.Culture.Name);
+        debugPromo?.OnLanguageChanged(Loc.Culture.Name);
 #endif
     }
 

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
@@ -110,21 +109,24 @@ internal sealed partial class ChatCapture
                 if (detailTrade is { } activeDetailTrade)
                 {
                     var anchor = message.GameData.ValueNullable is { } gd ? ExtractLongestLiteralAnchor(gd.Text) : null;
-                    EnqueueObservedLog(
-                        new ObservedLogEntry(
-                            SystemLogCategory.FriendTradeDetail,
-                            XivChatType.SystemMessage,
-                            logId,
-                            activeDetailTrade.Partner,
-                            TargetPlayer: null,
-                            ChannelName: null,
-                            ExtraText: anchor,
-                            Outgoing: activeDetailTrade.Outgoing,
-                            Spec: default,
-                            ObservedAt: now,
-                            TradeDetails: activeDetailTrade.Details
-                        )
-                    );
+                    if (anchor is not null)
+                    {
+                        EnqueueObservedLog(
+                            new ObservedLogEntry(
+                                SystemLogCategory.FriendTradeDetail,
+                                XivChatType.SystemMessage,
+                                logId,
+                                activeDetailTrade.Partner,
+                                TargetPlayer: null,
+                                ChannelName: null,
+                                ExtraText: anchor,
+                                Outgoing: activeDetailTrade.Outgoing,
+                                Spec: default,
+                                ObservedAt: now,
+                                TradeDetails: activeDetailTrade.Details
+                            )
+                        );
+                    }
                 }
 
                 return true;

@@ -28,6 +28,7 @@ Check(main.Resolve(new("Other Player", 1, null, true)) == null);
 var known = other with { ContentId = 3 };
 Check(ActiveAlliance.Merge([], [me, known])!.Members.Count == 2);
 Check(ActiveAlliance.Merge([me, other], [known, me])!.Members.SequenceEqual([me, known]));
+Check(ActiveAlliance.Merge([other], [new PlayerIdentity(3, "Other Player", 0, "")])!.Members.SequenceEqual([known]));
 Check(ActiveAlliance.Merge([], []) == null);
 
 var root = Directory.CreateTempSubdirectory();

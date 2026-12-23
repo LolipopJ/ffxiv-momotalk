@@ -210,6 +210,53 @@ internal sealed partial class MomoTalkWindow
         var skipLiveRefresh = completionPopup.SkipLiveRefreshThisFrame;
         completionPopup.SkipLiveRefreshThisFrame = false;
 
+        if (completionPopup.IsOpen && completionPopup.Conversation != conversationKey)
+            completionPopup.Close();
+
+        if (completionPopup.IsOpen && ImGui.IsKeyPressed(ImGuiKey.Escape))
+        {
+            var preservedCursor = completionPopup.LockedCursorBytePos;
+            if (draft.Text != previousText)
+            {
+                draft.Text = previousText;
+                completionPopup.PendingEditConversation = conversationKey;
+                completionPopup.PendingTextReplacement = previousText;
+                completionPopup.PendingCursorBytePos = preservedCursor;
+            }
+
+            completionPopup.Close();
+            completionPopup.PendingEditConversation = conversationKey;
+            completionPopup.PendingCursorOnlyBytePos = preservedCursor;
+            ImGui.SetKeyboardFocusHere(-1);
+            completionPopup.RefocusInputNextFrame = true;
+            completionPopup.PreviousCursorBytePos = completionPopup.LastCursorBytePos;
+            return;
+        }
+
+        if (
+            completionPopup.IsOpen
+            && inputActive
+            && completionPopup.Mode == CompletionPopupMode.CategoryItems
+            && string.IsNullOrEmpty(completionPopup.Token.Query)
+            && ImGui.IsKeyPressed(ImGuiKey.Backspace)
+        )
+        {
+            var preservedCursor = completionPopup.LockedCursorBytePos;
+            if (draft.Text != previousText)
+            {
+                draft.Text = previousText;
+                completionPopup.PendingEditConversation = conversationKey;
+                completionPopup.PendingTextReplacement = previousText;
+                completionPopup.PendingCursorBytePos = preservedCursor;
+                completionPopup.PendingCursorOnlyBytePos = preservedCursor;
+                completionPopup.LastCursorBytePos = preservedCursor;
+            }
+
+            ReturnToCompletionCategories();
+            completionPopup.PreviousCursorBytePos = completionPopup.LastCursorBytePos;
+            return;
+        }
+
         if (!skipLiveRefresh && draft.Text != previousText)
         {
             var currentCursorChar = ChatCompletionService.Utf8ByteOffsetToCharIndex(
@@ -308,25 +355,7 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        if (completionPopup.IsOpen && ImGui.IsKeyPressed(ImGuiKey.Escape))
-        {
-            var preservedCursor = completionPopup.LockedCursorBytePos;
-            if (draft.Text != previousText)
-            {
-                draft.Text = previousText;
-                completionPopup.PendingEditConversation = conversationKey;
-                completionPopup.PendingTextReplacement = previousText;
-                completionPopup.PendingCursorBytePos = preservedCursor;
-            }
-
-            completionPopup.Close();
-            completionPopup.PendingEditConversation = conversationKey;
-            completionPopup.PendingCursorOnlyBytePos = preservedCursor;
-            ImGui.SetKeyboardFocusHere(-1);
-            completionPopup.RefocusInputNextFrame = true;
-            skipLiveRefresh = true;
-        }
-        else if (completionPopup.IsOpen && inputActive)
+        if (completionPopup.IsOpen && inputActive)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.PageUp) || ImGui.IsKeyPressed(ImGuiKey.LeftArrow))
             {
@@ -339,14 +368,6 @@ internal sealed partial class MomoTalkWindow
                 StepCompletionPage(1);
                 completionPopup.PendingEditConversation = conversationKey;
                 completionPopup.PendingCursorOnlyBytePos = completionPopup.LockedCursorBytePos;
-            }
-            else if (
-                completionPopup.Mode == CompletionPopupMode.CategoryItems
-                && string.IsNullOrEmpty(completionPopup.Token.Query)
-                && ImGui.IsKeyPressed(ImGuiKey.Backspace)
-            )
-            {
-                ReturnToCompletionCategories();
             }
         }
 

@@ -18,18 +18,6 @@ internal static partial class ShowcaseDataset
         };
     }
 
-    public static IReadOnlyList<PlayerIdentity> AllPlayers
-    {
-        get
-        {
-            var list = new PlayerIdentity[1 + FriendSeeds.Length];
-            list[0] = SelfPlayer;
-            for (var i = 0; i < FriendSeeds.Length; i++)
-                list[i + 1] = FriendSeeds[i].Player;
-            return list;
-        }
-    }
-
     public static string? ResolveAvatarSlotName(ulong contentId)
     {
         if (contentId == SelfContentId)
@@ -122,6 +110,8 @@ internal static partial class ShowcaseDataset
                 yield return reply.Ja;
                 yield return reply.De;
                 yield return reply.Fr;
+                if (reply.Vi is { } vi)
+                    yield return vi;
             }
         }
 

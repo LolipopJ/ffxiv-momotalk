@@ -18,9 +18,13 @@ internal sealed class StoreSync<T>
 
     public bool IsQuerying => query is not null;
 
+    public bool IsSynchronizedWith(long currentRevision) =>
+        loaded && !failed && query is null && pendingWrites.Count == 0 && revision == currentRevision;
+
     public void TrackWrite(Task write)
     {
         writeGeneration++;
+        ObserveFault(write);
         pendingWrites.Add(write);
     }
 
@@ -103,8 +107,17 @@ internal sealed class StoreSync<T>
             revision = currentRevision;
             queryWriteGeneration = writeGeneration;
             query = startQuery();
+            ObserveFault(query);
         }
 
         return new StorePollResult<T>(hasValue, value, queryFailed);
     }
+
+    private static void ObserveFault(Task task) =>
+        _ = task.ContinueWith(
+            static completed => _ = completed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
 }

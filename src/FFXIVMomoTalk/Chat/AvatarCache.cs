@@ -19,7 +19,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     private readonly Dictionary<AvatarKey, Lookup> lookups = new();
     private readonly SemaphoreSlim requests = new(1);
     private readonly CancellationTokenSource shutdown = new();
-    private readonly HttpClient images = new()
+    private readonly HttpClient images = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
     {
         Timeout = TimeSpan.FromSeconds(12),
         MaxResponseContentBufferSize = 1024 * 1024,
@@ -106,7 +106,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             shutdown.Dispose();
 
             if (client is not null)
-                _ = DisposeClientAsync(client);
+                await DisposeClientAsync(client).ConfigureAwait(false);
         }
     }
 
@@ -115,7 +115,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         var dataCenter = server.IndexOf('[');
         var homeWorld = dataCenter < 0 ? server : server[..dataCenter];
         return StringComparer.OrdinalIgnoreCase.Equals(name.Trim(), player.Name.Trim())
-            && StringComparer.OrdinalIgnoreCase.Equals(homeWorld.Trim(), player.World);
+            && StringComparer.OrdinalIgnoreCase.Equals(homeWorld.Trim(), player.World.Trim());
     }
 
     private async Task<CacheResult> LoadAsync(
@@ -309,7 +309,12 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         CancellationToken token
     )
     {
-        var query = new CharacterSearchQuery { CharacterName = player.Name, World = player.World };
+        var trimmedName = player.Name.Trim();
+        var trimmedWorld = player.World.Trim();
+        if (trimmedName.Length == 0 || trimmedWorld.Length == 0)
+            return null;
+
+        var query = new CharacterSearchQuery { CharacterName = trimmedName, World = trimmedWorld };
         var page = await api.SearchCharacter(query).WaitAsync(token).ConfigureAwait(false);
         string? matchedId = null;
         Uri? matchedAvatar = null;
@@ -320,7 +325,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             foreach (var entry in page.Results)
             {
                 if (
-                    !StringComparer.OrdinalIgnoreCase.Equals(player.Name, entry.Name.Trim())
+                    !StringComparer.OrdinalIgnoreCase.Equals(trimmedName, entry.Name.Trim())
                     || entry.Id is not { } id
                     || !checkedIds.Add(id)
                 )
@@ -377,19 +382,31 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         }
     }
 
-    private readonly record struct AvatarKey(ulong ContentId, uint WorldId, string NormalizedName)
+    private readonly record struct AvatarKey(
+        ulong ContentId,
+        uint WorldId,
+        string NormalizedWorld,
+        string NormalizedName
+    )
     {
         public static AvatarKey FromPlayer(PlayerIdentity player) =>
             player.ContentId != 0
-                ? new AvatarKey(player.ContentId, 0, string.Empty)
-                : new AvatarKey(0, player.WorldId, player.Name.Trim().ToLowerInvariant());
+                ? new AvatarKey(player.ContentId, 0, string.Empty, string.Empty)
+                : new AvatarKey(
+                    0,
+                    player.WorldId,
+                    player.WorldId == 0 ? player.World.Trim().ToLowerInvariant() : string.Empty,
+                    player.Name.Trim().ToLowerInvariant()
+                );
 
         public string ToFilePrefix()
         {
             if (ContentId != 0)
                 return $"{ContentId:X16}";
 
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(NormalizedName)))[..16];
+            var keyMaterial =
+                WorldId == 0 && NormalizedWorld.Length > 0 ? $"{NormalizedWorld}\0{NormalizedName}" : NormalizedName;
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial)))[..16];
             return $"w{WorldId}-{hash}";
         }
     }

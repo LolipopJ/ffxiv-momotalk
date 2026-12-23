@@ -398,7 +398,19 @@ internal sealed partial class ChatCapture
     }
 
     private static bool CanFallbackFifoMatch(ObservedLogEntry entry) =>
-        string.IsNullOrWhiteSpace(entry.ChannelName) && string.IsNullOrWhiteSpace(entry.ExtraText);
+        entry.Category
+            is not (
+                SystemLogCategory.FriendTradeDetail
+                or SystemLogCategory.FriendTradeComplete
+                or SystemLogCategory.FriendDuelResult
+                or SystemLogCategory.FriendAdded
+                or SystemLogCategory.FriendRemoved
+                or SystemLogCategory.FriendSharedEstate
+            )
+        && entry.SourcePlayer is null
+        && entry.TargetPlayer is null
+        && string.IsNullOrWhiteSpace(entry.ChannelName)
+        && string.IsNullOrWhiteSpace(entry.ExtraText);
 
     private static bool TryReadPlayerEntity(ILogMessageEntity? entity, out ObservedPlayer player)
     {

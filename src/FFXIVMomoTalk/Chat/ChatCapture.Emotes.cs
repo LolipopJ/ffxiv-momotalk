@@ -92,9 +92,7 @@ internal sealed partial class ChatCapture
                         out _
                     )
                     && BodyContainsPlayerName(body, observedPeer.Name),
-                entry =>
-                    entry.Category == SystemLogCategory.StandardEmote
-                    && TryResolveLocalPeerPair(entry.SourcePlayer, entry.TargetPlayer, localPlayer, out _, out _),
+                fallbackMatch: null,
                 out var fallbackObserved
             )
             && fallbackObserved is not null

@@ -26,6 +26,7 @@ internal static class V1ToV2
         var step = "back up v1 settings";
         var backupBase = path + ".v1.bak";
         var backupPath = backupBase;
+        string? createdBackupPath = null;
         string? tempPath = null;
         try
         {
@@ -33,6 +34,7 @@ internal static class V1ToV2
                 backupPath = $"{backupBase}.{copy}";
 
             File.Copy(path, backupPath, overwrite: false);
+            createdBackupPath = backupPath;
             log.Information(
                 "Configuration v1 backup created at {BackupPath}. To roll back, close the game and replace {ConfigPath} with a copy of this backup.",
                 backupPath,
@@ -77,12 +79,23 @@ internal static class V1ToV2
         }
         catch (Exception exception)
         {
-            log.Error(
-                "Configuration migration v1 to v2 failed at {Step} ({ErrorType}). The existing file was preserved. Backup path: {BackupPath}.",
-                step,
-                exception.GetType().Name,
-                backupPath
-            );
+            if (createdBackupPath is not null)
+            {
+                log.Error(
+                    "Configuration migration v1 to v2 failed at {Step} ({ErrorType}). The existing file was preserved. Backup path: {BackupPath}.",
+                    step,
+                    exception.GetType().Name,
+                    createdBackupPath
+                );
+            }
+            else
+            {
+                log.Error(
+                    "Configuration migration v1 to v2 failed at {Step} ({ErrorType}). The existing file was preserved.",
+                    step,
+                    exception.GetType().Name
+                );
+            }
             return null;
         }
         finally

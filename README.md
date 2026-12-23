@@ -53,7 +53,7 @@ To save a static roster, right-click a member in the in-game Party List and sele
 
 ### Enabling AI Reply Suggestions
 
-1. Fill in **Endpoint**, **API Key**, and **Model** under **AI Reply** in the plugin settings.
+1. Fill in **Endpoint**, **API Key**, and **Model** under **AI Settings** in the plugin settings.
 2. Click the sparkle button in the chat bar to send recent messages and the current conversation notes to the endpoint to generate suggestions. Click a suggestion to send it.
 
 For security reasons, remote endpoints must use HTTPS; HTTP is only allowed for loopback addresses such as `localhost`.

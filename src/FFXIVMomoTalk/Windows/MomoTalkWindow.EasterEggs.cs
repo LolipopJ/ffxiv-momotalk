@@ -36,7 +36,7 @@ internal sealed partial class MomoTalkWindow
             && config.IsEasterEggUnlocked(egg.Key)
         )
         {
-            ActivateEasterEgg(egg);
+            ActivateEasterEgg(egg, recordSeen: false);
         }
         else
         {
@@ -44,7 +44,12 @@ internal sealed partial class MomoTalkWindow
         }
     }
 
-    private void ActivateEasterEgg(ThemeEasterEggInfo? egg, bool playReveal = false, string? previousTitle = null)
+    private void ActivateEasterEgg(
+        ThemeEasterEggInfo? egg,
+        bool playReveal = false,
+        string? previousTitle = null,
+        bool recordSeen = true
+    )
     {
         var prevTitle = previousTitle ?? sessionEasterEgg?.HeaderTitle ?? Loc.Text("AppName");
         sessionEasterEgg = egg;
@@ -72,7 +77,7 @@ internal sealed partial class MomoTalkWindow
         var iconCount = GetActiveEasterEggIconCount(egg);
         easterEggSpriteIndex = iconCount > 1 && !egg.StartWithFirstIcon ? Random.Shared.Next(iconCount) : 0;
         easterEggAnimTimer.Restart();
-        RefreshEasterEggGreetingOnActivate(egg);
+        RefreshEasterEggGreetingOnActivate(egg, recordSeen);
         if (playReveal)
             StartEasterEggReveal(prevTitle);
         else
@@ -496,7 +501,8 @@ internal sealed partial class MomoTalkWindow
                         tagT,
                         out var eggMin,
                         out var eggMax,
-                        customTagEggKey: showingSanTag ? null : activeEgg.Key
+                        customTagEggKey: showingSanTag ? null : activeEgg.Key,
+                        isSanTag: showingSanTag
                     )
                     && !showingSanTag
                     && !easterEggRevealActive
@@ -524,7 +530,8 @@ internal sealed partial class MomoTalkWindow
         float alpha,
         out Vector2 rectMin,
         out Vector2 rectMax,
-        string? customTagEggKey = null
+        string? customTagEggKey = null,
+        bool isSanTag = false
     )
     {
         rectMin = Vector2.Zero;
@@ -544,15 +551,18 @@ internal sealed partial class MomoTalkWindow
         rectMax = rectMin + new Vector2(pillW, pillH);
 
         if (
-            !TryDrawInvertedHeaderTag(
-                draw,
-                rectMin,
-                rectMax,
-                rectMin + new Vector2(padX, padY),
-                fontSize,
-                display,
-                alpha,
-                scale
+            !(
+                isSanTag
+                && TryDrawInvertedHeaderTag(
+                    draw,
+                    rectMin,
+                    rectMax,
+                    rectMin + new Vector2(padX, padY),
+                    fontSize,
+                    display,
+                    alpha,
+                    scale
+                )
             )
             && !ThemeEasterEggEffects.TryDrawCustomHeaderTag(
                 draw,

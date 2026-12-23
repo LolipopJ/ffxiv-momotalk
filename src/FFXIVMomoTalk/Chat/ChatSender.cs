@@ -34,8 +34,8 @@ internal sealed class ChatSender(
     private readonly ConcurrentQueue<SendWarning> warnings = new();
     public IChatCompletionService? Completion { get; set; }
 
-    private PendingMessage? submitting;
-    private bool disposed;
+    private volatile PendingMessage? submitting;
+    private volatile bool disposed;
 
     public void Attach()
     {
@@ -119,10 +119,7 @@ internal sealed class ChatSender(
                 continue;
             }
 
-            var rejectedWithoutEcho =
-                request.Conversation.Kind == ConversationKind.Tell
-                && !request.EchoObserved
-                && request.Rejection is not null;
+            var rejectedWithoutEcho = !request.EchoObserved && request.Rejection is not null;
             if (!rejectedWithoutEcho && IsActive(request, session))
                 continue;
 
@@ -335,10 +332,7 @@ internal sealed class ChatSender(
         var request =
             submitting is { } current && MatchesEcho(current)
                 ? current
-                : pending.FirstOrDefault(candidate =>
-                    MatchesEcho(candidate)
-                    && (candidate.Conversation.Kind != ConversationKind.Tell || candidate.Rejection is null)
-                );
+                : pending.FirstOrDefault(candidate => MatchesEcho(candidate) && candidate.Rejection is null);
         if (request is null)
         {
             // Track Tells sent directly from the native in-game chat box so server rejections still attach.
@@ -378,6 +372,9 @@ internal sealed class ChatSender(
 
     private void OnChatMessage(IChatMessage message)
     {
+        if (framework is not null && !framework.IsInFrameworkUpdateThread)
+            return;
+
         if (submitting is not { Rejection: null } current)
             return;
 

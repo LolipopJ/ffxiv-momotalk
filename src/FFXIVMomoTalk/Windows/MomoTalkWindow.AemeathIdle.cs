@@ -303,6 +303,8 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        dt = Math.Clamp(dt, 0f, 0.05f);
+
         var blocked = settingsOpen || IsStaticModalOpen || playingIntro || easterEggRevealActive;
         if (blocked)
         {

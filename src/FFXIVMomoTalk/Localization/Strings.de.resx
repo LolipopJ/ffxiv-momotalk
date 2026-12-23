@@ -297,7 +297,6 @@
   <data name="TellUnavailableInPvP" xml:space="preserve"><value>Während des PvP kannst du keine Flüsternachrichten senden.</value></data>
   <data name="TestConnection" xml:space="preserve"><value>Verbindung testen</value></data>
   <data name="Testing" xml:space="preserve"><value>Wird geprüft…</value></data>
-  <data name="TranslateChat" xml:space="preserve"><value>Chat übersetzen</value></data>
   <data name="Translating" xml:space="preserve"><value>Wird übersetzt…</value></data>
   <data name="TranslationLanguage" xml:space="preserve"><value>Übersetzungssprache</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>Dieser Chattyp wird nicht unterstützt.</value></data>

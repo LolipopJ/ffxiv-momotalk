@@ -63,12 +63,24 @@ internal static partial class ChatVisuals
     public static Vector4 PinnedRowSelected => ActivePalette.PinnedRowSelected;
     public static readonly Vector4 AvatarFallbackBg = Hex(0xD5DEE6);
     public static readonly Vector4 AvatarFallbackFg = Hex(0x7B8998);
-    public static readonly Vector4 GroupFcBg = Hex(0xE09258);
-    public static readonly Vector4 GroupCwlsBg = Hex(0x4AA3A8);
-    public static readonly Vector4 GroupLsBg = Hex(0x5EA47C);
-    public static readonly Vector4 GroupStaticBg = Hex(0x4A8AC6);
-    public static readonly Vector4 GroupTempPartyBg = Hex(0x6B8FD4);
-    public static readonly Vector4 GroupTempAllianceBg = Hex(0xC86B85);
+    public static readonly Vector4 GroupFcBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.FreeCompany)
+    );
+    public static readonly Vector4 GroupCwlsBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.CrossWorldLinkshell)
+    );
+    public static readonly Vector4 GroupLsBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.Linkshell)
+    );
+    public static readonly Vector4 GroupStaticBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.Static)
+    );
+    public static readonly Vector4 GroupTempPartyBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.TempParty)
+    );
+    public static readonly Vector4 GroupTempAllianceBg = Hex(
+        GroupProfileStore.GetDefaultKindColorRgb(ConversationKind.TempAlliance)
+    );
     public static readonly Vector4 MatchSuccessBg = Hex(0xE4F2EC);
     public static readonly Vector4 MatchSuccessText = Hex(0x2F7B58);
     public static Vector4 ReplyCardBg => ActivePalette.ReplyCardBg;
@@ -131,7 +143,10 @@ internal static partial class ChatVisuals
     }
 
     public static Vector4 AdaptiveGroupIconColor(Vector4 background) =>
-        GroupProfileStore.RelativeLuminance(background.X, background.Y, background.Z) > 0.30f ? Ink : White;
+        GroupProfileStore.RelativeLuminance(background.X, background.Y, background.Z)
+        > GroupProfileStore.DarkForegroundLuminanceThreshold
+            ? Ink
+            : White;
 
     public static Vector2 CalcTextSize(string text, float fontSize, float wrapWidth = 0f)
     {
@@ -191,18 +206,64 @@ internal static partial class ChatVisuals
         while (low < high)
         {
             var mid = (low + high + 1) / 2;
-            var candidate = singleLine[..mid];
-            if (CalcTextSize(candidate, fontSize).X + ellipsisWidth <= maxWidth)
-                low = mid;
+            var probe = mid;
+            if (probe < singleLine.Length && char.IsLowSurrogate(singleLine[probe]))
+                probe--;
+            if (probe <= low)
+            {
+                probe = mid;
+                if (probe < singleLine.Length && char.IsLowSurrogate(singleLine[probe]))
+                    probe++;
+            }
+
+            if (CalcTextSize(singleLine[..probe], fontSize).X + ellipsisWidth <= maxWidth)
+                low = probe;
             else
                 high = mid - 1;
         }
+
+        while (low > 0 && char.IsHighSurrogate(singleLine[low - 1]))
+            low--;
 
         return low == 0 ? ellipsis : singleLine[..low].TrimEnd() + ellipsis;
     }
 
     private static string NormalizeSingleLine(string text)
     {
+        if (text.Length == 0)
+            return string.Empty;
+
+        var needsNormalization = char.IsWhiteSpace(text[0]) || char.IsWhiteSpace(text[^1]);
+        if (!needsNormalization)
+        {
+            var previousWasSpace = false;
+            foreach (var ch in text)
+            {
+                if (ch == ' ')
+                {
+                    if (previousWasSpace)
+                    {
+                        needsNormalization = true;
+                        break;
+                    }
+
+                    previousWasSpace = true;
+                }
+                else if (char.IsWhiteSpace(ch))
+                {
+                    needsNormalization = true;
+                    break;
+                }
+                else
+                {
+                    previousWasSpace = false;
+                }
+            }
+        }
+
+        if (!needsNormalization)
+            return text;
+
         Span<char> buffer = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
         var length = 0;
         var lastWasSpace = true;

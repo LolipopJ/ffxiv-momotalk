@@ -294,18 +294,63 @@ internal sealed record ActiveAlliance(IReadOnlyList<PlayerIdentity> Members)
         var members = new List<PlayerIdentity>();
         foreach (var player in local.Concat(cross))
         {
-            var index = members.FindIndex(m =>
-                m.ContentId != 0 && player.ContentId != 0
-                    ? m.ContentId == player.ContentId
-                    : m.WorldId == player.WorldId && StringComparer.OrdinalIgnoreCase.Equals(m.Name, player.Name)
-            );
+            var index = FindMergeIndex(members, player);
             if (index < 0)
                 members.Add(player);
-            else if (player.ContentId != 0)
-                members[index] = player;
+            else
+                members[index] = MergeIdentity(members[index], player);
         }
         return members.Count == 0 ? null : new(members);
     }
+
+    private static int FindMergeIndex(List<PlayerIdentity> members, PlayerIdentity player)
+    {
+        if (player.ContentId != 0)
+        {
+            for (var i = 0; i < members.Count; i++)
+            {
+                if (members[i].ContentId == player.ContentId)
+                    return i;
+            }
+        }
+
+        var candidate = -1;
+        for (var i = 0; i < members.Count; i++)
+        {
+            var existing = members[i];
+            if (existing.ContentId != 0 && player.ContentId != 0)
+                continue;
+
+            if (!StringComparer.OrdinalIgnoreCase.Equals(existing.Name, player.Name))
+                continue;
+
+            var worldsCompatible =
+                existing.WorldId != 0 && player.WorldId != 0
+                    ? existing.WorldId == player.WorldId
+                    : string.IsNullOrEmpty(existing.World)
+                        || string.IsNullOrEmpty(player.World)
+                        || StringComparer.OrdinalIgnoreCase.Equals(existing.World, player.World);
+            if (!worldsCompatible)
+                continue;
+
+            if (existing.WorldId != 0 && player.WorldId != 0)
+                return i;
+
+            if (candidate >= 0)
+                return -1;
+            candidate = i;
+        }
+
+        return candidate;
+    }
+
+    private static PlayerIdentity MergeIdentity(PlayerIdentity existing, PlayerIdentity incoming) =>
+        new(
+            incoming.ContentId != 0 ? incoming.ContentId : existing.ContentId,
+            !string.IsNullOrWhiteSpace(incoming.Name) ? incoming.Name : existing.Name,
+            incoming.WorldId != 0 ? incoming.WorldId : existing.WorldId,
+            !string.IsNullOrWhiteSpace(incoming.World) ? incoming.World : existing.World
+        );
 
     public PlayerIdentity? Resolve(TellPeer peer) => SocialSnapshot.MatchPlayer(Members, peer);
 }
@@ -375,6 +420,7 @@ internal sealed record SocialSnapshot(
     public ActiveAlliance? Alliance { get; init; }
     public ConversationDescriptor? TempParty { get; init; }
     public ConversationDescriptor? TempAlliance { get; init; }
+    public bool TempReady { get; init; } = true;
 
     public SendTarget? FindSendTarget(ConversationKey key, out string? unavailable)
     {

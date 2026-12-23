@@ -292,7 +292,10 @@ internal sealed partial class MomoTalkWindow
 
         UnhideConversation(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
+        {
             state.ClearConversationSelection();
+            ResetCompletionState();
+        }
 
         Reorder(snapshot);
     }
@@ -305,6 +308,7 @@ internal sealed partial class MomoTalkWindow
         CommitActiveNote();
         CloseColorPicker();
         CloseSettings(immediate: true);
+        ResetCompletionState();
         sessionState.ClearComposerFocus();
         sessionState.ActiveModal = new DeleteChatModal(conversationDesc);
     }
@@ -478,7 +482,10 @@ internal sealed partial class MomoTalkWindow
         chatTranslation.ClearTranslationState(conversationDesc.Key);
         state.Drafts.Remove(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
+        {
             state.ClearConversationSelection();
+            ResetCompletionState();
+        }
 
         state.Summaries = state.Summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();
         state.SummariesSync.MarkLocalMutation();

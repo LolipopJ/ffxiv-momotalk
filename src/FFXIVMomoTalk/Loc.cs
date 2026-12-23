@@ -18,7 +18,13 @@ internal static class Loc
         ("zh-Hant", "繁體中文"),
     ];
 
-    public static CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("en");
+    private static volatile CultureInfo culture = CultureInfo.GetCultureInfo("en");
+
+    public static CultureInfo Culture
+    {
+        get => culture;
+        private set => culture = value;
+    }
 
     public static string NormalizeLanguageCode(string? languageCode)
     {
@@ -52,23 +58,29 @@ internal static class Loc
 
     public static void SetLanguage(string clientLanguage, string? selectedLanguage)
     {
-        var code =
-            selectedLanguage is { } selected && Languages.Any(language => language.Code == selected)
-                ? selected
-                : clientLanguage;
+        string? resolvedSelected = null;
+        if (!string.IsNullOrWhiteSpace(selectedLanguage))
+        {
+            var normalized = NormalizeLanguageCode(selectedLanguage);
+            if (Languages.Any(language => language.Code == normalized))
+                resolvedSelected = normalized;
+        }
+
+        var code = resolvedSelected ?? clientLanguage;
         Culture = CultureInfo.GetCultureInfo(code);
     }
 
     public static string TempName(Chat.ConversationDescriptor chat)
     {
-        var label = Text(chat.Key.Kind == Chat.ConversationKind.TempParty ? "TempParty" : "TempAlliance");
+        var current = Culture;
+        var label = TextFor(current, chat.Key.Kind == Chat.ConversationKind.TempParty ? "TempParty" : "TempAlliance");
         var start = DateTimeOffset.FromUnixTimeMilliseconds(chat.StartedAt).LocalDateTime;
         if (chat.EndedAt == 0)
-            return Format("TempActive", label, start);
+            return FormatFor(current, "TempActive", label, start);
         var end = DateTimeOffset.FromUnixTimeMilliseconds(chat.EndedAt).LocalDateTime;
         return start.Date == end.Date
-            ? Format("TempEndedSameDay", label, start, end)
-            : Format("TempEnded", label, start, end);
+            ? FormatFor(current, "TempEndedSameDay", label, start, end)
+            : FormatFor(current, "TempEnded", label, start, end);
     }
 
     public static string Text(string key) => TextFor(Culture, key);
@@ -77,7 +89,10 @@ internal static class Loc
         Resources.GetString(key, culture)
         ?? throw new MissingManifestResourceException($"Missing translation for '{key}'.");
 
-    public static string Format(string key, params object[] arguments) => string.Format(Culture, Text(key), arguments);
+    public static string Format(string key, params object[] arguments) => FormatFor(Culture, key, arguments);
+
+    private static string FormatFor(CultureInfo culture, string key, params object[] arguments) =>
+        string.Format(culture, TextFor(culture, key), arguments);
 
     // Saved rejection reasons may contain text supplied by the game or recorded before localization.
     public static string Reason(string reason) => Resources.GetString(reason, Culture) ?? reason;

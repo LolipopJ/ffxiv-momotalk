@@ -211,6 +211,7 @@ internal sealed partial class MomoTalkWindow
             CloseColorPicker();
             if (activeTab != tab)
             {
+                ResetCompletionState();
                 OnNavTabSwitched();
                 var enteringHidden = tab == NavTab.HiddenChats;
                 var leavingHidden = activeTab == NavTab.HiddenChats;

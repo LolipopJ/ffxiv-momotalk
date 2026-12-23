@@ -143,7 +143,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                     return 0L;
                 }
 
-                if (updateDisplayName)
+                if (updateDisplayName && !captured.Conversation.Key.IsTemporary)
                     UpdateConversationDescriptor(connection, transaction, conversationId, captured.Conversation);
             }
             else
@@ -381,7 +381,7 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
                         WHERE c.kind = $kind AND c.stable_key = $stableKey
                           AND r.message_id >= $minRejectionId AND r.message_id <= $after
                           AND m.id >= $minRejectionId AND m.id <= $after
-                          AND m.id NOT IN ($displayed, c.last_message_id)
+                          AND m.id NOT IN ($displayed, COALESCE(c.last_message_id, -1))
                         """;
                 command.Parameters.AddWithValue("$minRejectionId", minRejectionId);
             }

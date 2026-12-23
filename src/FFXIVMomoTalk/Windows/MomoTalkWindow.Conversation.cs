@@ -88,6 +88,16 @@ internal sealed partial class MomoTalkWindow
             {
                 draft.Text = string.Empty;
                 draft.AutoTranslateTokens.Clear();
+                if (completionPopup.ActiveInputConversation == currentConv.Key)
+                {
+                    completionPopup.Close();
+                    completionPopup.PendingEditConversation = currentConv.Key;
+                    completionPopup.PendingTextReplacement = string.Empty;
+                    completionPopup.PendingCursorBytePos = 0;
+                    completionPopup.PendingCursorOnlyBytePos = 0;
+                    completionPopup.LastCursorBytePos = 0;
+                    completionPopup.PreviousCursorBytePos = 0;
+                }
             }
 
             draft.Pending = null;
@@ -764,6 +774,9 @@ internal sealed partial class MomoTalkWindow
     {
         var state = sessionState;
         if (state.Session is not { } active)
+            return;
+
+        if (state.HiddenSync.IsSynchronizedWith(cache.HiddenRevision) && !state.Hidden.Contains(key))
             return;
 
         state.Hidden.Remove(key);

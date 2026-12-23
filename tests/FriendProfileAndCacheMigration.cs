@@ -359,6 +359,7 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
         || !FriendProfileStore.TryParseHexColor("f90", allowShortForm: true, out var hex3)
         || hex3 != 0xFF9900
         || FriendProfileStore.TryParseHexColor("f90", allowShortForm: false, out _)
+        || FriendProfileStore.TryParseHexColor("# 12345", allowShortForm: true, out _)
         || FriendProfileStore.TryParseHexColor("#GGGGGG", allowShortForm: true, out _)
     )
     {
@@ -388,7 +389,7 @@ static async Task VerifyFriendProfileStoreAndParsingAsync(string root)
     if (afterEmoji[^1] != new string('A', 31) || reloadedEmoji.Tags[friendId][^1] != new string('A', 31))
         throw new InvalidOperationException("Saved truncated tag must not corrupt surrogate pairs.");
 
-    var afterRemove = await store.RemoveTagAsync(owner, friendId, "STATIC MEMBER");
+    var afterRemove = await store.RemoveTagAsync(owner, friendId, "  STATIC\tMEMBER  ");
     if (afterRemove is not ["Mentor", _])
         throw new InvalidOperationException("Case-insensitive tag removal failed.");
 

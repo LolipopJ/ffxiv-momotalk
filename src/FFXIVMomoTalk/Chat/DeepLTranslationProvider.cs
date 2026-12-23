@@ -25,6 +25,7 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
                 ?? new SocketsHttpHandler
                 {
                     AllowAutoRedirect = false,
+                    UseCookies = false,
                     PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
                 },
             disposeHandler: handler is null
@@ -44,15 +45,17 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
         CancellationToken ct
     )
     {
-        var apiKey = config.DeepLApiKey.Trim();
+        var apiKey = (request.DeepLApiKey ?? config.DeepLApiKey).Trim();
         return apiKey.Length > 0
             ? TranslateWithOfficialApiAsync(request, apiKey, ct)
             : TranslateWithOneshotAsync(request, ct);
     }
 
-    public async Task WarmUpAsync(CancellationToken ct)
+    public Task WarmUpAsync(CancellationToken ct) => WarmUpAsync(config.DeepLApiKey, ct);
+
+    internal async Task WarmUpAsync(string? apiKeyOverride, CancellationToken ct)
     {
-        var apiKey = config.DeepLApiKey.Trim();
+        var apiKey = (apiKeyOverride ?? string.Empty).Trim();
         var targetEndpoint = apiKey.Length > 0 ? ResolveOfficialApiEndpoint(apiKey) : OneshotFreeEndpoint;
         var warmUpUrl = new Uri(targetEndpoint).GetLeftPart(UriPartial.Authority) + "/";
         using var request = new HttpRequestMessage(HttpMethod.Head, warmUpUrl);
@@ -102,11 +105,21 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
         var targetLang = MapOfficialTargetLanguage(request.TargetLanguage);
         var payload = BuildTranslatePayload(batch.Select(item => item.Text).ToArray(), targetLang);
 
+        AuthenticationHeaderValue authHeader;
+        try
+        {
+            authHeader = new AuthenticationHeaderValue("DeepL-Auth-Key", trimmedApiKey);
+        }
+        catch (FormatException)
+        {
+            throw new AiReplyService.AiRequestException(new("AiInvalidApiKeyFormat"));
+        }
+
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new StringContent(payload, Encoding.UTF8, "application/json"),
         };
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("DeepL-Auth-Key", trimmedApiKey);
+        httpRequest.Headers.Authorization = authHeader;
 
         using var response = await httpClient
             .SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, ct)
@@ -146,17 +159,18 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
         using var response = await httpClient
             .SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, ct)
             .ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
             throw CreateOneshotHttpError(response.StatusCode);
 
-        return ParseTranslationsArray(body, [(anchor, cleaned)]);
+        var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        return ParseTranslationsArray(body, [(anchor, cleaned)], rejectLegacyVersionNotice: true);
     }
 
     internal static IReadOnlyDictionary<long, TranslationEntry> ParseTranslationsArray(
         string json,
-        (ChatMessage Message, string Text)[] batch
+        (ChatMessage Message, string Text)[] batch,
+        bool rejectLegacyVersionNotice = false
     )
     {
         try
@@ -186,7 +200,11 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
                 }
 
                 var text = textElement.GetString();
-                if (text is not null && text.StartsWith(LegacyVersionNoticePrefix, StringComparison.OrdinalIgnoreCase))
+                if (
+                    rejectLegacyVersionNotice
+                    && text is not null
+                    && text.StartsWith(LegacyVersionNoticePrefix, StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     throw new AiReplyService.AiRequestException(new("TranslationInvalidResponse"));
                 }
@@ -236,7 +254,7 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
     )
     {
         var code = (int)statusCode;
-        var rawMessage = TryReadErrorMessage(body) ?? body;
+        var rawMessage = TryReadErrorMessage(body);
         var preview = code is 401 or 403 ? null : AiReplyService.RedactAndTruncateErrorPreview(rawMessage, apiKey);
         return code switch
         {
@@ -272,12 +290,5 @@ internal sealed class DeepLTranslationProvider : ITranslationProvider, IDisposab
     }
 
     private static AiReplyService.AiRequestException CreateOneshotHttpError(HttpStatusCode statusCode) =>
-        statusCode switch
-        {
-            HttpStatusCode.TooManyRequests => new AiReplyService.AiRequestException(new("TranslationRateLimit")),
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new AiReplyService.AiRequestException(
-                new("TranslationAuthError", (int)statusCode)
-            ),
-            _ => new AiReplyService.AiRequestException(new("TranslationHttpError", (int)statusCode)),
-        };
+        ChatTranslationService.CreateTraditionalHttpError(statusCode);
 }

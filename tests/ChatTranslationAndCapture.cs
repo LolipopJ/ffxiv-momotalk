@@ -470,6 +470,14 @@ Check(
     "Log source selection must prefer a verified higher-index match over an unverified fallback."
 );
 
+logCandidateList = Activator.CreateInstance(logCandidateListType)!;
+AddLogCandidate(10, 222UL, "Matched");
+AddLogCandidate(11, 111UL, "Unavailable");
+Check(
+    (ulong)selectLogSource.Invoke(null, [logCandidateList])! == 222UL,
+    "Log source selection must prefer a verified match over a newer unverified fallback."
+);
+
 // 6. ChatTextExtractor fixed-macro / icon / newline & cross-world ReadPeer
 var lumina = Assembly.LoadFrom(Path.Combine(dalamudPath, "Lumina.dll"));
 var readOnlySeStringType = lumina.GetType("Lumina.Text.ReadOnly.ReadOnlySeString", throwOnError: true)!;

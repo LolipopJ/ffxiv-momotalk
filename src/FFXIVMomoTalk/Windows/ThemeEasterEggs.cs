@@ -273,6 +273,31 @@ internal static class ThemeEasterEggs
         ),
     ];
 
+    private static readonly Dictionary<MomoThemeId, IReadOnlyList<ThemeEasterEggInfo>> ByTheme = BuildByTheme();
+    private static readonly IReadOnlyList<ThemeEasterEggInfo> Standalone = BuildStandalone();
+
+    private static Dictionary<MomoThemeId, IReadOnlyList<ThemeEasterEggInfo>> BuildByTheme()
+    {
+        var map = new Dictionary<MomoThemeId, List<ThemeEasterEggInfo>>();
+        foreach (var egg in All)
+        {
+            foreach (var themeId in egg.BaseThemes)
+            {
+                if (!map.TryGetValue(themeId, out var list))
+                {
+                    list = [];
+                    map[themeId] = list;
+                }
+
+                list.Add(egg);
+            }
+        }
+
+        return map.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<ThemeEasterEggInfo>)pair.Value.ToArray());
+    }
+
+    private static ThemeEasterEggInfo[] BuildStandalone() => All.Where(egg => egg.IsStandalone).ToArray();
+
     public static ThemeEasterEggInfo? Find(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -290,29 +315,10 @@ internal static class ThemeEasterEggs
 
     public static string? NormalizeKey(string? key) => Find(key)?.Key;
 
-    public static IReadOnlyList<ThemeEasterEggInfo> GetForTheme(MomoThemeId themeId)
-    {
-        List<ThemeEasterEggInfo>? list = null;
-        foreach (var egg in All)
-        {
-            if (egg.AppliesToTheme(themeId))
-                (list ??= []).Add(egg);
-        }
+    public static IReadOnlyList<ThemeEasterEggInfo> GetForTheme(MomoThemeId themeId) =>
+        ByTheme.TryGetValue(themeId, out var list) ? list : [];
 
-        return list is null ? [] : list;
-    }
-
-    public static IReadOnlyList<ThemeEasterEggInfo> GetStandalone()
-    {
-        List<ThemeEasterEggInfo>? list = null;
-        foreach (var egg in All)
-        {
-            if (egg.IsStandalone)
-                (list ??= []).Add(egg);
-        }
-
-        return list is null ? [] : list;
-    }
+    public static IReadOnlyList<ThemeEasterEggInfo> GetStandalone() => Standalone;
 
     public static IReadOnlyList<ThemeEasterEggInfo> GetRandomUnlockable(Func<string, bool>? isUnlocked = null)
     {
@@ -377,17 +383,12 @@ internal readonly record struct EasterEggRenderFrame(
     Vector2? Uv1 = null
 );
 
-internal sealed class ThemeEasterEggTextures : IDisposable
+internal sealed class ThemeEasterEggTextures
 {
     private readonly Dictionary<string, ISharedImmediateTexture?> staticTextures = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AnimatedWebpSequence> animatedTextures = new(StringComparer.Ordinal);
-    private readonly ITextureProvider provider;
-    private readonly CancellationTokenSource cts = new();
-    private bool disposed;
 
     public ThemeEasterEggTextures(ITextureProvider provider)
     {
-        this.provider = provider;
         var assembly = typeof(Plugin).Assembly;
         foreach (var egg in ThemeEasterEggs.All)
         {
@@ -396,25 +397,9 @@ internal sealed class ThemeEasterEggTextures : IDisposable
                 if (staticTextures.ContainsKey(resName))
                     continue;
 
-                if (assembly.GetManifestResourceInfo(resName) is null)
-                {
-                    staticTextures[resName] = null;
-                    continue;
-                }
-
-                staticTextures[resName] = provider.GetFromManifestResource(assembly, resName);
-
-                if (resName.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
-                {
-                    using var stream = assembly.GetManifestResourceStream(resName);
-                    if (stream is not null)
-                    {
-                        using var ms = new MemoryStream();
-                        stream.CopyTo(ms);
-                        if (AnimatedWebpParser.TryParse(ms.ToArray(), out var parsed) && parsed is not null)
-                            animatedTextures[resName] = new AnimatedWebpSequence(parsed);
-                    }
-                }
+                staticTextures[resName] = assembly.GetManifestResourceInfo(resName) is not null
+                    ? provider.GetFromManifestResource(assembly, resName)
+                    : null;
             }
         }
 
@@ -431,28 +416,16 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
     public void Preload()
     {
-        if (disposed)
-            return;
-
         foreach (var texture in staticTextures.Values)
             _ = texture?.GetWrapOrDefault();
-
-        foreach (var (resName, seq) in animatedTextures)
-            seq.EnsureStarted(provider, resName, cts.Token);
     }
 
     public void Preload(ThemeEasterEggInfo egg)
     {
-        if (disposed)
-            return;
-
         foreach (var resName in egg.AllIconResourceNames)
         {
             if (staticTextures.TryGetValue(resName, out var texture))
                 _ = texture?.GetWrapOrDefault();
-
-            if (animatedTextures.TryGetValue(resName, out var seq))
-                seq.EnsureStarted(provider, resName, cts.Token);
         }
 
         if (egg.Key == ThemeEasterEggs.AliceKey)
@@ -518,9 +491,6 @@ internal sealed class ThemeEasterEggTextures : IDisposable
     public bool TryGetStaticTexture(string resName, out IDalamudTextureWrap? wrap)
     {
         wrap = null;
-        if (disposed)
-            return false;
-
         if (staticTextures.TryGetValue(resName, out var tex) && tex?.GetWrapOrDefault() is { } resolved)
         {
             if (resolved.Width > 0 && resolved.Height > 0)
@@ -535,16 +505,8 @@ internal sealed class ThemeEasterEggTextures : IDisposable
 
     public bool TryGetFrame(string resName, double elapsedSeconds, out EasterEggRenderFrame frame)
     {
+        _ = elapsedSeconds;
         frame = default;
-        if (disposed)
-            return false;
-
-        if (animatedTextures.TryGetValue(resName, out var seq))
-        {
-            seq.EnsureStarted(provider, resName, cts.Token);
-            if (seq.TryGetFrame(elapsedSeconds, out frame))
-                return true;
-        }
 
         if (staticTextures.TryGetValue(resName, out var tex) && tex?.GetWrapOrDefault() is { } wrap)
         {
@@ -561,123 +523,5 @@ internal sealed class ThemeEasterEggTextures : IDisposable
         }
 
         return false;
-    }
-
-    public void Dispose()
-    {
-        if (disposed)
-            return;
-
-        disposed = true;
-        cts.Cancel();
-        cts.Dispose();
-        foreach (var seq in animatedTextures.Values)
-            seq.Dispose();
-    }
-
-    private sealed class AnimatedWebpSequence(AnimatedWebpData data) : IDisposable
-    {
-        private readonly IDalamudTextureWrap?[] wraps = new IDalamudTextureWrap?[data.Frames.Count];
-        private readonly object gate = new();
-        private bool started;
-        private bool disposed;
-
-        public void EnsureStarted(ITextureProvider provider, string resName, CancellationToken ct)
-        {
-            lock (gate)
-            {
-                if (started || disposed)
-                    return;
-
-                started = true;
-            }
-
-            _ = LoadAllAsync(provider, resName, ct);
-        }
-
-        private async Task LoadAllAsync(ITextureProvider provider, string resName, CancellationToken ct)
-        {
-            for (var i = 0; i < data.Frames.Count; i++)
-            {
-                if (ct.IsCancellationRequested)
-                    return;
-
-                try
-                {
-                    var wrap = await provider
-                        .CreateFromImageAsync(data.Frames[i].StandaloneWebpBytes, $"{resName}#{i}", ct)
-                        .ConfigureAwait(false);
-                    lock (gate)
-                    {
-                        if (disposed)
-                        {
-                            wrap.Dispose();
-                            return;
-                        }
-
-                        wraps[i] = wrap;
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-                catch
-                {
-                    // Leave frame slot null and fall back to static texture.
-                }
-            }
-        }
-
-        public bool TryGetFrame(double elapsedSeconds, out EasterEggRenderFrame frame)
-        {
-            frame = default;
-            var idx = AnimatedWebpParser.GetFrameIndexAt(data, elapsedSeconds);
-            IDalamudTextureWrap? wrap;
-            int selectedIdx;
-            lock (gate)
-            {
-                if (disposed)
-                    return false;
-
-                if (wraps[idx] is { } targetWrap)
-                {
-                    wrap = targetWrap;
-                    selectedIdx = idx;
-                }
-                else
-                {
-                    wrap = wraps[0];
-                    selectedIdx = 0;
-                }
-            }
-
-            if (wrap is null)
-                return false;
-
-            var meta = data.Frames[selectedIdx];
-            var cw = (float)data.CanvasWidth;
-            var ch = (float)data.CanvasHeight;
-            var offsetRatio = new Vector2(meta.OffsetX / cw, meta.OffsetY / ch);
-            var sizeRatio = new Vector2(meta.Width / cw, meta.Height / ch);
-            frame = new EasterEggRenderFrame(wrap, offsetRatio, sizeRatio);
-            return true;
-        }
-
-        public void Dispose()
-        {
-            lock (gate)
-            {
-                if (disposed)
-                    return;
-
-                disposed = true;
-                for (var i = 0; i < wraps.Length; i++)
-                {
-                    wraps[i]?.Dispose();
-                    wraps[i] = null;
-                }
-            }
-        }
     }
 }

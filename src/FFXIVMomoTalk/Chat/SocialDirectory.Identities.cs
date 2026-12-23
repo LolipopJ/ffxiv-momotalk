@@ -2,7 +2,6 @@ using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
-using Lumina.Excel;
 using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
@@ -22,6 +21,10 @@ internal readonly record struct LogSourceCandidate(
 
 internal sealed unsafe partial class SocialDirectory
 {
+    private Dictionary<uint, string>? worldNamesById;
+    private Dictionary<uint, string>? publicWorldNamesById;
+    private Dictionary<string, (uint RowId, string Name)>? publicWorldsByName;
+
     // Must be called on the Dalamud framework thread.
     public PlayerIdentity? ResolveGroupSender(
         SocialSnapshot snapshot,
@@ -42,20 +45,20 @@ internal sealed unsafe partial class SocialDirectory
         if (name.Length == 0)
             return null;
 
-        var worlds = data.GetExcelSheet<World>();
         var worldId = parsed.WorldId;
-        var worldName = worldId != 0 ? ResolveWorldName(worlds, worldId) : string.Empty;
+        var worldName = ResolveWorldName(worldId);
 
         if (worldId == 0 && !string.IsNullOrWhiteSpace(parsed.World))
         {
-            if (TryFindWorldByName(worlds, parsed.World.Trim(), out var matchedWorld))
+            var trimmedWorld = parsed.World.Trim();
+            if (TryFindWorldByName(trimmedWorld, out var matchedWorld))
             {
                 worldId = matchedWorld.RowId;
-                worldName = matchedWorld.Name.ToString();
+                worldName = matchedWorld.Name;
             }
             else
             {
-                worldName = parsed.World.Trim();
+                worldName = trimmedWorld;
             }
         }
 
@@ -95,7 +98,6 @@ internal sealed unsafe partial class SocialDirectory
                 is ConversationKind.FreeCompany
                     or ConversationKind.Linkshell
                     or ConversationKind.Static
-                    or ConversationKind.TempParty
                     or ConversationKind.TempAlliance
             )
         )
@@ -279,35 +281,85 @@ internal sealed unsafe partial class SocialDirectory
 
     internal static ulong SelectLogSourceContentId(IReadOnlyList<LogSourceCandidate> candidates)
     {
-        var bestIndex = -1;
-        ulong bestCid = 0;
+        var bestMatchedIndex = -1;
+        ulong bestMatchedCid = 0;
+        var bestUnavailableIndex = -1;
+        ulong bestUnavailableCid = 0;
         foreach (var candidate in candidates)
         {
-            if (candidate.SenderStatus == LogSourceSenderStatus.Mismatched || candidate.LogMessageIndex < bestIndex)
-                continue;
-
-            bestIndex = candidate.LogMessageIndex;
-            bestCid = candidate.ContentId;
-        }
-
-        return bestCid;
-    }
-
-    private static string ResolveWorldName(ExcelSheet<World> worlds, uint worldId) =>
-        worldId != 0 && worlds.TryGetRow(worldId, out var world) ? world.Name.ToString() : string.Empty;
-
-    private static bool TryFindWorldByName(ExcelSheet<World> worlds, string name, out World matched)
-    {
-        foreach (var world in worlds)
-        {
-            if (world.IsPublic && StringComparer.OrdinalIgnoreCase.Equals(world.Name.ToString(), name))
+            if (candidate.SenderStatus == LogSourceSenderStatus.Matched)
             {
-                matched = world;
-                return true;
+                if (candidate.LogMessageIndex >= bestMatchedIndex)
+                {
+                    bestMatchedIndex = candidate.LogMessageIndex;
+                    bestMatchedCid = candidate.ContentId;
+                }
+            }
+            else if (candidate.SenderStatus == LogSourceSenderStatus.Unavailable)
+            {
+                if (candidate.LogMessageIndex >= bestUnavailableIndex)
+                {
+                    bestUnavailableIndex = candidate.LogMessageIndex;
+                    bestUnavailableCid = candidate.ContentId;
+                }
             }
         }
 
-        matched = default;
-        return false;
+        return bestMatchedCid != 0 ? bestMatchedCid : bestUnavailableCid;
+    }
+
+    private void EnsureWorldCache()
+    {
+        if (worldNamesById is not null)
+            return;
+
+        var worlds = data.GetExcelSheet<World>();
+        var byId = new Dictionary<uint, string>();
+        var publicById = new Dictionary<uint, string>();
+        var publicByName = new Dictionary<string, (uint RowId, string Name)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var world in worlds)
+        {
+            var name = world.Name.ToString();
+            if (name.Length == 0)
+                continue;
+
+            byId[world.RowId] = name;
+            if (world.IsPublic)
+            {
+                publicById[world.RowId] = name;
+                publicByName.TryAdd(name, (world.RowId, name));
+            }
+        }
+
+        worldNamesById = byId;
+        publicWorldNamesById = publicById;
+        publicWorldsByName = publicByName;
+    }
+
+    private string ResolveWorldName(uint worldId)
+    {
+        if (worldId == 0)
+            return string.Empty;
+
+        EnsureWorldCache();
+        return worldNamesById!.GetValueOrDefault(worldId, string.Empty);
+    }
+
+    private bool TryGetPublicWorldName(uint worldId, out string worldName)
+    {
+        if (worldId == 0)
+        {
+            worldName = string.Empty;
+            return false;
+        }
+
+        EnsureWorldCache();
+        return publicWorldNamesById!.TryGetValue(worldId, out worldName!);
+    }
+
+    private bool TryFindWorldByName(string name, out (uint RowId, string Name) matched)
+    {
+        EnsureWorldCache();
+        return publicWorldsByName!.TryGetValue(name, out matched);
     }
 }

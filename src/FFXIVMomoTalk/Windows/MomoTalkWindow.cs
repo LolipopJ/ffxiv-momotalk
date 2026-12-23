@@ -9,7 +9,7 @@ using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
 
-internal sealed partial class MomoTalkWindow : Window, IDisposable
+internal sealed partial class MomoTalkWindow : Window
 {
     private const float NarrowThreshold = 640f;
     private const string LogoResourceName = "FFXIVMomoTalk.Assets.momo-logo.png";
@@ -131,8 +131,6 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         easterEggTextures.Preload();
     }
 
-    public void Dispose() => easterEggTextures.Dispose();
-
     private void OpenImmediate()
     {
         if (!IsOpen)
@@ -180,7 +178,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
 #endif
         CancelAliceCinematics();
         ResetAemeathIdleState();
-        ResetCollapseOnClose();
+        ExpandWindowImmediate();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
         if (sessionState.ActiveModal is { ActionFailed: false })
@@ -189,6 +187,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         CloseColorPicker();
         ResetCompletionState();
         sessionState.ClearComposerFocus();
+        (directory as SocialDirectory)?.TempSessions.SetViewed(null);
     }
 
     public override void PreDraw()
@@ -247,7 +246,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var draw = ImGui.GetWindowDrawList();
         DrawWindowContent(draw, winPos, winSize, scale);
 #if DEBUG
-        UpdateDebugPromoTools(draw, winPos, winSize, scale);
+        UpdateDebugPromoTools(winPos, winSize, scale);
 #endif
     }
 
@@ -318,63 +317,75 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
         var layoutBodyHeight = collapseTransitionActive
             ? MathF.Max(visibleBodyHeight, expandedLogicalHeight * scale - headerHeight)
             : visibleBodyHeight;
-        var bodyPos = winPos + new Vector2(0, headerHeight);
+        var bodyOrigin = winPos + new Vector2(0, headerHeight);
+        var bodyPos = bodyOrigin;
         var bodySize = new Vector2(winSize.X, MathF.Max(1f, layoutBodyHeight));
 
-        if (collapseTransitionActive)
-            draw.PushClipRect(bodyPos, winPos + winSize, true);
+        var collapseClipPushed = collapseTransitionActive;
+        if (collapseClipPushed)
+            draw.PushClipRect(bodyOrigin, winPos + winSize, true);
 
-        if (CurrentSession is null)
+        try
         {
-            DrawLoggedOut(draw, bodyPos, bodySize, scale);
-        }
-        else
-        {
-            if (GetUnavailableStores(CurrentSession.ContentId, out var hasMigrationFailure) is { } unavailableStores)
+            if (CurrentSession is null)
             {
-                if (!StringComparer.Ordinal.Equals(unavailableStores, sessionState.DismissedUnavailableStores))
+                DrawLoggedOut(draw, bodyPos, bodySize, scale);
+            }
+            else
+            {
+                if (
+                    GetUnavailableStores(CurrentSession.ContentId, out var hasMigrationFailure) is { } unavailableStores
+                )
                 {
-                    var storageError = Loc.Format("DatabaseError", unavailableStores);
-                    var barHeight = DrawStorageErrorBar(
-                        draw,
-                        bodyPos,
-                        bodySize.X,
-                        storageError,
-                        hasMigrationFailure,
-                        sessionState.MigrationRetries.Count != 0,
-                        scale,
-                        out var retryStorage,
-                        out var dismissed
-                    );
-                    if (retryStorage)
-                        StartMigrationRetry(CurrentSession.ContentId);
-                    if (dismissed)
-                        sessionState.DismissedUnavailableStores = unavailableStores;
-                    bodyPos.Y += barHeight;
-                    bodySize.Y = MathF.Max(1f, bodySize.Y - barHeight);
+                    if (!StringComparer.Ordinal.Equals(unavailableStores, sessionState.DismissedUnavailableStores))
+                    {
+                        var storageError = Loc.Format("DatabaseError", unavailableStores);
+                        var barHeight = DrawStorageErrorBar(
+                            draw,
+                            bodyPos,
+                            bodySize.X,
+                            storageError,
+                            hasMigrationFailure,
+                            sessionState.MigrationRetries.Count != 0,
+                            scale,
+                            out var retryStorage,
+                            out var dismissed
+                        );
+                        if (retryStorage)
+                            StartMigrationRetry(CurrentSession.ContentId);
+                        if (dismissed)
+                            sessionState.DismissedUnavailableStores = unavailableStores;
+                        bodyPos.Y += barHeight;
+                        bodySize.Y = MathF.Max(1f, bodySize.Y - barHeight);
+                    }
                 }
-            }
-            else
-            {
-                sessionState.DismissedUnavailableStores = null;
-            }
+                else
+                {
+                    sessionState.DismissedUnavailableStores = null;
+                }
 
-            var narrow = bodySize.X < NarrowThreshold * scale;
-            if (narrow)
-                DrawNarrowLayout(draw, snapshot, bodyPos, bodySize, scale);
-            else
-                DrawWideLayout(draw, snapshot, bodyPos, bodySize, scale);
+                var narrow = bodySize.X < NarrowThreshold * scale;
+                if (narrow)
+                    DrawNarrowLayout(draw, snapshot, bodyPos, bodySize, scale);
+                else
+                    DrawWideLayout(draw, snapshot, bodyPos, bodySize, scale);
+            }
+        }
+        finally
+        {
+            if (collapseClipPushed)
+                draw.PopClipRect();
         }
 
-        if (collapseTransitionActive)
+        if (collapseClipPushed)
         {
-            draw.PopClipRect();
             var veilAlpha = collapseAnim * collapseAnim * 0.45f;
-            if (veilAlpha > 0.001f)
+            var veilBottom = winPos.Y + winSize.Y;
+            if (veilAlpha > 0.001f && veilBottom > bodyOrigin.Y)
             {
                 draw.AddRectFilled(
-                    bodyPos,
-                    winPos + winSize,
+                    bodyOrigin,
+                    new Vector2(winPos.X + winSize.X, veilBottom),
                     ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.White, veilAlpha)),
                     10f * scale,
                     ImDrawFlags.RoundCornersBottom
@@ -506,8 +517,7 @@ internal sealed partial class MomoTalkWindow : Window, IDisposable
             draw,
             settingsPos + new Vector2(btnSize * 0.5f),
             17f * scale,
-            ChatVisuals.Color(ChatVisuals.White),
-            scale
+            ChatVisuals.Color(ChatVisuals.White)
         );
         if (settingsHovered)
             ChatVisuals.SetTooltip(Loc.Text("Settings"));

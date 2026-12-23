@@ -46,7 +46,7 @@ internal sealed partial class AiReplyService
     {
         connectionTestCts?.Cancel();
         connectionTestCts = null;
-        connectionTestGenerationId++;
+        connectionTestGenerationId = ++nextGenerationId;
         connectionTestStatus = AiConnectionTestStatus.Idle;
         connectionTestMessage = null;
     }

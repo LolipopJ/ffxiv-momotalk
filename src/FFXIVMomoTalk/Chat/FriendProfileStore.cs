@@ -127,12 +127,12 @@ internal sealed class FriendProfileStore(string charactersDirectory)
             span = span[1..];
 
         if (span.Length == 6)
-            return uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rgb);
+            return uint.TryParse(span, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rgb);
 
         if (
             allowShortForm
             && span.Length == 3
-            && uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var shortRgb)
+            && uint.TryParse(span, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var shortRgb)
         )
         {
             var r = (shortRgb >> 8) & 0xF;
@@ -150,7 +150,6 @@ internal sealed class FriendProfileStore(string charactersDirectory)
     public Task<FriendCustomizations> ReadAllAsync(ulong owner) => Enqueue(owner, connection =>
         {
             var tags = new Dictionary<ulong, IReadOnlyList<string>>();
-            var builder = new Dictionary<ulong, List<string>>();
             using (var tagCmd = connection.CreateCommand())
             {
                 tagCmd.CommandText = """
@@ -159,21 +158,21 @@ internal sealed class FriendProfileStore(string charactersDirectory)
                     ORDER BY content_id, sort_order, tag
                     """;
                 using var reader = tagCmd.ExecuteReader();
+                ulong currentContentId = 0;
+                List<string>? currentList = null;
                 while (reader.Read())
                 {
                     var contentId = ReadContentId(reader, 0);
-                    if (!builder.TryGetValue(contentId, out var list))
+                    if (currentList is null || contentId != currentContentId)
                     {
-                        list = [];
-                        builder.Add(contentId, list);
+                        currentContentId = contentId;
+                        currentList = [];
+                        tags[contentId] = currentList;
                     }
 
-                    list.Add(reader.GetString(1));
+                    currentList.Add(reader.GetString(1));
                 }
             }
-
-            foreach (var (contentId, list) in builder)
-                tags[contentId] = list;
 
             var colors = new Dictionary<ulong, uint>();
             using (var colorCmd = connection.CreateCommand())
@@ -219,11 +218,17 @@ internal sealed class FriendProfileStore(string charactersDirectory)
 
     public Task<IReadOnlyList<string>> RemoveTagAsync(ulong owner, ulong friendContentId, string tag)
     {
-        var target = tag.Trim();
+        var target = NormalizeTag(tag);
         return Enqueue<IReadOnlyList<string>>(owner, connection =>
         {
             using var transaction = connection.BeginTransaction();
             var existing = ReadFriendTags(connection, transaction, friendContentId, out _);
+            if (target.Length == 0)
+            {
+                transaction.Commit();
+                return existing;
+            }
+
             var matched = existing.Where(item => StringComparer.OrdinalIgnoreCase.Equals(item, target)).ToList();
             if (matched.Count == 0)
             {
