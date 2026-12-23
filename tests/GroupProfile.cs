@@ -123,6 +123,12 @@ static async Task VerifyGroupProfileStoreAsync(string root)
     if (store.Revision != revBeforeNoop)
         throw new InvalidOperationException("Clearing an already-unset icon color must not increment Revision.");
 
+    // Saving identical non-null values does not bump Revision.
+    await store.SaveAvatarColorAsync(owner, fcKey, 0x2E7AC5);
+    await store.SaveAvatarIconAsync(owner, fcKey, GroupAvatarIcon.Crystal);
+    if (store.Revision != revBeforeNoop)
+        throw new InvalidOperationException("Saving identical avatar color/icon must not increment Revision.");
+
     // Clearing the remaining columns prunes the row.
     await store.SaveAvatarColorAsync(owner, fcKey, null);
     var afterBgReset = await store.ReadAllAsync(owner);

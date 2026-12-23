@@ -31,7 +31,7 @@ internal readonly record struct DraftAutoTranslateToken(
 
 internal sealed record CompletionEntry(CompletionKey Key, string Text, int CategoryIndex, string CategoryName);
 
-internal sealed record CompletionCategory(int Index, byte Group, string Name, IReadOnlyList<CompletionEntry> Entries);
+internal sealed record CompletionCategory(string Name, IReadOnlyList<CompletionEntry> Entries);
 
 internal readonly record struct CompletionTokenSpan(int StartCharIndex, int LengthChars, string Query);
 
@@ -149,9 +149,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
 
                 if (entries.Count > 0)
                 {
-                    builtCategories.Add(
-                        new CompletionCategory(visibleCategoryIndex, categoryPtr->Group, categoryName, entries)
-                    );
+                    builtCategories.Add(new CompletionCategory(categoryName, entries));
                 }
             }
 
@@ -346,7 +344,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
         if (previousText == currentText)
             return false;
 
-        var effectiveTokens = previousTokens.Count > 0 ? previousTokens : FindBracketTokenSpans(previousText);
+        var effectiveTokens = GetEffectiveTokenSpans(previousText, previousTokens);
         if (effectiveTokens.Count == 0)
         {
             reconciledTokens.Clear();
@@ -615,6 +613,44 @@ internal sealed class ChatCompletionService : IChatCompletionService
         }
 
         return updated;
+    }
+
+    internal static IReadOnlyList<DraftAutoTranslateToken> GetEffectiveTokenSpans(
+        string text,
+        IReadOnlyList<DraftAutoTranslateToken> trackedTokens
+    )
+    {
+        if (text.IndexOf((char)SeIconChar.AutoTranslateOpen) < 0)
+            return trackedTokens;
+
+        var scanned = FindBracketTokenSpans(text);
+        if (trackedTokens.Count == 0)
+            return scanned;
+        if (scanned.Count == 0)
+            return trackedTokens;
+
+        var merged = new List<DraftAutoTranslateToken>(trackedTokens.Count + scanned.Count);
+        merged.AddRange(trackedTokens);
+        foreach (var span in scanned)
+        {
+            var overlaps = false;
+            foreach (var tok in trackedTokens)
+            {
+                if (span.StartCharIndex < tok.EndCharIndex && span.EndCharIndex > tok.StartCharIndex)
+                {
+                    overlaps = true;
+                    break;
+                }
+            }
+
+            if (!overlaps)
+                merged.Add(span);
+        }
+
+        if (merged.Count > trackedTokens.Count)
+            merged.Sort(static (a, b) => a.StartCharIndex.CompareTo(b.StartCharIndex));
+
+        return merged;
     }
 
     private static List<DraftAutoTranslateToken> FindBracketTokenSpans(string text)

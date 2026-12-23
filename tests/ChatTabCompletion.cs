@@ -51,8 +51,8 @@ IList MakeTypedList(Type itemType, params object[] items)
     return list;
 }
 
-object MakeCategory(int idx, byte group, string name, params object[] entries) =>
-    Activator.CreateInstance(completionCategoryType, idx, group, name, MakeTypedList(completionEntryType, entries))!;
+object MakeCategory(string name, params object[] entries) =>
+    Activator.CreateInstance(completionCategoryType, name, MakeTypedList(completionEntryType, entries))!;
 
 var hello = MakeEntry(2, 1, 1, "Hello!", 0, "Greetings");
 var goodGame = MakeEntry(2, 2, 2, "Good game!", 0, "Greetings");
@@ -66,9 +66,9 @@ var textCmd = MakeEntry(100, 1, 1, "/dance", 2, "Text Commands");
 
 var categories = MakeTypedList(
     completionCategoryType,
-    MakeCategory(0, 2, "Greetings", hello, goodGame, goodMorning, niceToMeetYou, yoroshiku),
-    MakeCategory(1, 12, "Actions", fire1, fire3, dupeAction),
-    MakeCategory(2, 100, "Text Commands", textCmd)
+    MakeCategory("Greetings", hello, goodGame, goodMorning, niceToMeetYou, yoroshiku),
+    MakeCategory("Actions", fire1, fire3, dupeAction),
+    MakeCategory("Text Commands", textCmd)
 );
 
 var service = completionServiceType
@@ -401,6 +401,64 @@ var snapLeft = new object?[] { MakeTypedList(draftTokenType, tokHelloAt0), 7, 8,
 Assert(
     (bool)snapCursorMethod.Invoke(null, snapLeft)! && (int)snapLeft[3]! == 0,
     "Cursor moving left into token should snap to start."
+);
+
+// Mixed pasted + tracked Tab-inserted tokens stay atomic and shift tracked tokens properly
+var tokGoodGameAt9 = Activator.CreateInstance(draftTokenType, 9, 12, MakeKey(2, 2, 2), "Good game!")!;
+var mixedPrev = $"{OpenIcon}Hello!{CloseIcon} {OpenIcon}Good game!{CloseIcon}";
+var mixedTracked = MakeTypedList(draftTokenType, tokGoodGameAt9);
+var mixedBsArgs = new object?[]
+{
+    mixedPrev,
+    mixedTracked,
+    $"{OpenIcon}Hello! {OpenIcon}Good game!{CloseIcon}",
+    7,
+    null,
+    0,
+    null,
+};
+Assert(
+    (bool)reconcileMethod.Invoke(null, mixedBsArgs)!,
+    "Backspacing pasted token alongside tracked token should collapse pasted token atomically."
+);
+var mixedBsShifted = ToList(mixedBsArgs[6]!);
+Assert(
+    (string)mixedBsArgs[4]! == $" {OpenIcon}Good game!{CloseIcon}"
+        && (int)mixedBsArgs[5]! == 0
+        && mixedBsShifted.Count == 1
+        && GetAs<int>(mixedBsShifted[0], "StartCharIndex") == 1,
+    "Mixed backspace collapse or tracked token shift mismatch."
+);
+
+var mixedInsArgs = new object?[]
+{
+    mixedPrev,
+    mixedTracked,
+    $"{OpenIcon}HeXllo!{CloseIcon} {OpenIcon}Good game!{CloseIcon}",
+    4,
+    null,
+    0,
+    null,
+};
+Assert(
+    (bool)reconcileMethod.Invoke(null, mixedInsArgs)!,
+    "Insertion inside pasted token alongside tracked token must be rejected."
+);
+Assert(
+    (string)mixedInsArgs[4]! == mixedPrev && CountOf(mixedInsArgs[6]!) == 1,
+    "Mixed internal insertion corrupted text or tracked tokens."
+);
+
+var getEffectiveMethod = completionServiceType.GetMethod(
+    "GetEffectiveTokenSpans",
+    BindingFlags.Static | BindingFlags.NonPublic
+)!;
+var mixedEffective = getEffectiveMethod.Invoke(null, [mixedPrev, mixedTracked])!;
+Assert(CountOf(mixedEffective) == 2, "GetEffectiveTokenSpans should include both pasted and tracked tokens.");
+var mixedSnap = new object?[] { mixedEffective, 2, 0, 0 };
+Assert(
+    (bool)snapCursorMethod.Invoke(null, mixedSnap)! && (int)mixedSnap[3]! == 8,
+    "Cursor snapping with mixed tokens must snap outside pasted token."
 );
 
 // 8. ChatCompletionPopupState.ResetAll clears pending edits and conversation binding

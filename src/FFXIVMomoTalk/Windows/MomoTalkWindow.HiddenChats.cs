@@ -321,132 +321,19 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        var justOpened = modal.OpenedThisFrame;
-        modal.OpenedThisFrame = false;
-
-        var isDeleting = modal.IsBusy;
-        if (!isDeleting && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
-        {
-            CloseStaticModal();
-            return;
-        }
-
         var conv = modal.Target;
-
-        ImGui.SetCursorScreenPos(winPos);
-        using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        using var overlay = ImRaii.Child(
-            "##static-modal-overlay",
-            winSize,
-            false,
-            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
-        );
-        if (!overlay)
-            return;
-
-        var draw = ImGui.GetWindowDrawList();
-        var cardWidth = MathF.Min(380f * scale, MathF.Max(270f * scale, winSize.X - 36f * scale));
-        var headerHeight = 50f * scale;
-        var padX = 22f * scale;
-        var padTop = 16f * scale;
-        var padBottom = 20f * scale;
-        var innerW = MathF.Max(80f * scale, cardWidth - padX * 2f);
-
         var displayName = LocalizeChannelName(snapshot, snapshot.RefreshDescriptor(conv)).DisplayName;
-        var bodyText = Loc.Format("PermanentlyDeleteChatConfirm", displayName);
-        var bodyFontSize = ImGui.GetFontSize() * 0.96f;
-        var bodySize = ChatVisuals.CalcTextSize(bodyText, bodyFontSize, innerW);
-
-        var errorText = modal.ActionFailed ? Loc.Text("PermanentlyDeleteChatFailed") : null;
-        ChatVisuals.BannerLayout? errorBanner = errorText is not null
-            ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
-            : null;
-        var errorHeight = errorBanner is { } eb ? eb.Height + 6f * scale : 0f;
-        var buttonsHeight = 34f * scale;
-        var buttonsTopGap = 16f * scale;
-
-        var cardHeight = headerHeight + padTop + bodySize.Y + errorHeight + buttonsTopGap + buttonsHeight + padBottom;
-        cardHeight = MathF.Min(cardHeight, MathF.Max(180f * scale, winSize.Y - 28f * scale));
-
-        var cardSize = new Vector2(cardWidth, cardHeight);
-        var cardPos = winPos + (winSize - cardSize) * 0.5f;
         if (
-            !BeginStaticModalCard(
-                draw,
+            DrawDangerConfirmModal(
+                modal,
+                Loc.Text("PermanentlyDeleteChat"),
+                Loc.Format("PermanentlyDeleteChatConfirm", displayName),
+                modal.ActionFailed ? Loc.Text("PermanentlyDeleteChatFailed") : null,
+                Loc.Text("Delete"),
+                Loc.Text("Deleting"),
                 winPos,
                 winSize,
-                cardPos,
-                cardSize,
-                headerHeight,
-                Loc.Text("PermanentlyDeleteChat"),
-                isDeleting,
                 scale
-            )
-        )
-            return;
-
-        var cursorY = cardPos.Y + headerHeight + padTop;
-        var leftX = cardPos.X + padX;
-        ChatVisuals.AddText(
-            draw,
-            new Vector2(leftX, cursorY),
-            bodyFontSize,
-            ChatVisuals.Color(ChatVisuals.Ink),
-            bodyText,
-            innerW
-        );
-        cursorY += bodySize.Y;
-
-        if (errorText is not null && errorBanner is { } errLayout)
-        {
-            cursorY += 6f * scale;
-            ChatVisuals.DrawSystemBanner(
-                draw,
-                new Vector2(cardPos.X, cursorY),
-                cardWidth,
-                errorText,
-                isAlert: true,
-                scale,
-                errLayout
-            );
-            cursorY += errLayout.Height;
-        }
-
-        cursorY += buttonsTopGap;
-        var btnGap = 10f * scale;
-        var btnWidth = (innerW - btnGap) * 0.5f;
-        var cancelPos = new Vector2(leftX, cursorY);
-        var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
-
-        if (
-            ChatVisuals.DrawModalButton(
-                draw,
-                "##static-modal-cancel",
-                Loc.Text("Cancel"),
-                cancelPos,
-                new Vector2(btnWidth, buttonsHeight),
-                primary: false,
-                enabled: !isDeleting,
-                scale
-            )
-        )
-        {
-            CloseStaticModal();
-            return;
-        }
-
-        if (
-            ChatVisuals.DrawModalButton(
-                draw,
-                "##static-modal-confirm",
-                isDeleting ? Loc.Text("Deleting") : Loc.Text("Delete"),
-                confirmPos,
-                new Vector2(btnWidth, buttonsHeight),
-                primary: true,
-                enabled: !isDeleting,
-                scale,
-                danger: true
             )
         )
         {
@@ -455,18 +342,7 @@ internal sealed partial class MomoTalkWindow
             sender.InvalidateConversation(active, conv.Key);
             modal.DeleteTask = messages.DeleteConversationAsync(active.ContentId, conv.Key);
             ObserveStoreTask(modal.DeleteTask, "Failed to delete conversation.");
-            return;
         }
-
-        var inCard = ImGui.IsMouseHoveringRect(cardPos, cardPos + cardSize);
-        if (
-            !isDeleting
-            && !justOpened
-            && !inCard
-            && ImGui.IsWindowHovered()
-            && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
-        )
-            CloseStaticModal();
     }
 
     private void CompletePermanentDeleteChat(SocialSnapshot snapshot, ConversationDescriptor conversationDesc)

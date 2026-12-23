@@ -189,6 +189,63 @@ try
             && (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartParty.Key)
             && (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(restartAlliance.Key)
     );
+
+    // No-op EndTempAsync and RenameTempAsync must not bump MessageStore.Revision.
+    var endedBeforeNoop = (await messages.ReadConversationsAsync(1))
+        .First(r => r.Conversation.Key == restartParty.Key)
+        .Conversation;
+    var revBeforeNoop = messages.Revision;
+    var repeatEnd = await messages.EndTempAsync(1, endedBeforeNoop, endedBeforeNoop.DisplayName);
+    Check(repeatEnd.Exists && repeatEnd.HasMessages && messages.Revision == revBeforeNoop);
+    await messages.RenameTempAsync(1, endedBeforeNoop);
+    Check(messages.Revision == revBeforeNoop);
+
+    // Mid-session roster change persists to cache.sqlite3 even without SuspendAll() (crash recovery).
+    var crashCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    var initialPartySnap = soloSnapshot with { Party = new(roster, [me, known]) };
+    crashCoord.Update(initialPartySnap, 30);
+    await crashCoord.ReadyAsync();
+    var crashStarted = crashCoord.Update(initialPartySnap, 30);
+    var crashPartyKey = crashStarted.TempParty!.Key;
+    var replacement = new PlayerIdentity(9, "Replacement Player", 2, "Two");
+    var replacedRoster = ConversationKey.BuildStaticRosterKey([1, 9]);
+    var replacedSnap = crashStarted with { Party = new(replacedRoster, [me, replacement]) };
+    crashCoord.Update(replacedSnap, 30);
+
+    var persisted = false;
+    var deadline = Environment.TickCount64 + 2000;
+    while (Environment.TickCount64 < deadline)
+    {
+        var raw = await cache.ReadActiveTempSessionsAsync(1);
+        if (raw is not null && raw.Contains('9'))
+        {
+            persisted = true;
+            break;
+        }
+        await Task.Delay(20);
+    }
+    Check(persisted);
+
+    var recovered = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    recovered.Update(replacedSnap, 30);
+    await recovered.ReadyAsync();
+    var recoveredActive = recovered.Update(replacedSnap, 30);
+    Check(recoveredActive.TempParty?.Key == crashPartyKey);
+    await recovered.EndAll();
 }
 finally
 {

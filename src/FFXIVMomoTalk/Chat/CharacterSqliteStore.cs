@@ -65,7 +65,15 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     public bool IsFailedFor(ulong owner) =>
         failedOwners.ContainsKey(owner) || incompatibleOwners.ContainsKey(owner) || failedMigrations.ContainsKey(owner);
 
-    public Task RetryMigrationAsync(ulong owner) => EnqueueCore(owner, allowMigrationRetry: true, static _ => true);
+    public bool CanRetryFor(ulong owner) => IsFailedFor(owner) && !IsIncompatibleFor(owner);
+
+    public Task RetryMigrationAsync(ulong owner) => EnqueueCore(owner, allowMigrationRetry: true, static connection =>
+        {
+            using var check = connection.CreateCommand();
+            check.CommandText = "SELECT 1;";
+            _ = check.ExecuteScalar();
+            return true;
+        });
 
     public async ValueTask DisposeAsync()
     {
@@ -129,7 +137,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     private SqliteConnection OpenDatabase(ulong owner, bool allowMigrationRetry)
     {
-        if (database is not null && openedCharacter == owner)
+        if (!allowMigrationRetry && database is not null && openedCharacter == owner)
             return database;
 
         if (incompatibleOwners.ContainsKey(owner))

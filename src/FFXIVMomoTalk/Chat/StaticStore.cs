@@ -148,7 +148,23 @@ internal sealed class StaticStore(string charactersDirectory)
 
     public Task<bool> RenameStaticAsync(ulong owner, string stableKey, string name) => Enqueue(owner, connection =>
         {
+            using var transaction = connection.BeginTransaction();
+            using var selectGroup = connection.CreateCommand();
+            selectGroup.Transaction = transaction;
+            selectGroup.CommandText = """
+                SELECT display_name
+                FROM static_groups
+                WHERE stable_key = $stableKey
+                """;
+            selectGroup.Parameters.AddWithValue("$stableKey", stableKey);
+            if (selectGroup.ExecuteScalar() is not string existing)
+                return false;
+
+            if (StringComparer.Ordinal.Equals(existing, name))
+                return true;
+
             using var updateGroup = connection.CreateCommand();
+            updateGroup.Transaction = transaction;
             updateGroup.CommandText = """
                 UPDATE static_groups
                 SET display_name = $name
@@ -157,6 +173,7 @@ internal sealed class StaticStore(string charactersDirectory)
             updateGroup.Parameters.AddWithValue("$stableKey", stableKey);
             updateGroup.Parameters.AddWithValue("$name", name);
             var changed = updateGroup.ExecuteNonQuery() != 0;
+            transaction.Commit();
             if (changed)
                 Interlocked.Increment(ref revision);
 

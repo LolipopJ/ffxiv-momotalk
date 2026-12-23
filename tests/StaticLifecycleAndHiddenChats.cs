@@ -79,6 +79,28 @@ async Task VerifyStaticStoreLifecycleAsync(string root)
         "ReadStaticsAsync must return the inserted static group and all 3 members."
     );
 
+    var revBeforeSameRename = (long)Get(store, "Revision")!;
+    var sameRenameTask = (Task<bool>)Call(store, "RenameStaticAsync", owner, rosterKey, "TEA Prog")!;
+    Check(await sameRenameTask, "RenameStaticAsync with identical name must still return true.");
+    Check(
+        (long)Get(store, "Revision")! == revBeforeSameRename,
+        "RenameStaticAsync with identical name must not increment Revision."
+    );
+
+    var missingRenameTask = (Task<bool>)Call(store, "RenameStaticAsync", owner, "missing", "Other")!;
+    Check(!await missingRenameTask, "RenameStaticAsync for a missing static must return false.");
+    Check(
+        (long)Get(store, "Revision")! == revBeforeSameRename,
+        "RenameStaticAsync for a missing static must not increment Revision."
+    );
+
+    var changedRenameTask = (Task<bool>)Call(store, "RenameStaticAsync", owner, rosterKey, "DSR Prog")!;
+    Check(await changedRenameTask, "RenameStaticAsync with a new name must return true.");
+    Check(
+        (long)Get(store, "Revision")! == revBeforeSameRename + 1,
+        "RenameStaticAsync with a new name must increment Revision."
+    );
+
     var revBeforeDelete = (long)Get(store, "Revision")!;
     var deleteTask = (Task<bool>)Call(store, "DeleteStaticAsync", owner, rosterKey)!;
     Check(await deleteTask, "DeleteStaticAsync must return true when deleting an existing static group.");

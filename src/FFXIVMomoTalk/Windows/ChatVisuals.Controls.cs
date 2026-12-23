@@ -280,6 +280,8 @@ internal static partial class ChatVisuals
             ImGui.SetCursorScreenPos(pos);
             clicked = ImGui.InvisibleButton(id, size);
             hovered = ImGui.IsItemHovered();
+            if (hovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
 
         var target = value ? 1f : 0f;

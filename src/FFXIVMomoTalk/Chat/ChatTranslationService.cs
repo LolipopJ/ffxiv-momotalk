@@ -62,27 +62,33 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     public void SyncTranslationLanguage()
     {
         var language = config.EffectiveTranslationLanguage;
+        List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
             if (translationLanguage == language)
                 return;
 
             translationLanguage = language;
-            CancelAllTranslationStatesLocked();
+            toCancel = TakeAllTranslationCtsLocked();
             translationCache.Clear();
             Interlocked.Increment(ref translationRevision);
         }
+
+        CancelAllSafely(toCancel);
     }
 
     public void SyncSession(PlayerSession? session)
     {
+        List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
             if (ReferenceEquals(activeSession, session))
                 return;
 
-            SyncSessionLocked(session);
+            toCancel = SyncSessionLocked(session);
         }
+
+        CancelAllSafely(toCancel);
     }
 
     public string? GetTranslation(ulong ownerContentId, ChatMessage message) =>
@@ -100,18 +106,22 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
 
     public void ClearTranslationState(ConversationKey key)
     {
+        CancellationTokenSource? toCancel = null;
         lock (gate)
         {
             if (translationStates.Remove(key, out var existing))
             {
-                existing.Cts?.Cancel();
+                toCancel = existing.Cts;
                 existing.Cts = null;
             }
         }
+
+        CancelSafely(toCancel);
     }
 
     public void CancelProviderTranslations(TranslationProviderKind providerKind)
     {
+        List<CancellationTokenSource>? toCancel = null;
         lock (gate)
         {
             List<ConversationKey>? toRemove = null;
@@ -120,8 +130,11 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
                 if (state.ProviderKind != providerKind)
                     continue;
 
-                state.Cts?.Cancel();
-                state.Cts = null;
+                if (state.Cts is { } cts)
+                {
+                    (toCancel ??= []).Add(cts);
+                    state.Cts = null;
+                }
                 (toRemove ??= []).Add(key);
             }
 
@@ -131,6 +144,8 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             foreach (var key in toRemove)
                 translationStates.Remove(key);
         }
+
+        CancelAllSafely(toCancel);
     }
 
     public void WarmUpConfiguredTraditionalProvider()
@@ -190,6 +205,7 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         if (window.Length == 0)
             return false;
 
+        List<CancellationTokenSource>? toCancel = null;
         lock (gate)
         {
             if (disposed)
@@ -199,13 +215,14 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
                 return false;
 
             if (!ReferenceEquals(activeSession, session))
-                SyncSessionLocked(session);
+                toCancel = SyncSessionLocked(session);
 
             if (
                 translationStates.TryGetValue(conversation.Key, out var existing)
                 && existing.Status == TranslationStatus.Loading
             )
             {
+                CancelAllSafely(toCancel);
                 return false;
             }
 
@@ -237,13 +254,16 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             };
             var request = new ActiveTranslationRequest(session, provider, batchRequest, generationId, requestCts);
             inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
-            return true;
         }
+
+        CancelAllSafely(toCancel);
+        return true;
     }
 
     public async ValueTask DisposeAsync()
     {
         Task[] running;
+        List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
             if (disposed)
@@ -252,9 +272,10 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             disposed = true;
             activeSession = null;
             running = inFlight.Values.ToArray();
-            CancelAllTranslationStatesLocked();
+            toCancel = TakeAllTranslationCtsLocked();
         }
 
+        CancelAllSafely(toCancel);
         await shutdown.CancelAsync().ConfigureAwait(false);
 
         if (running.Length > 0)
@@ -318,21 +339,50 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         return anchor >= 0 && !messages[anchor].IsSystem ? anchor : -1;
     }
 
-    private void SyncSessionLocked(PlayerSession? session)
+    private List<CancellationTokenSource>? SyncSessionLocked(PlayerSession? session)
     {
         activeSession = session;
-        CancelAllTranslationStatesLocked();
+        return TakeAllTranslationCtsLocked();
     }
 
-    private void CancelAllTranslationStatesLocked()
+    private List<CancellationTokenSource>? TakeAllTranslationCtsLocked()
     {
+        List<CancellationTokenSource>? toCancel = null;
         foreach (var state in translationStates.Values)
         {
-            state.Cts?.Cancel();
-            state.Cts = null;
+            if (state.Cts is { } cts)
+            {
+                (toCancel ??= []).Add(cts);
+                state.Cts = null;
+            }
         }
 
         translationStates.Clear();
+        return toCancel;
+    }
+
+    private static void CancelSafely(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Worker already completed and disposed this CTS.
+        }
+    }
+
+    private static void CancelAllSafely(List<CancellationTokenSource>? sources)
+    {
+        if (sources is null)
+            return;
+
+        foreach (var cts in sources)
+            CancelSafely(cts);
     }
 
     internal static AiReplyService.AiRequestException CreateTraditionalHttpError(HttpStatusCode statusCode) =>

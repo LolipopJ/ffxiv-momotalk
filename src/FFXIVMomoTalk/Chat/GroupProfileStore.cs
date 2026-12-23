@@ -220,6 +220,7 @@ internal sealed class GroupProfileStore(string charactersDirectory, Action<strin
                     INSERT INTO group_styles (kind, stable_key, {columnName})
                     VALUES ($kind, $stableKey, $value)
                     ON CONFLICT (kind, stable_key) DO UPDATE SET {columnName} = excluded.{columnName}
+                    WHERE group_styles.{columnName} IS NOT excluded.{columnName}
                     """;
                 BindConversationKey(upsertCmd, key);
                 upsertCmd.Parameters.AddWithValue("$value", value);

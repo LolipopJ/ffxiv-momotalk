@@ -121,31 +121,40 @@ internal sealed partial class AiReplyService(
 
     public void Clear(ConversationKey key)
     {
+        CancellationTokenSource? toCancel = null;
         lock (gate)
         {
             if (states.Remove(key, out var existing))
             {
-                existing.Cts?.Cancel();
+                toCancel = existing.Cts;
                 existing.Cts = null;
             }
         }
+
+        CancelSafely(toCancel);
     }
 
     public void ClearAll()
     {
+        List<CancellationTokenSource>? toCancel;
         lock (gate)
-            CancelAllStatesLocked();
+            toCancel = TakeAllStateCtsLocked();
+
+        CancelAllSafely(toCancel);
     }
 
     public void SyncSession(PlayerSession? session)
     {
+        List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
             if (ReferenceEquals(activeSession, session))
                 return;
 
-            SyncSessionLocked(session);
+            toCancel = SyncSessionLocked(session);
         }
+
+        CancelAllSafely(toCancel);
     }
 
     public bool TryGenerate(
@@ -158,16 +167,20 @@ internal sealed partial class AiReplyService(
         string? forcedLanguageCode = null
     )
     {
+        List<CancellationTokenSource>? toCancel = null;
         lock (gate)
         {
             if (disposed || !config.IsAiReplyConfigured)
                 return false;
 
             if (!ReferenceEquals(activeSession, session))
-                SyncSessionLocked(session);
+                toCancel = SyncSessionLocked(session);
 
             if (states.TryGetValue(conversation.Key, out var existing) && existing.Status == AiReplyStatus.Loading)
+            {
+                CancelAllSafely(toCancel);
                 return false;
+            }
 
             var endpoint = config.LlmEndpoint;
             var apiKey = config.LlmApiKey;
@@ -221,13 +234,17 @@ internal sealed partial class AiReplyService(
             );
 
             inFlight[generationId] = Task.Run(() => RunGenerateAsync(request));
-            return true;
         }
+
+        CancelAllSafely(toCancel);
+        return true;
     }
 
     public async ValueTask DisposeAsync()
     {
         Task[] running;
+        List<CancellationTokenSource>? stateCts;
+        CancellationTokenSource? testCts;
         lock (gate)
         {
             if (disposed)
@@ -236,10 +253,12 @@ internal sealed partial class AiReplyService(
             disposed = true;
             activeSession = null;
             running = inFlight.Values.ToArray();
-            CancelAllStatesLocked();
-            ResetConnectionTestLocked();
+            stateCts = TakeAllStateCtsLocked();
+            testCts = ResetConnectionTestLocked();
         }
 
+        CancelAllSafely(stateCts);
+        CancelSafely(testCts);
         Detach();
         await shutdown.CancelAsync().ConfigureAwait(false);
 
@@ -264,6 +283,7 @@ internal sealed partial class AiReplyService(
         if (!captured.Outgoing || captured.Kind != MessageKind.Chat)
             return;
 
+        CancellationTokenSource? toCancel = null;
         lock (gate)
         {
             if (disposed || !ReferenceEquals(activeSession, captured.Session))
@@ -271,27 +291,58 @@ internal sealed partial class AiReplyService(
 
             if (states.Remove(captured.Conversation.Key, out var existing))
             {
-                existing.Cts?.Cancel();
+                toCancel = existing.Cts;
                 existing.Cts = null;
             }
         }
+
+        CancelSafely(toCancel);
     }
 
-    private void SyncSessionLocked(PlayerSession? session)
+    private List<CancellationTokenSource>? SyncSessionLocked(PlayerSession? session)
     {
         activeSession = session;
-        CancelAllStatesLocked();
+        return TakeAllStateCtsLocked();
     }
 
-    private void CancelAllStatesLocked()
+    private List<CancellationTokenSource>? TakeAllStateCtsLocked()
     {
+        List<CancellationTokenSource>? toCancel = null;
         foreach (var state in states.Values)
         {
-            state.Cts?.Cancel();
-            state.Cts = null;
+            if (state.Cts is { } cts)
+            {
+                (toCancel ??= []).Add(cts);
+                state.Cts = null;
+            }
         }
 
         states.Clear();
+        return toCancel;
+    }
+
+    private static void CancelSafely(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+            return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Worker already completed and disposed this CTS.
+        }
+    }
+
+    private static void CancelAllSafely(List<CancellationTokenSource>? sources)
+    {
+        if (sources is null)
+            return;
+
+        foreach (var cts in sources)
+            CancelSafely(cts);
     }
 
     private async Task RunGenerateAsync(GenerationRequest request)

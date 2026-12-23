@@ -108,6 +108,10 @@ internal sealed class TempSessionCoordinator(
                     alliance = Start(ConversationKey.TempAlliance(), now);
                     stateChanged = true;
                 }
+                else if (HasRosterChanged(allianceMembers, snapshot.Alliance.Members, id))
+                {
+                    stateChanged = true;
+                }
                 allianceMembers = snapshot.Alliance.Members;
             }
             else
@@ -155,12 +159,18 @@ internal sealed class TempSessionCoordinator(
                         party = Start(ConversationKey.TempParty(), now);
                         stateChanged = true;
                     }
+                    else if (HasRosterChanged(partyMembers, snapshot.Party.Members, id))
+                    {
+                        stateChanged = true;
+                    }
                     partyMembers = snapshot.Party.Members;
                 }
             }
         }
         else if (snapshot.Alliance != null)
         {
+            if (alliance != null && HasRosterChanged(allianceMembers, snapshot.Alliance.Members, id))
+                stateChanged = true;
             allianceMembers = snapshot.Alliance.Members;
         }
 
@@ -418,6 +428,69 @@ internal sealed class TempSessionCoordinator(
             [.. names],
             now
         );
+    }
+
+    private static bool HasRosterChanged(
+        IReadOnlyList<PlayerIdentity>? previous,
+        IReadOnlyList<PlayerIdentity>? next,
+        ulong ownerId
+    )
+    {
+        if (ReferenceEquals(previous, next))
+            return false;
+
+        if (previous is not null && next is not null && previous.Count == next.Count)
+        {
+            var sameOrdered = true;
+            for (var i = 0; i < previous.Count; i++)
+            {
+                var a = previous[i];
+                var b = next[i];
+                if (
+                    a.ContentId != b.ContentId
+                    || (
+                        a.ContentId == 0
+                        && (a.WorldId != b.WorldId || !StringComparer.OrdinalIgnoreCase.Equals(a.Name, b.Name))
+                    )
+                )
+                {
+                    sameOrdered = false;
+                    break;
+                }
+            }
+
+            if (sameOrdered)
+                return false;
+        }
+
+        var prevIds = new HashSet<ulong>();
+        var prevNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectRosterKeys(previous, ownerId, prevIds, prevNames);
+        var nextIds = new HashSet<ulong>();
+        var nextNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectRosterKeys(next, ownerId, nextIds, nextNames);
+        return !prevIds.SetEquals(nextIds) || !prevNames.SetEquals(nextNames);
+    }
+
+    private static void CollectRosterKeys(
+        IReadOnlyList<PlayerIdentity>? members,
+        ulong ownerId,
+        HashSet<ulong> ids,
+        HashSet<string> names
+    )
+    {
+        if (members is null)
+            return;
+
+        foreach (var member in members)
+        {
+            if (member.ContentId == ownerId)
+                continue;
+            if (member.ContentId != 0)
+                ids.Add(member.ContentId);
+            else if (!string.IsNullOrWhiteSpace(member.Name))
+                names.Add($"{member.WorldId}:{member.Name.Trim()}");
+        }
     }
 
     private static bool MatchesRoster(SavedTempSlot saved, IReadOnlyList<PlayerIdentity> members, ulong ownerId)

@@ -52,7 +52,9 @@ public sealed class Configuration : IPluginConfiguration
     private string llmModel = string.Empty;
     private string theme = FFXIVMomoTalk.Windows.ChatVisuals.Themes[0].Key;
     private string? activeEasterEgg;
+#if DEBUG
     private string? debugNextEasterEgg;
+#endif
     private List<string> unlockedEasterEggs = [];
     private List<string> unseenEasterEggs = [];
     private Dictionary<string, string> easterEggHolidaySeenDates = new(StringComparer.Ordinal);
@@ -114,6 +116,7 @@ public sealed class Configuration : IPluginConfiguration
         set => activeEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
     }
 
+#if DEBUG
     public string? DebugNextEasterEgg
     {
         get => debugNextEasterEgg;
@@ -121,6 +124,7 @@ public sealed class Configuration : IPluginConfiguration
     }
 
     public bool DebugForceAliceTrueEnding { get; set; }
+#endif
 
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> UnlockedEasterEggs

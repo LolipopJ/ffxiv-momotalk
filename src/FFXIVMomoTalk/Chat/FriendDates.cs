@@ -5,7 +5,7 @@ internal readonly record struct FriendDuration(int Years, int Months, int Days)
     public bool IsZero => Years == 0 && Months == 0 && Days == 0;
 }
 
-internal readonly record struct UpcomingAnniversary(int Years, int DaysRemaining, DateOnly AnniversaryDate)
+internal readonly record struct UpcomingAnniversary(int Years, int DaysRemaining)
 {
     public bool IsToday => DaysRemaining == 0;
 }
@@ -54,6 +54,6 @@ internal static class FriendDates
         }
 
         var daysRemaining = anniversaryDate.DayNumber - today.DayNumber;
-        return daysRemaining <= windowDays ? new UpcomingAnniversary(years, daysRemaining, anniversaryDate) : null;
+        return daysRemaining <= windowDays ? new UpcomingAnniversary(years, daysRemaining) : null;
     }
 }

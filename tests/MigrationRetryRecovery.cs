@@ -95,9 +95,54 @@ Check(
     "RetryNotesLoad must queue migration retry and defer notes query until migration completes."
 );
 
+// 4. Transient non-migration store failure exposes Retry and queues a store retry task.
+var transientStore = CreateStore(messageStoreType, failedOwner: ownerId, withRequests: true);
+var transientWindow = CreateWindow(
+    transientStore,
+    CreateCapture(0),
+    (IDictionary)Activator.CreateInstance(retryMapType)!
+);
+var transientState = GetField(transientWindow, "sessionState")!;
+var transientRetries = (IDictionary)GetProp(transientState, "MigrationRetries")!;
+var transientArgs = new object?[] { ownerId, false };
+var transientNames = (string?)Call(transientWindow, "GetUnavailableStores", transientArgs);
+Check(
+    transientNames == "messages.sqlite3" && (bool)transientArgs[1]!,
+    "Transient non-migration store failure must expose Retry."
+);
+Call(transientWindow, "StartMigrationRetry", ownerId);
+Check(
+    transientRetries.Contains(transientStore) && !((Task)transientRetries[transientStore]!).IsCompleted,
+    "StartMigrationRetry must queue retry for transient non-migration store failure."
+);
+
+// 5. Incompatible schema version hides Retry and refuses to queue a retry task.
+var incompatibleStore = CreateStore(messageStoreType, failedOwner: ownerId, incompatible: true, withRequests: true);
+var incompatibleWindow = CreateWindow(
+    incompatibleStore,
+    CreateCapture(0),
+    (IDictionary)Activator.CreateInstance(retryMapType)!
+);
+var incompatibleState = GetField(incompatibleWindow, "sessionState")!;
+var incompatibleRetries = (IDictionary)GetProp(incompatibleState, "MigrationRetries")!;
+var incompatibleArgs = new object?[] { ownerId, false };
+var incompatibleNames = (string?)Call(incompatibleWindow, "GetUnavailableStores", incompatibleArgs);
+Check(
+    incompatibleNames == "messages.sqlite3" && !(bool)incompatibleArgs[1]!,
+    "Incompatible schema store must not expose Retry."
+);
+Call(incompatibleWindow, "StartMigrationRetry", ownerId);
+Check(incompatibleRetries.Count == 0, "StartMigrationRetry must not queue retry for incompatible schema store.");
+
 Console.WriteLine("Migration retry recovery clears stale write failures and respects store health.");
 
-object CreateStore(Type storeType, ulong failedOwner = 0, string? migrationError = null)
+object CreateStore(
+    Type storeType,
+    ulong failedOwner = 0,
+    string? migrationError = null,
+    bool incompatible = false,
+    bool withRequests = false
+)
 {
     var store = RuntimeHelpers.GetUninitializedObject(storeType);
     var failedMigrations = (IDictionary)Activator.CreateInstance(failedMigrationsType)!;
@@ -105,11 +150,15 @@ object CreateStore(Type storeType, ulong failedOwner = 0, string? migrationError
         failedMigrations.Add(failedOwner, migrationError);
     SetBaseField(store, "failedMigrations", failedMigrations);
     var failedOwners = (IDictionary)Activator.CreateInstance(ownerSetType)!;
-    if (failedOwner != 0)
+    if (failedOwner != 0 && !incompatible)
         failedOwners.Add(failedOwner, (byte)0);
     SetBaseField(store, "failedOwners", failedOwners);
-    SetBaseField(store, "incompatibleOwners", Activator.CreateInstance(ownerSetType)!);
-    if (migrationError is not null)
+    var incompatibleOwners = (IDictionary)Activator.CreateInstance(ownerSetType)!;
+    if (incompatible && failedOwner != 0)
+        incompatibleOwners.Add(failedOwner, (byte)0);
+    SetBaseField(store, "incompatibleOwners", incompatibleOwners);
+    SetBaseField(store, "fileName", storeType == notesStoreType ? "notes.sqlite3" : "messages.sqlite3");
+    if (migrationError is not null || withRequests)
     {
         var channelType = typeof(System.Threading.Channels.Channel);
         var createUnbounded = channelType

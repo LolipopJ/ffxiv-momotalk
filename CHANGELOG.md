@@ -14,8 +14,9 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Fixed
 
 - Delete all constituent messages when deleting a merged outgoing chat bubble and clean up empty temporary chats when their last message is deleted.
-- Prevent untargeted emotes and unrelated system logs from being misattributed to friend chats, and preserve temporary chats and party messages across login, rename, and window close.
-- Fix Tab auto-translate Escape and Backspace handling, composer clearing after sending, and popup dismissal when switching tabs or opening modals.
+- Prevent untargeted emotes and unrelated system logs from being misattributed to friend chats, and preserve temporary chats, mid-session roster changes, and party messages across login, rename, crash recovery, and window close.
+- Fix Tab auto-translate Escape and Backspace handling, atomic editing and cursor snapping for mixed pasted and Tab-inserted tokens, composer clearing after sending, and popup dismissal when switching tabs or opening modals.
+- Show a Retry button on the database error banner for transient SQLite failures while keeping incompatible schema errors read-only.
 - Fix friend tag `###` collisions and UTF-8 length limits, add scrolling to non-static group detail panels, and improve settings context-limit editing, DeepL API key visibility reset, and holiday theme greeting timing.
 - Fix Google, Bing, and DeepL translation error handling, including auth status reporting, empty response validation, DeepL API key format checks, and skipping redundant Bing session retries on rate limits.
 

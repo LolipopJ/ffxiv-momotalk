@@ -116,6 +116,9 @@ internal sealed partial class MomoTalkWindow : Window
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
         enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
+#if DEBUG
+        debugForceAliceTrueEndingAnim = config.DebugForceAliceTrueEnding ? 1f : 0f;
+#endif
 
         Flags = BaseWindowFlags;
         Size = new Vector2(DefaultExpandedWidth, DefaultExpandedHeight);
@@ -333,9 +336,7 @@ internal sealed partial class MomoTalkWindow : Window
             }
             else
             {
-                if (
-                    GetUnavailableStores(CurrentSession.ContentId, out var hasMigrationFailure) is { } unavailableStores
-                )
+                if (GetUnavailableStores(CurrentSession.ContentId, out var canRetry) is { } unavailableStores)
                 {
                     if (!StringComparer.Ordinal.Equals(unavailableStores, sessionState.DismissedUnavailableStores))
                     {
@@ -345,7 +346,7 @@ internal sealed partial class MomoTalkWindow : Window
                             bodyPos,
                             bodySize.X,
                             storageError,
-                            hasMigrationFailure,
+                            canRetry,
                             sessionState.MigrationRetries.Count != 0,
                             scale,
                             out var retryStorage,

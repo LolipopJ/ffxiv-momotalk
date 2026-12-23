@@ -411,6 +411,7 @@ internal sealed partial class MomoTalkWindow
                         rowHeight,
                         inputHeight,
                         uiScale,
+                        cardScale,
                         eased,
                         interactive
                     );
@@ -421,6 +422,7 @@ internal sealed partial class MomoTalkWindow
                         innerW,
                         themeRowHeight,
                         uiScale,
+                        cardScale,
                         eased,
                         interactive
                     );
@@ -524,6 +526,7 @@ internal sealed partial class MomoTalkWindow
                         rowHeight,
                         inputHeight,
                         uiScale,
+                        cardScale,
                         eased,
                         interactive
                     );
@@ -558,6 +561,7 @@ internal sealed partial class MomoTalkWindow
                         rowHeight,
                         inputHeight,
                         uiScale,
+                        cardScale,
                         eased,
                         interactive
                     );
@@ -570,6 +574,7 @@ internal sealed partial class MomoTalkWindow
                         rowHeight,
                         inputHeight,
                         uiScale,
+                        cardScale,
                         eased,
                         interactive
                     );
@@ -1073,6 +1078,7 @@ internal sealed partial class MomoTalkWindow
         float width,
         float height,
         float scale,
+        float fontScale,
         float alpha,
         bool interactive
     )
@@ -1095,7 +1101,7 @@ internal sealed partial class MomoTalkWindow
         var buttonSize = MathF.Min(38f * scale, (maxSwatchesWidth - (slotCount - 1) * buttonGap) / slotCount);
         var swatchesWidth = slotCount * buttonSize + (slotCount - 1) * buttonGap;
 
-        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var fontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var label = ChatVisuals.TruncateSingleLine(
             Loc.Text("Theme"),
             fontSize,
@@ -1366,12 +1372,13 @@ internal sealed partial class MomoTalkWindow
         float height,
         float comboHeight,
         float scale,
+        float fontScale,
         float alpha,
         bool interactive
     )
     {
         var comboWidth = width * 0.4f;
-        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var fontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var label = ChatVisuals.TruncateSingleLine(Loc.Text("Language"), fontSize, width - comboWidth - 10f * scale);
         ChatVisuals.AddText(
             draw,
@@ -1410,12 +1417,13 @@ internal sealed partial class MomoTalkWindow
         float height,
         float comboHeight,
         float scale,
+        float fontScale,
         float alpha,
         bool interactive
     )
     {
         var comboWidth = width * 0.4f;
-        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var fontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var label = ChatVisuals.TruncateSingleLine(
             Loc.Text("TranslationLanguage"),
             fontSize,
@@ -1458,12 +1466,13 @@ internal sealed partial class MomoTalkWindow
         float height,
         float comboHeight,
         float scale,
+        float fontScale,
         float alpha,
         bool interactive
     )
     {
         var comboWidth = width * 0.4f;
-        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var fontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var label = ChatVisuals.TruncateSingleLine(
             Loc.Text("TempRetention"),
             fontSize,
@@ -1513,12 +1522,13 @@ internal sealed partial class MomoTalkWindow
         float height,
         float comboHeight,
         float scale,
+        float fontScale,
         float alpha,
         bool interactive
     )
     {
         var comboWidth = width * 0.4f;
-        var fontSize = ImGui.GetFontSize() * 0.92f;
+        var fontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var label = ChatVisuals.TruncateSingleLine(
             Loc.Text("TranslationEngine"),
             fontSize,

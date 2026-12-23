@@ -534,17 +534,48 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawDisbandStaticModal(DisbandStaticModal modal, Vector2 winPos, Vector2 winSize, float scale)
     {
+        var group = modal.Group;
+        if (
+            DrawDangerConfirmModal(
+                modal,
+                Loc.Text("DisbandStatic"),
+                Loc.Format("DisbandStaticConfirm", group.Name),
+                modal.ActionFailed ? Loc.Text("DisbandStaticFailed") : null,
+                Loc.Text("Disband"),
+                Loc.Text("Disbanding"),
+                winPos,
+                winSize,
+                scale
+            )
+        )
+        {
+            modal.ActionFailed = false;
+            modal.DisbandTask = directory.DisbandStaticAsync(CurrentSession!, group.StableKey);
+            ObserveStoreTask(modal.DisbandTask, "Failed to disband static group.");
+        }
+    }
+
+    private bool DrawDangerConfirmModal(
+        StaticModal modal,
+        string title,
+        string bodyText,
+        string? errorText,
+        string confirmLabel,
+        string busyLabel,
+        Vector2 winPos,
+        Vector2 winSize,
+        float scale
+    )
+    {
         var justOpened = modal.OpenedThisFrame;
         modal.OpenedThisFrame = false;
 
-        var isDisbanding = modal.IsBusy;
-        if (!isDisbanding && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
+        var isBusy = modal.IsBusy;
+        if (!isBusy && !justOpened && ImGui.IsKeyPressed(ImGuiKey.Escape))
         {
             CloseStaticModal();
-            return;
+            return false;
         }
-
-        var group = modal.Group;
 
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -556,7 +587,7 @@ internal sealed partial class MomoTalkWindow
             ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
         );
         if (!overlay)
-            return;
+            return false;
 
         var draw = ImGui.GetWindowDrawList();
         var cardWidth = MathF.Min(380f * scale, MathF.Max(270f * scale, winSize.X - 36f * scale));
@@ -566,11 +597,9 @@ internal sealed partial class MomoTalkWindow
         var padBottom = 20f * scale;
         var innerW = MathF.Max(80f * scale, cardWidth - padX * 2f);
 
-        var bodyText = Loc.Format("DisbandStaticConfirm", group.Name);
         var bodyFontSize = ImGui.GetFontSize() * 0.96f;
         var bodySize = ChatVisuals.CalcTextSize(bodyText, bodyFontSize, innerW);
 
-        var errorText = modal.ActionFailed ? Loc.Text("DisbandStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
             ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
             : null;
@@ -583,20 +612,8 @@ internal sealed partial class MomoTalkWindow
 
         var cardSize = new Vector2(cardWidth, cardHeight);
         var cardPos = winPos + (winSize - cardSize) * 0.5f;
-        if (
-            !BeginStaticModalCard(
-                draw,
-                winPos,
-                winSize,
-                cardPos,
-                cardSize,
-                headerHeight,
-                Loc.Text("DisbandStatic"),
-                isDisbanding,
-                scale
-            )
-        )
-            return;
+        if (!BeginStaticModalCard(draw, winPos, winSize, cardPos, cardSize, headerHeight, title, isBusy, scale))
+            return false;
 
         var cursorY = cardPos.Y + headerHeight + padTop;
         var leftX = cardPos.X + padX;
@@ -639,44 +656,37 @@ internal sealed partial class MomoTalkWindow
                 cancelPos,
                 new Vector2(btnWidth, buttonsHeight),
                 primary: false,
-                enabled: !isDisbanding,
+                enabled: !isBusy,
                 scale
             )
         )
         {
             CloseStaticModal();
-            return;
+            return false;
         }
 
         if (
             ChatVisuals.DrawModalButton(
                 draw,
                 "##static-modal-confirm",
-                isDisbanding ? Loc.Text("Disbanding") : Loc.Text("Disband"),
+                isBusy ? busyLabel : confirmLabel,
                 confirmPos,
                 new Vector2(btnWidth, buttonsHeight),
                 primary: true,
-                enabled: !isDisbanding,
+                enabled: !isBusy,
                 scale,
                 danger: true
             )
         )
         {
-            modal.ActionFailed = false;
-            modal.DisbandTask = directory.DisbandStaticAsync(CurrentSession!, group.StableKey);
-            ObserveStoreTask(modal.DisbandTask, "Failed to disband static group.");
-            return;
+            return true;
         }
 
         var inCard = ImGui.IsMouseHoveringRect(cardPos, cardPos + cardSize);
-        if (
-            !isDisbanding
-            && !justOpened
-            && !inCard
-            && ImGui.IsWindowHovered()
-            && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
-        )
+        if (!isBusy && !justOpened && !inCard && ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
             CloseStaticModal();
+
+        return false;
     }
 
     private bool BeginStaticModalCard(

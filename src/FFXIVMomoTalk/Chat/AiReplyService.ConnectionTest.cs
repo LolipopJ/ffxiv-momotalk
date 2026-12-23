@@ -13,18 +13,22 @@ internal sealed partial class AiReplyService
 
     public void ResetConnectionTest()
     {
+        CancellationTokenSource? toCancel;
         lock (gate)
-            ResetConnectionTestLocked();
+            toCancel = ResetConnectionTestLocked();
+
+        CancelSafely(toCancel);
     }
 
     public bool TryTestConnection()
     {
+        CancellationTokenSource? previousCts;
         lock (gate)
         {
             if (disposed || !config.IsAiReplyConfigured || connectionTestStatus == AiConnectionTestStatus.Testing)
                 return false;
 
-            connectionTestCts?.Cancel();
+            previousCts = connectionTestCts;
             var generationId = ++nextGenerationId;
             var testCts = new CancellationTokenSource();
             connectionTestGenerationId = generationId;
@@ -38,17 +42,20 @@ internal sealed partial class AiReplyService
             inFlight[generationId] = Task.Run(() =>
                 RunConnectionTestAsync(endpoint, apiKey, model, generationId, testCts)
             );
-            return true;
         }
+
+        CancelSafely(previousCts);
+        return true;
     }
 
-    private void ResetConnectionTestLocked()
+    private CancellationTokenSource? ResetConnectionTestLocked()
     {
-        connectionTestCts?.Cancel();
+        var previous = connectionTestCts;
         connectionTestCts = null;
         connectionTestGenerationId = ++nextGenerationId;
         connectionTestStatus = AiConnectionTestStatus.Idle;
         connectionTestMessage = null;
+        return previous;
     }
 
     private async Task RunConnectionTestAsync(

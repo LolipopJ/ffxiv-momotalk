@@ -286,9 +286,9 @@ internal sealed partial class MomoTalkWindow
         Reorder(snapshot);
     }
 
-    private string? GetUnavailableStores(ulong owner, out bool hasMigrationFailure)
+    private string? GetUnavailableStores(ulong owner, out bool canRetry)
     {
-        hasMigrationFailure = false;
+        canRetry = false;
         List<string>? failed = null;
         foreach (var store in stores)
         {
@@ -296,7 +296,7 @@ internal sealed partial class MomoTalkWindow
                 continue;
 
             (failed ??= []).Add(store.FileName);
-            hasMigrationFailure |= store.HasMigrationFailure(owner);
+            canRetry |= store.CanRetryFor(owner);
         }
 
         return failed is null ? null : string.Join(", ", failed);
@@ -307,11 +307,11 @@ internal sealed partial class MomoTalkWindow
     private void StartStoreMigrationRetry(CharacterSqliteStore store, ulong owner)
     {
         var retries = sessionState.MigrationRetries;
-        if (!store.HasMigrationFailure(owner) || retries.ContainsKey(store))
+        if (!store.CanRetryFor(owner) || retries.ContainsKey(store))
             return;
 
         var task = store.RetryMigrationAsync(owner);
-        ObserveStoreTask(task, $"Failed to retry {store.FileName} migration.");
+        ObserveStoreTask(task, $"Failed to retry {store.FileName} storage.");
         retries.Add(store, task);
     }
 

@@ -298,7 +298,7 @@ internal sealed partial class MomoTalkWindow
             !skipLiveRefresh
             && inputActive
             && !completionPopup.IsOpen
-            && draft.AutoTranslateTokens.Count > 0
+            && (draft.AutoTranslateTokens.Count > 0 || draft.Text.Contains((char)SeIconChar.AutoTranslateOpen))
             && completionPopup.LastCursorBytePos != completionPopup.PreviousCursorBytePos
         )
         {
@@ -310,9 +310,10 @@ internal sealed partial class MomoTalkWindow
                 draft.Text,
                 completionPopup.PreviousCursorBytePos
             );
+            var effectiveTokens = ChatCompletionService.GetEffectiveTokenSpans(draft.Text, draft.AutoTranslateTokens);
             if (
                 ChatCompletionService.TrySnapCursorOutsideTokens(
-                    draft.AutoTranslateTokens,
+                    effectiveTokens,
                     curChar,
                     prevChar,
                     out var snappedChar
