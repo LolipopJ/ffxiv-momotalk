@@ -114,7 +114,7 @@ internal sealed class DeleteMessageModal(
     public ConversationKey Conversation { get; } = conversation;
     public ChatMessage Target { get; } = target;
     public IReadOnlyList<long> MessageIds { get; } = messageIds is { Count: > 0 } ? messageIds : [target.Id];
-    public Task<bool>? DeleteTask;
+    public Task<MessageDeleteResult>? DeleteTask;
 
     public override bool IsBusy => DeleteTask is not null;
 }

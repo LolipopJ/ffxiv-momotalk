@@ -18,6 +18,7 @@
 #:include ../src/FFXIVMomoTalk/Chat/NotesStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/TempSessionCoordinator.cs
 #:include ../src/FFXIVMomoTalk/Migrations/GroupProfiles/V1ToV2.cs
+using System.Text.Json;
 using FFXIVMomoTalk.Chat;
 
 var me = new PlayerIdentity(1, "First Player", 1, "One");
@@ -224,10 +225,22 @@ try
     while (Environment.TickCount64 < deadline)
     {
         var raw = await cache.ReadActiveTempSessionsAsync(1);
-        if (raw is not null && raw.Contains('9'))
+        if (raw is not null)
         {
-            persisted = true;
-            break;
+            using var doc = JsonDocument.Parse(raw);
+            if (
+                doc.RootElement.TryGetProperty("Party", out var partyNode)
+                && partyNode.ValueKind == JsonValueKind.Object
+                && partyNode.TryGetProperty("StableKey", out var stableKeyNode)
+                && stableKeyNode.GetString() == crashPartyKey.StableKey
+                && partyNode.TryGetProperty("MemberIds", out var memberIdsNode)
+                && memberIdsNode.ValueKind == JsonValueKind.Array
+                && memberIdsNode.EnumerateArray().Select(el => el.GetUInt64()).SequenceEqual([9UL])
+            )
+            {
+                persisted = true;
+                break;
+            }
         }
         await Task.Delay(20);
     }
@@ -246,6 +259,81 @@ try
     var recoveredActive = recovered.Update(replacedSnap, 30);
     Check(recoveredActive.TempParty?.Key == crashPartyKey);
     await recovered.EndAll();
+
+    // Deleting the last message of a named ended temp chat prunes the row and scan cleans up orphaned metadata.
+    var pruneCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    pruneCoord.Update(initialPartySnap, 30);
+    await pruneCoord.ReadyAsync();
+    var pruneStarted = pruneCoord.Update(initialPartySnap, 30);
+    var pruneParty = pruneStarted.TempParty!;
+    await messages.RecordAsync(new(session, pruneParty, known, 5000, false, "last message"));
+    await pruneCoord.Rename(1, pruneParty, "KeepName");
+    pruneCoord.Update(soloSnapshot, 30);
+    await pruneCoord.EndAll();
+
+    await notes.SaveNoteAsync(1, pruneParty.Key, "orphan note");
+    await profiles.SaveNameColorAsync(1, pruneParty.Key, 2);
+    await cache.PinItemAsync(1, new(PinScope.Chat, pruneParty.Key));
+
+    var page = await messages.ReadPageAsync(1, pruneParty.Key);
+    var lastMsgId = page.Messages.Single().Id;
+    var deleteResult = await messages.DeleteMessagesAsync(1, pruneParty.Key, [lastMsgId]);
+    Check(deleteResult.Deleted && deleteResult.ConversationPruned);
+
+    var scanCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    scanCoord.Update(soloSnapshot, 30);
+    await scanCoord.ReadyAsync();
+    scanCoord.Update(soloSnapshot, 30);
+    await scanCoord.EndAll();
+    Check(
+        !(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(pruneParty.Key)
+            && !(await cache.ReadPinnedItemsAsync(1)).Contains(new PinKey(PinScope.Chat, pruneParty.Key))
+            && !(await notes.ReadNotesAsync(1)).ContainsKey(pruneParty.Key)
+            && !(await profiles.ReadAllAsync(1)).NameColors.ContainsKey(pruneParty.Key)
+    );
+
+    // Active hidden empty temp chat retains its metadata during scan until it ends.
+    var activeEmptyCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    activeEmptyCoord.Update(initialPartySnap, 0);
+    await activeEmptyCoord.ReadyAsync();
+    var activeEmpty = activeEmptyCoord.Update(initialPartySnap, 0);
+    var activeEmptyKey = activeEmpty.TempParty!.Key;
+    await notes.SaveNoteAsync(1, activeEmptyKey, "active note");
+    await profiles.SaveNameColorAsync(1, activeEmptyKey, 3);
+    await cache.PinItemAsync(1, new(PinScope.Chat, activeEmptyKey));
+    await activeEmptyCoord.SetHidden(1, activeEmptyKey, true);
+    Check(
+        (await cache.ReadHiddenConversationsAsync(1)).ContainsKey(activeEmptyKey)
+            && (await cache.ReadPinnedItemsAsync(1)).Contains(new PinKey(PinScope.Chat, activeEmptyKey))
+    );
+    await activeEmptyCoord.EndAll();
+    Check(
+        !(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(activeEmptyKey)
+            && !(await cache.ReadPinnedItemsAsync(1)).Contains(new PinKey(PinScope.Chat, activeEmptyKey))
+            && !(await notes.ReadNotesAsync(1)).ContainsKey(activeEmptyKey)
+            && !(await profiles.ReadAllAsync(1)).NameColors.ContainsKey(activeEmptyKey)
+    );
 }
 finally
 {

@@ -677,7 +677,8 @@ internal sealed partial class MomoTalkWindow
     private void CompleteDeleteMessage(
         SocialSnapshot snapshot,
         ConversationKey conversationKey,
-        IReadOnlyList<long> messageIds
+        IReadOnlyList<long> messageIds,
+        bool conversationPruned
     )
     {
         var state = sessionState;
@@ -689,6 +690,22 @@ internal sealed partial class MomoTalkWindow
             state.Conversation?.RemoveMessages(messageIds);
             foreach (var messageId in messageIds)
                 state.TimelineAnimations.RemoveMessage(messageId);
+        }
+
+        if (conversationPruned && conversationKey.IsTemporary && state.Session is { } active)
+        {
+            var social = directory as SocialDirectory;
+            var isLive =
+                snapshot.TempParty?.Key == conversationKey
+                || snapshot.TempAlliance?.Key == conversationKey
+                || social?.TempSessions.DeferredChat?.Key == conversationKey;
+            if (!isLive)
+            {
+                CleanupTempConversationMetadata(active.ContentId, conversationKey, social);
+                aiReply.Clear(conversationKey);
+                chatTranslation.ClearTranslationState(conversationKey);
+                state.Drafts.Remove(conversationKey);
+            }
         }
 
         state.SummariesSync.MarkLocalMutation();

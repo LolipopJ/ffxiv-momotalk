@@ -166,8 +166,9 @@ internal sealed partial class MomoTalkWindow
                 {
                     var convKey = deleteMsg.Conversation;
                     var messageIds = deleteMsg.MessageIds;
+                    var conversationPruned = completed.Result.ConversationPruned;
                     CloseStaticModal();
-                    CompleteDeleteMessage(snapshot, convKey, messageIds);
+                    CompleteDeleteMessage(snapshot, convKey, messageIds, conversationPruned);
                 }
                 else
                 {

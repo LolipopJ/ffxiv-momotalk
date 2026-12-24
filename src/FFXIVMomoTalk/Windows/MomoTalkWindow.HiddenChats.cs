@@ -352,7 +352,10 @@ internal sealed partial class MomoTalkWindow
             return;
 
         sender.InvalidateConversation(active, conversationDesc.Key);
-        UnhideConversation(conversationDesc.Key);
+        if (conversationDesc.Key.IsTemporary)
+            CleanupTempConversationMetadata(active.ContentId, conversationDesc.Key, directory as SocialDirectory);
+        else
+            UnhideConversation(conversationDesc.Key);
 
         aiReply.Clear(conversationDesc.Key);
         chatTranslation.ClearTranslationState(conversationDesc.Key);
@@ -366,5 +369,23 @@ internal sealed partial class MomoTalkWindow
         state.Summaries = state.Summaries.Where(row => row.Conversation.Key != conversationDesc.Key).ToArray();
         state.SummariesSync.MarkLocalMutation();
         Reorder(snapshot);
+    }
+
+    private void CleanupTempConversationMetadata(ulong owner, ConversationKey key, SocialDirectory? social)
+    {
+        if (social is null)
+        {
+            UnhideConversation(key);
+            return;
+        }
+
+        var state = sessionState;
+        state.Hidden.Remove(key);
+        state.HiddenTimes.Remove(key);
+        state.Pinned.Remove(new PinKey(PinScope.Chat, key));
+        var write = social.TempSessions.DeleteMetadata(owner, key);
+        ObserveStoreTask(write, "Failed to clean up temporary conversation metadata.");
+        state.HiddenSync.TrackWrite(write);
+        state.PinnedSync.TrackWrite(write);
     }
 }

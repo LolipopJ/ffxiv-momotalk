@@ -2,6 +2,8 @@ using Microsoft.Data.Sqlite;
 
 namespace FFXIVMomoTalk.Chat;
 
+internal readonly record struct MessageDeleteResult(bool Deleted, bool ConversationPruned);
+
 internal sealed partial class MessageStore
 {
     public Task UpdateFriendDescriptorsAsync(
@@ -439,14 +441,18 @@ internal sealed partial class MessageStore
             return deleted;
         });
 
-    public Task<bool> DeleteMessageAsync(ulong owner, ConversationKey key, long messageId) =>
+    public Task<MessageDeleteResult> DeleteMessageAsync(ulong owner, ConversationKey key, long messageId) =>
         DeleteMessagesAsync(owner, key, [messageId]);
 
-    public Task<bool> DeleteMessagesAsync(ulong owner, ConversationKey key, IReadOnlyList<long> messageIds)
+    public Task<MessageDeleteResult> DeleteMessagesAsync(
+        ulong owner,
+        ConversationKey key,
+        IReadOnlyList<long> messageIds
+    )
     {
         var ids = messageIds.Where(id => id > 0).Distinct().ToArray();
         if (ids.Length == 0)
-            return Task.FromResult(false);
+            return Task.FromResult(new MessageDeleteResult(false, false));
 
         return Enqueue(owner, connection =>
         {
@@ -466,7 +472,7 @@ internal sealed partial class MessageStore
                 if (!reader.Read())
                 {
                     transaction.Commit();
-                    return false;
+                    return new MessageDeleteResult(false, false);
                 }
 
                 conversationId = reader.GetInt64(0);
@@ -511,9 +517,10 @@ internal sealed partial class MessageStore
             if (deletedCount == 0)
             {
                 transaction.Commit();
-                return false;
+                return new MessageDeleteResult(false, false);
             }
 
+            var conversationPruned = false;
             if (deletedLast)
             {
                 long? nextLastId = null;
@@ -554,7 +561,7 @@ internal sealed partial class MessageStore
                     deleteConv.Transaction = transaction;
                     deleteConv.CommandText = "DELETE FROM conversations WHERE id = $conversation";
                     deleteConv.Parameters.AddWithValue("$conversation", conversationId);
-                    deleteConv.ExecuteNonQuery();
+                    conversationPruned = deleteConv.ExecuteNonQuery() != 0;
                 }
                 else
                 {
@@ -576,7 +583,7 @@ internal sealed partial class MessageStore
             if (deletedRejections > 0)
                 Interlocked.Increment(ref rejectionRevision);
             Interlocked.Increment(ref revision);
-            return true;
+            return new MessageDeleteResult(true, conversationPruned);
         });
     }
 

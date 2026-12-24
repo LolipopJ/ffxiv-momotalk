@@ -60,12 +60,8 @@ internal sealed class TempSessionCoordinator(
             return snapshot;
 
         var now = Now;
-        if (days != retentionDays || now >= nextScan)
-        {
-            days = retentionDays;
-            nextScan = now + 600_000;
-            Queue(() => ScanAsync(id, now, retentionDays));
-        }
+        var retentionChanged = days != retentionDays;
+        days = retentionDays;
 
         if (!resumeLoaded)
         {
@@ -177,6 +173,13 @@ internal sealed class TempSessionCoordinator(
         if (stateChanged)
             PersistResumeState(id, now);
 
+        if (retentionChanged || now >= nextScan)
+        {
+            nextScan = now + 600_000;
+            var liveKeys = CaptureLiveTempKeys();
+            Queue(() => ScanAsync(id, now, retentionDays, liveKeys));
+        }
+
         return snapshot.TempParty == party && snapshot.TempAlliance == alliance && snapshot.TempReady
             ? snapshot
             : snapshot with
@@ -287,7 +290,7 @@ internal sealed class TempSessionCoordinator(
         {
             var result = await messages.EndTempAsync(id, chat, defaultName(chat)).ConfigureAwait(false);
             if (!result.Exists)
-                await cache.UnpinItemAsync(id, new(PinScope.Chat, chat.Key)).ConfigureAwait(false);
+                await DeleteMetadataAsync(id, chat.Key).ConfigureAwait(false);
             else if (!result.HasMessages || (!result.Named && retention == 0))
                 await DeleteAsync(id, chat.Key).ConfigureAwait(false);
             else
@@ -320,11 +323,12 @@ internal sealed class TempSessionCoordinator(
         if (activeRenamed && owner == id)
             PersistResumeState(id, Now);
         var retention = days;
+        var liveKeys = CaptureLiveTempKeys();
         return Queue(async () =>
         {
             await messages.RenameTempAsync(id, renamed).ConfigureAwait(false);
             if (!renamed.IsCustomNamed && renamed.EndedAt > 0)
-                await ScanAsync(id, Now, retention).ConfigureAwait(false);
+                await ScanAsync(id, Now, retention, liveKeys).ConfigureAwait(false);
         });
     }
 
@@ -336,6 +340,7 @@ internal sealed class TempSessionCoordinator(
             return ArchiveEnded(item.Owner, item.Chat, days);
         }
         var retention = days;
+        var liveKeys = CaptureLiveTempKeys();
         return Queue(async () =>
         {
             if (!hidden)
@@ -344,7 +349,7 @@ internal sealed class TempSessionCoordinator(
             {
                 await cache.HideConversationAsync(id, key).ConfigureAwait(false);
                 if (retention == 0)
-                    await ScanAsync(id, Now, retention).ConfigureAwait(false);
+                    await ScanAsync(id, Now, retention, liveKeys).ConfigureAwait(false);
             }
         });
     }
@@ -513,14 +518,34 @@ internal sealed class TempSessionCoordinator(
         return false;
     }
 
-    private async Task ScanAsync(ulong id, long now, int retention)
+    public Task DeleteMetadata(ulong id, ConversationKey key) => Queue(() => DeleteMetadataAsync(id, key));
+
+    private HashSet<ConversationKey> CaptureLiveTempKeys()
+    {
+        var liveKeys = new HashSet<ConversationKey>();
+        if (party is not null)
+            liveKeys.Add(party.Key);
+        if (alliance is not null)
+            liveKeys.Add(alliance.Key);
+        if (deferred is { } item)
+            liveKeys.Add(item.Chat.Key);
+        if (pendingPartyResume is not null)
+            liveKeys.Add(new ConversationKey(ConversationKind.TempParty, pendingPartyResume.StableKey));
+        if (pendingAllianceResume is not null)
+            liveKeys.Add(new ConversationKey(ConversationKind.TempAlliance, pendingAllianceResume.StableKey));
+        return liveKeys;
+    }
+
+    private async Task ScanAsync(ulong id, long now, int retention, HashSet<ConversationKey> liveKeys)
     {
         var hidden = await cache.ReadHiddenConversationsAsync(id).ConfigureAwait(false);
         if (!hidden.Keys.Any(k => k.IsTemporary))
             return;
+        var existing = new HashSet<ConversationKey>();
         foreach (var row in await messages.ReadConversationsAsync(id).ConfigureAwait(false))
         {
             var chat = row.Conversation;
+            existing.Add(chat.Key);
             if (Expiry(chat, hidden.GetValueOrDefault(chat.Key), retention) <= now)
             {
                 try
@@ -533,19 +558,35 @@ internal sealed class TempSessionCoordinator(
                 }
             }
         }
+
+        foreach (var key in hidden.Keys)
+        {
+            if (!key.IsTemporary || existing.Contains(key) || liveKeys.Contains(key))
+                continue;
+            try
+            {
+                await DeleteAsync(id, key).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                report(error);
+            }
+        }
     }
 
     private async Task DeleteAsync(ulong id, ConversationKey key)
     {
         await messages.DeleteConversationAsync(id, key).ConfigureAwait(false);
-        await Task.WhenAll(
-                cache.UnhideConversationAsync(id, key),
-                cache.UnpinItemAsync(id, new(PinScope.Chat, key)),
-                notes.SaveNoteAsync(id, key, ""),
-                profiles.DeleteAsync(id, key)
-            )
-            .ConfigureAwait(false);
+        await DeleteMetadataAsync(id, key).ConfigureAwait(false);
     }
+
+    private Task DeleteMetadataAsync(ulong id, ConversationKey key) =>
+        Task.WhenAll(
+            cache.UnhideConversationAsync(id, key),
+            cache.UnpinItemAsync(id, new(PinScope.Chat, key)),
+            notes.SaveNoteAsync(id, key, ""),
+            profiles.DeleteAsync(id, key)
+        );
 
     // Framework-thread submissions preserve ordering across the independent database queues.
     private Task Queue(Func<Task> operation)

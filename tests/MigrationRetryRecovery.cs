@@ -153,10 +153,10 @@ object CreateStore(
     if (failedOwner != 0 && !incompatible)
         failedOwners.Add(failedOwner, (byte)0);
     SetBaseField(store, "failedOwners", failedOwners);
-    var incompatibleOwners = (IDictionary)Activator.CreateInstance(ownerSetType)!;
+    var incompatibleErrors = (IDictionary)Activator.CreateInstance(failedMigrationsType)!;
     if (incompatible && failedOwner != 0)
-        incompatibleOwners.Add(failedOwner, (byte)0);
-    SetBaseField(store, "incompatibleOwners", incompatibleOwners);
+        incompatibleErrors.Add(failedOwner, "incompatible schema");
+    SetBaseField(store, "incompatibleErrors", incompatibleErrors);
     SetBaseField(store, "fileName", storeType == notesStoreType ? "notes.sqlite3" : "messages.sqlite3");
     if (migrationError is not null || withRequests)
     {

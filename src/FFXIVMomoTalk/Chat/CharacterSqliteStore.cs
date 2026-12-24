@@ -29,7 +29,6 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     private readonly Task worker;
     private readonly ConcurrentDictionary<ulong, string> failedMigrations = new();
     private readonly ConcurrentDictionary<ulong, byte> failedOwners = new();
-    private readonly ConcurrentDictionary<ulong, byte> incompatibleOwners = new();
     private readonly ConcurrentDictionary<ulong, string> incompatibleErrors = new();
     private SqliteConnection? database;
     private ulong openedCharacter;
@@ -58,12 +57,12 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     public string FileName => fileName;
 
-    public bool IsIncompatibleFor(ulong owner) => incompatibleOwners.ContainsKey(owner);
+    public bool IsIncompatibleFor(ulong owner) => incompatibleErrors.ContainsKey(owner);
 
     public bool HasMigrationFailure(ulong owner) => failedMigrations.ContainsKey(owner);
 
     public bool IsFailedFor(ulong owner) =>
-        failedOwners.ContainsKey(owner) || incompatibleOwners.ContainsKey(owner) || failedMigrations.ContainsKey(owner);
+        failedOwners.ContainsKey(owner) || incompatibleErrors.ContainsKey(owner) || failedMigrations.ContainsKey(owner);
 
     public bool CanRetryFor(ulong owner) => IsFailedFor(owner) && !IsIncompatibleFor(owner);
 
@@ -140,13 +139,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         if (!allowMigrationRetry && database is not null && openedCharacter == owner)
             return database;
 
-        if (incompatibleOwners.ContainsKey(owner))
-        {
-            var cachedError = incompatibleErrors.TryGetValue(owner, out var storedError)
-                ? storedError
-                : $"Unrecognized {storeName} database schema version at '{Path.Combine(charactersDirectory, $"{owner:X16}", fileName)}' (expected {schemaVersion}). Existing file was preserved.";
+        if (incompatibleErrors.TryGetValue(owner, out var cachedError))
             throw new InvalidDataException(cachedError);
-        }
 
         if (allowMigrationRetry)
         {
@@ -186,7 +180,6 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                     var message =
                         $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.";
                     incompatibleErrors[owner] = message;
-                    incompatibleOwners[owner] = 0;
                     throw new InvalidDataException(message);
                 }
 
@@ -198,7 +191,6 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                         var message =
                             $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.";
                         incompatibleErrors[owner] = message;
-                        incompatibleOwners[owner] = 0;
                         throw new InvalidDataException(message);
                     }
 
@@ -254,7 +246,6 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 transaction.Commit();
             }
 
-            incompatibleOwners.TryRemove(owner, out _);
             incompatibleErrors.TryRemove(owner, out _);
             openedCharacter = owner;
             database = next;
