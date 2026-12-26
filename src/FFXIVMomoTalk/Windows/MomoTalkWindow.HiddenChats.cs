@@ -70,6 +70,20 @@ internal sealed partial class MomoTalkWindow
             if (rightClicked)
             {
                 state.ContextHiddenConversation = conversationDesc;
+                if (conversationDesc.ToTellPeer() is { } peer)
+                {
+                    var peerFriend = ResolvePlayerFriend(snapshot, peer);
+                    state.ContextHiddenPlayerIntegrations = CapturePlayerMenuIntegrations(
+                        peerFriend ?? peer,
+                        isFriend: peerFriend is not null,
+                        allowTravel: false
+                    );
+                }
+                else
+                {
+                    state.ContextHiddenPlayerIntegrations = default;
+                }
+
                 ImGui.OpenPopup("##hidden-chat-row-menu");
             }
             else if (clicked)
@@ -84,27 +98,39 @@ internal sealed partial class MomoTalkWindow
         using var hiddenMenu = ChatVisuals.BeginContextMenu("##hidden-chat-row-menu", scale);
         if (hiddenMenu.IsOpen && state.ContextHiddenConversation is { } menuConv)
         {
-            DrawTempRenameItem(menuConv, scale);
-            if (
-                ChatVisuals.ContextMenuItem(
-                    "##ctx-hidden-restore-open",
-                    Loc.Text("RestoreAndOpen"),
-                    156f * scale,
-                    scale
-                )
-            )
+            var tellPeer = state.ContextHiddenPlayerIntegrations.Player;
+            var menuWidth = 156f * scale;
+            if (menuConv.Key.IsTemporary)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RestoreAndOpen"), scale);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("PermanentlyDeleteChat"), scale);
+            if (tellPeer is not null)
+                menuWidth = MeasurePlayerIntegrationMenuWidth(state.ContextHiddenPlayerIntegrations, menuWidth, scale);
+
+            DrawTempRenameItem(menuConv, scale, menuWidth);
+            if (ChatVisuals.ContextMenuItem("##ctx-hidden-restore-open", Loc.Text("RestoreAndOpen"), menuWidth, scale))
                 RestoreHiddenConversation(snapshot, menuConv, openInChats: true);
 
             if (
                 ChatVisuals.ContextMenuItem(
                     "##ctx-hidden-delete",
                     Loc.Text("PermanentlyDeleteChat"),
-                    156f * scale,
+                    menuWidth,
                     scale,
                     danger: true
                 )
             )
                 OpenDeleteChatModal(menuConv);
+
+            if (tellPeer is not null)
+            {
+                DrawPlayerIntegrationMenuSections(
+                    state.ContextHiddenPlayerIntegrations,
+                    hasPreviousSection: true,
+                    menuWidth,
+                    scale
+                );
+            }
         }
     }
 

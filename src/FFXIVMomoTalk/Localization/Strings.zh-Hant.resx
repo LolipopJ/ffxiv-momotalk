@@ -110,7 +110,6 @@
   <data name="DurationYears" xml:space="preserve"><value>{0} 年</value></data>
   <data name="EditAvatarStyle" xml:space="preserve"><value>修改群組頭像樣式</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>修改名牌顏色</value></data>
-  <data name="EditNote" xml:space="preserve"><value>點擊編輯備註</value></data>
   <data name="Endpoint" xml:space="preserve"><value>端點</value></data>
   <data name="EnterGroupName" xml:space="preserve"><value>輸入群組名稱…</value></data>
   <data name="EnterMessageBeforeSending" xml:space="preserve"><value>請先輸入訊息再傳送。</value></data>
@@ -386,4 +385,38 @@
   <data name="DeleteMessage" xml:space="preserve"><value>刪除訊息</value></data>
   <data name="DeleteMessageConfirm" xml:space="preserve"><value>確定永久刪除此訊息嗎？如果該訊息關聯了傳送失敗等錯誤資訊，也會一併刪除。此操作無法復原。</value></data>
   <data name="DeleteMessageFailed" xml:space="preserve"><value>刪除訊息失敗，請重試。</value></data>
+  <data name="Integrations" xml:space="preserve"><value>整合</value></data>
+  <data name="IntegrationGroupBuiltIn" xml:space="preserve"><value>內建整合</value></data>
+  <data name="IntegrationGroupThirdParty" xml:space="preserve"><value>第三方外掛</value></data>
+  <data name="IntegrationGroupOther" xml:space="preserve"><value>其他整合</value></data>
+  <data name="IntegrationStatusLoaded" xml:space="preserve"><value>已載入</value></data>
+  <data name="IntegrationStatusNotLoaded" xml:space="preserve"><value>未載入</value></data>
+  <data name="ResetIntegrationsToDefaults" xml:space="preserve"><value>恢復預設</value></data>
+  <data name="IntegrationNativeContextMenu" xml:space="preserve"><value>遊戲原生右鍵選單</value></data>
+  <data name="IntegrationNativeFriendChat" xml:space="preserve"><value>好友私訊入口</value></data>
+  <data name="IntegrationNativeStaticGroup" xml:space="preserve"><value>小隊固定隊入口</value></data>
+  <data name="IntegrationLodestone" xml:space="preserve"><value>Lodestone</value></data>
+  <data name="IntegrationFFLogsViewer" xml:space="preserve"><value>FFLogsViewer</value></data>
+  <data name="IntegrationLifestream" xml:space="preserve"><value>Lifestream</value></data>
+  <data name="IntegrationLifestreamWorldTravel" xml:space="preserve"><value>前往玩家所在伺服器</value></data>
+  <data name="IntegrationLifestreamFriendHousing" xml:space="preserve"><value>前往好友房屋</value></data>
+  <data name="IntegrationLifestreamFcHouse" xml:space="preserve"><value>前往部隊房</value></data>
+  <data name="IntegrationPlayerTrack" xml:space="preserve"><value>PlayerTrack</value></data>
+  <data name="IntegrationPlayerTrackFallbackNotes" xml:space="preserve"><value>好友備註</value></data>
+  <data name="IntegrationPlayerTrackNameHistory" xml:space="preserve"><value>曾用名</value></data>
+  <data name="IntegrationTomestone" xml:space="preserve"><value>Tomestone</value></data>
+  <data name="OpenTomestone" xml:space="preserve"><value>開啟 Tomestone</value></data>
+  <data name="ViewFFLogs" xml:space="preserve"><value>查詢 FFLogs</value></data>
+  <data name="LifestreamTravelToWorld" xml:space="preserve"><value>前往 {0}</value></data>
+  <data name="LifestreamTravelToWorldCrossDc" xml:space="preserve"><value>前往 {0}（跨大區）</value></data>
+  <data name="LifestreamVisitFriendHouse" xml:space="preserve"><value>前往好友房屋</value></data>
+  <data name="LifestreamFriendPrivateHouse" xml:space="preserve"><value>前往個人房</value></data>
+  <data name="LifestreamFriendApartment" xml:space="preserve"><value>前往公寓</value></data>
+  <data name="LifestreamFriendFcHouse" xml:space="preserve"><value>前往部隊房</value></data>
+  <data name="LifestreamTeleportFcHouse" xml:space="preserve"><value>前往部隊房</value></data>
+  <data name="LifestreamBusyTooltip" xml:space="preserve"><value>Lifestream 目前忙碌中。</value></data>
+  <data name="CrossDcTravelTitle" xml:space="preserve"><value>確認跨大區傳送</value></data>
+  <data name="CrossDcTravelConfirm" xml:space="preserve"><value>前往 {0} 需要跨大區超域傳送，將會返回角色選擇畫面。是否繼續？</value></data>
+  <data name="CrossDcTravelAction" xml:space="preserve"><value>確認傳送</value></data>
+  <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>曾用名（PlayerTrack）</value></data>
 </root>

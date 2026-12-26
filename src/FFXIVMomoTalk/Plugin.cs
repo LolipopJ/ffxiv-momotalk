@@ -7,6 +7,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using FFXIVMomoTalk.Chat;
+using FFXIVMomoTalk.Integrations;
 using FFXIVMomoTalk.Windows;
 #if DEBUG
 using FFXIVMomoTalk.Debug;
@@ -81,6 +82,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly AvatarCache avatars;
     private readonly AiReplyService aiReply;
     private readonly ChatTranslationService chatTranslation;
+    private readonly PluginIntegrationService integrations;
     private readonly GameContextMenu gameContextMenu;
     private readonly MomoTalkWindow mainWindow;
     private readonly FloatingEntryWindow entryWindow;
@@ -99,7 +101,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         messages = new MessageStore(charactersRoot, info => Log.Information("{Message}", info));
         notes = new NotesStore(charactersRoot);
         statics = new StaticStore(charactersRoot);
-        cache = new CacheStore(charactersRoot);
+        cache = new CacheStore(charactersRoot, info => Log.Information("{Message}", info));
         friendProfiles = new FriendProfileStore(charactersRoot);
         groupProfiles = new GroupProfileStore(charactersRoot, info => Log.Information("{Message}", info));
         directory = new SocialDirectory(
@@ -128,6 +130,15 @@ public sealed class Plugin : IAsyncDalamudPlugin
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
         chatTranslation = new ChatTranslationService(config, aiReply, Log);
+        integrations = new PluginIntegrationService(
+            PluginInterface,
+            CommandManager,
+            PlayerState,
+            directory,
+            cache,
+            config,
+            Log
+        );
         mainWindow = new MomoTalkWindow(
             directory,
             messages,
@@ -141,6 +152,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             avatars,
             aiReply,
             chatTranslation,
+            integrations,
             config,
             SaveConfig,
             Textures,
@@ -153,6 +165,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             ContextMenu,
             Data,
             directory,
+            config,
             mainWindow.OpenFriendConversation,
             mainWindow.OpenCreateStaticModal,
             mainWindow.OpenStaticConversation
@@ -252,6 +265,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         gameContextMenu.Dispose();
         sender.Dispose();
         aiReply.Detach();
+        integrations.ClearPlayerTrackCache();
         capture.Dispose();
         directory.Dispose();
     }
@@ -262,6 +276,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
         var snapshot = directory.Update();
         aiReply.SyncSession(snapshot.Session);
         chatTranslation.SyncSession(snapshot.Session);
+        integrations.SyncSession(snapshot.Session);
+        integrations.RefreshPluginAvailability();
+        integrations.UpdatePlayerTrackNotes(snapshot);
         sender.Update(snapshot.Session);
         capture.Update(snapshot);
     }

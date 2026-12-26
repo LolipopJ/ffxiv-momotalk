@@ -228,7 +228,7 @@ internal static partial class ChatVisuals
         return low == 0 ? ellipsis : singleLine[..low].TrimEnd() + ellipsis;
     }
 
-    private static string NormalizeSingleLine(string text)
+    internal static string NormalizeSingleLine(string text)
     {
         if (text.Length == 0)
             return string.Empty;

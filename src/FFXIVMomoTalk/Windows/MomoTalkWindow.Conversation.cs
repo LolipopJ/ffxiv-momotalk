@@ -69,12 +69,53 @@ internal sealed partial class MomoTalkWindow
                 subLabel,
                 showBack: narrow,
                 scale,
+                out var titleRightClicked,
                 showRestore: isHiddenPreview
             )
         )
         {
             RestoreHiddenConversation(snapshot, currentConv, openInChats: false);
         }
+
+        if (titleRightClicked)
+        {
+            if (currentConv.ToTellPeer() is { } peer)
+            {
+                var friend = ResolvePlayerFriend(snapshot, peer);
+                var effective = friend ?? peer;
+                var menuInt = CapturePlayerMenuIntegrations(effective, isFriend: friend is not null, allowTravel: true);
+                if (friend is not null || menuInt.HasAny)
+                {
+                    state.ContextSubHeaderPlayer = new PlayerContextMenuState(
+                        ResolvedFriend: friend,
+                        ShowOpenChat: false,
+                        ShowViewProfile: friend is not null,
+                        menuInt
+                    );
+                    ImGui.OpenPopup("##subheader-context-menu");
+                }
+            }
+            else
+            {
+                var groupInt = CaptureGroupMenuIntegrations(snapshot, currentConv);
+                if (groupInt.HasAny)
+                {
+                    state.ContextSubHeaderGroupIntegrations = groupInt;
+                    state.ContextSubHeaderPlayer = null;
+                    ImGui.OpenPopup("##subheader-context-menu");
+                }
+            }
+        }
+
+        if (state.ContextSubHeaderPlayer is not null)
+        {
+            DrawPlayerContextMenuPopup("##subheader-context-menu", state.ContextSubHeaderPlayer, scale);
+        }
+        else
+        {
+            DrawGroupIntegrationPopup("##subheader-context-menu", state.ContextSubHeaderGroupIntegrations, scale);
+        }
+
         view.Update();
 
         var draft = state.Drafts[currentConv.Key];
@@ -369,6 +410,19 @@ internal sealed partial class MomoTalkWindow
         bool showBack,
         float scale,
         bool showRestore = false
+    ) => DrawSubHeader(draw, pos, width, height, title, subtitle, showBack, scale, out _, showRestore);
+
+    private bool DrawSubHeader(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        string title,
+        string? subtitle,
+        bool showBack,
+        float scale,
+        out bool titleRightClicked,
+        bool showRestore = false
     )
     {
         var left = pos.X + 14f * scale;
@@ -481,6 +535,10 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.Color(ChatVisuals.Divider),
             1f
         );
+        titleRightClicked =
+            ImGui.IsWindowHovered()
+            && ImGui.IsMouseHoveringRect(new Vector2(left, pos.Y), new Vector2(rightLimit, pos.Y + height))
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
         return restoreClicked;
     }
 
@@ -795,6 +853,14 @@ internal sealed partial class MomoTalkWindow
     private void SelectConversation(ConversationDescriptor conversationDesc)
     {
         var state = sessionState;
+        if (
+            conversationDesc.ToTellPeer() is { } tellPeer
+            && ResolvePlayerFriend(directory.Current, tellPeer) is { } tellFriend
+        )
+        {
+            integrations.RequestPlayerTrackNoteRefresh(tellFriend);
+        }
+
         state.NarrowShowingDetail = true;
         if (state.Selected?.Key == conversationDesc.Key)
         {

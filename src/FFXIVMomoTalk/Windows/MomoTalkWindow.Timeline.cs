@@ -616,6 +616,8 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
+        DrawPlayerContextMenuPopup("##timeline-player-menu", state.ContextTimelinePlayer, scale);
+
         return selectedReplyOption;
     }
 
@@ -961,12 +963,9 @@ internal sealed partial class MomoTalkWindow
                     header.NameFontSize,
                     MathF.Max(40f * scale, layout.InnerWidth - header.AvatarOffset)
                 );
+                var nameTextSize = ChatVisuals.CalcTextSize(nameText, header.NameFontSize);
                 var nameX = message.Outgoing
-                    ? origin.X
-                        + availWidth
-                        - header.SideMargin
-                        - header.AvatarOffset
-                        - ChatVisuals.CalcTextSize(nameText, header.NameFontSize).X
+                    ? origin.X + availWidth - header.SideMargin - header.AvatarOffset - nameTextSize.X
                     : bubbleX;
                 var nameColor =
                     !message.Outgoing && isGroup ? GetGroupSpeakerNameColor(snapshot, author) : ChatVisuals.Ink;
@@ -975,6 +974,46 @@ internal sealed partial class MomoTalkWindow
                 ChatVisuals.AddText(draw, namePos, header.NameFontSize, ChatVisuals.Color(nameColor), nameText);
                 if (animate)
                     ChatVisuals.TransformDrawVertices(draw, nameVtxStart, namePos, slideOffset, 1f, anim.Alpha);
+
+                var avatarHitMin = avatarPos + slideOffset;
+                var avatarHitMax = avatarHitMin + new Vector2(header.AvatarSize);
+                var nameHitMin = namePos + slideOffset;
+                var nameHitMax =
+                    nameHitMin
+                    + new Vector2(
+                        MathF.Max(1f, nameTextSize.X),
+                        MathF.Max(1f, MathF.Max(nameTextSize.Y, header.NameFontSize))
+                    );
+                if (
+                    ImGui.IsWindowHovered()
+                    && (
+                        ImGui.IsMouseHoveringRect(avatarHitMin, avatarHitMax)
+                        || ImGui.IsMouseHoveringRect(nameHitMin, nameHitMax)
+                    )
+                    && ImGui.IsMouseClicked(ImGuiMouseButton.Right)
+                )
+                {
+                    var isSelf = message.Outgoing;
+                    var resolvedFriend = isSelf ? null : ResolvePlayerFriend(snapshot, author);
+                    var effectivePlayer = resolvedFriend ?? author;
+                    var showOpenChat = !isSelf && resolvedFriend is not null && isGroup;
+                    var showViewProfile = !isSelf && resolvedFriend is not null;
+                    var menuIntegrations = CapturePlayerMenuIntegrations(
+                        effectivePlayer,
+                        isFriend: resolvedFriend is not null,
+                        allowTravel: !isSelf
+                    );
+                    if (showOpenChat || showViewProfile || menuIntegrations.HasAny)
+                    {
+                        sessionState.ContextTimelinePlayer = new PlayerContextMenuState(
+                            resolvedFriend,
+                            showOpenChat,
+                            showViewProfile,
+                            menuIntegrations
+                        );
+                        ImGui.OpenPopup("##timeline-player-menu");
+                    }
+                }
             }
 
             var bubbleVtxStart = draw.VtxBuffer.Size;

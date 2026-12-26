@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using FFXIVMomoTalk.Chat;
+using FFXIVMomoTalk.Integrations;
 
 namespace FFXIVMomoTalk.Windows;
 
@@ -31,6 +32,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly IAvatarProvider avatars;
     private readonly IAiReplyService aiReply;
     private readonly IChatTranslationService chatTranslation;
+    private readonly IPluginIntegrationService integrations;
     private readonly Configuration config;
     private readonly Action saveConfig;
     private readonly IPluginLog log;
@@ -82,6 +84,7 @@ internal sealed partial class MomoTalkWindow : Window
         IAvatarProvider avatars,
         IAiReplyService aiReply,
         IChatTranslationService chatTranslation,
+        IPluginIntegrationService integrations,
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
@@ -102,6 +105,7 @@ internal sealed partial class MomoTalkWindow : Window
         this.avatars = avatars;
         this.aiReply = aiReply;
         this.chatTranslation = chatTranslation;
+        this.integrations = integrations;
         this.config = config;
         this.saveConfig = saveConfig;
         this.log = log;
@@ -116,6 +120,7 @@ internal sealed partial class MomoTalkWindow : Window
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
         enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
+        SyncIntegrationSwitchAnimations();
 #if DEBUG
         debugForceAliceTrueEndingAnim = config.DebugForceAliceTrueEnding ? 1f : 0f;
 #endif

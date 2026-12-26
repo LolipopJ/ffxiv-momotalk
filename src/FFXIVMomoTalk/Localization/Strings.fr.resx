@@ -110,7 +110,6 @@
   <data name="DurationYears" xml:space="preserve"><value>{0} ans</value></data>
   <data name="EditAvatarStyle" xml:space="preserve"><value>Modifier le style de l’avatar</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>Modifier la couleur du nom</value></data>
-  <data name="EditNote" xml:space="preserve"><value>Cliquer pour modifier la note</value></data>
   <data name="Endpoint" xml:space="preserve"><value>Point de terminaison</value></data>
   <data name="EnterGroupName" xml:space="preserve"><value>Saisir le nom du groupe…</value></data>
   <data name="EnterMessageBeforeSending" xml:space="preserve"><value>Saisissez un message avant de l’envoyer.</value></data>
@@ -386,4 +385,38 @@
   <data name="DeleteMessage" xml:space="preserve"><value>Supprimer le message</value></data>
   <data name="DeleteMessageConfirm" xml:space="preserve"><value>Supprimer définitivement ce message ? Toute erreur d’envoi associée sera également supprimée. Cette action est irréversible.</value></data>
   <data name="DeleteMessageFailed" xml:space="preserve"><value>Impossible de supprimer ce message. Veuillez réessayer.</value></data>
+  <data name="Integrations" xml:space="preserve"><value>Intégrations</value></data>
+  <data name="IntegrationGroupBuiltIn" xml:space="preserve"><value>Intégré</value></data>
+  <data name="IntegrationGroupThirdParty" xml:space="preserve"><value>Extensions tierces</value></data>
+  <data name="IntegrationGroupOther" xml:space="preserve"><value>Autres intégrations</value></data>
+  <data name="IntegrationStatusLoaded" xml:space="preserve"><value>Chargé</value></data>
+  <data name="IntegrationStatusNotLoaded" xml:space="preserve"><value>Non chargé</value></data>
+  <data name="ResetIntegrationsToDefaults" xml:space="preserve"><value>Réinitialiser</value></data>
+  <data name="IntegrationNativeContextMenu" xml:space="preserve"><value>Menu contextuel du jeu</value></data>
+  <data name="IntegrationNativeFriendChat" xml:space="preserve"><value>Discussion privée d&apos;ami</value></data>
+  <data name="IntegrationNativeStaticGroup" xml:space="preserve"><value>Groupe fixe d&apos;équipe</value></data>
+  <data name="IntegrationLodestone" xml:space="preserve"><value>Lodestone</value></data>
+  <data name="IntegrationFFLogsViewer" xml:space="preserve"><value>FFLogsViewer</value></data>
+  <data name="IntegrationLifestream" xml:space="preserve"><value>Lifestream</value></data>
+  <data name="IntegrationLifestreamWorldTravel" xml:space="preserve"><value>Voyager vers le monde du joueur</value></data>
+  <data name="IntegrationLifestreamFriendHousing" xml:space="preserve"><value>Visiter la maison d&apos;un ami</value></data>
+  <data name="IntegrationLifestreamFcHouse" xml:space="preserve"><value>Se téléporter à la maison de CL</value></data>
+  <data name="IntegrationPlayerTrack" xml:space="preserve"><value>PlayerTrack</value></data>
+  <data name="IntegrationPlayerTrackFallbackNotes" xml:space="preserve"><value>Notes d&apos;amis</value></data>
+  <data name="IntegrationPlayerTrackNameHistory" xml:space="preserve"><value>Anciens noms</value></data>
+  <data name="IntegrationTomestone" xml:space="preserve"><value>Tomestone</value></data>
+  <data name="OpenTomestone" xml:space="preserve"><value>Ouvrir Tomestone</value></data>
+  <data name="ViewFFLogs" xml:space="preserve"><value>Consulter FFLogs</value></data>
+  <data name="LifestreamTravelToWorld" xml:space="preserve"><value>Voyager vers {0}</value></data>
+  <data name="LifestreamTravelToWorldCrossDc" xml:space="preserve"><value>Voyager vers {0} (autre centre)</value></data>
+  <data name="LifestreamVisitFriendHouse" xml:space="preserve"><value>Visiter la maison de l&apos;ami</value></data>
+  <data name="LifestreamFriendPrivateHouse" xml:space="preserve"><value>Maison privée</value></data>
+  <data name="LifestreamFriendApartment" xml:space="preserve"><value>Appartement</value></data>
+  <data name="LifestreamFriendFcHouse" xml:space="preserve"><value>Maison de CL</value></data>
+  <data name="LifestreamTeleportFcHouse" xml:space="preserve"><value>Aller à la maison de CL</value></data>
+  <data name="LifestreamBusyTooltip" xml:space="preserve"><value>Lifestream est actuellement occupé.</value></data>
+  <data name="CrossDcTravelTitle" xml:space="preserve"><value>Confirmer le voyage inter-centres</value></data>
+  <data name="CrossDcTravelConfirm" xml:space="preserve"><value>Voyager vers {0} nécessite un voyage vers un autre centre de données, ce qui vous ramènera à l&apos;écran de sélection des personnages. Continuer ?</value></data>
+  <data name="CrossDcTravelAction" xml:space="preserve"><value>Voyager</value></data>
+  <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>Anciens noms (PlayerTrack)</value></data>
 </root>

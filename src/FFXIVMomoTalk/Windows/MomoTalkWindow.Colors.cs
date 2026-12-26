@@ -117,7 +117,9 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale
+        float scale,
+        Func<string?>? extraTooltip = null,
+        Action? onRightClick = null
     )
     {
         var target = new ColorPickerTarget(ColorPickerKind.FriendName, FriendContentId: contentId);
@@ -133,7 +135,9 @@ internal sealed partial class MomoTalkWindow
             namePos,
             nameSize,
             maxWidth,
-            scale
+            scale,
+            extraTooltip,
+            onRightClick
         );
     }
 
@@ -145,7 +149,8 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale
+        float scale,
+        Action? onRightClick = null
     )
     {
         var target = new ColorPickerTarget(ColorPickerKind.GroupName, GroupKey: groupKey);
@@ -161,7 +166,8 @@ internal sealed partial class MomoTalkWindow
             namePos,
             nameSize,
             maxWidth,
-            scale
+            scale,
+            onRightClick: onRightClick
         );
     }
 
@@ -176,7 +182,9 @@ internal sealed partial class MomoTalkWindow
         Vector2 namePos,
         Vector2 nameSize,
         float maxWidth,
-        float scale
+        float scale,
+        Func<string?>? extraTooltip = null,
+        Action? onRightClick = null
     )
     {
         var pad = new Vector2(8f, 3f) * scale;
@@ -187,11 +195,28 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetCursorScreenPos(boxPos);
         var clicked = ImGui.InvisibleButton("##open-name-color", boxSize);
         var hovered = ImGui.IsItemHovered();
+        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+            onRightClick?.Invoke();
+
         if (hovered)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             draw.AddRectFilled(boxPos, boxPos + boxSize, ChatVisuals.Color(ChatVisuals.ListBg), 8f * scale);
-            ChatVisuals.SetTooltip(Loc.Text("EditNameColor"));
+            if (!ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup))
+            {
+                var extra = extraTooltip?.Invoke();
+                if (string.IsNullOrEmpty(extra))
+                {
+                    ChatVisuals.SetTooltip(Loc.Text("EditNameColor"));
+                }
+                else
+                {
+                    using var tooltip = ChatVisuals.BeginTooltip();
+                    ImGui.TextUnformatted(Loc.Text("EditNameColor"));
+                    ImGui.Separator();
+                    ImGui.TextUnformatted(extra);
+                }
+            }
         }
 
         ChatVisuals.AddBoldText(draw, namePos, nameFontSize, ChatVisuals.Color(nameColor), nameText, scale);

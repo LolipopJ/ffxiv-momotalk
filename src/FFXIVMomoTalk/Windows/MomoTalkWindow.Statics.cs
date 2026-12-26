@@ -55,12 +55,9 @@ internal sealed partial class MomoTalkWindow
         sessionState.ActiveModal = new DisbandStaticModal(group);
     }
 
-    private void DrawTempRenameItem(ConversationDescriptor chat, float scale)
+    private void DrawTempRenameItem(ConversationDescriptor chat, float scale, float width)
     {
-        if (
-            chat.Key.IsTemporary
-            && ChatVisuals.ContextMenuItem("##rename-temp", Loc.Text("RenameGroup"), 156f * scale, scale)
-        )
+        if (chat.Key.IsTemporary && ChatVisuals.ContextMenuItem("##rename-temp", Loc.Text("RenameGroup"), width, scale))
             OpenRenameStaticModal(chat.Key.StableKey, chat.IsCustomNamed ? chat.DisplayName : string.Empty, chat);
     }
 
@@ -200,6 +197,9 @@ internal sealed partial class MomoTalkWindow
                 break;
             case DeleteMessageModal deleteMsg:
                 DrawDeleteMessageModal(deleteMsg, winPos, winSize, scale);
+                break;
+            case CrossDcTravelModal crossDc:
+                DrawCrossDcTravelModal(crossDc, winPos, winSize, scale);
                 break;
         }
     }
@@ -565,7 +565,8 @@ internal sealed partial class MomoTalkWindow
         string busyLabel,
         Vector2 winPos,
         Vector2 winSize,
-        float scale
+        float scale,
+        bool dangerConfirm = true
     )
     {
         var justOpened = modal.OpenedThisFrame;
@@ -676,7 +677,7 @@ internal sealed partial class MomoTalkWindow
                 primary: true,
                 enabled: !isBusy,
                 scale,
-                danger: true
+                danger: dangerConfirm
             )
         )
         {

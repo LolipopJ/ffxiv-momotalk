@@ -9,6 +9,7 @@
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V3ToV4.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V4ToV5.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V3ToV4.cs
@@ -41,7 +42,7 @@ try
         await cache.HideConversationAsync(owner, key);
         Check((await cache.ReadHiddenConversationsAsync(owner))[key] > 0);
     }
-    Check(Sql(path, "PRAGMA user_version") == 4 && Sql(cachePath, "PRAGMA user_version") == 4);
+    Check(Sql(path, "PRAGMA user_version") == 4 && Sql(cachePath, "PRAGMA user_version") == 5);
     Sql(
         path,
         "ALTER TABLE conversations DROP COLUMN is_custom_named; ALTER TABLE conversations DROP COLUMN started_at; PRAGMA user_version=3;"
@@ -71,10 +72,10 @@ try
     }
     catch (InvalidOperationException) { }
     Check(Sql(cachePath, "PRAGMA user_version") == 3);
-    Sql(cachePath, "ALTER TABLE hidden_conversations DROP COLUMN hidden_at;");
+    Sql(cachePath, "ALTER TABLE hidden_conversations DROP COLUMN hidden_at; DROP TABLE player_track_notes;");
     await migrated.RetryMigrationAsync(owner);
     Check((await migrated.ReadHiddenConversationsAsync(owner))[key] == 0);
-    Check(Sql(path, "PRAGMA user_version") == 4 && Sql(cachePath, "PRAGMA user_version") == 4);
+    Check(Sql(path, "PRAGMA user_version") == 4 && Sql(cachePath, "PRAGMA user_version") == 5);
 }
 finally
 {

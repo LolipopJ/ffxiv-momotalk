@@ -118,3 +118,11 @@ internal sealed class DeleteMessageModal(
 
     public override bool IsBusy => DeleteTask is not null;
 }
+
+internal sealed class CrossDcTravelModal(PlayerIdentity target, string worldName) : StaticModal
+{
+    public PlayerIdentity Target { get; } = target;
+    public string WorldName { get; } = worldName;
+
+    public override bool IsBusy => false;
+}

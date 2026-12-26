@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace FFXIVMomoTalk.Chat;
 
-internal sealed class CacheStore(string charactersDirectory)
+internal sealed class CacheStore(string charactersDirectory, Action<string>? onInfo)
     : CharacterSqliteStore(
         charactersDirectory,
         "cache.sqlite3",
@@ -15,10 +15,15 @@ internal sealed class CacheStore(string charactersDirectory)
             Migrations.Cache.V1ToV2.Migration,
             Migrations.Cache.V2ToV3.Migration,
             Migrations.Cache.V3ToV4.Migration,
-        ]
+            Migrations.Cache.V4ToV5.Migration,
+        ],
+        onInfo: onInfo
     )
 {
-    private const int SchemaVersion = 4;
+    public CacheStore(string charactersDirectory)
+        : this(charactersDirectory, null) { }
+
+    private const int SchemaVersion = 5;
     private const string FriendsCachedMetaKey = "friends_cached_at";
     private const string FreeCompanyCachedMetaKey = "fc_cached_at";
     private const string FreeCompanyAnnouncementMetaPrefix = "fc_announcement:";
@@ -61,6 +66,11 @@ internal sealed class CacheStore(string charactersDirectory)
         CREATE TABLE IF NOT EXISTS store_meta (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS player_track_notes (
+            content_id INTEGER PRIMARY KEY,
+            note TEXT NOT NULL
         );
         """;
 
@@ -376,6 +386,89 @@ internal sealed class CacheStore(string charactersDirectory)
             command.ExecuteNonQuery();
             return true;
         });
+
+    public Task<Dictionary<ulong, string>> ReadPlayerTrackNotesAsync(ulong owner) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT content_id, note FROM player_track_notes";
+            using var reader = command.ExecuteReader();
+            var notes = new Dictionary<ulong, string>();
+            while (reader.Read())
+            {
+                var raw = reader.IsDBNull(1) ? null : reader.GetString(1);
+                var normalized = NormalizePlayerTrackNote(raw);
+                if (normalized is not null)
+                    notes[ReadContentId(reader, 0)] = normalized;
+            }
+
+            return notes;
+        });
+
+    public Task SavePlayerTrackNotesAsync(ulong owner, IReadOnlyList<KeyValuePair<ulong, string?>> updates)
+    {
+        if (updates.Count == 0)
+            return Task.CompletedTask;
+
+        var snapshot = updates as KeyValuePair<ulong, string?>[] ?? updates.ToArray();
+        return Enqueue(owner, connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+
+            using var upsert = connection.CreateCommand();
+            upsert.Transaction = transaction;
+            upsert.CommandText = """
+                INSERT INTO player_track_notes (content_id, note) VALUES ($cid, $note)
+                ON CONFLICT(content_id) DO UPDATE SET note = excluded.note
+                WHERE note <> excluded.note
+                """;
+            var upsertCid = upsert.Parameters.Add("$cid", SqliteType.Integer);
+            var upsertNote = upsert.Parameters.Add("$note", SqliteType.Text);
+
+            using var delete = connection.CreateCommand();
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM player_track_notes WHERE content_id = $cid";
+            var deleteCid = delete.Parameters.Add("$cid", SqliteType.Integer);
+
+            foreach (var (contentId, rawNote) in snapshot)
+            {
+                var normalized = NormalizePlayerTrackNote(rawNote);
+                if (normalized is null)
+                {
+                    deleteCid.Value = unchecked((long)contentId);
+                    delete.ExecuteNonQuery();
+                }
+                else
+                {
+                    upsertCid.Value = unchecked((long)contentId);
+                    upsertNote.Value = normalized;
+                    upsert.ExecuteNonQuery();
+                }
+            }
+
+            transaction.Commit();
+            return true;
+        });
+    }
+
+    public Task DeletePlayerTrackNoteAsync(ulong owner, ulong contentId) => Enqueue(owner, connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM player_track_notes WHERE content_id = $cid";
+            BindContentId(command, "$cid", contentId);
+            command.ExecuteNonQuery();
+            return true;
+        });
+
+    internal static string? NormalizePlayerTrackNote(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var normalized = raw.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("\r", "\n", StringComparison.Ordinal)
+            .Trim();
+        return normalized.Length == 0 ? null : normalized;
+    }
 
     private static void UpsertMeta(SqliteConnection connection, SqliteTransaction transaction, string key)
     {

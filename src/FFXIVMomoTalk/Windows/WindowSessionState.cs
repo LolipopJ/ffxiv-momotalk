@@ -1,5 +1,7 @@
 using System.Numerics;
+using System.Text;
 using FFXIVMomoTalk.Chat;
+using FFXIVMomoTalk.Integrations;
 
 namespace FFXIVMomoTalk.Windows;
 
@@ -199,11 +201,69 @@ internal sealed class TagEditorState
     }
 }
 
-internal sealed class NoteEdit(string text)
+internal sealed class NoteEdit
 {
-    public string Text = text;
+    private readonly string? fallback;
+    private readonly Dictionary<string, string> inputEscapes = [];
+
+    public WrappedPromptEditor Editor { get; } = new();
+    public string InputId { get; } = $"##note-input-{Guid.NewGuid():N}";
+
+    public string Input = string.Empty;
+    public int InputCapacity { get; private set; }
     public Task? Write;
     public bool Failed;
+
+    public NoteEdit(string? note, string? fallback)
+    {
+        var normalizedNote = NormalizeNoteLineEndings(note);
+        var normalizedFallback = NormalizeNoteLineEndings(fallback);
+        var hasLocal = !string.IsNullOrEmpty(normalizedNote);
+        this.fallback = hasLocal ? null : normalizedFallback?.Trim();
+        var original = hasLocal ? normalizedNote! : (normalizedFallback ?? string.Empty);
+        Input = EncodeInput(original);
+    }
+
+    // ImGui uses 16-bit ImWchar. Escape before both initial focus and native paste.
+    public string EncodeInput(string text)
+    {
+        var encoded = new StringBuilder();
+        foreach (var rune in NormalizeNoteLineEndings(text)!.EnumerateRunes())
+        {
+            if (rune.IsBmp && rune.Value is not (0 or 0x2063))
+            {
+                encoded.Append((char)rune.Value);
+                continue;
+            }
+
+            // Reserve the prefix itself so literal [U+...] text remains literal across pastes.
+            var marker = $"\u2063[U+{rune.Value:X4}]";
+            if (rune.Value != 0x2063)
+                inputEscapes.TryAdd(marker, rune.ToString());
+            encoded.Append(marker);
+        }
+        var result = encoded.ToString();
+        InputCapacity = Math.Max(
+            InputCapacity,
+            Encoding.UTF8.GetByteCount(Input) + Encoding.UTF8.GetByteCount(result) + 1024
+        );
+        return result;
+    }
+
+    public string DecodeInput(string text)
+    {
+        foreach (var (marker, value) in inputEscapes)
+            text = text.Replace(marker, value, StringComparison.Ordinal);
+        return text.Replace("\u2063[U+2063]", "\u2063", StringComparison.Ordinal);
+    }
+
+    public string GetNote() => NormalizeNoteLineEndings(DecodeInput(Input))!.Trim();
+
+    internal static string? NormalizeNoteLineEndings(string? text) =>
+        text?.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal);
+
+    public bool ShouldSave(string text, string? savedNote, bool confirmed) =>
+        text != (savedNote ?? string.Empty) && (confirmed || text != fallback);
 }
 
 internal sealed class Draft
@@ -214,6 +274,41 @@ internal sealed class Draft
     public (long Revision, Task<bool> Submission)? Pending;
     public SendWarning? Warning;
 }
+
+internal readonly record struct PlayerMenuIntegrationState(
+    PlayerIdentity Player,
+    bool AllowTravel,
+    bool ShowLodestone,
+    bool ShowTomestone,
+    bool ShowFFLogs,
+    WorldTravelKind WorldTravel,
+    string TravelWorldName,
+    bool ShowFriendHousing,
+    bool LifestreamBusy
+)
+{
+    public bool HasInfoSection => ShowLodestone || ShowTomestone || ShowFFLogs;
+    public bool HasTravelSection => WorldTravel != WorldTravelKind.None || ShowFriendHousing;
+    public bool HasAny => HasInfoSection || HasTravelSection;
+}
+
+internal readonly record struct GroupMenuIntegrationState(
+    ConversationDescriptor Conversation,
+    string? PartyRosterKey,
+    bool ShowFcHouse,
+    bool LifestreamBusy
+)
+{
+    public bool ShowFFLogsParty => PartyRosterKey is not null;
+    public bool HasAny => ShowFFLogsParty || ShowFcHouse;
+}
+
+internal readonly record struct PlayerContextMenuState(
+    PlayerIdentity? ResolvedFriend,
+    bool ShowOpenChat,
+    bool ShowViewProfile,
+    PlayerMenuIntegrationState Integrations
+);
 
 internal sealed class WindowSessionState(PlayerSession? session = null, long translationRevision = 0)
 {
@@ -290,12 +385,21 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
 
     public ulong? ContextTagFriendId;
     public string? ContextTagValue;
-    public PlayerIdentity? ContextFriend;
+    public PlayerMenuIntegrationState ContextFriendIntegrations;
     public ConversationDescriptor? ContextConversation;
+    public PlayerMenuIntegrationState ContextConversationPlayerIntegrations;
+    public GroupMenuIntegrationState ContextConversationGroupIntegrations;
     public ConversationDescriptor? ContextHiddenConversation;
-    public ConversationDescriptor? ContextGroup;
+    public PlayerMenuIntegrationState ContextHiddenPlayerIntegrations;
     public StaticGroup? ContextStatic;
-    public PlayerIdentity? ContextStaticMember;
+    public GroupMenuIntegrationState ContextGroupIntegrations;
+    public PlayerMenuIntegrationState ContextStaticMemberIntegrations;
+    public PlayerContextMenuState? ContextTimelinePlayer;
+    public PlayerContextMenuState? ContextProfilePlayer;
+    public PlayerContextMenuState? ContextSubHeaderPlayer;
+    public GroupMenuIntegrationState ContextSubHeaderGroupIntegrations;
+    public GroupMenuIntegrationState ContextPartyBannerIntegrations;
+    public GroupMenuIntegrationState ContextDetailGroupIntegrations;
     public ChatMessage? ContextMessage;
 
     public void ClearComposerFocus()

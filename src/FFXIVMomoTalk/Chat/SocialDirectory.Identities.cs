@@ -345,7 +345,24 @@ internal sealed unsafe partial class SocialDirectory
         return worldNamesById!.GetValueOrDefault(worldId, string.Empty);
     }
 
-    private bool TryGetPublicWorldName(uint worldId, out string worldName)
+    public bool TryResolvePublicWorld(PlayerIdentity player, out uint worldId, out string worldName)
+    {
+        worldId = player.WorldId;
+        if (TryGetPublicWorldName(worldId, out worldName))
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(player.World) && TryFindWorldByName(player.World.Trim(), out var matched))
+        {
+            (worldId, worldName) = matched;
+            return true;
+        }
+
+        worldId = 0;
+        worldName = string.Empty;
+        return false;
+    }
+
+    public bool TryGetPublicWorldName(uint worldId, out string worldName)
     {
         if (worldId == 0)
         {

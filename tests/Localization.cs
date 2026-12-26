@@ -96,6 +96,37 @@ foreach (var key in english.Keys)
 }
 
 foreach (
+    var obsoleteKey in new[]
+    {
+        "IntegrationLodestoneDesc",
+        "IntegrationFFLogsViewerDesc",
+        "IntegrationTomestoneDesc",
+        "ViewPartyFFLogs",
+        "PlayerTrackNoteTooltip",
+        "EditNote",
+    }
+)
+{
+    if (english.ContainsKey(obsoleteKey))
+        throw new InvalidOperationException($"Obsolete localization key '{obsoleteKey}' must be removed.");
+}
+
+foreach (
+    var requiredKey in new[]
+    {
+        "ViewFFLogs",
+        "IntegrationFFLogsViewer",
+        "IntegrationPlayerTrackFallbackNotes",
+        "IntegrationPlayerTrackNameHistory",
+        "CrossDcTravelConfirm",
+    }
+)
+{
+    if (!english.ContainsKey(requiredKey))
+        throw new InvalidOperationException($"Missing required integration localization key '{requiredKey}'.");
+}
+
+foreach (
     var debugKey in new[]
     {
         "DebugWindowPresets",

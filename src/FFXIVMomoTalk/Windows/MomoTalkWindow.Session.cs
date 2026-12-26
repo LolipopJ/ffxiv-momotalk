@@ -14,6 +14,7 @@ internal sealed partial class MomoTalkWindow
 
         aiReply.SyncSession(active);
         chatTranslation.SyncSession(active);
+        integrations.SyncSession(active);
         ResetCompletionState();
         (directory as SocialDirectory)?.TempSessions.SetViewed(null);
         sessionState = new WindowSessionState(active, chatTranslation.TranslationRevision);
@@ -361,6 +362,7 @@ internal sealed partial class MomoTalkWindow
                 directory.ReloadCachedLists();
                 state.HiddenSync.Invalidate();
                 state.PinnedSync.Invalidate();
+                integrations.ReloadPlayerTrackNotesCache();
             }
             else if (store == friendProfileStore)
             {

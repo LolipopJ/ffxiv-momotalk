@@ -110,7 +110,6 @@
   <data name="DurationYears" xml:space="preserve"><value>{0} years</value></data>
   <data name="EditAvatarStyle" xml:space="preserve"><value>Edit avatar style</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>Edit nameplate color</value></data>
-  <data name="EditNote" xml:space="preserve"><value>Click to edit note</value></data>
   <data name="Endpoint" xml:space="preserve"><value>Endpoint</value></data>
   <data name="EnterGroupName" xml:space="preserve"><value>Enter group name...</value></data>
   <data name="EnterMessageBeforeSending" xml:space="preserve"><value>Enter a message before sending.</value></data>
@@ -386,4 +385,38 @@
   <data name="DeleteMessage" xml:space="preserve"><value>Delete Message</value></data>
   <data name="DeleteMessageConfirm" xml:space="preserve"><value>Delete this message permanently? Any send-failure error linked to it will also be removed. This cannot be undone.</value></data>
   <data name="DeleteMessageFailed" xml:space="preserve"><value>Could not delete this message. Please try again.</value></data>
+  <data name="Integrations" xml:space="preserve"><value>Integrations</value></data>
+  <data name="IntegrationGroupBuiltIn" xml:space="preserve"><value>Built-in</value></data>
+  <data name="IntegrationGroupThirdParty" xml:space="preserve"><value>Third-Party Plugins</value></data>
+  <data name="IntegrationGroupOther" xml:space="preserve"><value>Other Integrations</value></data>
+  <data name="IntegrationStatusLoaded" xml:space="preserve"><value>Loaded</value></data>
+  <data name="IntegrationStatusNotLoaded" xml:space="preserve"><value>Not loaded</value></data>
+  <data name="ResetIntegrationsToDefaults" xml:space="preserve"><value>Reset to Defaults</value></data>
+  <data name="IntegrationNativeContextMenu" xml:space="preserve"><value>Native Game Context Menu</value></data>
+  <data name="IntegrationNativeFriendChat" xml:space="preserve"><value>Friend private chat</value></data>
+  <data name="IntegrationNativeStaticGroup" xml:space="preserve"><value>Party static group</value></data>
+  <data name="IntegrationLodestone" xml:space="preserve"><value>Lodestone</value></data>
+  <data name="IntegrationFFLogsViewer" xml:space="preserve"><value>FFLogsViewer</value></data>
+  <data name="IntegrationLifestream" xml:space="preserve"><value>Lifestream</value></data>
+  <data name="IntegrationLifestreamWorldTravel" xml:space="preserve"><value>Travel to player&apos;s world</value></data>
+  <data name="IntegrationLifestreamFriendHousing" xml:space="preserve"><value>Visit friend housing</value></data>
+  <data name="IntegrationLifestreamFcHouse" xml:space="preserve"><value>Teleport to Free Company house</value></data>
+  <data name="IntegrationPlayerTrack" xml:space="preserve"><value>PlayerTrack</value></data>
+  <data name="IntegrationPlayerTrackFallbackNotes" xml:space="preserve"><value>Friend notes</value></data>
+  <data name="IntegrationPlayerTrackNameHistory" xml:space="preserve"><value>Previous names</value></data>
+  <data name="IntegrationTomestone" xml:space="preserve"><value>Tomestone</value></data>
+  <data name="OpenTomestone" xml:space="preserve"><value>Open Tomestone</value></data>
+  <data name="ViewFFLogs" xml:space="preserve"><value>Check FFLogs</value></data>
+  <data name="LifestreamTravelToWorld" xml:space="preserve"><value>Travel to {0}</value></data>
+  <data name="LifestreamTravelToWorldCrossDc" xml:space="preserve"><value>Travel to {0} (Cross-DC)</value></data>
+  <data name="LifestreamVisitFriendHouse" xml:space="preserve"><value>Visit Friend Housing</value></data>
+  <data name="LifestreamFriendPrivateHouse" xml:space="preserve"><value>Private House</value></data>
+  <data name="LifestreamFriendApartment" xml:space="preserve"><value>Apartment</value></data>
+  <data name="LifestreamFriendFcHouse" xml:space="preserve"><value>Free Company House</value></data>
+  <data name="LifestreamTeleportFcHouse" xml:space="preserve"><value>Teleport to FC House</value></data>
+  <data name="LifestreamBusyTooltip" xml:space="preserve"><value>Lifestream is currently busy.</value></data>
+  <data name="CrossDcTravelTitle" xml:space="preserve"><value>Confirm Data Center Travel</value></data>
+  <data name="CrossDcTravelConfirm" xml:space="preserve"><value>Traveling to {0} requires Data Center Travel, which will return you to the character selection screen. Continue?</value></data>
+  <data name="CrossDcTravelAction" xml:space="preserve"><value>Travel</value></data>
+  <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>Previous names (PlayerTrack)</value></data>
 </root>

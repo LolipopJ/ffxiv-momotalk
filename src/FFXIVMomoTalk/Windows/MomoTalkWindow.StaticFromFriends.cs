@@ -375,7 +375,7 @@ internal sealed partial class MomoTalkWindow
                 MatchesFriendSearch(
                     friend,
                     modal.FriendSearch,
-                    sessionState.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
+                    GetFriendDisplayNote(friend.ContentId),
                     GetFriendTags(friend.ContentId)
                 )
             )

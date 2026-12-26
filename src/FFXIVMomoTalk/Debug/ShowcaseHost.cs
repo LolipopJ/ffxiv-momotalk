@@ -1,6 +1,7 @@
 #if DEBUG
 using Dalamud.Plugin.Services;
 using FFXIVMomoTalk.Chat;
+using FFXIVMomoTalk.Integrations;
 using FFXIVMomoTalk.Windows;
 
 namespace FFXIVMomoTalk.Debug;
@@ -189,6 +190,7 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             Avatars,
             AiReply,
             AiReply,
+            new NullPluginIntegrationService(config),
             config,
             saveConfig,
             textures,

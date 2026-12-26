@@ -1,0 +1,387 @@
+using Dalamud.Plugin.Ipc.Exceptions;
+using FFXIVMomoTalk.Chat;
+
+namespace FFXIVMomoTalk.Integrations;
+
+internal sealed class PlayerTrackNoteSync(
+    Func<string, uint, string?> queryNote,
+    Func<PlayerIdentity, uint> resolvePublicWorldId,
+    Func<ulong, Task<Dictionary<ulong, string>>> readCacheAsync,
+    Func<ulong, IReadOnlyList<KeyValuePair<ulong, string?>>, Task> saveCacheBatchAsync,
+    Func<ulong, ulong, Task> deleteCacheEntryAsync,
+    Func<ulong, bool> isCacheUnavailable,
+    Action<string> onDebug,
+    Action<string> onWarning,
+    Action<Exception, string> onError,
+    int maxAutoQueriesPerFrame = 4
+)
+{
+    private readonly int maxAutoQueriesPerFrame = Math.Max(1, maxAutoQueriesPerFrame);
+    private readonly HashSet<ulong> knownFriendIds = [];
+    private readonly Dictionary<ulong, string> notes = new();
+    private readonly HashSet<ulong> resolvedInEpoch = [];
+    private readonly Dictionary<ulong, (string Name, uint WorldId)> syncedIdentities = new();
+    private readonly Dictionary<ulong, PlayerIdentity> queuedPayloads = new();
+    private readonly Queue<ulong> autoQueue = new();
+    private readonly HashSet<ulong> autoQueuedIds = [];
+    private readonly Queue<ulong> priorityQueue = new();
+    private readonly HashSet<ulong> priorityQueuedIds = [];
+
+    private readonly Dictionary<ulong, string?> dirtyNotes = [];
+    private (Task<bool> Task, KeyValuePair<ulong, string?>[] Batch)? pendingWrite;
+    private long retryAfter;
+
+    private long generation;
+    private bool active;
+    private ulong activeOwner;
+    private bool hasFriendList;
+    private (long Generation, ulong Owner, Task<Dictionary<ulong, string>> Task)? pendingCacheRead;
+    private bool cacheReadStarted;
+    private bool cacheReadFailed;
+
+    public bool IsActive => active;
+
+    public bool HasCacheReadFailed => cacheReadFailed;
+
+    public string? GetCachedNote(ulong contentId)
+    {
+        if (!active || contentId == 0 || (hasFriendList && !knownFriendIds.Contains(contentId)))
+            return null;
+
+        return notes.GetValueOrDefault(contentId);
+    }
+
+    public void Deactivate()
+    {
+        generation++;
+        active = false;
+        activeOwner = 0;
+        hasFriendList = false;
+        pendingCacheRead = null;
+        cacheReadStarted = false;
+        cacheReadFailed = false;
+        dirtyNotes.Clear();
+        pendingWrite = null;
+        retryAfter = 0;
+        knownFriendIds.Clear();
+        notes.Clear();
+        resolvedInEpoch.Clear();
+        syncedIdentities.Clear();
+        queuedPayloads.Clear();
+        autoQueue.Clear();
+        autoQueuedIds.Clear();
+        priorityQueue.Clear();
+        priorityQueuedIds.Clear();
+    }
+
+    public void ReloadCache()
+    {
+        if (!active || activeOwner == 0)
+            return;
+
+        cacheReadStarted = false;
+        cacheReadFailed = false;
+        pendingCacheRead = null;
+        retryAfter = 0;
+    }
+
+    public void RequestRefresh(PlayerIdentity friend)
+    {
+        if (!active || friend.ContentId == 0)
+            return;
+
+        if (hasFriendList && !knownFriendIds.Contains(friend.ContentId))
+            return;
+
+        queuedPayloads[friend.ContentId] = friend;
+        autoQueuedIds.Remove(friend.ContentId);
+        if (priorityQueuedIds.Add(friend.ContentId))
+            priorityQueue.Enqueue(friend.ContentId);
+    }
+
+    public void Update(
+        PlayerSession? session,
+        IReadOnlyDictionary<ulong, PlayerIdentity>? friends,
+        bool enabledAndLoaded
+    )
+    {
+        var shouldBeActive = enabledAndLoaded && session is { ContentId: > 0 };
+        if (!shouldBeActive)
+        {
+            if (active)
+                Deactivate();
+            return;
+        }
+
+        var owner = session!.ContentId;
+        if (!active || activeOwner != owner)
+        {
+            Deactivate();
+            active = true;
+            activeOwner = owner;
+            generation++;
+        }
+
+        if (!cacheReadStarted && !isCacheUnavailable(activeOwner))
+        {
+            cacheReadStarted = true;
+            cacheReadFailed = false;
+            try
+            {
+                pendingCacheRead = (generation, activeOwner, readCacheAsync(activeOwner));
+            }
+            catch (Exception ex)
+            {
+                cacheReadFailed = true;
+                onError(ex, "Failed to start PlayerTrack notes cache read.");
+            }
+        }
+
+        PollPendingCacheRead();
+        ReconcileFriends(friends);
+        ProcessQueues(friends);
+    }
+
+    private void PollPendingCacheRead()
+    {
+        if (pendingCacheRead is not { Task.IsCompleted: true } completed)
+            return;
+
+        pendingCacheRead = null;
+        if (!active || completed.Generation != generation || completed.Owner != activeOwner)
+            return;
+
+        if (completed.Task.IsCompletedSuccessfully)
+        {
+            foreach (var (contentId, raw) in completed.Task.Result)
+            {
+                var normalized = NormalizeNote(raw);
+                if (normalized is null)
+                    continue;
+                if (resolvedInEpoch.Contains(contentId))
+                    continue;
+                if (hasFriendList && !knownFriendIds.Contains(contentId))
+                    continue;
+
+                notes[contentId] = normalized;
+            }
+        }
+        else if (completed.Task.Exception is { } ex)
+        {
+            cacheReadFailed = true;
+            onError(ex, "Failed to read PlayerTrack notes cache.");
+        }
+    }
+
+    private void ReconcileFriends(IReadOnlyDictionary<ulong, PlayerIdentity>? friends)
+    {
+        if (friends is null)
+            return;
+
+        hasFriendList = true;
+        if (knownFriendIds.Count > 0)
+        {
+            List<ulong>? removed = null;
+            foreach (var id in knownFriendIds)
+            {
+                if (!friends.ContainsKey(id))
+                    (removed ??= []).Add(id);
+            }
+
+            if (removed is not null)
+            {
+                foreach (var id in removed)
+                {
+                    knownFriendIds.Remove(id);
+                    notes.Remove(id);
+                    syncedIdentities.Remove(id);
+                    autoQueuedIds.Remove(id);
+                    priorityQueuedIds.Remove(id);
+                    queuedPayloads.Remove(id);
+                }
+            }
+        }
+
+        foreach (var friend in friends.Values)
+        {
+            if (friend.ContentId == 0)
+                continue;
+
+            knownFriendIds.Add(friend.ContentId);
+            var name = friend.Name?.Trim() ?? string.Empty;
+            var worldId = resolvePublicWorldId(friend);
+            if (name.Length == 0 || worldId == 0)
+                continue;
+
+            var identity = (Name: name, WorldId: worldId);
+            if (
+                !syncedIdentities.TryGetValue(friend.ContentId, out var previous)
+                || !StringComparer.Ordinal.Equals(previous.Name, identity.Name)
+                || previous.WorldId != identity.WorldId
+            )
+            {
+                syncedIdentities[friend.ContentId] = identity;
+                queuedPayloads[friend.ContentId] = friend;
+                if (!priorityQueuedIds.Contains(friend.ContentId) && autoQueuedIds.Add(friend.ContentId))
+                    autoQueue.Enqueue(friend.ContentId);
+            }
+            else if (queuedPayloads.ContainsKey(friend.ContentId))
+            {
+                queuedPayloads[friend.ContentId] = friend;
+            }
+        }
+    }
+
+    private void ProcessQueues(IReadOnlyDictionary<ulong, PlayerIdentity>? friends)
+    {
+        var opOwner = activeOwner;
+        var opGen = generation;
+        PollPendingWrite();
+
+        while (priorityQueue.Count > 0)
+        {
+            var contentId = priorityQueue.Dequeue();
+            if (!priorityQueuedIds.Remove(contentId))
+                continue;
+
+            if (!ProcessSingleQuery(opOwner, opGen, contentId, friends))
+                return;
+        }
+
+        var autoProcessed = 0;
+        while (autoProcessed < maxAutoQueriesPerFrame && autoQueue.Count > 0)
+        {
+            var contentId = autoQueue.Dequeue();
+            if (!autoQueuedIds.Remove(contentId))
+                continue;
+
+            autoProcessed++;
+            if (!ProcessSingleQuery(opOwner, opGen, contentId, friends))
+                return;
+        }
+
+        FlushDirtyNotes();
+    }
+
+    private bool ProcessSingleQuery(
+        ulong opOwner,
+        long opGen,
+        ulong contentId,
+        IReadOnlyDictionary<ulong, PlayerIdentity>? friends
+    )
+    {
+        if (!active || generation != opGen || activeOwner != opOwner)
+            return false;
+
+        if (hasFriendList && !knownFriendIds.Contains(contentId))
+            return true;
+
+        PlayerIdentity target;
+        if (friends is not null && friends.TryGetValue(contentId, out var live))
+            target = live;
+        else if (queuedPayloads.TryGetValue(contentId, out var queued))
+            target = queued;
+        else
+            return true;
+
+        if (!priorityQueuedIds.Contains(contentId) && !autoQueuedIds.Contains(contentId))
+            queuedPayloads.Remove(contentId);
+
+        var name = target.Name?.Trim() ?? string.Empty;
+        var worldId = resolvePublicWorldId(target);
+        if (name.Length == 0 || worldId == 0)
+            return true;
+
+        string? raw;
+        try
+        {
+            raw = queryNote(name, worldId);
+        }
+        catch (IpcNotReadyError)
+        {
+            onDebug("PlayerTrack.GetPlayerNotes IPC is not ready.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            onWarning($"PlayerTrack.GetPlayerNotes failed ({ex.GetType().Name}).");
+            return true;
+        }
+
+        if (!active || generation != opGen || activeOwner != opOwner)
+            return false;
+
+        if (hasFriendList && !knownFriendIds.Contains(contentId))
+            return true;
+
+        var normalized = NormalizeNote(raw);
+        resolvedInEpoch.Add(contentId);
+        if (dirtyNotes.ContainsKey(contentId))
+            retryAfter = 0;
+        if (normalized is null)
+        {
+            notes.Remove(contentId);
+            dirtyNotes[contentId] = null;
+        }
+        else if (
+            !notes.TryGetValue(contentId, out var existing) || !StringComparer.Ordinal.Equals(existing, normalized)
+        )
+        {
+            notes[contentId] = normalized;
+            dirtyNotes[contentId] = normalized;
+        }
+
+        return true;
+    }
+
+    private void PollPendingWrite()
+    {
+        if (pendingWrite is not { Task.IsCompleted: true } write)
+            return;
+
+        pendingWrite = null;
+        if (!write.Task.Result)
+        {
+            retryAfter = Environment.TickCount64 + 5000;
+            return;
+        }
+
+        // A refresh may have queued a newer value or deletion during the write.
+        foreach (var (id, value) in write.Batch)
+            if (dirtyNotes.TryGetValue(id, out var latest) && latest == value)
+                dirtyNotes.Remove(id);
+    }
+
+    private void FlushDirtyNotes()
+    {
+        if (
+            pendingWrite is not null
+            || dirtyNotes.Count == 0
+            || isCacheUnavailable(activeOwner)
+            || Environment.TickCount64 < retryAfter
+        )
+            return;
+
+        var batch = dirtyNotes.ToArray();
+        pendingWrite = (WriteBatchAsync(activeOwner, batch), batch);
+    }
+
+    private async Task<bool> WriteBatchAsync(ulong owner, KeyValuePair<ulong, string?>[] batch)
+    {
+        try
+        {
+            if (batch.Length == 1 && batch[0].Value is null)
+                await deleteCacheEntryAsync(owner, batch[0].Key).ConfigureAwait(false);
+            else
+                await saveCacheBatchAsync(owner, batch).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            onError(ex, "Failed to persist PlayerTrack notes cache.");
+            return false;
+        }
+    }
+
+    internal static string? NormalizeNote(string? raw) => CacheStore.NormalizePlayerTrackNote(raw);
+}

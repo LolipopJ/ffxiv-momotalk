@@ -9,6 +9,7 @@
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V3ToV4.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V4ToV5.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Messages/V3ToV4.cs

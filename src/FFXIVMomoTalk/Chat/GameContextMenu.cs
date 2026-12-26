@@ -1,6 +1,7 @@
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Plugin.Services;
+using FFXIVMomoTalk.Integrations;
 using Lumina.Excel.Sheets;
 
 namespace FFXIVMomoTalk.Chat;
@@ -9,6 +10,7 @@ internal sealed class GameContextMenu(
     IContextMenu contextMenu,
     IDataManager data,
     SocialDirectory directory,
+    Configuration config,
     Action<PlayerIdentity> onOpenFriend,
     Action<ActiveParty> onCreateStatic,
     Action<StaticGroup> onOpenStatic
@@ -28,6 +30,12 @@ internal sealed class GameContextMenu(
 
     public void Dispose() => contextMenu.OnMenuOpened -= OnMenuOpened;
 
+    internal static (bool FriendChat, bool StaticGroup) ResolveEnabledMenuEntries(
+        IntegrationConfig integrations,
+        bool isPartyAddon,
+        bool hasPlayerTarget
+    ) => (integrations.UseNativeFriendChat && hasPlayerTarget, integrations.UseNativeStaticGroup && isPartyAddon);
+
     private void OnMenuOpened(IMenuOpenedArgs args)
     {
         if (args.MenuType != ContextMenuType.Default)
@@ -35,17 +43,22 @@ internal sealed class GameContextMenu(
 
         var isPartyAddon = args.AddonName is "_PartyList" or "PartyMemberList" or "SocialList";
         var hasPlayerTarget = IsPotentialPlayerTarget(args.Target);
-        if (!isPartyAddon && !hasPlayerTarget)
+        var (allowFriendChat, allowStaticGroup) = ResolveEnabledMenuEntries(
+            config.Integrations,
+            isPartyAddon,
+            hasPlayerTarget
+        );
+        if (!allowFriendChat && !allowStaticGroup)
             return;
 
-        var snapshot = directory.Update(rereadFriends: hasPlayerTarget, rereadSocial: isPartyAddon);
+        var snapshot = directory.Update(rereadFriends: allowFriendChat, rereadSocial: allowStaticGroup);
         if (snapshot.Session is null)
             return;
 
-        if (hasPlayerTarget && ResolveFriend(snapshot, args.Target) is { } friend)
+        if (allowFriendChat && ResolveFriend(snapshot, args.Target) is { } friend)
             args.AddMenuItem(CreateMenuItem(Loc.Text("OpenMomoTalkChat"), _ => onOpenFriend(friend)));
 
-        if (!isPartyAddon || snapshot.Party is not { } party || snapshot.Statics is null)
+        if (!allowStaticGroup || snapshot.Party is not { } party || snapshot.Statics is null)
             return;
 
         if (args.AddonName == "SocialList" && !IsTargetInParty(args.Target, party))

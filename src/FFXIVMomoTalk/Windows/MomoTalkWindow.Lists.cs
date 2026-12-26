@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Utility;
 using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
@@ -304,7 +303,7 @@ internal sealed partial class MomoTalkWindow
                 && MatchesFriendSearch(
                     friend,
                     state.ContactsSearch,
-                    state.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId)),
+                    GetFriendDisplayNote(friend.ContentId),
                     GetFriendTags(friend.ContentId)
                 )
             )
@@ -327,7 +326,7 @@ internal sealed partial class MomoTalkWindow
         foreach (var friend in filtered)
         {
             var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
-            var note = state.Notes.GetValueOrDefault(ConversationKey.Tell(friend.ContentId));
+            var note = GetFriendDisplayNote(friend.ContentId);
             DrawListRow(
                 ConversationDescriptor.FromFriend(friend),
                 note,
@@ -339,22 +338,36 @@ internal sealed partial class MomoTalkWindow
                 out var rightClicked,
                 scale,
                 nameColor: GetFriendNameColor(friend.ContentId),
-                isPinned: IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId))
+                isPinned: IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId)),
+                externalNoteTooltip: integrations.GetCachedPlayerTrackNote(friend.ContentId)
             );
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
 
         using var contactMenu = ChatVisuals.BeginContextMenu("##contact-row-menu", scale);
-        if (contactMenu.IsOpen && state.ContextFriend is { } menuPeer)
+        if (contactMenu.IsOpen && state.ContextFriendIntegrations.Player is { } menuPeer)
         {
             var friendKey = ConversationKey.Tell(menuPeer.ContentId);
             var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
-            if (ChatVisuals.ContextMenuItem("##ctx-contact-pin", pinLabel, 156f * scale, scale))
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            menuWidth = MeasurePlayerIntegrationMenuWidth(state.ContextFriendIntegrations, menuWidth, scale);
+
+            if (ChatVisuals.ContextMenuItem("##ctx-contact-pin", pinLabel, menuWidth, scale))
                 TogglePin(snapshot, PinScope.Friend, friendKey);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-contact-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
-                Util.OpenLink(avatars.GetLodestoneUrl(menuPeer));
+            DrawPlayerIntegrationMenuSections(
+                state.ContextFriendIntegrations,
+                hasPreviousSection: true,
+                menuWidth,
+                scale
+            );
         }
+    }
+
+    private string? GetFriendDisplayNote(ulong contentId)
+    {
+        var local = sessionState.Notes.GetValueOrDefault(ConversationKey.Tell(contentId));
+        return string.IsNullOrEmpty(local) ? integrations.GetCachedPlayerTrackNote(contentId) : local;
     }
 
     private void HandleFriendRowInteraction(PlayerIdentity friend, bool clicked, bool doubleClicked, bool rightClicked)
@@ -362,7 +375,7 @@ internal sealed partial class MomoTalkWindow
         var state = sessionState;
         if (rightClicked)
         {
-            state.ContextFriend = friend;
+            state.ContextFriendIntegrations = CapturePlayerMenuIntegrations(friend, isFriend: true, allowTravel: true);
             ImGui.OpenPopup("##contact-row-menu");
         }
         else if (doubleClicked)
@@ -373,14 +386,7 @@ internal sealed partial class MomoTalkWindow
         }
         else if (clicked)
         {
-            if (state.InspectedFriend?.ContentId != friend.ContentId)
-            {
-                CommitActiveNote();
-                CloseColorPicker();
-            }
-
-            state.InspectedFriend = friend;
-            state.NarrowShowingDetail = true;
+            SelectInspectedFriend(friend);
         }
     }
 
@@ -391,7 +397,8 @@ internal sealed partial class MomoTalkWindow
             && snapshot.Statics is not null
             && !snapshot.Statics.ContainsKey(activeParty.RosterKey)
         )
-            DrawCurrentPartyBanner(activeParty, scale);
+            DrawCurrentPartyBanner(snapshot, activeParty, scale);
+        DrawGroupIntegrationPopup("##current-party-menu", sessionState.ContextPartyBannerIntegrations, scale);
 
         var items = BuildActiveGroupItems(snapshot)
             .OrderByDescending(item => item.IsMatched)
@@ -439,8 +446,8 @@ internal sealed partial class MomoTalkWindow
 
             if (rightClicked)
             {
-                state.ContextGroup = item.Conversation;
                 state.ContextStatic = item.Static;
+                state.ContextGroupIntegrations = CaptureGroupMenuIntegrations(snapshot, item.Conversation);
                 ImGui.OpenPopup("##group-row-menu");
             }
             else if (doubleClicked)
@@ -466,34 +473,49 @@ internal sealed partial class MomoTalkWindow
             DrawListNotice(Loc.Text("NoMatchingGroups"), scale);
 
         using var groupMenu = ChatVisuals.BeginContextMenu("##group-row-menu", scale);
-        if (groupMenu.IsOpen && state.ContextGroup is { } menuGroup)
+        if (groupMenu.IsOpen && state.ContextGroupIntegrations.Conversation is { } menuGroup)
         {
             var pinLabel = IsItemPinned(PinScope.Group, menuGroup.Key)
                 ? Loc.Text("UnpinFromTop")
                 : Loc.Text("PinToTop");
-            if (ChatVisuals.ContextMenuItem("##ctx-group-pin", pinLabel, 156f * scale, scale))
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            if (state.ContextStatic is not null)
+            {
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DisbandStatic"), scale);
+            }
+            menuWidth = MeasureGroupIntegrationMenuWidth(state.ContextGroupIntegrations, menuWidth, scale);
+
+            if (ChatVisuals.ContextMenuItem("##ctx-group-pin", pinLabel, menuWidth, scale))
                 TogglePin(snapshot, PinScope.Group, menuGroup.Key);
 
             if (state.ContextStatic is { } menuStatic)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
+                if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), menuWidth, scale))
                     OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
 
                 if (
                     ChatVisuals.ContextMenuItem(
                         "##ctx-group-disband",
                         Loc.Text("DisbandStatic"),
-                        156f * scale,
+                        menuWidth,
                         scale,
                         danger: true
                     )
                 )
                     OpenDisbandStaticModal(menuStatic);
             }
+
+            DrawGroupIntegrationMenuSections(
+                state.ContextGroupIntegrations,
+                hasPreviousSection: true,
+                menuWidth,
+                scale
+            );
         }
     }
 
-    private void DrawCurrentPartyBanner(ActiveParty activeParty, float scale)
+    private void DrawCurrentPartyBanner(SocialSnapshot snapshot, ActiveParty activeParty, float scale)
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
@@ -588,6 +610,21 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.SetTooltip(btnLabel);
         }
 
+        if (
+            snapshot.TempParty is { } party
+            && ImGui.IsWindowHovered()
+            && ImGui.IsMouseHoveringRect(origin, origin + bannerSize)
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Right)
+        )
+        {
+            var menu = CaptureGroupMenuIntegrations(snapshot, party);
+            if (menu.HasAny)
+            {
+                sessionState.ContextPartyBannerIntegrations = menu;
+                ImGui.OpenPopup("##current-party-menu");
+            }
+        }
+
         ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + bannerH));
         ImGui.Dummy(Vector2.Zero);
     }
@@ -662,6 +699,25 @@ internal sealed partial class MomoTalkWindow
             if (rightClicked)
             {
                 state.ContextConversation = conversationDesc;
+                if (conversationDesc.ToTellPeer() is { } peer)
+                {
+                    var peerFriend = ResolvePlayerFriend(snapshot, peer);
+                    state.ContextConversationPlayerIntegrations = CapturePlayerMenuIntegrations(
+                        peerFriend ?? peer,
+                        isFriend: peerFriend is not null,
+                        allowTravel: true
+                    );
+                    state.ContextConversationGroupIntegrations = default;
+                }
+                else
+                {
+                    state.ContextConversationPlayerIntegrations = default;
+                    state.ContextConversationGroupIntegrations = CaptureGroupMenuIntegrations(
+                        snapshot,
+                        conversationDesc
+                    );
+                }
+
                 ImGui.OpenPopup("##chat-row-menu");
             }
             else if (clicked)
@@ -677,30 +733,54 @@ internal sealed partial class MomoTalkWindow
         if (chatMenu.IsOpen && state.ContextConversation is { } menuConv)
         {
             var pinLabel = IsItemPinned(PinScope.Chat, menuConv.Key) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
-            if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, 156f * scale, scale))
-                TogglePin(snapshot, PinScope.Chat, menuConv.Key);
-            DrawTempRenameItem(menuConv, scale);
-            if (menuConv.ToTellPeer() is { } tellPeer)
-            {
-                if (ChatVisuals.ContextMenuItem("##ctx-chat-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
-                    Util.OpenLink(avatars.GetLodestoneUrl(tellPeer));
-            }
-            else if (
+            var isExistingStatic =
                 menuConv.Key.Kind == ConversationKind.Static
                 && snapshot.Statics is not null
-                && snapshot.Statics.ContainsKey(menuConv.Key.StableKey)
-            )
+                && snapshot.Statics.ContainsKey(menuConv.Key.StableKey);
+            var canHide =
+                (!menuConv.Key.IsTemporary || menuConv.EndedAt != 0)
+                && state.Summaries.Any(row => row.Conversation.Key == menuConv.Key);
+            var tellPeer = state.ContextConversationPlayerIntegrations.Player;
+
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            if (menuConv.Key.IsTemporary || isExistingStatic)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
+            if (canHide)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("HideChat"), scale);
+            menuWidth = tellPeer is not null
+                ? MeasurePlayerIntegrationMenuWidth(state.ContextConversationPlayerIntegrations, menuWidth, scale)
+                : MeasureGroupIntegrationMenuWidth(state.ContextConversationGroupIntegrations, menuWidth, scale);
+
+            if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, menuWidth, scale))
+                TogglePin(snapshot, PinScope.Chat, menuConv.Key);
+            DrawTempRenameItem(menuConv, scale, menuWidth);
+            if (isExistingStatic)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-chat-rename", Loc.Text("RenameGroup"), 156f * scale, scale))
+                if (ChatVisuals.ContextMenuItem("##ctx-chat-rename", Loc.Text("RenameGroup"), menuWidth, scale))
                     OpenRenameStaticModal(menuConv.Key.StableKey, menuConv.DisplayName);
             }
 
-            if (
-                (!menuConv.Key.IsTemporary || menuConv.EndedAt != 0)
-                && state.Summaries.Any(row => row.Conversation.Key == menuConv.Key)
-                && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), 156f * scale, scale)
-            )
+            if (canHide && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), menuWidth, scale))
                 HideChatFromList(snapshot, menuConv);
+
+            if (tellPeer is not null)
+            {
+                DrawPlayerIntegrationMenuSections(
+                    state.ContextConversationPlayerIntegrations,
+                    hasPreviousSection: true,
+                    menuWidth,
+                    scale
+                );
+            }
+            else
+            {
+                DrawGroupIntegrationMenuSections(
+                    state.ContextConversationGroupIntegrations,
+                    hasPreviousSection: true,
+                    menuWidth,
+                    scale
+                );
+            }
         }
     }
 
@@ -781,7 +861,8 @@ internal sealed partial class MomoTalkWindow
         Vector4? tagColor = null,
         Vector4? leftAccent = null,
         Vector4? rowBgOverride = null,
-        bool isPinned = false
+        bool isPinned = false,
+        string? externalNoteTooltip = null
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -885,6 +966,18 @@ internal sealed partial class MomoTalkWindow
                 ChatVisuals.Color(ChatVisuals.Muted),
                 subText
             );
+            if (
+                hovered
+                && !string.IsNullOrEmpty(externalNoteTooltip)
+                && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup)
+                && ImGui.IsMouseHoveringRect(
+                    new Vector2(textLeft, blockY + nameSize.Y),
+                    new Vector2(rightEdge, origin.Y + rowHeight)
+                )
+            )
+            {
+                DrawPlayerTrackNoteTooltip(externalNoteTooltip, scale);
+            }
         }
         else
         {
@@ -1070,7 +1163,7 @@ internal sealed partial class MomoTalkWindow
         if (
             peer.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
             || peer.World.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-            || (!string.IsNullOrEmpty(note) && note.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            || MatchesNoteQuery(note, trimmed)
         )
         {
             return true;
@@ -1098,7 +1191,7 @@ internal sealed partial class MomoTalkWindow
             displayName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
             || item.Tag.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
             || item.Subtitle.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-            || (!string.IsNullOrEmpty(note) && note.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            || MatchesNoteQuery(note, trimmed)
         )
         {
             return true;
@@ -1127,7 +1220,7 @@ internal sealed partial class MomoTalkWindow
             conversationDesc.DisplayName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
             || conversationDesc.WorldName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
             || tag.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-            || (!string.IsNullOrEmpty(note) && note.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            || MatchesNoteQuery(note, trimmed)
         )
         {
             return true;
@@ -1138,6 +1231,16 @@ internal sealed partial class MomoTalkWindow
             && snapshot.Statics.TryGetValue(conversationDesc.Key.StableKey, out var group)
             && group.Members.Any(member => member.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
     }
+
+    private static bool MatchesNoteQuery(string? note, string trimmedQuery) =>
+        !string.IsNullOrEmpty(note)
+        && (
+            note.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
+            || (
+                note.Contains('\n', StringComparison.Ordinal)
+                && ChatVisuals.NormalizeSingleLine(note).Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
+            )
+        );
 
     private sealed record GroupListItem(
         ConversationDescriptor Conversation,

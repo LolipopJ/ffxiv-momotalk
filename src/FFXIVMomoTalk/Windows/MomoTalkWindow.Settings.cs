@@ -11,6 +11,7 @@ internal sealed partial class MomoTalkWindow
     [
         (SettingsTab.General, "##settings-tab-general", "General"),
         (SettingsTab.AiSettings, "##settings-tab-aisettings", "AiSettings"),
+        (SettingsTab.Integrations, "##settings-tab-integrations", "Integrations"),
         (SettingsTab.Advanced, "##settings-tab-advanced", "Advanced"),
         (SettingsTab.About, "##settings-tab-about", "About"),
 #if DEBUG
@@ -39,6 +40,8 @@ internal sealed partial class MomoTalkWindow
     {
         settingsOpen = true;
         settingsOpenedThisFrame = true;
+        integrations.RefreshPluginAvailability(force: true);
+        SyncIntegrationSwitchAnimations();
         SyncThemeAnimations(triggerPop: true);
         showApiKey = false;
         showDeepLApiKey = false;
@@ -186,6 +189,12 @@ internal sealed partial class MomoTalkWindow
         var generalTranslationHeight = themeDividerHeight + rowHeight * 2f + rowGap + deepLKeyHeight;
         var aiTranslationSectionHeight = rowHeight + fieldGap;
         var contextSectionHeight = labelHeight + subLabelHeight + inputHeight + fieldGap;
+        if (shownTab == SettingsTab.Integrations)
+            integrations.RefreshPluginAvailability(force: false);
+        var integrationMetrics =
+            shownTab == SettingsTab.Integrations
+                ? MeasureIntegrationSettings(innerW, labelFontSize, subLabelFontSize, inputHeight, uiScale)
+                : default;
         var advancedMetrics =
             shownTab == SettingsTab.Advanced
                 ? MeasureAdvancedSettings(innerW, labelFontSize, labelHeight, inputHeight, fieldGap, uiScale)
@@ -225,6 +234,7 @@ internal sealed partial class MomoTalkWindow
                 + aiSettings.HeaderHeight
                 + examplesHeight
                 + padBottom,
+            SettingsTab.Integrations => padTop + warnHeight + integrationMetrics.BodyHeight + padBottom,
             SettingsTab.About => padTop + warnHeight + aboutMetrics.BodyHeight + padBottom,
 #if DEBUG
             SettingsTab.Debug => padTop + warnHeight + debugMetrics.BodyHeight + padBottom,
@@ -345,6 +355,11 @@ internal sealed partial class MomoTalkWindow
             )
             {
                 settingsTab = tab;
+                if (tab == SettingsTab.Integrations)
+                {
+                    integrations.RefreshPluginAvailability(force: true);
+                    SyncIntegrationSwitchAnimations();
+                }
                 ClearHoveredEggMenu();
                 ResetAboutLogoClicks();
             }
@@ -368,6 +383,7 @@ internal sealed partial class MomoTalkWindow
         {
             SettingsTab.General => "##settings-body-general",
             SettingsTab.AiSettings => "##settings-body-aisettings",
+            SettingsTab.Integrations => "##settings-body-integrations",
             SettingsTab.About => "##settings-body-about",
 #if DEBUG
             SettingsTab.Debug => "##settings-body-debug",
@@ -1009,6 +1025,10 @@ internal sealed partial class MomoTalkWindow
                         interactive
                     );
                 }
+                else if (shownTab == SettingsTab.Integrations)
+                {
+                    cursorY = DrawIntegrationSettings(bodyDraw, leftX, cursorY, integrationMetrics, eased, interactive);
+                }
                 else if (shownTab == SettingsTab.About)
                 {
                     cursorY = DrawAboutSettings(bodyDraw, leftX, cursorY, aboutMetrics, eased, interactive);
@@ -1613,6 +1633,8 @@ internal sealed partial class MomoTalkWindow
         );
         var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
         var textPos = pos + (size - textSize) * 0.5f;
+        if (hovered && visibleLabel != label)
+            ChatVisuals.SetTooltip(label);
         var textCol = ChatVisuals.Color(
             ChatVisuals.ScaleAlpha(active || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
         );
@@ -1684,6 +1706,7 @@ internal sealed partial class MomoTalkWindow
     {
         General,
         AiSettings,
+        Integrations,
         Advanced,
         About,
 #if DEBUG

@@ -78,7 +78,8 @@ internal sealed partial class MomoTalkWindow
         var worldSize = ChatVisuals.CalcTextSize(worldText, worldFontSize);
 
         var friendKey = ConversationKey.Tell(friend.ContentId);
-        var noteLayout = MeasureProfileNote(friendKey, maxCardTextWidth, scale);
+        var maxEditHeight = Math.Clamp(contentSize.Y * 0.42f, 68f * scale, 220f * scale);
+        var noteLayout = MeasureProfileNote(friendKey, maxCardTextWidth, maxEditHeight, scale, friend);
 
         long? addedAt =
             snapshot.FriendAddedAt is not null
@@ -122,8 +123,35 @@ internal sealed partial class MomoTalkWindow
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
 
-        if (ImGui.IsItemHovered())
+        var chatBtnHovered = ImGui.IsItemHovered();
+        if (chatBtnHovered)
             ChatVisuals.SetTooltip(Loc.Text("OpenChat"));
+
+        var avatarRadius = avatarSize * 0.5f;
+        var avatarCenter = avatarPos + new Vector2(avatarRadius);
+        var inAvatarCircle =
+            Vector2.DistanceSquared(ImGui.GetIO().MousePos, avatarCenter) <= avatarRadius * avatarRadius;
+        void OpenProfileMenu()
+        {
+            var menuInt = CapturePlayerMenuIntegrations(friend, isFriend: true, allowTravel: true);
+            sessionState.ContextProfilePlayer = new PlayerContextMenuState(
+                ResolvedFriend: friend,
+                ShowOpenChat: true,
+                ShowViewProfile: false,
+                menuInt
+            );
+            ImGui.OpenPopup("##contact-profile-menu");
+        }
+
+        if (
+            ImGui.IsWindowHovered()
+            && inAvatarCircle
+            && !chatBtnHovered
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Right)
+        )
+        {
+            OpenProfileMenu();
+        }
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + 16f * scale);
         DrawInteractiveFriendName(
@@ -134,7 +162,9 @@ internal sealed partial class MomoTalkWindow
             namePos,
             nameSize,
             maxCardTextWidth,
-            scale
+            scale,
+            extraTooltip: () => FormatPlayerTrackNameHistoryTooltip(friend),
+            onRightClick: OpenProfileMenu
         );
 
         var worldPos = new Vector2(centerX - worldSize.X * 0.5f, namePos.Y + nameSize.Y + 4f * scale);
@@ -152,6 +182,7 @@ internal sealed partial class MomoTalkWindow
         DrawAddTagPopup(friend.ContentId, scale);
         DrawFriendTagContextMenu(friend.ContentId, scale);
         DrawFriendColorPopup(friend.ContentId, scale);
+        DrawFriendProfileContextMenu(snapshot, scale);
     }
 
     private void DrawGroupDetail(
@@ -234,7 +265,8 @@ internal sealed partial class MomoTalkWindow
         var nameText = ChatVisuals.TruncateSingleLine(displayName, nameFontSize, maxCardTextWidth);
         var nameSize = ChatVisuals.CalcTextSize(nameText, nameFontSize);
 
-        var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, scale);
+        var maxEditHeight = Math.Clamp(contentSize.Y * 0.42f, 68f * scale, 220f * scale);
+        var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, maxEditHeight, scale);
 
         var badgeFontSize = ImGui.GetFontSize() * 0.94f;
         var badgePad = new Vector2(14f, 5f) * scale;
@@ -269,8 +301,21 @@ internal sealed partial class MomoTalkWindow
         var startY = bodyOrigin.Y + topOffset;
         var centerX = bodyOrigin.X + bodyAvailW * 0.5f;
 
+        Action? onFcRightClick =
+            group.Key.Kind == ConversationKind.FreeCompany
+                ? () =>
+                {
+                    var groupInt = CaptureGroupMenuIntegrations(snapshot, group);
+                    if (groupInt.HasAny)
+                    {
+                        sessionState.ContextDetailGroupIntegrations = groupInt;
+                        ImGui.OpenPopup("##group-detail-menu");
+                    }
+                }
+                : null;
+
         var avatarPos = new Vector2(centerX - avatarSize * 0.5f, startY);
-        DrawInteractiveGroupAvatar(bodyDraw, group, displayName, avatarPos, avatarSize, scale);
+        DrawInteractiveGroupAvatar(bodyDraw, group, displayName, avatarPos, avatarSize, scale, onFcRightClick);
 
         var namePos = new Vector2(centerX - nameSize.X * 0.5f, startY + avatarSize + nameGap);
         DrawInteractiveGroupName(
@@ -281,7 +326,8 @@ internal sealed partial class MomoTalkWindow
             namePos,
             nameSize,
             maxCardTextWidth,
-            scale
+            scale,
+            onFcRightClick
         );
 
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + noteGap);
@@ -308,9 +354,86 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(bodyAvailW, topOffset + totalHeight + bottomPad));
 
         DrawGroupColorPopup(group.Key, displayName, scale);
+
+        DrawGroupIntegrationPopup("##group-detail-menu", sessionState.ContextDetailGroupIntegrations, scale);
     }
 
-    private ProfileNoteLayout MeasureProfileNote(ConversationKey key, float maxCardTextWidth, float scale)
+    private void DrawFriendProfileContextMenu(SocialSnapshot snapshot, float scale)
+    {
+        using var menu = ChatVisuals.BeginContextMenu("##contact-profile-menu", scale);
+        if (!menu.IsOpen || sessionState.ContextProfilePlayer is not { } context)
+            return;
+
+        var friend = context.Integrations.Player;
+        var friendKey = ConversationKey.Tell(friend.ContentId);
+        var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+        var menuWidth = MeasureMenuLabelWidth(156f * scale, Loc.Text("OpenChat"), scale);
+        menuWidth = MeasureMenuLabelWidth(menuWidth, pinLabel, scale);
+        menuWidth = MeasurePlayerIntegrationMenuWidth(context.Integrations, menuWidth, scale);
+
+        if (ChatVisuals.ContextMenuItem("##ctx-pf-open-chat", Loc.Text("OpenChat"), menuWidth, scale))
+        {
+            CommitActiveNote();
+            CloseColorPicker();
+            OpenConversation(ConversationDescriptor.FromFriend(friend));
+        }
+
+        if (ChatVisuals.ContextMenuItem("##ctx-pf-pin", pinLabel, menuWidth, scale))
+            TogglePin(snapshot, PinScope.Friend, friendKey);
+
+        DrawPlayerIntegrationMenuSections(context.Integrations, hasPreviousSection: true, menuWidth, scale);
+    }
+
+    private string? FormatPlayerTrackNameHistoryTooltip(PlayerIdentity friend)
+    {
+        var history = integrations.GetPlayerTrackNameHistory(friend);
+        if (history.Count == 0)
+            return null;
+
+        return $"{Loc.Text("PlayerTrackPreviousNames")}\n{string.Join("\n", history.Select(entry => entry.DisplayText))}";
+    }
+
+    private void SelectInspectedFriend(PlayerIdentity friend, bool switchToContacts = false)
+    {
+        var state = sessionState;
+        if (switchToContacts)
+        {
+            CommitActiveNote();
+            CloseColorPicker();
+            activeTab = NavTab.Contacts;
+        }
+        else if (state.InspectedFriend?.ContentId != friend.ContentId)
+        {
+            CommitActiveNote();
+            CloseColorPicker();
+        }
+
+        state.InspectedFriend = friend;
+        state.NarrowShowingDetail = true;
+        integrations.RequestPlayerTrackNoteRefresh(friend);
+    }
+
+    private static void DrawPlayerTrackNoteTooltip(string externalNote, float scale, string? leadingError = null)
+    {
+        using var tooltip = ChatVisuals.BeginTooltip();
+        if (!string.IsNullOrEmpty(leadingError))
+        {
+            ImGui.TextColored(ChatVisuals.AlertText, leadingError);
+            ImGui.Separator();
+        }
+
+        ImGui.TextDisabled(Loc.Text("IntegrationPlayerTrack"));
+        var wrapped = ChatVisuals.WrapText(externalNote, ImGui.GetFont(), ImGui.GetFontSize(), 320f * scale);
+        ImGui.TextUnformatted(wrapped);
+    }
+
+    private ProfileNoteLayout MeasureProfileNote(
+        ConversationKey key,
+        float maxCardTextWidth,
+        float maxEditHeight,
+        float scale,
+        PlayerIdentity? friend = null
+    )
     {
         var state = sessionState;
         var noteFontSize = ImGui.GetFontSize() * 0.98f;
@@ -339,6 +462,8 @@ internal sealed partial class MomoTalkWindow
             var loadingHeight = loadingBoxSize.Y + (loadFailed ? retryGap + retryButtonSize.Y : 0f);
             return new ProfileNoteLayout(
                 null,
+                null,
+                IsPlayerTrackFallback: false,
                 loadingOrError,
                 noteFontSize,
                 wrapWidth,
@@ -355,12 +480,41 @@ internal sealed partial class MomoTalkWindow
         }
 
         var note = state.Notes.GetValueOrDefault(key);
+        var externalNote = friend is not null ? integrations.GetCachedPlayerTrackNote(friend.ContentId) : null;
+        var isFallback = string.IsNullOrEmpty(note) && !string.IsNullOrEmpty(externalNote);
         var isEditing = state.EditingNoteFor == key;
-        var displayNote = string.IsNullOrEmpty(note) ? Loc.Text("AddNote") : note;
+        var displayNote =
+            !string.IsNullOrEmpty(note) ? note
+            : isFallback ? externalNote!
+            : Loc.Text("AddNote");
         var noteTextSize = ChatVisuals.CalcTextSize(displayNote, noteFontSize, wrapWidth);
-        var noteBoxSize = isEditing
-            ? new Vector2(MathF.Min(260f * scale, maxCardTextWidth), 32f * scale)
-            : new Vector2(MathF.Min(maxNoteWidth, noteTextSize.X + notePad.X * 2f), noteTextSize.Y + notePad.Y * 2f);
+        Vector2 noteBoxSize;
+        if (isEditing && state.NoteEdits.TryGetValue(key, out var editingDraft))
+        {
+            var editBoxWidth = MathF.Min(260f * scale, maxCardTextWidth);
+            var editPadX = 8f * scale;
+            var editPadY = 6f * scale;
+            var innerEditorW = MathF.Max(40f * scale, editBoxWidth - editPadX * 2f);
+            var lineCount = WrappedPromptEditor.MeasureVisualLineCount(
+                editingDraft.Input,
+                ImGui.GetFont(),
+                ImGui.GetFontSize(),
+                innerEditorW
+            );
+            var lineH = ImGui.GetTextLineHeight();
+            var minBoxH = MathF.Max(32f * scale, lineH + editPadY * 2f);
+            var naturalBoxH = MathF.Max(minBoxH, lineCount * lineH + editPadY * 2f);
+            var clampedBoxH = MathF.Min(naturalBoxH, MathF.Max(minBoxH, maxEditHeight));
+            noteBoxSize = new Vector2(editBoxWidth, clampedBoxH);
+        }
+        else
+        {
+            noteBoxSize = new Vector2(
+                MathF.Min(maxNoteWidth, noteTextSize.X + notePad.X * 2f),
+                noteTextSize.Y + notePad.Y * 2f
+            );
+        }
+
         var edit = state.NoteEdits.GetValueOrDefault(key);
         var status =
             edit?.Write is not null ? Loc.Text("Saving")
@@ -369,6 +523,8 @@ internal sealed partial class MomoTalkWindow
         var height = noteBoxSize.Y + (status is null ? 0f : noteFontSize + 2f * scale);
         return new ProfileNoteLayout(
             note,
+            externalNote,
+            isFallback,
             displayNote,
             noteFontSize,
             wrapWidth,
@@ -408,15 +564,26 @@ internal sealed partial class MomoTalkWindow
             var saving = activeEdit.Write is not null;
             var inputRounding = 8f * scale;
             draw.AddRectFilled(notePos, notePos + noteBoxSize, ChatVisuals.Color(ChatVisuals.White), inputRounding);
-            var inputPadY = MathF.Max(2f, (noteBoxSize.Y - ImGui.GetFontSize()) * 0.5f);
-            ImGui.SetCursorScreenPos(new Vector2(notePos.X + 8f * scale, notePos.Y));
+            var editPadX = 8f * scale;
+            var editPadY = 6f * scale;
+            var lineH = ImGui.GetTextLineHeight();
+            var innerW = MathF.Max(40f * scale, noteBoxSize.X - editPadX * 2f);
+            var topPad =
+                noteBoxSize.Y <= MathF.Max(32f * scale, lineH + editPadY * 2f) + 0.5f
+                    ? MathF.Max(2f, (noteBoxSize.Y - lineH) * 0.5f)
+                    : editPadY;
+            var editorSize = new Vector2(innerW, MathF.Max(lineH, noteBoxSize.Y - topPad - editPadY));
+            var editorPos = new Vector2(notePos.X + editPadX, notePos.Y + topPad);
+            ImGui.SetCursorScreenPos(editorPos);
             var enter = false;
-            using (ImRaii.Disabled(saving))
+            var escapePressed = false;
+            var inputActive = false;
+            var deactivated = false;
             using (ImRaii.PushColor(ImGuiCol.FrameBg, Vector4.Zero))
             using (ImRaii.PushColor(ImGuiCol.FrameBgHovered, Vector4.Zero))
             using (ImRaii.PushColor(ImGuiCol.FrameBgActive, Vector4.Zero))
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 0f))
-            using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(4f * scale, inputPadY)))
+            using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, Vector2.Zero))
             {
                 if (state.FocusNoteInput)
                 {
@@ -424,28 +591,41 @@ internal sealed partial class MomoTalkWindow
                     state.FocusNoteInput = false;
                 }
 
-                ImGui.SetNextItemWidth(MathF.Max(40f * scale, noteBoxSize.X - 16f * scale));
                 var noteDraw = ImGui.GetWindowDrawList();
                 var noteVtxStart = noteDraw.VtxBuffer.Size;
-                enter = ImGui.InputTextWithHint(
-                    $"##note-input-{key.StorageId}",
-                    Loc.Text("AddNote"),
-                    ref activeEdit.Text,
-                    160,
-                    ImGuiInputTextFlags.EnterReturnsTrue
+                activeEdit.Editor.Draw(
+                    activeEdit.InputId,
+                    ref activeEdit.Input,
+                    editorSize,
+                    readOnly: saving,
+                    submitOnEnter: true,
+                    out enter,
+                    out escapePressed,
+                    out inputActive,
+                    out deactivated,
+                    note: activeEdit
                 );
                 ChatVisuals.RecolorSpecialSymbols(
                     noteDraw,
                     noteVtxStart,
                     noteDraw.VtxBuffer.Size,
                     ImGui.GetFont(),
-                    activeEdit.Text,
+                    activeEdit.Input,
                     ImGui.GetColorU32(ImGuiCol.Text)
                 );
             }
 
-            var inputActive = ImGui.IsItemActive();
-            var deactivated = ImGui.IsItemDeactivated();
+            if (string.IsNullOrEmpty(activeEdit.Input))
+            {
+                ChatVisuals.AddText(
+                    draw,
+                    editorPos,
+                    ImGui.GetFontSize(),
+                    ChatVisuals.Color(ChatVisuals.Placeholder),
+                    Loc.Text("AddNote")
+                );
+            }
+
             draw.AddRect(
                 notePos,
                 notePos + noteBoxSize,
@@ -458,14 +638,14 @@ internal sealed partial class MomoTalkWindow
             if (activeEdit.Failed && ImGui.IsItemHovered())
                 ChatVisuals.SetTooltip(Loc.Text("RetryNoteWithEnter"));
 
-            if (!saving && ImGui.IsKeyPressed(ImGuiKey.Escape))
+            if (!saving && escapePressed)
             {
                 state.NoteEdits.Remove(key);
                 state.EditingNoteFor = null;
             }
             else if (!saving && (enter || (deactivated && !activeEdit.Failed)))
             {
-                SaveNote(key, activeEdit);
+                SaveNote(key, activeEdit, confirmed: enter);
             }
 
             return;
@@ -530,18 +710,32 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.InvisibleButton($"##note-btn-{key.StorageId}", noteBoxSize))
         {
             CommitActiveNote();
-            state.NoteEdits.TryAdd(key, new NoteEdit(layout.Note ?? string.Empty));
+            state.NoteEdits.TryAdd(key, new NoteEdit(layout.Note, layout.ExternalNote));
             state.EditingNoteFor = key;
             state.FocusNoteInput = true;
         }
 
         if (ImGui.IsItemHovered())
         {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             draw.AddRectFilled(notePos, notePos + noteBoxSize, ChatVisuals.Color(ChatVisuals.ListBg), 8f * scale);
-            ChatVisuals.SetTooltip(edit?.Failed == true ? Loc.Text("RetryNoteByClick") : Loc.Text("EditNote"));
+            if (edit?.Failed == true)
+            {
+                if (!string.IsNullOrEmpty(layout.ExternalNote))
+                    DrawPlayerTrackNoteTooltip(layout.ExternalNote, scale, leadingError: Loc.Text("RetryNoteByClick"));
+                else
+                    ChatVisuals.SetTooltip(Loc.Text("RetryNoteByClick"));
+            }
+            else if (!string.IsNullOrEmpty(layout.ExternalNote))
+            {
+                DrawPlayerTrackNoteTooltip(layout.ExternalNote, scale);
+            }
         }
 
-        var noteColor = string.IsNullOrEmpty(layout.Note) ? ChatVisuals.Placeholder : ChatVisuals.Muted;
+        var noteColor =
+            string.IsNullOrEmpty(layout.Note) && !layout.IsPlayerTrackFallback
+                ? ChatVisuals.Placeholder
+                : ChatVisuals.Muted;
         var textOrigin = new Vector2(
             notePos.X + (noteBoxSize.X - layout.TextSize.X) * 0.5f,
             notePos.Y + (noteBoxSize.Y - layout.TextSize.Y) * 0.5f
@@ -588,7 +782,7 @@ internal sealed partial class MomoTalkWindow
             }
 
             anyWriteSucceeded = true;
-            var saved = edit.Text.Trim();
+            var saved = edit.GetNote();
             if (saved.Length == 0)
                 state.Notes.Remove(key);
             else
@@ -650,18 +844,18 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (state.NoteEdits.TryGetValue(noteKey, out var edit) && !edit.Failed)
-            SaveNote(noteKey, edit);
+            SaveNote(noteKey, edit, confirmed: false);
         state.EditingNoteFor = null;
     }
 
-    private void SaveNote(ConversationKey key, NoteEdit edit)
+    private void SaveNote(ConversationKey key, NoteEdit edit, bool confirmed)
     {
         var state = sessionState;
         if (state.Session is not { } active || !state.NotesSync.Loaded || edit.Write is not null)
             return;
 
-        var trimmed = edit.Text.Trim();
-        if (trimmed == (state.Notes.GetValueOrDefault(key) ?? string.Empty))
+        var text = edit.GetNote();
+        if (!edit.ShouldSave(text, state.Notes.GetValueOrDefault(key), confirmed))
         {
             state.NoteEdits.Remove(key);
             if (state.EditingNoteFor == key)
@@ -671,12 +865,14 @@ internal sealed partial class MomoTalkWindow
 
         edit.Failed = false;
         state.NotesSync.MarkLocalMutation();
-        edit.Write = notesStore.SaveNoteAsync(active.ContentId, key, trimmed);
+        edit.Write = notesStore.SaveNoteAsync(active.ContentId, key, text);
         ObserveStoreTask(edit.Write, "Failed to save note.");
     }
 
     private readonly record struct ProfileNoteLayout(
         string? Note,
+        string? ExternalNote,
+        bool IsPlayerTrackFallback,
         string DisplayNote,
         float FontSize,
         float WrapWidth,

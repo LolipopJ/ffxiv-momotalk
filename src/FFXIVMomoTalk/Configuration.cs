@@ -5,6 +5,7 @@ using Dalamud.Configuration;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVMomoTalk.Chat;
+using FFXIVMomoTalk.Integrations;
 using FFXIVMomoTalk.Migrations.Configuration;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -68,6 +69,7 @@ public sealed class Configuration : IPluginConfiguration
     private int llmContextMinMessages = DefaultContextMinMessages;
     private CompiledRegexFilter senderFilter = CompiledRegexFilter.Empty;
     private CompiledRegexFilter messageFilter = CompiledRegexFilter.Empty;
+    private IntegrationConfig integrations = new();
 
     public static readonly int[] TempRetentionOptions = [90, 30, 14, 7, 3, 0];
 
@@ -329,6 +331,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowSelfAvatar { get; set; }
 
     public bool ShowFriendAnniversaries { get; set; } = true;
+
+    public IntegrationConfig Integrations
+    {
+        get => integrations;
+        set => integrations = value ?? new IntegrationConfig();
+    }
 
     public float? EntryOffsetX { get; set; }
 

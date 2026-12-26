@@ -10,6 +10,12 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 - Add smooth pop-in animations for the typing bubble and newly received chat messages.
 - Add `/momo` as a shortcut command and `settings` / `entry` subcommands to open settings or toggle the floating entry button.
+- Add an Integrations settings tab with icon-prefixed context menus for built-in entries and third-party integrations.
+- Support multiline friend and group notes.
+
+### Changed
+
+- **Breaking:** Upgrade per-character `cache.sqlite3` schema from version 4 to version 5 (`player_track_notes`). Existing v4 cache databases are automatically backed up via SQLite backup to `cache.sqlite3.v4.bak` before migrating in place while preserving cached friends, channels, pins, and hidden conversations. To downgrade to an earlier plugin version, close the game and replace `cache.sqlite3` with a copy of `cache.sqlite3.v4.bak` (cache changes made after upgrading are not included in the v4 backup).
 
 ### Fixed
 

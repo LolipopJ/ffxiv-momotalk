@@ -8,6 +8,7 @@
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V1ToV2.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V2ToV3.cs
 #:include ../src/FFXIVMomoTalk/Migrations/Cache/V3ToV4.cs
+#:include ../src/FFXIVMomoTalk/Migrations/Cache/V4ToV5.cs
 #:include ../src/FFXIVMomoTalk/Chat/CacheStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/FriendProfileStore.cs
 
@@ -19,14 +20,17 @@ var directory = Directory.CreateTempSubdirectory("momotalk-friend-profile-");
 try
 {
     await VerifyFreshCacheStoreAsync(directory.FullName);
-    await VerifyV1ToV2CacheMigrationAsync(directory.FullName);
+    await VerifyV1ToV5CacheMigrationAsync(directory.FullName);
+    await VerifyV2ToV5CacheMigrationAsync(directory.FullName);
+    await VerifyV3ToV5CacheMigrationAsync(directory.FullName);
+    await VerifyV4ToV5MigrationRollbackRetryAndRestoreAsync(directory.FullName);
     await VerifyUnknownVersionPreservedAsync(directory.FullName);
     await VerifyFailedMigrationRollbackAndRetryAsync(directory.FullName);
     await VerifyFailedBackupMigrationRollbackAndRetryAsync(directory.FullName);
     await VerifyFriendProfileStoreAndParsingAsync(directory.FullName);
 
     Console.WriteLine(
-        "CacheStore v1->v2 migration, rollback/retry, version guard, and FriendProfileStore checks passed."
+        "CacheStore v1-v4->v5 migrations, player_track_notes CRUD, rollback/retry, backup restore, version guard, and FriendProfileStore checks passed."
     );
 }
 finally
@@ -65,9 +69,57 @@ static async Task VerifyFreshCacheStoreAsync(string root)
     pinned = await cache.ReadPinnedItemsAsync(owner);
     if (pinned.Count != 2 || pinned.Contains(friendPin) || !pinned.Contains(chatPin))
         throw new InvalidOperationException("Unpinning a scoped item affected other scopes.");
+
+    using (
+        var check = new SqliteConnection(
+            $"Data Source={Path.Combine(storeRoot, $"{owner:X16}", "cache.sqlite3")};Pooling=False"
+        )
+    )
+    {
+        check.Open();
+        using var ver = check.CreateCommand();
+        ver.CommandText = "PRAGMA user_version;";
+        if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 5)
+            throw new InvalidOperationException("Fresh CacheStore must initialize at schema version 5.");
+    }
+
+    const ulong otherOwner = 0x1002UL;
+    await cache.SavePlayerTrackNotesAsync(
+        owner,
+        [new(101UL, "Line 1\r\n\r\nLine 3 😀"), new(102UL, "  temp note  "), new(103UL, "   \r\n ")]
+    );
+    await cache.SavePlayerTrackNotesAsync(otherOwner, [new(101UL, "Other owner note")]);
+
+    var ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+    var otherNotes = await cache.ReadPlayerTrackNotesAsync(otherOwner);
+    if (
+        ownerNotes.Count != 2
+        || ownerNotes[101UL] != "Line 1\n\nLine 3 😀"
+        || ownerNotes[102UL] != "temp note"
+        || otherNotes.Count != 1
+        || otherNotes[101UL] != "Other owner note"
+    )
+    {
+        throw new InvalidOperationException("PlayerTrack note batch persistence or character isolation failed.");
+    }
+
+    await cache.SyncFriendsAsync(owner, [friend1]);
+    ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+    if (ownerNotes.Count != 2 || ownerNotes[101UL] != "Line 1\n\nLine 3 😀")
+        throw new InvalidOperationException("SyncFriendsAsync must not overwrite or wipe player_track_notes.");
+
+    await cache.DeletePlayerTrackNoteAsync(owner, 102UL);
+    ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+    if (ownerNotes.Count != 1 || ownerNotes.ContainsKey(102UL) || !ownerNotes.ContainsKey(101UL))
+        throw new InvalidOperationException("DeletePlayerTrackNoteAsync did not delete only the target friend note.");
+
+    await cache.SavePlayerTrackNotesAsync(owner, [new(101UL, " \n ")]);
+    ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+    if (ownerNotes.Count != 0)
+        throw new InvalidOperationException("Saving blank PlayerTrack note in batch did not delete the entry.");
 }
 
-static async Task VerifyV1ToV2CacheMigrationAsync(string root)
+static async Task VerifyV1ToV5CacheMigrationAsync(string root)
 {
     const ulong owner = 0x2002UL;
     var storeRoot = Path.Combine(root, "migrate");
@@ -138,9 +190,13 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
         using var ver = check.CreateCommand();
         ver.CommandText = "PRAGMA user_version;";
         var version = Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (version != 4)
-            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 4, got {version}.");
+        if (version != 5)
+            throw new InvalidOperationException($"Expected migrated cache.sqlite3 user_version 5, got {version}.");
     }
+
+    var emptyNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+    if (emptyNotes.Count != 0)
+        throw new InvalidOperationException("Migrated v1->v5 player_track_notes table must start empty.");
 
     await cache.SyncFriendsAsync(
         owner,
@@ -149,6 +205,307 @@ static async Task VerifyV1ToV2CacheMigrationAsync(string root)
     var updated = await cache.ReadCachedFriendsAsync(owner);
     if (updated is not [{ AddedAt: 1_710_000_000L }])
         throw new InvalidOperationException("Migrated CacheStore failed to persist updated AddedAt.");
+}
+
+static async Task VerifyV2ToV5CacheMigrationAsync(string root)
+{
+    const ulong owner = 0x2003UL;
+    var storeRoot = Path.Combine(root, "migrate-v2");
+    var charDir = Path.Combine(storeRoot, $"{owner:X16}");
+    Directory.CreateDirectory(charDir);
+    var dbPath = Path.Combine(charDir, "cache.sqlite3");
+
+    using (var seed = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        seed.Open();
+        using var cmd = seed.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE cached_friends (
+                content_id INTEGER PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                world_id INTEGER NOT NULL,
+                world_name TEXT NOT NULL,
+                added_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE cached_channels (
+                kind INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                has_real_name INTEGER NOT NULL,
+                PRIMARY KEY (kind, slot)
+            );
+            CREATE TABLE hidden_conversations (
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (kind, stable_key)
+            );
+            CREATE TABLE store_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
+            VALUES (5002, 'V2 Friend', 34, 'Lich', 1701234567);
+            INSERT INTO hidden_conversations (kind, stable_key) VALUES (0, '000000000000138A');
+            INSERT INTO store_meta (key, value) VALUES ('friends_cached_at', '1701234567000');
+            PRAGMA user_version = 2;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    await using var cache = new CacheStore(storeRoot);
+    var friends = await cache.ReadCachedFriendsAsync(owner);
+    if (friends is not [{ Player.ContentId: 5002, AddedAt: 1_701_234_567L }])
+        throw new InvalidOperationException("V2->v5 migration lost friend data or AddedAt.");
+
+    var hidden = await cache.ReadHiddenConversationsAsync(owner);
+    if (!hidden.TryGetValue(ConversationKey.Tell(5002), out var hiddenAt) || hiddenAt != 0L)
+        throw new InvalidOperationException(
+            "V2->v5 migration lost hidden conversation or defaulted hidden_at wrongly."
+        );
+
+    if (
+        (await cache.ReadPinnedItemsAsync(owner)).Count != 0
+        || (await cache.ReadPlayerTrackNotesAsync(owner)).Count != 0
+    )
+        throw new InvalidOperationException(
+            "V2->v5 migration should initialize empty pinned_items and player_track_notes."
+        );
+
+    using var check = new SqliteConnection($"Data Source={dbPath};Pooling=False");
+    check.Open();
+    using var ver = check.CreateCommand();
+    ver.CommandText = "PRAGMA user_version;";
+    if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 5)
+        throw new InvalidOperationException("V2 cache did not migrate to user_version 5.");
+}
+
+static async Task VerifyV3ToV5CacheMigrationAsync(string root)
+{
+    const ulong owner = 0x2004UL;
+    var storeRoot = Path.Combine(root, "migrate-v3");
+    var charDir = Path.Combine(storeRoot, $"{owner:X16}");
+    Directory.CreateDirectory(charDir);
+    var dbPath = Path.Combine(charDir, "cache.sqlite3");
+
+    using (var seed = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        seed.Open();
+        using var cmd = seed.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE cached_friends (
+                content_id INTEGER PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                world_id INTEGER NOT NULL,
+                world_name TEXT NOT NULL,
+                added_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE cached_channels (
+                kind INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                has_real_name INTEGER NOT NULL,
+                PRIMARY KEY (kind, slot)
+            );
+            CREATE TABLE hidden_conversations (
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (kind, stable_key)
+            );
+            CREATE TABLE pinned_items (
+                scope INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (scope, kind, stable_key)
+            );
+            CREATE TABLE store_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
+            VALUES (5003, 'V3 Friend', 35, 'Odin', 1702345678);
+            INSERT INTO pinned_items (scope, kind, stable_key) VALUES (0, 0, '000000000000138B');
+            INSERT INTO store_meta (key, value) VALUES ('friends_cached_at', '1702345678000');
+            PRAGMA user_version = 3;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    await using var cache = new CacheStore(storeRoot);
+    var friends = await cache.ReadCachedFriendsAsync(owner);
+    var pinned = await cache.ReadPinnedItemsAsync(owner);
+    if (
+        friends is not [{ Player.ContentId: 5003, AddedAt: 1_702_345_678L }]
+        || !pinned.Contains(new PinKey(PinScope.Friend, ConversationKey.Tell(5003)))
+        || (await cache.ReadPlayerTrackNotesAsync(owner)).Count != 0
+    )
+    {
+        throw new InvalidOperationException("V3->v5 migration did not preserve v3 data and initialize empty notes.");
+    }
+
+    using var check = new SqliteConnection($"Data Source={dbPath};Pooling=False");
+    check.Open();
+    using var ver = check.CreateCommand();
+    ver.CommandText = "PRAGMA user_version;";
+    if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 5)
+        throw new InvalidOperationException("V3 cache did not migrate to user_version 5.");
+}
+
+static async Task VerifyV4ToV5MigrationRollbackRetryAndRestoreAsync(string root)
+{
+    const ulong owner = 0x2005UL;
+    var storeRoot = Path.Combine(root, "migrate-v4");
+    var charDir = Path.Combine(storeRoot, $"{owner:X16}");
+    Directory.CreateDirectory(charDir);
+    var dbPath = Path.Combine(charDir, "cache.sqlite3");
+    var backupPath = dbPath + ".v4.bak";
+
+    using (var seed = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        seed.Open();
+        using var cmd = seed.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE cached_friends (
+                content_id INTEGER PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                world_id INTEGER NOT NULL,
+                world_name TEXT NOT NULL,
+                added_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE cached_channels (
+                kind INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                has_real_name INTEGER NOT NULL,
+                PRIMARY KEY (kind, slot)
+            );
+            CREATE TABLE hidden_conversations (
+                hidden_at INTEGER NOT NULL DEFAULT 0,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (kind, stable_key)
+            );
+            CREATE TABLE pinned_items (
+                scope INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (scope, kind, stable_key)
+            );
+            CREATE TABLE store_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE player_track_notes (
+                broken_col INTEGER PRIMARY KEY
+            );
+            INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
+            VALUES (5004, 'V4 Friend', 36, 'Zodiark', 1703456789);
+            INSERT INTO cached_channels (kind, slot, stable_key, display_name, has_real_name)
+            VALUES (1, 0, 'FC04', 'V4 FC', 1);
+            INSERT INTO hidden_conversations (hidden_at, kind, stable_key) VALUES (1703456790000, 0, '000000000000138C');
+            INSERT INTO pinned_items (scope, kind, stable_key) VALUES (2, 0, '000000000000138C');
+            INSERT INTO store_meta (key, value) VALUES ('friends_cached_at', '1703456789000');
+            INSERT INTO store_meta (key, value) VALUES ('fc_cached_at', '1703456789000');
+            PRAGMA user_version = 4;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    var infoLogs = new List<string>();
+    await using (var cache = new CacheStore(storeRoot, msg => infoLogs.Add(msg)))
+    {
+        try
+        {
+            await cache.ReadPlayerTrackNotesAsync(owner);
+            throw new InvalidOperationException(
+                "Expected conflicting player_track_notes table to fail v4->v5 migration."
+            );
+        }
+        catch (InvalidOperationException ex)
+        {
+            if (
+                cache.IsIncompatibleFor(owner)
+                || !cache.HasMigrationFailure(owner)
+                || !ex.Message.Contains("cache", StringComparison.Ordinal)
+                || !ex.Message.Contains("v4", StringComparison.Ordinal)
+                || !ex.Message.Contains("v5", StringComparison.Ordinal)
+                || !ex.Message.Contains("player_track_notes", StringComparison.Ordinal)
+                || !ex.Message.Contains("Backup path:", StringComparison.Ordinal)
+            )
+            {
+                throw new InvalidOperationException($"Unexpected v4->v5 failure details: {ex.Message}");
+            }
+        }
+
+        if (!File.Exists(backupPath) || infoLogs.Count != 1)
+            throw new InvalidOperationException("v4->v5 migration did not create a v4 backup before applying.");
+
+        using (var midCheck = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            midCheck.Open();
+            using var ver = midCheck.CreateCommand();
+            ver.CommandText = "PRAGMA user_version;";
+            if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 4)
+                throw new InvalidOperationException("Failed v4->v5 migration did not stay at version 4.");
+        }
+
+        try
+        {
+            await cache.ReadCachedFriendsAsync(owner);
+            throw new InvalidOperationException("Automatic v4->v5 retry should stay paused after failure.");
+        }
+        catch (InvalidOperationException) { }
+
+        using (var fix = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            fix.Open();
+            using var drop = fix.CreateCommand();
+            drop.CommandText = "DROP TABLE player_track_notes;";
+            drop.ExecuteNonQuery();
+        }
+
+        await cache.RetryMigrationAsync(owner);
+        if (cache.HasMigrationFailure(owner))
+            throw new InvalidOperationException("RetryMigrationAsync did not clear v4->v5 failure state.");
+
+        var friends = await cache.ReadCachedFriendsAsync(owner);
+        var channels = await cache.ReadCachedChannelsAsync(owner);
+        var hidden = await cache.ReadHiddenConversationsAsync(owner);
+        var pinned = await cache.ReadPinnedItemsAsync(owner);
+        var ptNotes = await cache.ReadPlayerTrackNotesAsync(owner);
+        if (
+            friends is not [{ Player: { ContentId: 5004, Name: "V4 Friend" }, AddedAt: 1_703_456_789L }]
+            || channels.FreeCompany?.Name != "V4 FC"
+            || hidden[ConversationKey.Tell(5004)] != 1_703_456_790_000L
+            || !pinned.Contains(new PinKey(PinScope.Chat, ConversationKey.Tell(5004)))
+            || ptNotes.Count != 0
+        )
+        {
+            throw new InvalidOperationException("Retried v4->v5 migration did not preserve all v4 data.");
+        }
+    }
+
+    var savedV5 = dbPath + ".v5.saved";
+    File.Copy(dbPath, savedV5, overwrite: true);
+    File.Copy(backupPath, dbPath, overwrite: true);
+    using (var restored = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        restored.Open();
+        using var ver = restored.CreateCommand();
+        ver.CommandText = "PRAGMA user_version;";
+        if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 4)
+            throw new InvalidOperationException("Restoring v4 backup did not recover schema version 4.");
+
+        using var friendCount = restored.CreateCommand();
+        friendCount.CommandText = "SELECT COUNT(*) FROM cached_friends WHERE content_id = 5004;";
+        if (Convert.ToInt64(friendCount.ExecuteScalar(), CultureInfo.InvariantCulture) != 1L)
+            throw new InvalidOperationException("Restored v4 backup lost cached friend data.");
+    }
+
+    if (!File.Exists(savedV5))
+        throw new InvalidOperationException("Preserved v5 file copy went missing during rollback check.");
 }
 
 static async Task VerifyUnknownVersionPreservedAsync(string root)

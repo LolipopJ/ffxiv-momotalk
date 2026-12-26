@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Utility;
 using FFXIVMomoTalk.Chat;
 
 namespace FFXIVMomoTalk.Windows;
@@ -48,7 +47,8 @@ internal sealed partial class MomoTalkWindow
             scale
         );
 
-        var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, scale);
+        var maxEditHeight = Math.Clamp(contentSize.Y * 0.36f, 68f * scale, 200f * scale);
+        var noteLayout = MeasureProfileNote(group.Key, maxCardTextWidth, maxEditHeight, scale);
         var notePos = new Vector2(centerX - noteLayout.BoxSize.X * 0.5f, namePos.Y + nameSize.Y + 8f * scale);
         DrawProfileNote(scrollDraw, group.Key, notePos, noteLayout, scale);
 
@@ -113,33 +113,42 @@ internal sealed partial class MomoTalkWindow
         ImGui.Dummy(new Vector2(MathF.Max(1f, contentSize.X - 16f * scale), 1f));
 
         using var memberMenu = ChatVisuals.BeginContextMenu("##static-member-menu", scale);
-        if (memberMenu.IsOpen && sessionState.ContextStaticMember is { } menuMember)
+        if (memberMenu.IsOpen && sessionState.ContextStaticMemberIntegrations.Player is { } menuMember)
         {
             var menuFriend = ResolveStaticMemberFriend(snapshot, menuMember);
+            var menuWidth = 156f * scale;
             if (menuFriend is not null)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-sm-chat", Loc.Text("OpenChat"), 156f * scale, scale))
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale);
+            }
+            menuWidth = MeasurePlayerIntegrationMenuWidth(
+                sessionState.ContextStaticMemberIntegrations,
+                menuWidth,
+                scale
+            );
+
+            if (menuFriend is not null)
+            {
+                if (ChatVisuals.ContextMenuItem("##ctx-sm-chat", Loc.Text("OpenChat"), menuWidth, scale))
                 {
                     CommitActiveNote();
                     CloseColorPicker();
                     OpenConversation(ConversationDescriptor.FromFriend(menuFriend));
                 }
 
-                if (ChatVisuals.ContextMenuItem("##ctx-sm-profile", Loc.Text("ViewFriendProfile"), 156f * scale, scale))
+                if (ChatVisuals.ContextMenuItem("##ctx-sm-profile", Loc.Text("ViewFriendProfile"), menuWidth, scale))
                 {
-                    CommitActiveNote();
-                    CloseColorPicker();
-                    activeTab = NavTab.Contacts;
-                    sessionState.InspectedFriend = menuFriend;
-                    sessionState.NarrowShowingDetail = true;
+                    SelectInspectedFriend(menuFriend, switchToContacts: true);
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(menuMember.Name))
-            {
-                if (ChatVisuals.ContextMenuItem("##ctx-sm-lodestone", Loc.Text("OpenLodestone"), 156f * scale, scale))
-                    Util.OpenLink(avatars.GetLodestoneUrl(menuMember));
-            }
+            DrawPlayerIntegrationMenuSections(
+                sessionState.ContextStaticMemberIntegrations,
+                hasPreviousSection: menuFriend is not null,
+                menuWidth,
+                scale
+            );
         }
 
         DrawGroupColorPopup(group.Key, staticInfo.Name, scale);
@@ -399,8 +408,17 @@ internal sealed partial class MomoTalkWindow
 
         if (rightClicked)
         {
-            sessionState.ContextStaticMember = member;
-            ImGui.OpenPopup("##static-member-menu");
+            var effectiveMember = friend ?? member;
+            var menuIntegrations = CapturePlayerMenuIntegrations(
+                effectiveMember,
+                isFriend: friend is not null,
+                allowTravel: !isSelf
+            );
+            if (friend is not null || menuIntegrations.HasAny)
+            {
+                sessionState.ContextStaticMemberIntegrations = menuIntegrations;
+                ImGui.OpenPopup("##static-member-menu");
+            }
         }
         else if (doubleClicked && friend is not null)
         {
@@ -410,11 +428,7 @@ internal sealed partial class MomoTalkWindow
         }
         else if (clicked && friend is not null)
         {
-            CommitActiveNote();
-            CloseColorPicker();
-            activeTab = NavTab.Contacts;
-            sessionState.InspectedFriend = friend;
-            sessionState.NarrowShowingDetail = true;
+            SelectInspectedFriend(friend, switchToContacts: true);
         }
     }
 

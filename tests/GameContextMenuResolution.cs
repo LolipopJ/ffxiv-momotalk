@@ -72,6 +72,47 @@ Check(
 
 Console.WriteLine("GameContextMenu cross-world friend resolution checks passed.");
 
+var integrationConfigType = plugin.GetType("FFXIVMomoTalk.Integrations.IntegrationConfig", throwOnError: true)!;
+var resolveEnabled = TypeOf("GameContextMenu")
+    .GetMethod("ResolveEnabledMenuEntries", BindingFlags.Static | BindingFlags.NonPublic)!;
+(bool FriendChat, bool StaticGroup) Enabled(object cfg, bool isPartyAddon, bool hasPlayerTarget) =>
+    ((bool, bool))resolveEnabled.Invoke(null, [cfg, isPartyAddon, hasPlayerTarget])!;
+
+dynamic intCfg = Activator.CreateInstance(integrationConfigType)!;
+Check(
+    Enabled(intCfg, isPartyAddon: true, hasPlayerTarget: true) == (true, true),
+    "Default integration config must enable both native context menu entries."
+);
+Check(
+    Enabled(intCfg, isPartyAddon: false, hasPlayerTarget: true) == (true, false),
+    "Non-party player menu must only enable friend chat."
+);
+intCfg.EnableNativeContextMenu = false;
+Check(
+    Enabled(intCfg, isPartyAddon: true, hasPlayerTarget: true) == (false, false),
+    "Disabling native context menu master switch must suppress both entries."
+);
+intCfg.EnableNativeContextMenu = true;
+intCfg.NativeContextMenuFriendChat = false;
+Check(
+    Enabled(intCfg, isPartyAddon: true, hasPlayerTarget: true) == (false, true),
+    "Disabling friend chat child must only suppress friend chat while keeping static group enabled."
+);
+intCfg.NativeContextMenuFriendChat = true;
+intCfg.NativeContextMenuStaticGroup = false;
+Check(
+    Enabled(intCfg, isPartyAddon: true, hasPlayerTarget: true) == (true, false),
+    "Disabling static group child must only suppress static group while keeping friend chat enabled."
+);
+intCfg.EnableNativeContextMenu = false;
+intCfg.EnableNativeContextMenu = true;
+Check(
+    Enabled(intCfg, isPartyAddon: true, hasPlayerTarget: true) == (true, false),
+    "Toggling native context menu master off and back on must preserve child switch states."
+);
+
+Console.WriteLine("GameContextMenu integration switch checks passed.");
+
 Type TypeOf(string name) => plugin.GetType($"FFXIVMomoTalk.Chat.{name}", throwOnError: true)!;
 object New(string name, params object?[] arguments) => Activator.CreateInstance(TypeOf(name), arguments)!;
 

@@ -463,4 +463,214 @@ internal static partial class ChatVisuals
         draw.AddTriangleFilled(bottom, sw, se, col);
         draw.AddTriangleFilled(left, nw, sw, col);
     }
+
+    public static void DrawContextMenuIcon(
+        ImDrawListPtr draw,
+        ContextMenuIcon icon,
+        Vector2 center,
+        float size,
+        uint col,
+        uint bgCol
+    )
+    {
+        switch (icon)
+        {
+            case ContextMenuIcon.Lodestone:
+            {
+                var halfW = size * 0.36f;
+                var halfH = size * 0.42f;
+                var stroke = MathF.Max(1.2f, size * 0.10f);
+                draw.AddRect(
+                    center - new Vector2(halfW, halfH),
+                    center + new Vector2(halfW, halfH),
+                    col,
+                    size * 0.12f,
+                    ImDrawFlags.None,
+                    stroke
+                );
+                draw.AddCircleFilled(center + new Vector2(0f, -size * 0.12f), size * 0.13f, col, 14);
+                draw.AddRectFilled(
+                    center + new Vector2(-size * 0.20f, size * 0.06f),
+                    center + new Vector2(size * 0.20f, size * 0.24f),
+                    col,
+                    size * 0.10f,
+                    ImDrawFlags.RoundCornersTop
+                );
+                break;
+            }
+            case ContextMenuIcon.Tomestone:
+            {
+                var stroke = MathF.Max(1.2f, size * 0.10f);
+                var boxLeft = center.X - size * 0.40f;
+                var boxBottom = center.Y + size * 0.38f;
+                var boxTop = center.Y - size * 0.18f;
+                var boxRight = center.X + size * 0.16f;
+                draw.AddLine(new Vector2(boxRight - size * 0.16f, boxTop), new Vector2(boxLeft, boxTop), col, stroke);
+                draw.AddLine(new Vector2(boxLeft, boxTop), new Vector2(boxLeft, boxBottom), col, stroke);
+                draw.AddLine(new Vector2(boxLeft, boxBottom), new Vector2(boxRight, boxBottom), col, stroke);
+                draw.AddLine(
+                    new Vector2(boxRight, boxBottom),
+                    new Vector2(boxRight, boxTop + size * 0.16f),
+                    col,
+                    stroke
+                );
+
+                var tip = center + new Vector2(size * 0.40f, -size * 0.38f);
+                var start = center + new Vector2(-size * 0.08f, size * 0.10f);
+                draw.AddLine(start, tip, col, stroke);
+                draw.AddLine(tip, tip + new Vector2(-size * 0.28f, 0f), col, stroke);
+                draw.AddLine(tip, tip + new Vector2(0f, size * 0.28f), col, stroke);
+                break;
+            }
+            case ContextMenuIcon.FFLogs:
+            {
+                var baseY = center.Y + size * 0.38f;
+                var barW = size * 0.20f;
+                var gap = size * 0.09f;
+                var totalW = barW * 3f + gap * 2f;
+                var startX = center.X - totalW * 0.5f;
+                draw.AddRectFilled(
+                    new Vector2(startX, baseY - size * 0.48f),
+                    new Vector2(startX + barW, baseY),
+                    col,
+                    size * 0.04f,
+                    ImDrawFlags.RoundCornersTop
+                );
+                draw.AddRectFilled(
+                    new Vector2(startX + barW + gap, baseY - size * 0.78f),
+                    new Vector2(startX + barW * 2f + gap, baseY),
+                    col,
+                    size * 0.04f,
+                    ImDrawFlags.RoundCornersTop
+                );
+                draw.AddRectFilled(
+                    new Vector2(startX + (barW + gap) * 2f, baseY - size * 0.32f),
+                    new Vector2(startX + totalW, baseY),
+                    col,
+                    size * 0.04f,
+                    ImDrawFlags.RoundCornersTop
+                );
+                break;
+            }
+            case ContextMenuIcon.WorldTravel:
+            {
+                var r = size * 0.41f;
+                var stroke = MathF.Max(1.1f, size * 0.095f);
+                draw.AddCircle(center, r, col, 22, stroke);
+                draw.AddLine(
+                    new Vector2(center.X - r, center.Y),
+                    new Vector2(center.X + r, center.Y),
+                    col,
+                    stroke * 0.85f
+                );
+                draw.AddLine(
+                    new Vector2(center.X, center.Y - r),
+                    new Vector2(center.X, center.Y + r),
+                    col,
+                    stroke * 0.85f
+                );
+                var merOff = r * 0.46f;
+                draw.AddBezierCubic(
+                    new Vector2(center.X, center.Y - r),
+                    new Vector2(center.X - merOff, center.Y - r * 0.45f),
+                    new Vector2(center.X - merOff, center.Y + r * 0.45f),
+                    new Vector2(center.X, center.Y + r),
+                    col,
+                    stroke * 0.8f,
+                    12
+                );
+                draw.AddBezierCubic(
+                    new Vector2(center.X, center.Y - r),
+                    new Vector2(center.X + merOff, center.Y - r * 0.45f),
+                    new Vector2(center.X + merOff, center.Y + r * 0.45f),
+                    new Vector2(center.X, center.Y + r),
+                    col,
+                    stroke * 0.8f,
+                    12
+                );
+                break;
+            }
+            case ContextMenuIcon.House:
+                DrawHomeIcon(draw, center, size, col, bgCol);
+                break;
+            case ContextMenuIcon.Apartment:
+            {
+                var halfW = size * 0.30f;
+                var topY = center.Y - size * 0.40f;
+                var botY = center.Y + size * 0.40f;
+                draw.AddRectFilled(
+                    new Vector2(center.X - halfW, topY),
+                    new Vector2(center.X + halfW, botY),
+                    col,
+                    size * 0.06f,
+                    ImDrawFlags.RoundCornersTop
+                );
+                var winW = MathF.Max(1.6f, size * 0.13f);
+                var winH = MathF.Max(1.6f, size * 0.11f);
+                var colOff = size * 0.13f;
+                for (var row = 0; row < 3; row++)
+                {
+                    var y = topY + size * (0.14f + row * 0.22f);
+                    draw.AddRectFilled(
+                        new Vector2(center.X - colOff - winW * 0.5f, y),
+                        new Vector2(center.X - colOff + winW * 0.5f, y + winH),
+                        bgCol
+                    );
+                    draw.AddRectFilled(
+                        new Vector2(center.X + colOff - winW * 0.5f, y),
+                        new Vector2(center.X + colOff + winW * 0.5f, y + winH),
+                        bgCol
+                    );
+                }
+                break;
+            }
+            case ContextMenuIcon.FreeCompany:
+                DrawFlagIcon(draw, center, size, col);
+                break;
+        }
+    }
+
+    public static void DrawPluginStatusIcon(ImDrawListPtr draw, Vector2 center, float size, bool loaded, float alpha)
+    {
+        var r = size * 0.46f;
+        var stroke = MathF.Max(1.4f, size * 0.13f);
+        if (loaded)
+        {
+            draw.AddCircleFilled(center, r, Color(ScaleAlpha(MatchSuccessText, alpha)), 20);
+            var fg = Color(ScaleAlpha(White, alpha));
+            draw.AddLine(
+                center + new Vector2(-r * 0.46f, r * 0.02f),
+                center + new Vector2(-r * 0.10f, r * 0.38f),
+                fg,
+                stroke
+            );
+            draw.AddLine(
+                center + new Vector2(-r * 0.10f, r * 0.38f),
+                center + new Vector2(r * 0.48f, -r * 0.32f),
+                fg,
+                stroke
+            );
+        }
+        else
+        {
+            draw.AddCircleFilled(center, r, Color(ScaleAlpha(SystemBg, alpha)), 20);
+            var border = Color(ScaleAlpha(SystemText, alpha));
+            draw.AddCircle(center, r, border, 20, MathF.Max(1.1f, size * 0.09f));
+            var arm = r * 0.36f;
+            draw.AddLine(center + new Vector2(-arm, -arm), center + new Vector2(arm, arm), border, stroke * 0.9f);
+            draw.AddLine(center + new Vector2(arm, -arm), center + new Vector2(-arm, arm), border, stroke * 0.9f);
+        }
+    }
+}
+
+internal enum ContextMenuIcon
+{
+    None,
+    Lodestone,
+    Tomestone,
+    FFLogs,
+    WorldTravel,
+    House,
+    Apartment,
+    FreeCompany,
 }

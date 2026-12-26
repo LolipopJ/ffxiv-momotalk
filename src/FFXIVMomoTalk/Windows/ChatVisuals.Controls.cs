@@ -484,44 +484,179 @@ internal static partial class ChatVisuals
         return new ContextMenuScope(ImGui.BeginPopup(id));
     }
 
+    private const float ContextMenuIconSlot = 14f;
+    private const float ContextMenuIconGap = 8f;
+
+    public static float ContextMenuItemExtraWidth(float scale, bool hasIcon = false, bool hasSubMenu = false) =>
+        24f * scale
+        + (hasIcon ? (ContextMenuIconSlot + ContextMenuIconGap) * scale : 0f)
+        + (hasSubMenu ? 22f * scale : 0f);
+
     public static bool ContextMenuItem(
         string id,
         string label,
         float width,
         float scale,
         bool danger = false,
-        bool enabled = true
+        bool enabled = true,
+        string? disabledTooltip = null,
+        ContextMenuIcon icon = ContextMenuIcon.None
     )
     {
         var height = 30f * scale;
         var fontSize = ImGui.GetFontSize() * 0.96f;
         var textSize = CalcTextSize(label, fontSize);
+        var hasIcon = icon != ContextMenuIcon.None;
         var origin = ImGui.GetCursorScreenPos();
-        var size = new Vector2(MathF.Max(width, textSize.X + 24f * scale), height);
+        var size = new Vector2(MathF.Max(width, textSize.X + ContextMenuItemExtraWidth(scale, hasIcon)), height);
         bool clicked;
         using (ImRaii.Disabled(!enabled))
             clicked = ImGui.InvisibleButton(id, size);
-        var hovered = enabled && ImGui.IsItemHovered();
+        var rawHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
+        var hovered = enabled && rawHovered;
 
         var draw = ImGui.GetWindowDrawList();
+        var rowBg = hovered ? (danger ? DangerHoverBg : ListHover) : White;
         if (hovered)
         {
-            var bg = danger ? DangerHoverBg : ListHover;
-            draw.AddRectFilled(origin, origin + size, Color(bg), 6f * scale);
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            draw.AddRectFilled(origin, origin + size, Color(rowBg), 6f * scale);
+        }
+        else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
+        {
+            SetTooltip(disabledTooltip);
         }
 
-        var textPos = new Vector2(origin.X + 12f * scale, origin.Y + (height - textSize.Y) * 0.5f);
         var textCol = Color(
             !enabled ? Muted
             : danger ? AlertText
             : Ink
         );
+        var textX = origin.X + 12f * scale;
+        if (hasIcon)
+        {
+            var iconCenter = new Vector2(textX + ContextMenuIconSlot * 0.5f * scale, origin.Y + height * 0.5f);
+            DrawContextMenuIcon(draw, icon, iconCenter, 13.5f * scale, textCol, Color(rowBg));
+            textX += (ContextMenuIconSlot + ContextMenuIconGap) * scale;
+        }
+
+        var textPos = new Vector2(textX, origin.Y + (height - textSize.Y) * 0.5f);
         AddText(draw, textPos, fontSize, textCol, label);
 
         if (clicked && enabled)
             ImGui.CloseCurrentPopup();
 
         return clicked && enabled;
+    }
+
+    public static void ContextMenuSeparator(float width, float scale)
+    {
+        var height = 9f * scale;
+        var origin = ImGui.GetCursorScreenPos();
+        var availW = MathF.Max(width, ImGui.GetContentRegionAvail().X);
+        var lineY = MathF.Round(origin.Y + height * 0.5f);
+        var insetX = 6f * scale;
+        ImGui
+            .GetWindowDrawList()
+            .AddLine(
+                new Vector2(origin.X + insetX, lineY),
+                new Vector2(origin.X + availW - insetX, lineY),
+                Color(Divider),
+                MathF.Max(1f, scale)
+            );
+        ImGui.Dummy(new Vector2(availW, height));
+    }
+
+    public static ContextSubMenuScope BeginContextSubMenu(
+        string id,
+        string label,
+        float width,
+        float scale,
+        bool enabled = true,
+        string? disabledTooltip = null,
+        ContextMenuIcon icon = ContextMenuIcon.None
+    )
+    {
+        var height = 30f * scale;
+        var fontSize = ImGui.GetFontSize() * 0.96f;
+        var textSize = CalcTextSize(label, fontSize);
+        var hasIcon = icon != ContextMenuIcon.None;
+        var itemWidth = MathF.Max(width, textSize.X + ContextMenuItemExtraWidth(scale, hasIcon, hasSubMenu: true));
+        var origin = ImGui.GetCursorScreenPos();
+        var parentDraw = ImGui.GetWindowDrawList();
+
+        // Reserve minimum width on frame 1 so the parent popup auto-sizes cleanly before drawing BeginMenu.
+        ImGui.Dummy(new Vector2(itemWidth, 0f));
+        ImGui.SetCursorScreenPos(origin);
+        var rowWidth = MathF.Max(itemWidth, ImGui.GetContentRegionAvail().X);
+
+        var extraY = MathF.Max(0f, height - ImGui.GetFontSize());
+        ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + extraY * 0.5f));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, extraY));
+        ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.TextDisabled, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.Header, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, Vector4.Zero);
+        var isOpen = ImGui.BeginMenu($"###{id}", enabled);
+        ImGui.PopStyleColor(5);
+        ImGui.PopStyleVar(1);
+
+        var rawHovered = !isOpen && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
+        var hovered = enabled && rawHovered;
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
+            SetTooltip(disabledTooltip);
+
+        var rowBg = isOpen || hovered ? ListHover : White;
+        if (isOpen || hovered)
+            parentDraw.AddRectFilled(origin, origin + new Vector2(rowWidth, height), Color(rowBg), 6f * scale);
+
+        var fgCol = Color(enabled ? Ink : Muted);
+        var textX = origin.X + 12f * scale;
+        if (hasIcon)
+        {
+            var iconCenter = new Vector2(textX + ContextMenuIconSlot * 0.5f * scale, origin.Y + height * 0.5f);
+            DrawContextMenuIcon(parentDraw, icon, iconCenter, 13.5f * scale, fgCol, Color(rowBg));
+            textX += (ContextMenuIconSlot + ContextMenuIconGap) * scale;
+        }
+
+        var textPos = new Vector2(textX, origin.Y + (height - textSize.Y) * 0.5f);
+        AddText(parentDraw, textPos, fontSize, fgCol, label);
+
+        var chevronCenter = new Vector2(origin.X + rowWidth - 13f * scale, origin.Y + height * 0.5f);
+        var halfH = 4f * scale;
+        var halfW = 3f * scale;
+        var stroke = MathF.Max(1.3f, 1.5f * scale);
+        parentDraw.AddLine(
+            chevronCenter + new Vector2(-halfW * 0.6f, -halfH),
+            chevronCenter + new Vector2(halfW * 0.8f, 0f),
+            fgCol,
+            stroke
+        );
+        parentDraw.AddLine(
+            chevronCenter + new Vector2(halfW * 0.8f, 0f),
+            chevronCenter + new Vector2(-halfW * 0.6f, halfH),
+            fgCol,
+            stroke
+        );
+
+        return new ContextSubMenuScope(isOpen, origin, rowWidth, height);
+    }
+
+    public readonly struct ContextSubMenuScope(bool isOpen, Vector2 origin, float rowWidth, float height) : IDisposable
+    {
+        public bool IsOpen { get; } = isOpen;
+
+        public void Dispose()
+        {
+            if (IsOpen)
+                ImGui.EndMenu();
+
+            ImGui.SetCursorScreenPos(origin);
+            ImGui.Dummy(new Vector2(rowWidth, height));
+        }
     }
 
     public readonly struct ContextMenuScope(bool isOpen) : IDisposable

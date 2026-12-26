@@ -24,12 +24,33 @@ internal sealed class WrappedPromptEditor
     private bool readOnly;
     private bool undoRequested;
     private bool redoRequested;
+    private bool blockEnterNewline;
+    private string? paste;
+    private int maxBytes = MaxPromptBytes;
 
     public WrappedPromptEditor() => editCallback = Edit;
 
-    public unsafe bool Draw(string id, ref string text, Vector2 size, bool readOnly)
+    public bool Draw(string id, ref string text, Vector2 size, bool readOnly) =>
+        Draw(id, ref text, size, readOnly, submitOnEnter: false, out _, out _, out _, out _);
+
+    public unsafe bool Draw(
+        string id,
+        ref string text,
+        Vector2 size,
+        bool readOnly,
+        bool submitOnEnter,
+        out bool enterSubmitted,
+        out bool escapePressed,
+        out bool isActive,
+        out bool isDeactivated,
+        NoteEdit? note = null
+    )
     {
         var wasActive = active && fieldId == id;
+        var normalizedInput = NormalizeLineEndings(text);
+        if (normalizedInput != text)
+            text = normalizedInput;
+
         var nextFont = ImGui.GetFont();
         var nextScale = ImGui.GetFontSize() / nextFont.FontSize;
         // Reserve space for the vertical scrollbar even before it appears.
@@ -55,6 +76,26 @@ internal sealed class WrappedPromptEditor
         }
 
         var io = ImGui.GetIO();
+        var escDown = wasActive && !readOnly && ImGui.IsKeyPressed(ImGuiKey.Escape, repeat: false);
+        var anyEnterDown =
+            submitOnEnter
+            && wasActive
+            && !readOnly
+            && !escDown
+            && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
+        var enterFresh =
+            submitOnEnter
+            && wasActive
+            && !readOnly
+            && !escDown
+            && (
+                ImGui.IsKeyPressed(ImGuiKey.Enter, repeat: false)
+                || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, repeat: false)
+            );
+        var shiftEnter = anyEnterDown && io.KeyShift && !io.KeyCtrl && !io.KeyAlt;
+        blockEnterNewline = anyEnterDown && !shiftEnter;
+        enterSubmitted = enterFresh && !io.KeyShift && !io.KeyCtrl && !io.KeyAlt;
+
         var ctrl = wasActive && io.KeyCtrl && !io.KeyAlt;
         undoRequested = !readOnly && ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Z);
         redoRequested =
@@ -79,10 +120,33 @@ internal sealed class WrappedPromptEditor
                 )
                 : null;
 
+        var pasteRequested =
+            !readOnly
+            && wasActive
+            && note is not null
+            && !io.KeyAlt
+            && (
+                (ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.V, false))
+                || (io.KeyShift && !io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.Insert, false))
+            );
+        paste = pasteRequested ? note!.EncodeInput(ImGui.GetClipboardText() ?? string.Empty) : null;
+        maxBytes = note is null ? MaxPromptBytes : Math.Max(maxBytes, note.InputCapacity);
+
+        if (note is not null && layout.Original.Length + 256 > maxBytes)
+            maxBytes = layout.Original.Length + 1024;
+
         // Each inserted line break consumes at most one byte per original UTF-8 byte.
-        var capacity = 2 * Math.Max(MaxPromptBytes, layout.Original.Length) + 1;
+        var capacity = 2 * Math.Max(maxBytes, layout.Original.Length) + 1;
         if (inputBuffer.Length < capacity)
             inputBuffer = new byte[capacity];
+        // ImGui 1.88 allocates TextW on activation and sizes its callback buffer from it.
+        // Grow both sides before a paste can exceed the capacity at focus time.
+        if (note is not null && wasActive)
+        {
+            ref var state = ref ImGui.GetCurrentContext().InputTextState;
+            if (state.ID == ImGui.GetID(id) && state.TextW.Size < capacity)
+                state.TextW.Resize(capacity);
+        }
         layout.Display.CopyTo(inputBuffer, 0);
         inputBuffer[layout.Display.Length] = 0;
 
@@ -92,12 +156,22 @@ internal sealed class WrappedPromptEditor
             | ImGuiInputTextFlags.CallbackAlways
             | ImGuiInputTextFlags.NoHorizontalScroll
             | ImGuiInputTextFlags.NoUndoRedo;
+        if (submitOnEnter)
+            flags |= ImGuiInputTextFlags.CallbackCharFilter;
         if (readOnly)
             flags |= ImGuiInputTextFlags.ReadOnly;
         ImGui.InputTextMultiline(id, inputBuffer.AsSpan(), size, flags, editCallback);
-        active = ImGui.IsItemActive();
+        paste = null;
+        blockEnterNewline = false;
+        isActive = ImGui.IsItemActive();
+        isDeactivated = ImGui.IsItemDeactivated();
+        active = isActive;
+        escapePressed = !readOnly && (wasActive || isActive) && ImGui.IsKeyPressed(ImGuiKey.Escape, repeat: false);
+        if (escapePressed)
+            enterSubmitted = false;
+
         if (clipboardText is not null)
-            ImGui.SetClipboardText(clipboardText);
+            ImGui.SetClipboardText(note?.DecodeInput(clipboardText) ?? clipboardText);
 
         if (layout.Text == text)
             return false;
@@ -106,8 +180,76 @@ internal sealed class WrappedPromptEditor
         return true;
     }
 
+    public static int MeasureVisualLineCount(string text, ImFontPtr font, float fontSize, float editorWidth)
+    {
+        var fontScale = font.FontSize > 0f ? fontSize / font.FontSize : 1f;
+        var wrapWidth = MathF.Max(1f, MathF.Floor(editorWidth - ImGui.GetStyle().ScrollbarSize) - 1f);
+        return CountVisualLinesCore(text, wrapWidth, rune =>
+            rune.Value == '\t'
+                ? font.GetCharAdvance(' ') * fontScale * 4f
+                : font.GetCharAdvance(rune.Value <= 0xFFFF ? (ushort)rune.Value : (ushort)0xFFFD) * fontScale
+        );
+    }
+
+    internal static int CountVisualLinesCore(string text, float wrapWidth, Func<Rune, float> measureRune)
+    {
+        var normalized = NormalizeLineEndings(text);
+        if (normalized.Length == 0)
+            return 1;
+
+        var original = Encoding.UTF8.GetBytes(normalized);
+        var remaining = original.AsSpan();
+        var lineCount = 0;
+        while (true)
+        {
+            var newline = remaining.IndexOf((byte)'\n');
+            var line = newline < 0 ? remaining : remaining[..newline];
+            if (line.IsEmpty)
+            {
+                lineCount++;
+            }
+            else
+            {
+                while (!line.IsEmpty)
+                {
+                    var take = Math.Clamp(
+                        ChatVisuals.FindUtf8WrapLengthCore(line, wrapWidth, measureRune),
+                        1,
+                        line.Length
+                    );
+                    while (take < line.Length && (line[take] & 0xC0) == 0x80)
+                        take++;
+
+                    lineCount++;
+                    line = line[take..];
+                }
+            }
+
+            if (newline < 0)
+                break;
+
+            remaining = remaining[(newline + 1)..];
+        }
+
+        return Math.Max(1, lineCount);
+    }
+
+    private static string NormalizeLineEndings(string text) =>
+        text.Contains('\r', StringComparison.Ordinal)
+            ? text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal)
+            : text;
+
     private int Edit(ImGuiInputTextCallbackDataPtr data)
     {
+        if (data.EventFlag == ImGuiInputTextFlags.CallbackCharFilter)
+        {
+            if (paste is not null || data.EventChar == '\r')
+                return 1;
+            if (data.EventChar == '\n' && blockEnterNewline)
+                return 1;
+            return 0;
+        }
+
         var displayPosition = new TextPosition(data.CursorPos, data.SelectionStart, data.SelectionEnd);
         var buffer = data.BufTextSpan;
         var displayChanged = !buffer.SequenceEqual(layout.Display);
@@ -123,6 +265,17 @@ internal sealed class WrappedPromptEditor
         undoRequested = false;
         redoRequested = false;
 
+        if (paste is { Length: > 0 })
+        {
+            var selection = displayPosition.ToOriginal(layout);
+            var start = Math.Min(selection.Start, selection.End);
+            var end = Math.Max(selection.Start, selection.End);
+            var bytes = Encoding.UTF8.GetBytes(paste);
+            var caret = start + bytes.Length;
+            edit = new EditState(Replace(start, end, bytes), new TextPosition(caret, caret, caret));
+            paste = null;
+        }
+
         if (doUndo && undo.Count > 0)
         {
             Remember(redo, previous);
@@ -137,7 +290,7 @@ internal sealed class WrappedPromptEditor
         }
         else if (edit.Text != layout.Text)
         {
-            if (Encoding.UTF8.GetByteCount(edit.Text) > Math.Max(MaxPromptBytes, layout.Original.Length))
+            if (Encoding.UTF8.GetByteCount(edit.Text) > Math.Max(maxBytes, layout.Original.Length))
             {
                 edit = previous;
             }
@@ -229,12 +382,12 @@ internal sealed class WrappedPromptEditor
         original[..start].CopyTo(updated);
         inserted.CopyTo(updated.AsSpan(start));
         original[end..].CopyTo(updated.AsSpan(start + inserted.Length));
-        return Encoding.UTF8.GetString(updated);
+        return NormalizeLineEndings(Encoding.UTF8.GetString(updated));
     }
 
     private void SetLayout(string text)
     {
-        var original = Encoding.UTF8.GetBytes(text);
+        var original = Encoding.UTF8.GetBytes(NormalizeLineEndings(text));
         var display = new byte[2 * original.Length];
         var breaks = new List<int>();
         var remaining = original.AsSpan();

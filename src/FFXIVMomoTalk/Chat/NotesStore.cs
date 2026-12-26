@@ -34,7 +34,9 @@ internal sealed class NotesStore(string charactersDirectory)
 
     public Task SaveNoteAsync(ulong owner, ConversationKey key, string note) => Enqueue(owner, connection =>
         {
-            var trimmed = note.Trim();
+            var trimmed = note.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace("\r", "\n", StringComparison.Ordinal)
+                .Trim();
             using var command = connection.CreateCommand();
             if (trimmed.Length == 0)
             {

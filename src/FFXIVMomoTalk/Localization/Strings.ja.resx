@@ -110,7 +110,6 @@
   <data name="DurationYears" xml:space="preserve"><value>{0}年</value></data>
   <data name="EditAvatarStyle" xml:space="preserve"><value>アイコンスタイルを変更</value></data>
   <data name="EditNameColor" xml:space="preserve"><value>ネームプレートの色を変更</value></data>
-  <data name="EditNote" xml:space="preserve"><value>クリックでメモを編集</value></data>
   <data name="Endpoint" xml:space="preserve"><value>エンドポイント</value></data>
   <data name="EnterGroupName" xml:space="preserve"><value>グループ名を入力…</value></data>
   <data name="EnterMessageBeforeSending" xml:space="preserve"><value>メッセージを入力してから送信してください。</value></data>
@@ -386,4 +385,38 @@
   <data name="DeleteMessage" xml:space="preserve"><value>メッセージを削除</value></data>
   <data name="DeleteMessageConfirm" xml:space="preserve"><value>このメッセージを完全に削除しますか？関連する送信失敗などのエラー情報もあわせて削除されます。この操作は取り消せません。</value></data>
   <data name="DeleteMessageFailed" xml:space="preserve"><value>メッセージを削除できませんでした。もう一度お試しください。</value></data>
+  <data name="Integrations" xml:space="preserve"><value>連携</value></data>
+  <data name="IntegrationGroupBuiltIn" xml:space="preserve"><value>内蔵連携</value></data>
+  <data name="IntegrationGroupThirdParty" xml:space="preserve"><value>サードパーティプラグイン</value></data>
+  <data name="IntegrationGroupOther" xml:space="preserve"><value>その他の連携</value></data>
+  <data name="IntegrationStatusLoaded" xml:space="preserve"><value>読み込み済み</value></data>
+  <data name="IntegrationStatusNotLoaded" xml:space="preserve"><value>未読み込み</value></data>
+  <data name="ResetIntegrationsToDefaults" xml:space="preserve"><value>既定に戻す</value></data>
+  <data name="IntegrationNativeContextMenu" xml:space="preserve"><value>ゲーム内コンテキストメニュー</value></data>
+  <data name="IntegrationNativeFriendChat" xml:space="preserve"><value>フレンド個別チャット</value></data>
+  <data name="IntegrationNativeStaticGroup" xml:space="preserve"><value>パーティ固定グループ</value></data>
+  <data name="IntegrationLodestone" xml:space="preserve"><value>Lodestone</value></data>
+  <data name="IntegrationFFLogsViewer" xml:space="preserve"><value>FFLogsViewer</value></data>
+  <data name="IntegrationLifestream" xml:space="preserve"><value>Lifestream</value></data>
+  <data name="IntegrationLifestreamWorldTravel" xml:space="preserve"><value>プレイヤーのワールドへ移動</value></data>
+  <data name="IntegrationLifestreamFriendHousing" xml:space="preserve"><value>フレンドハウスへ移動</value></data>
+  <data name="IntegrationLifestreamFcHouse" xml:space="preserve"><value>FCハウスへテレポ</value></data>
+  <data name="IntegrationPlayerTrack" xml:space="preserve"><value>PlayerTrack</value></data>
+  <data name="IntegrationPlayerTrackFallbackNotes" xml:space="preserve"><value>フレンドメモ</value></data>
+  <data name="IntegrationPlayerTrackNameHistory" xml:space="preserve"><value>過去の名前</value></data>
+  <data name="IntegrationTomestone" xml:space="preserve"><value>Tomestone</value></data>
+  <data name="OpenTomestone" xml:space="preserve"><value>Tomestone を開く</value></data>
+  <data name="ViewFFLogs" xml:space="preserve"><value>FFLogs を確認</value></data>
+  <data name="LifestreamTravelToWorld" xml:space="preserve"><value>{0} へ移動</value></data>
+  <data name="LifestreamTravelToWorldCrossDc" xml:space="preserve"><value>{0} へ移動（他DC）</value></data>
+  <data name="LifestreamVisitFriendHouse" xml:space="preserve"><value>フレンドハウスへ移動</value></data>
+  <data name="LifestreamFriendPrivateHouse" xml:space="preserve"><value>個人ハウス</value></data>
+  <data name="LifestreamFriendApartment" xml:space="preserve"><value>アパルトメント</value></data>
+  <data name="LifestreamFriendFcHouse" xml:space="preserve"><value>FCハウス</value></data>
+  <data name="LifestreamTeleportFcHouse" xml:space="preserve"><value>FCハウスへ移動</value></data>
+  <data name="LifestreamBusyTooltip" xml:space="preserve"><value>Lifestream は現在処理中です。</value></data>
+  <data name="CrossDcTravelTitle" xml:space="preserve"><value>DCテレポの確認</value></data>
+  <data name="CrossDcTravelConfirm" xml:space="preserve"><value>{0} への移動はデータセンタートラベルが必要です。キャラクター選択画面に戻りますが、続行しますか？</value></data>
+  <data name="CrossDcTravelAction" xml:space="preserve"><value>移動する</value></data>
+  <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>過去の名前（PlayerTrack）</value></data>
 </root>

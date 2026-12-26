@@ -69,7 +69,8 @@ internal sealed partial class MomoTalkWindow
         string displayName,
         Vector2 avatarPos,
         float avatarSize,
-        float scale
+        float scale,
+        Action? onRightClick = null
     )
     {
         var actionRadius = MathF.Max(15f * scale, avatarSize * 0.20f);
@@ -88,6 +89,8 @@ internal sealed partial class MomoTalkWindow
         var inCircle = Vector2.DistanceSquared(ImGui.GetIO().MousePos, avatarCenter) <= avatarRadius * avatarRadius;
         var avatarHovered = ImGui.IsItemHovered() && inCircle && !chatHovered;
         var avatarClicked = avatarRawClicked && inCircle && !chatHovered;
+        if (avatarHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+            onRightClick?.Invoke();
 
         var avatarBg = GetGroupAvatarColor(group.Key, displayName);
         ChatVisuals.GroupAvatar(
