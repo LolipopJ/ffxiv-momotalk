@@ -6,6 +6,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [v1.9.0.0] - 2026-12-27
+
 ### Added
 
 - Add Blue Archive-style click and drag pointer effects inside MomoTalk windows.
@@ -340,7 +342,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Attached native in-game outgoing Tell rejection errors to matching message bubbles or conversation banners.
 - Hidden the floating entry button while logged out or on the title/character select screens.
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.8.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.9.0.0...main
+[v1.9.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.8.0.0...v1.9.0.0
 [v1.8.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.7.0.0...v1.8.0.0
 [v1.7.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.3.0...v1.7.0.0
 [v1.6.3.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.6.2.0...v1.6.3.0
