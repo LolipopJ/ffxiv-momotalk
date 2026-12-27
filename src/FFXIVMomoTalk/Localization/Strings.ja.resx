@@ -238,6 +238,7 @@
   <data name="SenderFilterRegex" xml:space="preserve"><value>発言者名フィルタ正規表現</value></data>
   <data name="Settings" xml:space="preserve"><value>設定</value></data>
   <data name="Show" xml:space="preserve"><value>表示</value></data>
+  <data name="ShowClickEffects" xml:space="preserve"><value>クリックエフェクトを表示</value></data>
   <data name="ShowFloatingEntry" xml:space="preserve"><value>フローティングボタンを表示</value></data>
   <data name="ShowFriendAnniversaries" xml:space="preserve"><value>フレンド記念日を表示</value></data>
   <data name="ShowIntroAnimation" xml:space="preserve"><value>オープニングアニメーションを表示</value></data>
@@ -419,4 +420,9 @@
   <data name="CrossDcTravelConfirm" xml:space="preserve"><value>{0} への移動はデータセンタートラベルが必要です。キャラクター選択画面に戻りますが、続行しますか？</value></data>
   <data name="CrossDcTravelAction" xml:space="preserve"><value>移動する</value></data>
   <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>過去の名前（PlayerTrack）</value></data>
+  <data name="SettingsSectionAppearance" xml:space="preserve"><value>外観</value></data>
+  <data name="SettingsSectionBehavior" xml:space="preserve"><value>動作</value></data>
+  <data name="SettingsSectionTranslation" xml:space="preserve"><value>翻訳</value></data>
+  <data name="SettingsSectionConnection" xml:space="preserve"><value>接続</value></data>
+  <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>メッセージフィルター</value></data>
 </root>

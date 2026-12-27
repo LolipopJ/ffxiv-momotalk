@@ -7,6 +7,15 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
+    private const float SettingsSidebarThreshold = 580f;
+    private const float SettingsSidebarWidth = 138f;
+    private const float SettingsSidebarItemHeight = 40f;
+    private const float SettingsOuterPad = 10f;
+    private const float SettingsCardGap = 10f;
+    private const float SettingsCardPadX = 12f;
+    private const float SettingsCardPadTop = 10f;
+    private const float SettingsCardPadBottom = 12f;
+
     private static readonly (SettingsTab Tab, string Id, string Label)[] SettingsTabs =
     [
         (SettingsTab.General, "##settings-tab-general", "General"),
@@ -101,41 +110,41 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(
-            winPos,
-            winPos + winSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalBackdrop, eased)),
-            10f * scale
-        );
+        ChatVisuals.DrawModalBackdrop(draw, winPos, winSize, 10f * scale, eased);
 
         var cardScale = Lerp(0.96f, 1f, eased);
         var cardOffsetY = Lerp(8f * scale, 0f, eased);
         var uiScale = scale * cardScale;
 
-        var cardWidth = MathF.Min(440f * scale, MathF.Max(280f * scale, winSize.X - 32f * scale)) * cardScale;
-        var headerHeight = 46f * uiScale;
-        var tabBarHeight = 38f * uiScale;
-        var padX = 20f * uiScale;
-        var padTop = 16f * uiScale;
-        var padBottom = 18f * uiScale;
-        var innerW = MathF.Max(120f * uiScale, cardWidth - padX * 2f);
+        var useSidebar = winSize.X >= SettingsSidebarThreshold * scale;
+        var cardWidth = useSidebar
+            ? MathF.Min(590f * scale, MathF.Max(460f * scale, winSize.X - 32f * scale)) * cardScale
+            : MathF.Min(440f * scale, MathF.Max(280f * scale, winSize.X - 32f * scale)) * cardScale;
+        var headerHeight = 50f * uiScale;
+        var tabBarHeight = useSidebar ? 0f : 38f * uiScale;
+        var sidebarWidth = useSidebar ? SettingsSidebarWidth * uiScale : 0f;
+        var contentAreaW = MathF.Max(180f * uiScale, cardWidth - sidebarWidth);
+        var outerPad = SettingsOuterPad * uiScale;
+        var cardGap = SettingsCardGap * uiScale;
+        var cardPadX = SettingsCardPadX * uiScale;
+        var cardBoxW = MathF.Max(120f * uiScale, contentAreaW - outerPad * 2f - 8f * uiScale);
+        var innerW = MathF.Max(80f * uiScale, cardBoxW - cardPadX * 2f);
 
         var configErrorText = Loc.Text("ConfigReadError");
         ChatVisuals.BannerLayout? configErrorLayout = config.PreserveExistingFile
-            ? ChatVisuals.MeasureSystemBanner(configErrorText, innerW, uiScale)
+            ? ChatVisuals.MeasureSystemBanner(configErrorText, cardBoxW, uiScale)
             : null;
-        var warnHeight = configErrorLayout is { } layout ? layout.Height + 10f * uiScale : 0f;
 
-        var rowHeight = 34f * uiScale;
-        var rowGap = 14f * uiScale;
-        var themeRowHeight = 52f * uiScale;
-        var themeDividerHeight = 22f * uiScale;
+        var rowHeight = 32f * uiScale;
+        var rowGap = 10f * uiScale;
+        var themeRowHeight = 50f * uiScale;
+        var sectionFontSize = ImGui.GetFontSize() * 0.96f * cardScale;
         var labelFontSize = ImGui.GetFontSize() * 0.92f * cardScale;
         var labelHeight = labelFontSize + 5f * uiScale;
         var subLabelFontSize = ImGui.GetFontSize() * 0.84f * cardScale;
         var subLabelHeight = subLabelFontSize + 3f * uiScale;
         var inputHeight = 32f * uiScale;
-        var fieldGap = 12f * uiScale;
+        var fieldGap = 10f * uiScale;
         var testBtnHeight = inputHeight;
         var shownTab = settingsTab;
         var aiSettings = new AiSettingsMetrics(innerW, inputHeight, labelFontSize, labelHeight, uiScale);
@@ -186,9 +195,58 @@ internal sealed partial class MomoTalkWindow
         var retentionHintHeight = retentionHint is not null
             ? 4f * uiScale + ChatVisuals.CalcTextSize(retentionHint, subLabelFontSize, innerW).Y
             : 0f;
-        var generalTranslationHeight = themeDividerHeight + rowHeight * 2f + rowGap + deepLKeyHeight;
-        var aiTranslationSectionHeight = rowHeight + fieldGap;
-        var contextSectionHeight = labelHeight + subLabelHeight + inputHeight + fieldGap;
+
+        var appearanceTitle = Loc.Text("SettingsSectionAppearance");
+        var behaviorTitle = Loc.Text("SettingsSectionBehavior");
+        var translationTitle = Loc.Text("SettingsSectionTranslation");
+        var generalAppearanceCardH = MeasureSettingsSectionCardHeight(
+            appearanceTitle,
+            rowHeight + rowGap + themeRowHeight,
+            sectionFontSize,
+            uiScale
+        );
+        var generalBehaviorCardH = MeasureSettingsSectionCardHeight(
+            behaviorTitle,
+            rowHeight * 6f + rowGap * 5f + retentionHintHeight,
+            sectionFontSize,
+            uiScale
+        );
+        var generalTranslationCardH = MeasureSettingsSectionCardHeight(
+            translationTitle,
+            rowHeight * 2f + rowGap + deepLKeyHeight,
+            sectionFontSize,
+            uiScale
+        );
+
+        var connectionTitle = Loc.Text("SettingsSectionConnection");
+        var contextTitle = Loc.Text("ChatContext");
+        var promptTitle = Loc.Text("SystemPrompt");
+        var aiConnectionCardH = MeasureSettingsSectionCardHeight(
+            connectionTitle,
+            (labelHeight + inputHeight + fieldGap) * 2f
+                + labelHeight
+                + inputHeight
+                + 10f * uiScale
+                + testBtnHeight
+                + testBannerHeight
+                + fieldGap
+                + rowHeight,
+            sectionFontSize,
+            uiScale
+        );
+        var aiContextCardH = MeasureSettingsSectionCardHeight(
+            contextTitle,
+            subLabelHeight + inputHeight,
+            sectionFontSize,
+            uiScale
+        );
+        var aiPromptCardH = MeasureSettingsSectionCardHeight(
+            promptTitle,
+            aiSettings.HeaderHeight + examplesHeight,
+            sectionFontSize,
+            uiScale
+        );
+
         if (shownTab == SettingsTab.Integrations)
             integrations.RefreshPluginAvailability(force: false);
         var integrationMetrics =
@@ -197,7 +255,15 @@ internal sealed partial class MomoTalkWindow
                 : default;
         var advancedMetrics =
             shownTab == SettingsTab.Advanced
-                ? MeasureAdvancedSettings(innerW, labelFontSize, labelHeight, inputHeight, fieldGap, uiScale)
+                ? MeasureAdvancedSettings(
+                    innerW,
+                    labelFontSize,
+                    sectionFontSize,
+                    labelHeight,
+                    inputHeight,
+                    fieldGap,
+                    uiScale
+                )
                 : default;
         var aboutMetrics = shownTab == SettingsTab.About ? MeasureAboutSettings(innerW, cardScale, uiScale) : default;
 #if DEBUG
@@ -207,174 +273,139 @@ internal sealed partial class MomoTalkWindow
                 : default;
 #endif
 
-        var naturalBodyHeight = shownTab switch
-        {
-            SettingsTab.General => padTop
-                + warnHeight
-                + rowHeight * 5f
-                + themeRowHeight
-                + rowGap * 4f
-                + themeDividerHeight
-                + rowGap
-                + rowHeight
-                + retentionHintHeight
-                + generalTranslationHeight
-                + padBottom,
-            SettingsTab.AiSettings => padTop
-                + warnHeight
-                + (labelHeight + inputHeight + fieldGap) * 2f
-                + labelHeight
-                + inputHeight
-                + 10f * uiScale
-                + testBtnHeight
-                + testBannerHeight
-                + fieldGap
-                + aiTranslationSectionHeight
-                + contextSectionHeight
-                + aiSettings.HeaderHeight
-                + examplesHeight
-                + padBottom,
-            SettingsTab.Integrations => padTop + warnHeight + integrationMetrics.BodyHeight + padBottom,
-            SettingsTab.About => padTop + warnHeight + aboutMetrics.BodyHeight + padBottom,
-#if DEBUG
-            SettingsTab.Debug => padTop + warnHeight + debugMetrics.BodyHeight + padBottom,
-#endif
-            _ => padTop + warnHeight + advancedMetrics.BodyHeight + padBottom,
-        };
         var maxCardHeight = MathF.Max(240f * scale, winSize.Y - 28f * scale) * cardScale;
-        var cardHeight = MathF.Min(headerHeight + tabBarHeight + naturalBodyHeight, maxCardHeight);
+        var cardHeight = maxCardHeight;
 
         var cardSize = new Vector2(cardWidth, cardHeight);
         var cardPos = winPos + (winSize - cardSize) * 0.5f + new Vector2(0, cardOffsetY);
         var cardRounding = 11f * uiScale;
 
-        draw.AddRectFilled(
-            cardPos + new Vector2(0, 2f * uiScale),
-            cardPos + cardSize + new Vector2(0, 2f * uiScale),
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Shadow, eased)),
-            cardRounding
-        );
-        draw.AddRectFilled(
-            cardPos,
-            cardPos + cardSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, eased)),
-            cardRounding
-        );
-        draw.AddRect(
-            cardPos,
-            cardPos + cardSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
-            cardRounding,
-            ImDrawFlags.None,
-            MathF.Max(1f, uiScale)
-        );
-
-        var titleFontSize = ImGui.GetFontSize() * 1.18f * cardScale;
-        var title = Loc.Text("Settings");
-        var titleSize = ChatVisuals.CalcTextSize(title, titleFontSize);
-        var titlePos = new Vector2(
-            cardPos.X + (cardWidth - titleSize.X) * 0.5f,
-            cardPos.Y + (headerHeight - titleSize.Y) * 0.5f
-        );
-        ChatVisuals.AddBoldText(
+        ChatVisuals.DrawModalCardShell(draw, cardPos, cardSize, cardRounding, uiScale, eased, ChatVisuals.ModalInsetBg);
+        ChatVisuals.DrawModalHeaderBand(
             draw,
-            titlePos,
-            titleFontSize,
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-            title,
-            uiScale
+            cardPos,
+            cardWidth,
+            headerHeight,
+            Loc.Text("Settings"),
+            "##settings-close",
+            closeEnabled: true,
+            uiScale,
+            cardScale,
+            eased,
+            out _,
+            out var closeClicked,
+            interactive: interactive
         );
-
-        var closeSize = 28f * uiScale;
-        var closePos = new Vector2(
-            cardPos.X + cardWidth - 12f * uiScale - closeSize,
-            cardPos.Y + (headerHeight - closeSize) * 0.5f
-        );
-        var closeHovered = false;
-        var closeActive = false;
-        if (interactive)
+        if (closeClicked)
         {
-            ImGui.SetCursorScreenPos(closePos);
-            if (ImGui.InvisibleButton("##settings-close", new Vector2(closeSize)))
-                CloseSettings();
-
-            closeHovered = ImGui.IsItemHovered();
-            closeActive = ImGui.IsItemActive();
-            if (closeHovered)
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            CloseSettings();
+            interactive = false;
         }
 
-        if (closeHovered || closeActive)
+        var dividerY = cardPos.Y + headerHeight;
+        var bodyPos = new Vector2(cardPos.X + sidebarWidth, dividerY + tabBarHeight);
+        var bodySize = new Vector2(contentAreaW, MathF.Max(40f * uiScale, cardHeight - headerHeight - tabBarHeight));
+
+        if (useSidebar)
         {
-            var closeBg = closeActive ? ChatVisuals.ModalButtonHover : ChatVisuals.ListHover;
+            var sidebarPos = new Vector2(cardPos.X, dividerY);
+            var sidebarH = MathF.Max(40f * uiScale, cardHeight - headerHeight);
             draw.AddRectFilled(
-                closePos,
-                closePos + new Vector2(closeSize),
-                ChatVisuals.Color(ChatVisuals.ScaleAlpha(closeBg, eased)),
-                6f * uiScale
+                sidebarPos,
+                sidebarPos + new Vector2(sidebarWidth, sidebarH),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ThemeSidebarBg(), eased)),
+                cardRounding,
+                ImDrawFlags.RoundCornersBottomLeft
+            );
+            draw.AddLine(
+                new Vector2(cardPos.X + sidebarWidth, dividerY),
+                new Vector2(cardPos.X + sidebarWidth, cardPos.Y + cardHeight),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
+                MathF.Max(1f, uiScale)
+            );
+
+            var itemH = SettingsSidebarItemHeight * uiScale;
+            var itemPadX = 8f * uiScale;
+            var itemGapY = 2f * uiScale;
+            var sideY = dividerY + 8f * uiScale;
+            for (var i = 0; i < SettingsTabs.Length; i++)
+            {
+                var (tab, id, label) = SettingsTabs[i];
+                if (
+                    DrawSettingsSidebarItem(
+                        draw,
+                        id,
+                        Loc.Text(label),
+                        new Vector2(cardPos.X + itemPadX, sideY),
+                        new Vector2(sidebarWidth - itemPadX * 2f, itemH - itemGapY),
+                        shownTab == tab,
+                        uiScale,
+                        cardScale,
+                        eased,
+                        interactive
+                    )
+                )
+                {
+                    SelectSettingsTab(tab);
+                }
+
+                sideY += itemH;
+            }
+
+            var remainingSidebarH = cardPos.Y + cardHeight - sideY;
+            if (remainingSidebarH >= 36f * uiScale)
+            {
+                ChatVisuals.DrawQuartetMotifs(
+                    draw,
+                    new Vector2(cardPos.X, cardPos.Y + cardHeight - 30f * uiScale),
+                    sidebarWidth,
+                    22f * uiScale,
+                    uiScale,
+                    eased
+                );
+            }
+        }
+        else
+        {
+            draw.AddRectFilled(
+                new Vector2(cardPos.X, dividerY),
+                new Vector2(cardPos.X + cardWidth, dividerY + tabBarHeight),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, eased))
+            );
+            var tabW = MathF.Floor(cardWidth / SettingsTabs.Length);
+            for (var i = 0; i < SettingsTabs.Length; i++)
+            {
+                var (tab, id, label) = SettingsTabs[i];
+                var offset = tabW * i;
+                var width = i == SettingsTabs.Length - 1 ? cardWidth - offset : tabW;
+                if (
+                    DrawSettingsTab(
+                        draw,
+                        id,
+                        Loc.Text(label),
+                        new Vector2(cardPos.X + offset, dividerY),
+                        new Vector2(width, tabBarHeight),
+                        shownTab == tab,
+                        uiScale,
+                        cardScale,
+                        eased,
+                        interactive
+                    )
+                )
+                {
+                    SelectSettingsTab(tab);
+                }
+            }
+
+            var tabBottomY = dividerY + tabBarHeight;
+            draw.AddLine(
+                new Vector2(cardPos.X, tabBottomY),
+                new Vector2(cardPos.X + cardWidth, tabBottomY),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
+                MathF.Max(1f, uiScale)
             );
         }
 
-        ChatVisuals.DrawCloseIcon(
-            draw,
-            closePos + new Vector2(closeSize * 0.5f),
-            14f * uiScale,
-            ChatVisuals.Color(
-                ChatVisuals.ScaleAlpha(closeHovered || closeActive ? ChatVisuals.Ink : ChatVisuals.Muted, eased)
-            ),
-            MathF.Max(1.6f, 1.8f * uiScale)
-        );
-
-        var dividerY = cardPos.Y + headerHeight;
-        draw.AddLine(
-            new Vector2(cardPos.X, dividerY),
-            new Vector2(cardPos.X + cardWidth, dividerY),
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
-            MathF.Max(1f, uiScale)
-        );
-
-        var tabW = MathF.Floor(cardWidth / SettingsTabs.Length);
-        for (var i = 0; i < SettingsTabs.Length; i++)
-        {
-            var (tab, id, label) = SettingsTabs[i];
-            var offset = tabW * i;
-            var width = i == SettingsTabs.Length - 1 ? cardWidth - offset : tabW;
-            if (
-                DrawSettingsTab(
-                    draw,
-                    id,
-                    Loc.Text(label),
-                    new Vector2(cardPos.X + offset, dividerY),
-                    new Vector2(width, tabBarHeight),
-                    shownTab == tab,
-                    uiScale,
-                    cardScale,
-                    eased,
-                    interactive
-                )
-            )
-            {
-                settingsTab = tab;
-                if (tab == SettingsTab.Integrations)
-                {
-                    integrations.RefreshPluginAvailability(force: true);
-                    SyncIntegrationSwitchAnimations();
-                }
-                ClearHoveredEggMenu();
-                ResetAboutLogoClicks();
-            }
-        }
-
-        var tabBottomY = dividerY + tabBarHeight;
-        draw.AddLine(
-            new Vector2(cardPos.X, tabBottomY),
-            new Vector2(cardPos.X + cardWidth, tabBottomY),
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
-            MathF.Max(1f, uiScale)
-        );
-
-        var bodyPos = new Vector2(cardPos.X, tabBottomY);
-        var bodySize = new Vector2(cardWidth, MathF.Max(40f * uiScale, cardHeight - headerHeight - tabBarHeight));
         var bodyFlags = ImGuiWindowFlags.NoBackground;
         if (!interactive)
             bodyFlags |= ImGuiWindowFlags.NoInputs;
@@ -400,26 +431,40 @@ internal sealed partial class MomoTalkWindow
             {
                 var bodyDraw = ImGui.GetWindowDrawList();
                 var contentOrigin = ImGui.GetCursorScreenPos();
-                var leftX = contentOrigin.X + padX;
-                var cursorY = contentOrigin.Y + padTop;
+                var cardLeftX = contentOrigin.X + outerPad;
+                var cursorY = contentOrigin.Y + outerPad;
 
                 if (configErrorLayout is { } errorLayout)
                 {
                     ChatVisuals.DrawSystemBanner(
                         bodyDraw,
-                        new Vector2(contentOrigin.X, cursorY),
-                        cardWidth,
+                        new Vector2(cardLeftX, cursorY),
+                        cardBoxW,
                         configErrorText,
                         isAlert: true,
                         uiScale,
                         errorLayout,
                         eased
                     );
-                    cursorY += errorLayout.Height + 10f * uiScale;
+                    cursorY += errorLayout.Height + cardGap;
                 }
 
                 if (shownTab == SettingsTab.General)
                 {
+                    // Card 1: Appearance
+                    var c1Top = cursorY;
+                    var c1Pos = DrawSettingsSectionCard(
+                        bodyDraw,
+                        new Vector2(cardLeftX, c1Top),
+                        cardBoxW,
+                        generalAppearanceCardH,
+                        appearanceTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
+                    );
+                    var leftX = c1Pos.X;
+                    cursorY = c1Pos.Y;
                     DrawLanguageSetting(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
@@ -442,15 +487,21 @@ internal sealed partial class MomoTalkWindow
                         eased,
                         interactive
                     );
-                    cursorY += themeRowHeight;
-                    var themeDividerY = MathF.Round(cursorY + themeDividerHeight * 0.5f);
-                    bodyDraw.AddLine(
-                        new Vector2(leftX, themeDividerY),
-                        new Vector2(leftX + innerW, themeDividerY),
-                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
-                        MathF.Max(1f, uiScale)
+
+                    // Card 2: Behavior
+                    var c2Top = c1Top + generalAppearanceCardH + cardGap;
+                    var c2Pos = DrawSettingsSectionCard(
+                        bodyDraw,
+                        new Vector2(cardLeftX, c2Top),
+                        cardBoxW,
+                        generalBehaviorCardH,
+                        behaviorTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
                     );
-                    cursorY += themeDividerHeight;
+                    leftX = c2Pos.X;
+                    cursorY = c2Pos.Y;
                     if (
                         DrawSettingToggleRow(
                             bodyDraw,
@@ -490,6 +541,29 @@ internal sealed partial class MomoTalkWindow
                     )
                     {
                         config.ShowIntroAnimation = !config.ShowIntroAnimation;
+                        saveConfig();
+                    }
+                    cursorY += rowHeight + rowGap;
+                    if (
+                        DrawSettingToggleRow(
+                            bodyDraw,
+                            "##setting-click-effects",
+                            Loc.Text("ShowClickEffects"),
+                            new Vector2(leftX, cursorY),
+                            innerW,
+                            rowHeight,
+                            config.ShowClickEffects,
+                            ref clickEffectsSwitchAnim,
+                            uiScale,
+                            cardScale,
+                            eased,
+                            interactive
+                        )
+                    )
+                    {
+                        config.ShowClickEffects = !config.ShowClickEffects;
+                        if (!config.ShowClickEffects)
+                            clickEffects.Clear();
                         saveConfig();
                     }
                     cursorY += rowHeight + rowGap;
@@ -558,17 +632,22 @@ internal sealed partial class MomoTalkWindow
                             retentionHint,
                             innerW
                         );
-                        cursorY += retentionHintHeight - 4f * uiScale;
                     }
 
-                    var translationDividerY = MathF.Round(cursorY + themeDividerHeight * 0.5f);
-                    bodyDraw.AddLine(
-                        new Vector2(leftX, translationDividerY),
-                        new Vector2(leftX + innerW, translationDividerY),
-                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, eased)),
-                        MathF.Max(1f, uiScale)
+                    // Card 3: Translation
+                    var c3Top = c2Top + generalBehaviorCardH + cardGap;
+                    var c3Pos = DrawSettingsSectionCard(
+                        bodyDraw,
+                        new Vector2(cardLeftX, c3Top),
+                        cardBoxW,
+                        generalTranslationCardH,
+                        translationTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
                     );
-                    cursorY += themeDividerHeight;
+                    leftX = c3Pos.X;
+                    cursorY = c3Pos.Y;
 
                     DrawTranslationLanguageSetting(
                         bodyDraw,
@@ -662,12 +741,28 @@ internal sealed partial class MomoTalkWindow
                                 deepLHintText,
                                 innerW
                             );
-                            cursorY += deepLHintHeight;
                         }
                     }
+
+                    cursorY = c3Top + generalTranslationCardH;
                 }
                 else if (shownTab == SettingsTab.AiSettings)
                 {
+                    // Card 1: Connection
+                    var c1Top = cursorY;
+                    var c1Pos = DrawSettingsSectionCard(
+                        bodyDraw,
+                        new Vector2(cardLeftX, c1Top),
+                        cardBoxW,
+                        aiConnectionCardH,
+                        connectionTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
+                    );
+                    var leftX = c1Pos.X;
+                    cursorY = c1Pos.Y;
+
                     ChatVisuals.AddText(
                         bodyDraw,
                         new Vector2(leftX, cursorY),
@@ -793,7 +888,8 @@ internal sealed partial class MomoTalkWindow
                             primary: true,
                             enabled: canTestConnection,
                             uiScale,
-                            eased
+                            eased,
+                            loading: isTestingConnection
                         )
                     )
                     {
@@ -807,8 +903,8 @@ internal sealed partial class MomoTalkWindow
                         var isSuccess = testState.Status == AiConnectionTestStatus.Success;
                         ChatVisuals.DrawSystemBanner(
                             bodyDraw,
-                            new Vector2(contentOrigin.X, cursorY),
-                            cardWidth,
+                            new Vector2(leftX, cursorY),
+                            innerW,
                             testBannerText,
                             isAlert: !isSuccess,
                             uiScale,
@@ -843,16 +939,21 @@ internal sealed partial class MomoTalkWindow
                             chatTranslation.CancelProviderTranslations(TranslationProviderKind.Ai);
                         saveConfig();
                     }
-                    cursorY += rowHeight + fieldGap;
 
-                    ChatVisuals.AddText(
+                    // Card 2: Chat Context
+                    var c2Top = c1Top + aiConnectionCardH + cardGap;
+                    var c2Pos = DrawSettingsSectionCard(
                         bodyDraw,
-                        new Vector2(leftX, cursorY),
-                        labelFontSize,
-                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
-                        Loc.Text("ChatContext")
+                        new Vector2(cardLeftX, c2Top),
+                        cardBoxW,
+                        aiContextCardH,
+                        contextTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
                     );
-                    cursorY += labelHeight;
+                    leftX = c2Pos.X;
+                    cursorY = c2Pos.Y;
 
                     var colGap = 8f * uiScale;
                     var colW = MathF.Max(40f * uiScale, (innerW - colGap * 2f) / 3f);
@@ -884,20 +985,22 @@ internal sealed partial class MomoTalkWindow
                     cursorY += subLabelHeight;
 
                     var minutesValue = pendingContextMinutes ?? config.LlmContextWindowMinutes;
-                    var minutesChanged = DrawSettingIntField(
+                    var minutesChanged = ChatVisuals.DrawIntStepper(
                         bodyDraw,
                         "##ai-ctx-minutes",
                         new Vector2(leftX, cursorY),
                         colW,
                         inputHeight,
                         ref minutesValue,
+                        Configuration.MinContextWindowMinutes,
+                        Configuration.MaxContextWindowMinutes,
                         Loc.Text("ContextMinutesHint"),
                         uiScale,
                         eased,
                         interactive,
+                        out var minutesActive,
                         out var minutesDeactivated
                     );
-                    var minutesActive = interactive && ImGui.IsItemActive();
                     var saveContext = false;
                     if (minutesDeactivated)
                     {
@@ -924,20 +1027,22 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     var maxMessagesValue = pendingContextMaxMessages ?? config.LlmContextMaxMessages;
-                    var maxChanged = DrawSettingIntField(
+                    var maxChanged = ChatVisuals.DrawIntStepper(
                         bodyDraw,
                         "##ai-ctx-max",
                         new Vector2(minColX, cursorY),
                         colW,
                         inputHeight,
                         ref maxMessagesValue,
+                        Configuration.MinContextMaxMessages,
+                        Configuration.MaxContextMaxMessages,
                         Loc.Text("ContextMaximumHint"),
                         uiScale,
                         eased,
                         interactive,
+                        out var maxActive,
                         out var maxDeactivated
                     );
-                    var maxActive = interactive && ImGui.IsItemActive();
                     if (maxDeactivated)
                     {
                         pendingContextMaxMessages = null;
@@ -975,20 +1080,22 @@ internal sealed partial class MomoTalkWindow
                     }
 
                     var minMessagesValue = pendingContextMinMessages ?? config.LlmContextMinMessages;
-                    var minChanged = DrawSettingIntField(
+                    var minChanged = ChatVisuals.DrawIntStepper(
                         bodyDraw,
                         "##ai-ctx-min",
                         new Vector2(maxColX, cursorY),
                         MathF.Max(40f * uiScale, innerW - (colW + colGap) * 2f),
                         inputHeight,
                         ref minMessagesValue,
+                        Configuration.MinContextMinMessages,
+                        config.LlmContextMaxMessages,
                         Loc.Text("ContextMinimumHint"),
                         uiScale,
                         eased,
                         interactive,
+                        out var minActive,
                         out var minDeactivated
                     );
-                    var minActive = interactive && ImGui.IsItemActive();
                     if (minDeactivated)
                     {
                         pendingContextMinMessages = null;
@@ -1015,46 +1122,74 @@ internal sealed partial class MomoTalkWindow
                     if (saveContext)
                         saveConfig();
 
-                    cursorY = DrawAiPromptSettings(
+                    // Card 3: System Prompt & Examples
+                    var c3Top = c2Top + aiContextCardH + cardGap;
+                    var c3Pos = DrawSettingsSectionCard(
                         bodyDraw,
-                        new Vector2(leftX, cursorY + inputHeight + fieldGap),
-                        aiSettings,
-                        customExamples,
-                        previewCards,
+                        new Vector2(cardLeftX, c3Top),
+                        cardBoxW,
+                        aiPromptCardH,
+                        promptTitle,
+                        sectionFontSize,
+                        uiScale,
+                        eased
+                    );
+                    DrawAiPromptSettings(bodyDraw, c3Pos, aiSettings, customExamples, previewCards, eased, interactive);
+                    cursorY = c3Top + aiPromptCardH;
+                }
+                else if (shownTab == SettingsTab.Integrations)
+                {
+                    cursorY = DrawIntegrationSettings(
+                        bodyDraw,
+                        cardLeftX,
+                        cardBoxW,
+                        cursorY,
+                        integrationMetrics,
                         eased,
                         interactive
                     );
                 }
-                else if (shownTab == SettingsTab.Integrations)
-                {
-                    cursorY = DrawIntegrationSettings(bodyDraw, leftX, cursorY, integrationMetrics, eased, interactive);
-                }
                 else if (shownTab == SettingsTab.About)
                 {
-                    cursorY = DrawAboutSettings(bodyDraw, leftX, cursorY, aboutMetrics, eased, interactive);
+                    cursorY = DrawAboutSettings(
+                        bodyDraw,
+                        cardLeftX,
+                        cardBoxW,
+                        cursorY,
+                        aboutMetrics,
+                        eased,
+                        interactive
+                    );
                 }
 #if DEBUG
                 else if (shownTab == SettingsTab.Debug)
                 {
-                    cursorY = DrawDebugSettings(bodyDraw, leftX, cursorY, debugMetrics, eased, interactive);
+                    cursorY = DrawDebugSettings(
+                        bodyDraw,
+                        cardLeftX,
+                        cardBoxW,
+                        cursorY,
+                        debugMetrics,
+                        eased,
+                        interactive
+                    );
                 }
 #endif
                 else
                 {
                     cursorY = DrawAdvancedSettings(
                         bodyDraw,
-                        contentOrigin.X,
-                        leftX,
+                        cardLeftX,
+                        cardBoxW,
                         cursorY,
-                        cardWidth,
                         advancedMetrics,
                         eased,
                         interactive
                     );
                 }
 
-                ImGui.SetCursorScreenPos(new Vector2(leftX, cursorY));
-                ImGui.Dummy(new Vector2(innerW, padBottom));
+                ImGui.SetCursorScreenPos(new Vector2(cardLeftX, cursorY));
+                ImGui.Dummy(new Vector2(cardBoxW, outerPad));
             }
         }
 
@@ -1591,6 +1726,157 @@ internal sealed partial class MomoTalkWindow
         }
     }
 
+    private void SelectSettingsTab(SettingsTab tab)
+    {
+        settingsTab = tab;
+        if (tab == SettingsTab.Integrations)
+        {
+            integrations.RefreshPluginAvailability(force: true);
+            SyncIntegrationSwitchAnimations();
+        }
+
+        ClearHoveredEggMenu();
+        ResetAboutLogoClicks();
+    }
+
+    private static float MeasureSettingsSectionCardHeight(
+        string? title,
+        float contentHeight,
+        float headerFontSize,
+        float uiScale
+    )
+    {
+        var headerH = title is not null
+            ? ChatVisuals.MeasureSectionCardHeaderHeight(headerFontSize, uiScale) + 6f * uiScale
+            : 0f;
+        return SettingsCardPadTop * uiScale + headerH + contentHeight + SettingsCardPadBottom * uiScale;
+    }
+
+    private static Vector2 DrawSettingsSectionCard(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        string? title,
+        float headerFontSize,
+        float uiScale,
+        float alpha
+    )
+    {
+        var rounding = 8f * uiScale;
+        draw.AddRectFilled(
+            pos,
+            pos + new Vector2(width, height),
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+            rounding
+        );
+        draw.AddRect(
+            pos,
+            pos + new Vector2(width, height),
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.InputBorder, alpha)),
+            rounding,
+            ImDrawFlags.None,
+            MathF.Max(1f, uiScale)
+        );
+
+        var innerX = pos.X + SettingsCardPadX * uiScale;
+        var innerY = pos.Y + SettingsCardPadTop * uiScale;
+        var innerW = MathF.Max(60f * uiScale, width - SettingsCardPadX * 2f * uiScale);
+        if (title is not null)
+        {
+            innerY +=
+                ChatVisuals.DrawSectionCardHeader(
+                    draw,
+                    new Vector2(innerX, innerY),
+                    innerW,
+                    title,
+                    headerFontSize,
+                    uiScale,
+                    alpha
+                )
+                + 6f * uiScale;
+        }
+
+        return new Vector2(innerX, innerY);
+    }
+
+    private static bool DrawSettingsSidebarItem(
+        ImDrawListPtr draw,
+        string id,
+        string label,
+        Vector2 pos,
+        Vector2 size,
+        bool active,
+        float uiScale,
+        float fontScale,
+        float alpha,
+        bool interactive
+    )
+    {
+        var clicked = false;
+        var hovered = false;
+        var pressed = false;
+        if (interactive)
+        {
+            ImGui.SetCursorScreenPos(pos);
+            clicked = ImGui.InvisibleButton(id, size);
+            hovered = ImGui.IsItemHovered();
+            pressed = ImGui.IsItemActive();
+            if (hovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+
+        var vtxStart = draw.VtxBuffer.Size;
+        var rounding = 7f * uiScale;
+        if (active)
+        {
+            draw.AddRectFilled(
+                pos,
+                pos + size,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha)),
+                rounding
+            );
+        }
+        else if (hovered || pressed)
+        {
+            draw.AddRectFilled(
+                pos,
+                pos + size,
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha * (pressed ? 0.72f : 0.52f))),
+                rounding
+            );
+        }
+
+        var fontSize = ImGui.GetFontSize() * 0.94f * fontScale;
+        var padLeft = 12f * uiScale;
+        var visibleLabel = ChatVisuals.TruncateSingleLine(
+            label,
+            fontSize,
+            MathF.Max(20f * uiScale, size.X - padLeft - 8f * uiScale)
+        );
+        var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
+        var textPos = new Vector2(pos.X + padLeft, pos.Y + (size.Y - textSize.Y) * 0.5f);
+        var textCol = ChatVisuals.Color(
+            ChatVisuals.ScaleAlpha(active || hovered || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
+        );
+        if (active)
+            ChatVisuals.AddBoldText(draw, textPos, fontSize, textCol, visibleLabel, uiScale);
+        else
+            ChatVisuals.AddText(draw, textPos, fontSize, textCol, visibleLabel);
+
+        ChatVisuals.ApplyPressScale(
+            draw,
+            vtxStart,
+            pos + size * 0.5f,
+            ChatVisuals.UpdatePressScale(id, interactive, pressed)
+        );
+
+        if (hovered && visibleLabel != label)
+            ChatVisuals.SetTooltip(label);
+
+        return clicked;
+    }
+
     private static bool DrawSettingsTab(
         ImDrawListPtr draw,
         string id,
@@ -1617,15 +1903,16 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
 
+        var vtxStart = draw.VtxBuffer.Size;
         if (!active && (hovered || pressed))
         {
             var tabBg = pressed
-                ? ChatVisuals.ScaleAlpha(ChatVisuals.ModalButtonHover, alpha)
-                : ChatVisuals.ScaleAlpha(ChatVisuals.ListHover, alpha * 0.65f);
+                ? ChatVisuals.ScaleAlpha(ChatVisuals.ModalButtonActive, alpha)
+                : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.80f);
             draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(tabBg));
         }
 
-        var fontSize = ImGui.GetFontSize() * 0.98f * fontScale;
+        var fontSize = ImGui.GetFontSize() * 0.96f * fontScale;
         var visibleLabel = ChatVisuals.TruncateSingleLine(
             label,
             fontSize,
@@ -1633,8 +1920,6 @@ internal sealed partial class MomoTalkWindow
         );
         var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
         var textPos = pos + (size - textSize) * 0.5f;
-        if (hovered && visibleLabel != label)
-            ChatVisuals.SetTooltip(label);
         var textCol = ChatVisuals.Color(
             ChatVisuals.ScaleAlpha(active || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
         );
@@ -1650,9 +1935,20 @@ internal sealed partial class MomoTalkWindow
             draw.AddRectFilled(
                 new Vector2(pos.X + insetX, pos.Y + size.Y - barH),
                 new Vector2(pos.X + size.X - insetX, pos.Y + size.Y),
-                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPink, alpha))
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ThemeAccentOnLight(), alpha)),
+                barH * 0.5f
             );
         }
+
+        ChatVisuals.ApplyPressScale(
+            draw,
+            vtxStart,
+            pos + size * 0.5f,
+            ChatVisuals.UpdatePressScale(id, interactive, pressed)
+        );
+
+        if (hovered && visibleLabel != label)
+            ChatVisuals.SetTooltip(label);
 
         return clicked;
     }
@@ -1674,6 +1970,28 @@ internal sealed partial class MomoTalkWindow
     {
         var switchWidth = 44f * uiScale;
         var switchHeight = 24f * uiScale;
+        var clicked = false;
+        var hovered = false;
+        if (interactive)
+        {
+            ImGui.SetCursorScreenPos(pos);
+            clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
+            hovered = ImGui.IsItemHovered();
+            if (hovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+
+        if (hovered)
+        {
+            var pad = 4f * uiScale;
+            draw.AddRectFilled(
+                pos - new Vector2(pad, 0f),
+                pos + new Vector2(width + pad, height),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f)),
+                6f * uiScale
+            );
+        }
+
         var labelFontSize = ImGui.GetFontSize() * 0.92f * fontScale;
         var maxLabelWidth = MathF.Max(40f * uiScale, width - switchWidth - 14f * uiScale);
         var labelText = ChatVisuals.TruncateSingleLine(label, labelFontSize, maxLabelWidth);
@@ -1688,7 +2006,18 @@ internal sealed partial class MomoTalkWindow
         );
 
         var switchPos = new Vector2(pos.X + width - switchWidth, pos.Y + (height - switchHeight) * 0.5f);
-        return ChatVisuals.DrawToggleSwitch(draw, id, switchPos, value, ref anim, uiScale, alpha, interactive);
+        ChatVisuals.DrawToggleSwitch(
+            draw,
+            $"{id}-sw",
+            switchPos,
+            value,
+            ref anim,
+            uiScale,
+            alpha,
+            interactive: false,
+            hoveredOverride: hovered
+        );
+        return clicked;
     }
 
     private void SaveAiConfig()

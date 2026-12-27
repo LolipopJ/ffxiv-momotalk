@@ -115,7 +115,17 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        ChatVisuals.DrawProfileChatButtonVisuals(draw, actionCenter, actionRadius, chatHovered, chatActive, scale);
+        if (chatHovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        ChatVisuals.DrawProfileChatButtonVisuals(
+            draw,
+            actionCenter,
+            actionRadius,
+            chatHovered,
+            chatActive,
+            scale,
+            ChatVisuals.UpdatePressScale("##group-start-chat", enabled: true, chatActive)
+        );
 
         if (chatHovered)
             ChatVisuals.SetTooltip(Loc.Text("OpenChat"));
@@ -175,6 +185,13 @@ internal sealed partial class MomoTalkWindow
 
             return;
         }
+
+        if (
+            ImGui.IsWindowHovered(
+                ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+            )
+        )
+            ChatVisuals.NoteClickEffectSurfaceHovered();
 
         picker.IsOpen = true;
         var draw = ImGui.GetWindowDrawList();
@@ -306,19 +323,19 @@ internal sealed partial class MomoTalkWindow
 
             if (active)
             {
-                draw.AddRectFilled(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.White), 5f * scale);
+                draw.AddRectFilled(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.ThemeChipBg()), 5f * scale);
                 draw.AddRect(
                     tabPos,
                     tabPos + tabSize,
-                    ChatVisuals.Color(ChatVisuals.BadgeBorder),
+                    ChatVisuals.Color(ChatVisuals.ThemeAccentOnLight()),
                     5f * scale,
                     ImDrawFlags.None,
-                    1f
+                    MathF.Max(1.3f, 1.4f * scale)
                 );
             }
             else if (hovered)
             {
-                draw.AddRectFilled(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
+                draw.AddRectFilled(tabPos, tabPos + tabSize, ChatVisuals.Color(ChatVisuals.MenuHoverBg), 5f * scale);
             }
 
             var text = ChatVisuals.TruncateSingleLine(label, tabFont, MathF.Max(20f * scale, tabW - 6f * scale));

@@ -188,6 +188,9 @@ internal sealed partial class MomoTalkWindow
 
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        var vtxStart = draw.VtxBuffer.Size;
         if (hovered || active)
         {
             var bg = active ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
@@ -201,6 +204,12 @@ internal sealed partial class MomoTalkWindow
             ChatVisuals.Color(ChatVisuals.White),
             MathF.Max(1.6f, 1.8f * scale),
             collapseAnim
+        );
+        ChatVisuals.ApplyPressScale(
+            draw,
+            vtxStart,
+            pos + new Vector2(btnSize * 0.5f),
+            ChatVisuals.UpdatePressScale("##window-collapse", enabled: true, active)
         );
         if (hovered)
             ChatVisuals.SetTooltip(Loc.Text(windowCollapsed ? "ExpandWindow" : "CollapseWindow"));

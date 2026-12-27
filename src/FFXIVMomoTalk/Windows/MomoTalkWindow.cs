@@ -62,12 +62,15 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly WrappedPromptEditor aiPromptEditor = new();
     private float entrySwitchAnim;
     private float introSwitchAnim;
+    private float clickEffectsSwitchAnim;
     private float selfAvatarSwitchAnim;
     private float friendAnniversariesSwitchAnim;
     private float enableAiTranslationSwitchAnim;
     private readonly float[] themeSelectAnim = new float[ChatVisuals.Themes.Count];
     private readonly float[] themePopAnim = new float[ChatVisuals.Themes.Count];
     private readonly CharacterSqliteStore[] stores;
+    private readonly ClickEffectEngine clickEffects = new();
+    private int lastClickEffectsFrame = -1;
 
     private PlayerSession? CurrentSession => sessionState.Session;
 
@@ -117,6 +120,7 @@ internal sealed partial class MomoTalkWindow : Window
         SyncThemeAnimations(triggerPop: false);
         entrySwitchAnim = config.ShowFloatingEntry ? 1f : 0f;
         introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
+        clickEffectsSwitchAnim = config.ShowClickEffects ? 1f : 0f;
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
         enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
@@ -195,6 +199,8 @@ internal sealed partial class MomoTalkWindow : Window
         CloseColorPicker();
         ResetCompletionState();
         sessionState.ClearComposerFocus();
+        clickEffects.Clear();
+        lastClickEffectsFrame = -1;
         (directory as SocialDirectory)?.TempSessions.SetViewed(null);
     }
 
@@ -253,9 +259,55 @@ internal sealed partial class MomoTalkWindow : Window
         var winSize = ImGui.GetWindowSize();
         var draw = ImGui.GetWindowDrawList();
         DrawWindowContent(draw, winPos, winSize, scale);
+        UpdateAndDrawClickEffects(scale);
 #if DEBUG
         UpdateDebugPromoTools(winPos, winSize, scale);
 #endif
+    }
+
+    private void UpdateAndDrawClickEffects(float scale)
+    {
+        if (!IsOpen || !config.ShowClickEffects)
+        {
+            if (clickEffects.HasActiveEffects || lastClickEffectsFrame >= 0)
+            {
+                clickEffects.Clear();
+                lastClickEffectsFrame = -1;
+            }
+
+            return;
+        }
+
+        var currentFrame = ImGui.GetFrameCount();
+        if (lastClickEffectsFrame >= 0 && currentFrame - lastClickEffectsFrame > 2)
+            clickEffects.Clear();
+        lastClickEffectsFrame = currentFrame;
+
+        if (
+            ImGui.IsWindowHovered(
+                ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+            )
+        )
+            ChatVisuals.NoteClickEffectSurfaceHovered();
+
+        var onSurface = !playingIntro && ChatVisuals.IsClickEffectSurfaceHoveredThisFrame();
+        var mousePos = ImGui.GetIO().MousePos;
+        if (onSurface && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        {
+            clickEffects.SpawnClick(mousePos, scale);
+            clickEffects.BeginDrag(mousePos);
+        }
+        else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            clickEffects.EndDrag();
+        }
+        else if (onSurface)
+        {
+            clickEffects.UpdateDrag(mousePos, scale);
+        }
+
+        clickEffects.Update(MathF.Max(0f, ImGui.GetIO().DeltaTime));
+        ChatVisuals.DrawClickEffects(clickEffects);
     }
 
     private void DrawWindowContent(ImDrawListPtr draw, Vector2 winPos, Vector2 winSize, float scale)
@@ -513,6 +565,9 @@ internal sealed partial class MomoTalkWindow : Window
 
         var settingsHovered = ImGui.IsItemHovered();
         var settingsActive = ImGui.IsItemActive();
+        if (settingsHovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        var settingsVtxStart = draw.VtxBuffer.Size;
         if (settingsOpen || settingsHovered || settingsActive)
         {
             var bg = settingsActive || settingsOpen ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
@@ -525,6 +580,12 @@ internal sealed partial class MomoTalkWindow : Window
             17f * scale,
             ChatVisuals.Color(ChatVisuals.White)
         );
+        ChatVisuals.ApplyPressScale(
+            draw,
+            settingsVtxStart,
+            settingsPos + new Vector2(btnSize * 0.5f),
+            ChatVisuals.UpdatePressScale("##window-settings", enabled: true, settingsActive)
+        );
         if (settingsHovered)
             ChatVisuals.SetTooltip(Loc.Text("Settings"));
 
@@ -536,6 +597,9 @@ internal sealed partial class MomoTalkWindow : Window
 
         var closeHovered = ImGui.IsItemHovered();
         var closeActive = ImGui.IsItemActive();
+        if (closeHovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        var closeVtxStart = draw.VtxBuffer.Size;
         if (!TryDrawCloseButtonOverride(draw, closePos, btnSize, closeHovered, closeActive, scale))
         {
             if (closeHovered || closeActive)
@@ -552,6 +616,13 @@ internal sealed partial class MomoTalkWindow : Window
                 MathF.Max(1.6f, 1.8f * scale)
             );
         }
+
+        ChatVisuals.ApplyPressScale(
+            draw,
+            closeVtxStart,
+            closePos + new Vector2(btnSize * 0.5f),
+            ChatVisuals.UpdatePressScale("##window-close", enabled: true, closeActive)
+        );
     }
 
     private static void DrawWindowOuterBorder(
@@ -586,11 +657,11 @@ internal sealed partial class MomoTalkWindow : Window
         var bottom = MathF.Min(bodyPos.Y + bodySize.Y, currentWindowBottom);
         if (bottom > bodyPos.Y)
         {
-            draw.AddRectFilled(
+            ChatVisuals.DrawEmptyCanvasBackdrop(
+                draw,
                 bodyPos,
-                new Vector2(bodyPos.X + bodySize.X, bottom),
-                ChatVisuals.Color(ChatVisuals.White),
-                10f * scale,
+                new Vector2(bodySize.X, MathF.Max(0f, bottom - bodyPos.Y)),
+                scale,
                 ImDrawFlags.RoundCornersBottom
             );
         }

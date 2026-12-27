@@ -242,15 +242,12 @@ internal sealed partial class MomoTalkWindow
                             && StringComparer.OrdinalIgnoreCase.Equals(sessionState.ContextTagValue, item.FullValue);
                         var tagHighlighted = tagHovered || menuOpenForTag;
 
-                        var tagFill = isFiltered
-                            ? (tagHighlighted ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg)
-                            : (tagHighlighted ? ChatVisuals.ListHover : ChatVisuals.ReplyCardBg);
-                        var tagBorder = isFiltered
-                            ? (tagHighlighted ? ChatVisuals.HeaderPinkHover : ChatVisuals.HeaderPink)
-                            : (tagHighlighted ? ChatVisuals.ModalButtonHoverBorder : ChatVisuals.BadgeBorder);
+                        var (tagFill, tagBorder, tagTextColor) = ChatVisuals.GetTagChipColors(
+                            isFiltered,
+                            tagHighlighted
+                        );
                         var tagBorderThickness =
                             tagHighlighted || isFiltered ? MathF.Max(1.3f, 1.4f * scale) : MathF.Max(1f, 1.2f * scale);
-                        var tagTextColor = isFiltered || tagHighlighted ? ChatVisuals.Ink : ChatVisuals.BadgeText;
 
                         draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(tagFill), rounding);
                         draw.AddRect(
@@ -384,6 +381,13 @@ internal sealed partial class MomoTalkWindow
         if (!popup)
             return;
 
+        if (
+            ImGui.IsWindowHovered(
+                ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+            )
+        )
+            ChatVisuals.NoteClickEffectSurfaceHovered();
+
         var draw = ImGui.GetWindowDrawList();
         var innerW = MathF.Max(80f * scale, ImGui.GetContentRegionAvail().X);
         var origin = ImGui.GetCursorScreenPos();
@@ -508,12 +512,7 @@ internal sealed partial class MomoTalkWindow
                 if (hovered)
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-                var bg =
-                    assigned ? ChatVisuals.MatchSuccessBg
-                    : hovered ? ChatVisuals.ListHover
-                    : ChatVisuals.ListBg;
-                var border = assigned ? ChatVisuals.MatchSuccessText : ChatVisuals.BadgeBorder;
-                var textCol = assigned ? ChatVisuals.MatchSuccessText : ChatVisuals.BadgeText;
+                var (bg, border, textCol) = ChatVisuals.GetTagChipColors(assigned, hovered);
                 draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), chipH * 0.5f);
                 draw.AddRect(
                     chipPos,

@@ -33,6 +33,8 @@ internal sealed partial class MomoTalkWindow
         CommitActiveNote();
         CloseColorPicker();
         CloseStaticModal();
+        clickEffects.Clear();
+        lastClickEffectsFrame = -1;
     }
 
     internal void ApplyDebugWindowState(DebugWindowState state, bool preserveNavigation)

@@ -49,6 +49,7 @@ internal abstract class StaticModal
 {
     public bool OpenedThisFrame = true;
     public bool ActionFailed;
+    public float AnimProgress;
 
     public abstract bool IsBusy { get; }
 }

@@ -17,7 +17,8 @@ internal static partial class ChatVisuals
         bool enabled,
         float scale,
         float alpha = 1f,
-        bool danger = false
+        bool danger = false,
+        bool loading = false
     )
     {
         var clicked = false;
@@ -36,25 +37,17 @@ internal static partial class ChatVisuals
         Vector4 fill;
         Vector4 textCol;
         Vector4? borderCol = null;
-        if (danger && primary)
-        {
-            fill =
-                !enabled ? SwitchOffBg
-                : active ? DangerButtonActive
-                : hovered ? DangerButtonHover
-                : DangerButton;
-            textCol = enabled ? White : Muted;
-        }
-        else if (danger)
+        if (danger)
         {
             fill =
                 !enabled ? ListBg
-                : active || hovered ? DangerHoverBg
+                : active ? Vector4.Lerp(DangerHoverBg, AlertText, 0.12f)
+                : hovered ? DangerHoverBg
                 : White;
             borderCol =
                 !enabled ? ModalDivider
                 : hovered || active ? AlertText
-                : WithAlpha(AlertText, 0.45f);
+                : WithAlpha(AlertText, 0.55f);
             textCol = enabled ? AlertText : Muted;
         }
         else if (primary)
@@ -80,8 +73,42 @@ internal static partial class ChatVisuals
             textCol = enabled ? Ink : Muted;
         }
 
+        var vtxStart = draw.VtxBuffer.Size;
         var rounding = 7f * scale;
+        if (enabled)
+        {
+            var shadowOffset = new Vector2(0f, 1.5f * scale);
+            draw.AddRectFilled(
+                pos + shadowOffset,
+                pos + size + shadowOffset,
+                Color(ScaleAlpha(Shadow, alpha * 0.72f)),
+                rounding
+            );
+        }
+
         draw.AddRectFilled(pos, pos + size, Color(ScaleAlpha(fill, alpha)), rounding);
+
+        if (enabled && !danger)
+        {
+            var facetCol = Color(ScaleAlpha(WithAlpha(White, primary ? 0.14f : 0.28f), alpha));
+            draw.PushClipRect(pos, pos + size, true);
+            draw.AddRectFilled(
+                pos,
+                pos + new Vector2(size.X, size.Y * 0.44f),
+                facetCol,
+                rounding,
+                ImDrawFlags.RoundCornersTop
+            );
+            var triX = MathF.Min(size.X * 0.34f, 44f * scale);
+            draw.AddTriangleFilled(
+                pos + new Vector2(size.X - triX, 0f),
+                pos + new Vector2(size.X, 0f),
+                pos + new Vector2(size.X, size.Y * 0.72f),
+                facetCol
+            );
+            draw.PopClipRect();
+        }
+
         if (borderCol is { } border)
             draw.AddRect(
                 pos,
@@ -92,31 +119,48 @@ internal static partial class ChatVisuals
                 MathF.Max(1f, scale)
             );
 
-        var pressOffsetY = enabled && active ? 1f * scale : 0f;
+        var pressOffsetY = enabled && active ? 0.8f * scale : 0f;
         var fontSize = ImGui.GetFontSize() * 0.96f;
-        var textSize = CalcTextSize(label, fontSize);
-        var textPos = pos + (size - textSize) * 0.5f + new Vector2(0, pressOffsetY);
-        if (primary)
-            AddBoldText(draw, textPos, fontSize, Color(ScaleAlpha(textCol, alpha)), label, scale);
+        var contentColor = Color(ScaleAlpha(textCol, alpha));
+        if (loading)
+        {
+            var spinnerRadius = MathF.Min(5.5f * scale, size.Y * 0.22f);
+            var spinnerGap = 6f * scale;
+            var spinnerDiameter = spinnerRadius * 2f;
+            var maxLabelW = MathF.Max(12f * scale, size.X - spinnerDiameter - spinnerGap - 14f * scale);
+            var visibleLabel = TruncateSingleLine(label, fontSize, maxLabelW);
+            var textSize = CalcTextSize(visibleLabel, fontSize);
+            var contentW = spinnerDiameter + spinnerGap + textSize.X;
+            var startX = pos.X + (size.X - contentW) * 0.5f;
+            var centerY = pos.Y + size.Y * 0.5f + pressOffsetY;
+            DrawMiniSpinner(
+                draw,
+                new Vector2(startX + spinnerRadius, centerY),
+                spinnerRadius,
+                contentColor,
+                (float)ImGui.GetTime(),
+                MathF.Max(1.5f, 1.75f * scale)
+            );
+            var textPos = new Vector2(startX + spinnerDiameter + spinnerGap, centerY - textSize.Y * 0.5f);
+            if (primary || danger)
+                AddBoldText(draw, textPos, fontSize, contentColor, visibleLabel, scale);
+            else
+                AddText(draw, textPos, fontSize, contentColor, visibleLabel);
+        }
         else
-            AddText(draw, textPos, fontSize, Color(ScaleAlpha(textCol, alpha)), label);
+        {
+            var textSize = CalcTextSize(label, fontSize);
+            var textPos = pos + (size - textSize) * 0.5f + new Vector2(0f, pressOffsetY);
+            if (primary || danger)
+                AddBoldText(draw, textPos, fontSize, contentColor, label, scale);
+            else
+                AddText(draw, textPos, fontSize, contentColor, label);
+        }
 
+        var pressScale = UpdatePressScale(id, enabled, active);
+        ApplyPressScale(draw, vtxStart, pos + size * 0.5f, pressScale);
         return clicked;
     }
-
-    public static ImRaii.ColorDisposable PushSettingsComboColors() =>
-        ImRaii
-            .PushColor(ImGuiCol.Text, Ink)
-            .Push(ImGuiCol.FrameBg, ModalButtonBg)
-            .Push(ImGuiCol.FrameBgHovered, ModalButtonHover)
-            .Push(ImGuiCol.Button, ModalButtonBg)
-            .Push(ImGuiCol.ButtonHovered, ModalButtonHover)
-            .Push(ImGuiCol.ButtonActive, ModalButtonActive)
-            .Push(ImGuiCol.Border, ModalButtonBorder)
-            .Push(ImGuiCol.PopupBg, White)
-            .Push(ImGuiCol.Header, ModalButtonBg)
-            .Push(ImGuiCol.HeaderHovered, ModalButtonHover)
-            .Push(ImGuiCol.HeaderActive, ModalButtonActive);
 
     public static void SetTooltip(string text)
     {
@@ -142,100 +186,6 @@ internal static partial class ChatVisuals
         }
     }
 
-    public static ImRaii.StyleDisposable PushSettingsComboStyle(float height, float scale)
-    {
-        var paddingY = MathF.Max(0f, (height - ImGui.GetFontSize()) * 0.5f);
-        return ImRaii
-            .PushStyle(ImGuiStyleVar.FramePadding, new Vector2(10f * scale, paddingY))
-            .Push(ImGuiStyleVar.FrameRounding, 7f * scale)
-            .Push(ImGuiStyleVar.FrameBorderSize, MathF.Max(1f, scale))
-            .Push(ImGuiStyleVar.WindowPadding, new Vector2(0f, 4f * scale))
-            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(0f, 2f * scale))
-            .Push(ImGuiStyleVar.PopupRounding, 7f * scale)
-            .Push(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale))
-            .Push(ImGuiStyleVar.SelectableTextAlign, new Vector2(0f, 0.5f));
-    }
-
-    public static ImRaii.ComboDisposable BeginSettingsCombo(string id, string label, Vector2 pos, float width)
-    {
-        ImGui.SetCursorScreenPos(pos);
-        ImGui.SetNextItemWidth(width);
-        var frameWidth = ImGui.CalcItemWidth();
-        ImGui.SetNextWindowSizeConstraints(new Vector2(frameWidth, 0), new Vector2(frameWidth, float.MaxValue));
-        var labelWidth = frameWidth - ImGui.GetFrameHeight() - 2f * ImGui.GetStyle().FramePadding.X;
-        var preview = TruncateSingleLine(label, ImGui.GetFontSize(), labelWidth);
-        var combo = ImRaii.Combo(id, preview);
-        if (!combo && ImGui.IsItemHovered())
-        {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            if (preview != label)
-                SetTooltip(label);
-        }
-
-        return combo;
-    }
-
-    public static bool SelectSettingsOption(string label, string id, bool selected, float height)
-    {
-        var scale = ImGuiHelpers.GlobalScale;
-        var textPadX = 10f * scale;
-        var winPos = ImGui.GetWindowPos();
-        var winSize = ImGui.GetWindowSize();
-        var scrollbarW = ImGui.GetScrollMaxY() > 0f ? ImGui.GetStyle().ScrollbarSize : 0f;
-        var fullWidth = MathF.Max(1f, winSize.X - scrollbarW);
-        var fontSize = ImGui.GetFontSize();
-        var visibleLabel = TruncateSingleLine(label, fontSize, MathF.Max(0f, fullWidth - textPadX * 2f));
-
-        bool clicked;
-        using (
-            ImRaii
-                .PushColor(ImGuiCol.Header, Vector4.Zero)
-                .Push(ImGuiCol.HeaderHovered, Vector4.Zero)
-                .Push(ImGuiCol.HeaderActive, Vector4.Zero)
-        )
-            clicked = ImGui.Selectable($"###{id}", selected, ImGuiSelectableFlags.None, new Vector2(0f, height));
-
-        var itemMin = ImGui.GetItemRectMin();
-        var itemMax = ImGui.GetItemRectMax();
-        var rowMin = new Vector2(winPos.X, itemMin.Y);
-        var rowMax = new Vector2(winPos.X + fullWidth, itemMax.Y);
-        var hovered = ImGui.IsItemHovered() || (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(rowMin, rowMax));
-        var active = ImGui.IsItemActive() || (hovered && ImGui.IsMouseDown(ImGuiMouseButton.Left));
-        if (!clicked && hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
-        {
-            clicked = true;
-            ImGui.CloseCurrentPopup();
-        }
-
-        var draw = ImGui.GetWindowDrawList();
-        if (active || hovered || selected)
-        {
-            var bg =
-                active ? ModalButtonActive
-                : hovered ? ModalButtonHover
-                : ModalButtonBg;
-            var bgMin = new Vector2(MathF.Max(rowMin.X, draw.GetClipRectMin().X), rowMin.Y);
-            var bgMax = new Vector2(MathF.Min(rowMax.X, draw.GetClipRectMax().X), rowMax.Y);
-            draw.AddRectFilled(bgMin, bgMax, Color(bg), 5f * scale);
-        }
-
-        var textSize = CalcTextSize(visibleLabel, fontSize);
-        var textPos = new Vector2(rowMin.X + textPadX, rowMin.Y + ((rowMax.Y - rowMin.Y) - textSize.Y) * 0.5f);
-        AddText(draw, textPos, fontSize, Color(Ink), visibleLabel);
-
-        if (hovered)
-        {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            if (visibleLabel != label)
-                SetTooltip(label);
-        }
-
-        if (selected)
-            ImGui.SetItemDefaultFocus();
-
-        return clicked;
-    }
-
     public static float MeasureCompactModalButton(string label, float scale, float maxWidth) =>
         MathF.Min(maxWidth, CalcTextSize(label, ImGui.GetFontSize() * 0.96f).X + 20f * scale);
 
@@ -247,11 +197,28 @@ internal static partial class ChatVisuals
         Vector2 size,
         bool enabled,
         float scale,
-        float alpha
+        float alpha,
+        bool loading = false
     )
     {
-        var visibleLabel = TruncateSingleLine(label, ImGui.GetFontSize() * 0.96f, size.X - 12f * scale);
-        var clicked = DrawModalButton(draw, id, visibleLabel, pos, size, primary: false, enabled, scale, alpha);
+        var reserve = loading ? MathF.Min(5.5f * scale, size.Y * 0.22f) * 2f + 6f * scale : 0f;
+        var visibleLabel = TruncateSingleLine(
+            label,
+            ImGui.GetFontSize() * 0.96f,
+            MathF.Max(12f * scale, size.X - 12f * scale - reserve)
+        );
+        var clicked = DrawModalButton(
+            draw,
+            id,
+            visibleLabel,
+            pos,
+            size,
+            primary: false,
+            enabled,
+            scale,
+            alpha,
+            loading: loading
+        );
         if (enabled && visibleLabel != label && ImGui.IsItemHovered())
             SetTooltip(label);
 
@@ -266,7 +233,8 @@ internal static partial class ChatVisuals
         ref float anim,
         float scale,
         float alpha = 1f,
-        bool interactive = true
+        bool interactive = true,
+        bool? hoveredOverride = null
     )
     {
         var width = 44f * scale;
@@ -274,8 +242,8 @@ internal static partial class ChatVisuals
         var size = new Vector2(width, height);
 
         var clicked = false;
-        var hovered = false;
-        if (interactive)
+        var hovered = hoveredOverride ?? false;
+        if (interactive && hoveredOverride is null)
         {
             ImGui.SetCursorScreenPos(pos);
             clicked = ImGui.InvisibleButton(id, size);
@@ -293,6 +261,15 @@ internal static partial class ChatVisuals
             trackColor = Vector4.Lerp(trackColor, value ? HeaderPinkHover : Divider, 0.25f);
 
         draw.AddRectFilled(pos, pos + size, Color(ScaleAlpha(trackColor, alpha)), height * 0.5f);
+        var trackBorder = Vector4.Lerp(BadgeBorder, ThemeAccentOnLight(), anim);
+        draw.AddRect(
+            pos,
+            pos + size,
+            Color(ScaleAlpha(trackBorder, alpha)),
+            height * 0.5f,
+            ImDrawFlags.None,
+            MathF.Max(1f, scale)
+        );
 
         var thumbRadius = 9f * scale;
         var inset = 3f * scale + thumbRadius;
@@ -315,8 +292,11 @@ internal static partial class ChatVisuals
         var clicked = ImGui.InvisibleButton(id, new Vector2(radius * 2f));
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-        DrawProfileChatButtonVisuals(draw, center, radius, hovered, active, scale);
+        var pressScale = UpdatePressScale(id, enabled: true, active);
+        DrawProfileChatButtonVisuals(draw, center, radius, hovered, active, scale, pressScale);
         return clicked;
     }
 
@@ -326,16 +306,19 @@ internal static partial class ChatVisuals
         float radius,
         bool hovered,
         bool active,
-        float scale
+        float scale,
+        float pressScale = 1f
     )
     {
+        var vtxStart = draw.VtxBuffer.Size;
         draw.AddCircleFilled(center + new Vector2(0, 2f * scale), radius, Color(Shadow), 32);
         var fill =
-            active ? RailBg
+            active ? Vector4.Lerp(RailBg, Hex(0x000000), 0.16f)
             : hovered ? RailActive
             : RailBg;
         draw.AddCircleFilled(center, radius, Color(fill), 32);
         DrawChatIcon(draw, center + new Vector2(0, 0.5f * scale), radius * 1.15f, Color(White), Color(fill));
+        ApplyPressScale(draw, vtxStart, center, pressScale);
     }
 
     public static bool SkewButton(
@@ -353,9 +336,13 @@ internal static partial class ChatVisuals
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
+        var vtxStart = draw.VtxBuffer.Size;
         // Parallelogram matching MomoTalk CSS transform: skew(-15deg)
-        var skew = size.Y * 0.24f;
+        const float skewSlope = 0.24f;
+        var skew = size.Y * skewSlope;
         var p1 = position + new Vector2(skew, 0);
         var p2 = position + new Vector2(size.X, 0);
         var p3 = position + new Vector2(size.X - skew, size.Y);
@@ -364,20 +351,21 @@ internal static partial class ChatVisuals
         var shadowOffset = new Vector2(0, 2f * scale);
         draw.AddQuadFilled(p1 + shadowOffset, p2 + shadowOffset, p3 + shadowOffset, p4 + shadowOffset, Color(Shadow));
 
-        var fill =
-            active ? Divider
-            : hovered ? ListHover
-            : White;
+        var hoverBlend = UpdateRowHighlight(id, selected: false, hovered: hovered || active);
+        var fill = Vector4.Lerp(White, ListHover, active ? 1f : hoverBlend);
         draw.AddQuadFilled(p1, p2, p3, p4, Color(fill));
         draw.AddQuad(p1, p2, p3, p4, Color(InputBorder), MathF.Max(1f, scale));
 
         if (cornerIndicator)
         {
-            var tri = 7f * scale;
+            var insetX = 4.5f * scale;
+            var insetY = 4.5f * scale;
+            var tri = 7.5f * scale;
+            var corner = p2 + new Vector2(-insetX - insetY * skewSlope, insetY);
             draw.AddTriangleFilled(
-                p2 + new Vector2(-tri, 0),
-                p2,
-                p2 + new Vector2(-tri * 0.24f, tri),
+                corner + new Vector2(-tri, 0f),
+                corner,
+                corner + new Vector2(-tri * skewSlope, tri),
                 Color(indicatorColor ?? RailBg)
             );
         }
@@ -387,6 +375,7 @@ internal static partial class ChatVisuals
         var textSize = CalcTextSize(visibleLabel, fontSize);
         var textPos = position + (size - textSize) * 0.5f;
         AddBoldText(draw, textPos, fontSize, Color(Ink), visibleLabel, scale);
+        ApplyPressScale(draw, vtxStart, position + size * 0.5f, UpdatePressScale(id, enabled: true, active));
         return clicked;
     }
 
@@ -403,8 +392,12 @@ internal static partial class ChatVisuals
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var active = ImGui.IsItemActive();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-        var skew = size.Y * 0.24f;
+        var vtxStart = draw.VtxBuffer.Size;
+        const float skewSlope = 0.24f;
+        var skew = size.Y * skewSlope;
         var p1 = position + new Vector2(skew, 0);
         var p2 = position + new Vector2(size.X, 0);
         var p3 = position + new Vector2(size.X - skew, size.Y);
@@ -413,10 +406,8 @@ internal static partial class ChatVisuals
         var shadowOffset = new Vector2(0, 2f * scale);
         draw.AddQuadFilled(p1 + shadowOffset, p2 + shadowOffset, p3 + shadowOffset, p4 + shadowOffset, Color(Shadow));
 
-        var fill =
-            active ? Divider
-            : hovered ? ListHover
-            : White;
+        var hoverBlend = UpdateRowHighlight(id, selected: false, hovered: hovered || active);
+        var fill = Vector4.Lerp(White, ListHover, active ? 1f : hoverBlend);
         draw.AddQuadFilled(p1, p2, p3, p4, Color(fill));
         draw.AddQuad(p1, p2, p3, p4, Color(InputBorder), MathF.Max(1f, scale));
 
@@ -470,206 +461,7 @@ internal static partial class ChatVisuals
             );
         }
 
+        ApplyPressScale(draw, vtxStart, position + size * 0.5f, UpdatePressScale(id, enabled: true, active));
         return clicked;
-    }
-
-    public static ContextMenuScope BeginContextMenu(string id, float scale)
-    {
-        ImGui.PushStyleColor(ImGuiCol.PopupBg, White);
-        ImGui.PushStyleColor(ImGuiCol.Border, InputBorder);
-        ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 8f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, MathF.Max(1f, scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(6f, 6f) * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, 2f * scale));
-        return new ContextMenuScope(ImGui.BeginPopup(id));
-    }
-
-    private const float ContextMenuIconSlot = 14f;
-    private const float ContextMenuIconGap = 8f;
-
-    public static float ContextMenuItemExtraWidth(float scale, bool hasIcon = false, bool hasSubMenu = false) =>
-        24f * scale
-        + (hasIcon ? (ContextMenuIconSlot + ContextMenuIconGap) * scale : 0f)
-        + (hasSubMenu ? 22f * scale : 0f);
-
-    public static bool ContextMenuItem(
-        string id,
-        string label,
-        float width,
-        float scale,
-        bool danger = false,
-        bool enabled = true,
-        string? disabledTooltip = null,
-        ContextMenuIcon icon = ContextMenuIcon.None
-    )
-    {
-        var height = 30f * scale;
-        var fontSize = ImGui.GetFontSize() * 0.96f;
-        var textSize = CalcTextSize(label, fontSize);
-        var hasIcon = icon != ContextMenuIcon.None;
-        var origin = ImGui.GetCursorScreenPos();
-        var size = new Vector2(MathF.Max(width, textSize.X + ContextMenuItemExtraWidth(scale, hasIcon)), height);
-        bool clicked;
-        using (ImRaii.Disabled(!enabled))
-            clicked = ImGui.InvisibleButton(id, size);
-        var rawHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
-        var hovered = enabled && rawHovered;
-
-        var draw = ImGui.GetWindowDrawList();
-        var rowBg = hovered ? (danger ? DangerHoverBg : ListHover) : White;
-        if (hovered)
-        {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            draw.AddRectFilled(origin, origin + size, Color(rowBg), 6f * scale);
-        }
-        else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
-        {
-            SetTooltip(disabledTooltip);
-        }
-
-        var textCol = Color(
-            !enabled ? Muted
-            : danger ? AlertText
-            : Ink
-        );
-        var textX = origin.X + 12f * scale;
-        if (hasIcon)
-        {
-            var iconCenter = new Vector2(textX + ContextMenuIconSlot * 0.5f * scale, origin.Y + height * 0.5f);
-            DrawContextMenuIcon(draw, icon, iconCenter, 13.5f * scale, textCol, Color(rowBg));
-            textX += (ContextMenuIconSlot + ContextMenuIconGap) * scale;
-        }
-
-        var textPos = new Vector2(textX, origin.Y + (height - textSize.Y) * 0.5f);
-        AddText(draw, textPos, fontSize, textCol, label);
-
-        if (clicked && enabled)
-            ImGui.CloseCurrentPopup();
-
-        return clicked && enabled;
-    }
-
-    public static void ContextMenuSeparator(float width, float scale)
-    {
-        var height = 9f * scale;
-        var origin = ImGui.GetCursorScreenPos();
-        var availW = MathF.Max(width, ImGui.GetContentRegionAvail().X);
-        var lineY = MathF.Round(origin.Y + height * 0.5f);
-        var insetX = 6f * scale;
-        ImGui
-            .GetWindowDrawList()
-            .AddLine(
-                new Vector2(origin.X + insetX, lineY),
-                new Vector2(origin.X + availW - insetX, lineY),
-                Color(Divider),
-                MathF.Max(1f, scale)
-            );
-        ImGui.Dummy(new Vector2(availW, height));
-    }
-
-    public static ContextSubMenuScope BeginContextSubMenu(
-        string id,
-        string label,
-        float width,
-        float scale,
-        bool enabled = true,
-        string? disabledTooltip = null,
-        ContextMenuIcon icon = ContextMenuIcon.None
-    )
-    {
-        var height = 30f * scale;
-        var fontSize = ImGui.GetFontSize() * 0.96f;
-        var textSize = CalcTextSize(label, fontSize);
-        var hasIcon = icon != ContextMenuIcon.None;
-        var itemWidth = MathF.Max(width, textSize.X + ContextMenuItemExtraWidth(scale, hasIcon, hasSubMenu: true));
-        var origin = ImGui.GetCursorScreenPos();
-        var parentDraw = ImGui.GetWindowDrawList();
-
-        // Reserve minimum width on frame 1 so the parent popup auto-sizes cleanly before drawing BeginMenu.
-        ImGui.Dummy(new Vector2(itemWidth, 0f));
-        ImGui.SetCursorScreenPos(origin);
-        var rowWidth = MathF.Max(itemWidth, ImGui.GetContentRegionAvail().X);
-
-        var extraY = MathF.Max(0f, height - ImGui.GetFontSize());
-        ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + extraY * 0.5f));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, extraY));
-        ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.TextDisabled, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.Header, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive, Vector4.Zero);
-        var isOpen = ImGui.BeginMenu($"###{id}", enabled);
-        ImGui.PopStyleColor(5);
-        ImGui.PopStyleVar(1);
-
-        var rawHovered = !isOpen && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
-        var hovered = enabled && rawHovered;
-        if (hovered)
-            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
-            SetTooltip(disabledTooltip);
-
-        var rowBg = isOpen || hovered ? ListHover : White;
-        if (isOpen || hovered)
-            parentDraw.AddRectFilled(origin, origin + new Vector2(rowWidth, height), Color(rowBg), 6f * scale);
-
-        var fgCol = Color(enabled ? Ink : Muted);
-        var textX = origin.X + 12f * scale;
-        if (hasIcon)
-        {
-            var iconCenter = new Vector2(textX + ContextMenuIconSlot * 0.5f * scale, origin.Y + height * 0.5f);
-            DrawContextMenuIcon(parentDraw, icon, iconCenter, 13.5f * scale, fgCol, Color(rowBg));
-            textX += (ContextMenuIconSlot + ContextMenuIconGap) * scale;
-        }
-
-        var textPos = new Vector2(textX, origin.Y + (height - textSize.Y) * 0.5f);
-        AddText(parentDraw, textPos, fontSize, fgCol, label);
-
-        var chevronCenter = new Vector2(origin.X + rowWidth - 13f * scale, origin.Y + height * 0.5f);
-        var halfH = 4f * scale;
-        var halfW = 3f * scale;
-        var stroke = MathF.Max(1.3f, 1.5f * scale);
-        parentDraw.AddLine(
-            chevronCenter + new Vector2(-halfW * 0.6f, -halfH),
-            chevronCenter + new Vector2(halfW * 0.8f, 0f),
-            fgCol,
-            stroke
-        );
-        parentDraw.AddLine(
-            chevronCenter + new Vector2(halfW * 0.8f, 0f),
-            chevronCenter + new Vector2(-halfW * 0.6f, halfH),
-            fgCol,
-            stroke
-        );
-
-        return new ContextSubMenuScope(isOpen, origin, rowWidth, height);
-    }
-
-    public readonly struct ContextSubMenuScope(bool isOpen, Vector2 origin, float rowWidth, float height) : IDisposable
-    {
-        public bool IsOpen { get; } = isOpen;
-
-        public void Dispose()
-        {
-            if (IsOpen)
-                ImGui.EndMenu();
-
-            ImGui.SetCursorScreenPos(origin);
-            ImGui.Dummy(new Vector2(rowWidth, height));
-        }
-    }
-
-    public readonly struct ContextMenuScope(bool isOpen) : IDisposable
-    {
-        public bool IsOpen { get; } = isOpen;
-
-        public void Dispose()
-        {
-            if (IsOpen)
-                ImGui.EndPopup();
-
-            ImGui.PopStyleVar(4);
-            ImGui.PopStyleColor(2);
-        }
     }
 }

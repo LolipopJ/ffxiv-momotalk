@@ -50,6 +50,15 @@ internal sealed partial class MomoTalkWindow
 
         if (sessionState.InspectedFriend is not { } friend)
         {
+            var emptyBottom = MathF.Min(contentPos.Y + contentSize.Y, currentWindowBottom);
+            if (emptyBottom > contentPos.Y)
+                ChatVisuals.DrawEmptyCanvasBackdrop(
+                    draw,
+                    contentPos,
+                    new Vector2(contentSize.X, MathF.Max(0f, emptyBottom - contentPos.Y)),
+                    scale,
+                    bottomCorners
+                );
             var prompt = snapshot.Friends is null ? Loc.Text("LoadFriends") : Loc.Text("SelectFriend");
             var fontSize = ImGui.GetFontSize();
             var maxW = MathF.Max(60f * scale, contentSize.X - 48f * scale);
@@ -222,6 +231,15 @@ internal sealed partial class MomoTalkWindow
 
         if (sessionState.InspectedGroup is not { } group)
         {
+            var emptyBottom = MathF.Min(contentPos.Y + contentSize.Y, currentWindowBottom);
+            if (emptyBottom > contentPos.Y)
+                ChatVisuals.DrawEmptyCanvasBackdrop(
+                    draw,
+                    contentPos,
+                    new Vector2(contentSize.X, MathF.Max(0f, emptyBottom - contentPos.Y)),
+                    scale,
+                    bottomCorners
+                );
             var prompt = Loc.Text("SelectGroup");
             var fontSize = ImGui.GetFontSize();
             var maxW = MathF.Max(60f * scale, contentSize.X - 48f * scale);

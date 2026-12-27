@@ -81,7 +81,8 @@ internal sealed partial class MomoTalkWindow
         var introTextHeight = ChatVisuals.CalcTextSize(introText, introFontSize, introWrapWidth).Y;
         var introCardHeight = introTextHeight + introPadY * 2f;
         var rowHeight = 32f * uiScale;
-        var bodyHeight = headerHeight + sectionGap + introCardHeight + sectionGap + rowHeight * 2f;
+        var contentHeight = headerHeight + sectionGap + introCardHeight + sectionGap + rowHeight * 2f;
+        var bodyHeight = MeasureSettingsSectionCardHeight(null, contentHeight, introFontSize, uiScale);
         var developer = GetAboutDeveloper();
         var repoUrl = GetAboutRepoUrl();
 
@@ -109,13 +110,28 @@ internal sealed partial class MomoTalkWindow
 
     private float DrawAboutSettings(
         ImDrawListPtr draw,
-        float leftX,
+        float cardLeftX,
+        float cardWidth,
         float cursorY,
         in AboutSettingsMetrics m,
         float alpha,
         bool interactive
     )
     {
+        var cardTop = cursorY;
+        var contentPos = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, cardTop),
+            cardWidth,
+            m.BodyHeight,
+            null,
+            m.IntroFontSize,
+            m.UiScale,
+            alpha
+        );
+        var leftX = contentPos.X;
+        cursorY = contentPos.Y;
+
         var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
         var dividerCol = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, alpha));
 
@@ -188,10 +204,11 @@ internal sealed partial class MomoTalkWindow
         var githubBgVec =
             githubActive ? ChatVisuals.ModalButtonActive
             : githubHovered ? ChatVisuals.ModalButtonHover
-            : ChatVisuals.ListBg;
+            : ChatVisuals.ModalButtonBg;
         var githubBorderVec =
             githubHovered || githubActive ? ChatVisuals.ModalButtonHoverBorder : ChatVisuals.ModalButtonBorder;
         var githubBg = ChatVisuals.Color(ChatVisuals.ScaleAlpha(githubBgVec, alpha));
+        var githubVtxStart = draw.VtxBuffer.Size;
         draw.AddRectFilled(githubBtnPos, githubBtnPos + new Vector2(githubBtnSize), githubBg, 8f * m.UiScale);
         draw.AddRect(
             githubBtnPos,
@@ -207,6 +224,12 @@ internal sealed partial class MomoTalkWindow
             22f * m.UiScale,
             ink,
             githubBg
+        );
+        ChatVisuals.ApplyPressScale(
+            draw,
+            githubVtxStart,
+            githubBtnPos + new Vector2(githubBtnSize * 0.5f),
+            ChatVisuals.UpdatePressScale("##about-github", interactive, githubActive)
         );
 
         var titleX = badgePos.X + badgeSize + 12f * m.UiScale;
@@ -280,9 +303,7 @@ internal sealed partial class MomoTalkWindow
             alpha,
             interactive
         );
-        cursorY += m.RowHeight;
-
-        return cursorY;
+        return cardTop + m.BodyHeight;
     }
 
     private static void DrawAboutLinkRow(

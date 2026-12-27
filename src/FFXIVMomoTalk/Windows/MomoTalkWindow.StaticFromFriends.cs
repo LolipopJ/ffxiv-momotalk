@@ -58,6 +58,8 @@ internal sealed partial class MomoTalkWindow
             modal.NameUserEdited
         );
 
+        var eased = EvaluateStaticModalAnim(modal, scale, out var cardScale, out var cardOffsetY, out var uiScale);
+
         ImGui.SetCursorScreenPos(winPos);
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
@@ -71,25 +73,26 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        var cardWidth = MathF.Min(410f * scale, MathF.Max(270f * scale, winSize.X - 36f * scale));
-        var headerHeight = 50f * scale;
-        var padX = 22f * scale;
-        var padTop = 14f * scale;
-        var padBottom = 18f * scale;
-        var innerW = MathF.Max(80f * scale, cardWidth - padX * 2f);
+        var cardWidth = MathF.Min(426f * scale, MathF.Max(272f * scale, winSize.X - 32f * scale)) * cardScale;
+        var headerHeight = 52f * uiScale;
+        var footerHeight = 54f * uiScale;
+        var outerPad = 12f * uiScale;
+        var innerPadX = 14f * uiScale;
+        var innerPadY = 12f * uiScale;
+        var innerW = MathF.Max(60f * uiScale, cardWidth - (outerPad + innerPadX) * 2f);
 
         var hintText = Loc.Format(
             "SelectStaticFriendsHint",
             modal.SelectedFriends.Count,
             modal.SelectedFriends.Count + 1
         );
-        var hintFontSize = ImGui.GetFontSize() * 0.90f;
+        var hintFontSize = ImGui.GetFontSize() * 0.90f * cardScale;
         var hintSize = ChatVisuals.CalcTextSize(hintText, hintFontSize, innerW);
-        var hintGap = 8f * scale;
+        var hintGap = 8f * uiScale;
 
-        var searchHeight = 32f * scale;
-        var searchGap = 8f * scale;
-        var listBottomGap = 10f * scale;
+        var searchHeight = 32f * uiScale;
+        var searchGap = 8f * uiScale;
+        var listBottomGap = 10f * uiScale;
 
         string? statusText = null;
         var statusIsAlert = false;
@@ -104,24 +107,21 @@ internal sealed partial class MomoTalkWindow
         }
 
         ChatVisuals.BannerLayout? statusBanner = statusText is not null
-            ? ChatVisuals.MeasureSystemBanner(statusText, innerW, scale)
+            ? ChatVisuals.MeasureSystemBanner(statusText, innerW, uiScale)
             : null;
-        var statusHeight = statusBanner is { } sb ? sb.Height + 6f * scale : 0f;
+        var statusHeight = statusBanner is { } sb ? sb.Height + 6f * uiScale : 0f;
 
-        var labelHeight = ImGui.GetFontSize() * 0.92f + 6f * scale;
-        var inputHeight = 36f * scale;
+        var labelHeight = ImGui.GetFontSize() * 0.92f * cardScale + 6f * uiScale;
+        var inputHeight = 36f * uiScale;
         var errorText = modal.ActionFailed ? Loc.Text("SaveStaticFailed") : null;
         ChatVisuals.BannerLayout? errorBanner = errorText is not null
-            ? ChatVisuals.MeasureSystemBanner(errorText, innerW, scale)
+            ? ChatVisuals.MeasureSystemBanner(errorText, innerW, uiScale)
             : null;
-        var errorHeight = errorBanner is { } eb ? eb.Height + 6f * scale : 0f;
-        var buttonsHeight = 34f * scale;
-        var buttonsTopGap = 14f * scale;
+        var errorHeight = errorBanner is { } eb ? eb.Height + 6f * uiScale : 0f;
 
-        var maxCardHeight = MathF.Max(220f * scale, winSize.Y - 28f * scale);
-        var fixedHeight =
-            headerHeight
-            + padTop
+        var maxCardHeight = MathF.Max(220f * scale, winSize.Y - 28f * scale) * cardScale;
+        var fixedContentHeight =
+            innerPadY * 2f
             + hintSize.Y
             + hintGap
             + searchHeight
@@ -130,15 +130,15 @@ internal sealed partial class MomoTalkWindow
             + statusHeight
             + labelHeight
             + inputHeight
-            + errorHeight
-            + buttonsTopGap
-            + buttonsHeight
-            + padBottom;
-        var listBoxHeight = MathF.Min(216f * scale, MathF.Max(36f * scale, maxCardHeight - fixedHeight));
-        var cardHeight = MathF.Min(maxCardHeight, fixedHeight + listBoxHeight);
+            + errorHeight;
+        var fixedTotalHeight = headerHeight + footerHeight + outerPad * 2f + fixedContentHeight;
+        var listBoxHeight = Math.Clamp(maxCardHeight - fixedTotalHeight, 108f * uiScale, 204f * uiScale);
+        var innerContentHeight = fixedContentHeight + listBoxHeight;
+        var naturalBodyHeight = outerPad * 2f + innerContentHeight;
+        var cardHeight = MathF.Min(maxCardHeight, headerHeight + naturalBodyHeight + footerHeight);
 
         var cardSize = new Vector2(cardWidth, cardHeight);
-        var cardPos = winPos + (winSize - cardSize) * 0.5f;
+        var cardPos = winPos + (winSize - cardSize) * 0.5f + new Vector2(0f, cardOffsetY);
         if (
             !BeginStaticModalCard(
                 draw,
@@ -149,127 +149,176 @@ internal sealed partial class MomoTalkWindow
                 headerHeight,
                 Loc.Text("CreateStaticFromFriends"),
                 isSaving,
-                scale
+                scale,
+                uiScale,
+                cardScale,
+                eased
             )
         )
         {
             return;
         }
 
-        var cursorY = cardPos.Y + headerHeight + padTop;
-        var leftX = cardPos.X + padX;
+        var bodyPos = new Vector2(cardPos.X, cardPos.Y + headerHeight);
+        var bodySize = new Vector2(cardWidth, MathF.Max(48f * uiScale, cardHeight - headerHeight - footerHeight));
+        var enter = false;
 
-        ChatVisuals.AddText(
-            draw,
-            new Vector2(leftX, cursorY),
-            hintFontSize,
-            ChatVisuals.Color(ChatVisuals.Muted),
-            hintText,
-            innerW
-        );
-        cursorY += hintSize.Y + hintGap;
-
-        using (ImRaii.Disabled(isSaving))
+        ImGui.SetCursorScreenPos(bodyPos);
+        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, eased))
+        using (var body = ImRaii.Child("##static-modal-body", bodySize, false, ImGuiWindowFlags.NoBackground))
         {
-            DrawSearchPill(
-                draw,
-                "##static-friend-search",
-                Loc.Text("SearchFriends"),
-                ref modal.FriendSearch,
-                new Vector2(leftX, cursorY),
-                new Vector2(innerW, searchHeight),
-                scale
-            );
+            if (body)
+            {
+                var bodyDraw = ImGui.GetWindowDrawList();
+                var bodyOrigin = ImGui.GetCursorScreenPos();
+                var scrollReserve = naturalBodyHeight > bodySize.Y + 0.5f ? ImGui.GetStyle().ScrollbarSize : 0f;
+                var availW = MathF.Max(120f * uiScale, cardWidth - scrollReserve);
+                var boxW = MathF.Max(80f * uiScale, availW - outerPad * 2f);
+                var effectiveInnerW = MathF.Max(60f * uiScale, boxW - innerPadX * 2f);
+                var boxPos = new Vector2(bodyOrigin.X + outerPad, bodyOrigin.Y + outerPad);
+
+                bodyDraw.AddRectFilled(
+                    boxPos,
+                    boxPos + new Vector2(boxW, innerContentHeight),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, eased)),
+                    8f * uiScale
+                );
+                bodyDraw.AddRect(
+                    boxPos,
+                    boxPos + new Vector2(boxW, innerContentHeight),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.InputBorder, eased)),
+                    8f * uiScale,
+                    ImDrawFlags.None,
+                    MathF.Max(1f, uiScale)
+                );
+
+                var leftX = boxPos.X + innerPadX;
+                var cursorY = boxPos.Y + innerPadY;
+
+                ChatVisuals.AddText(
+                    bodyDraw,
+                    new Vector2(leftX, cursorY),
+                    hintFontSize,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, eased)),
+                    hintText,
+                    effectiveInnerW
+                );
+                cursorY += hintSize.Y + hintGap;
+
+                using (ImRaii.Disabled(isSaving))
+                {
+                    DrawSearchPill(
+                        bodyDraw,
+                        "##static-friend-search",
+                        Loc.Text("SearchFriends"),
+                        ref modal.FriendSearch,
+                        new Vector2(leftX, cursorY),
+                        new Vector2(effectiveInnerW, searchHeight),
+                        uiScale
+                    );
+                }
+
+                cursorY += searchHeight + searchGap;
+
+                var listBoxPos = new Vector2(leftX, cursorY);
+                bodyDraw.AddRectFilled(
+                    listBoxPos,
+                    listBoxPos + new Vector2(effectiveInnerW, listBoxHeight),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ListBg, eased)),
+                    8f * uiScale
+                );
+                ImGui.SetCursorScreenPos(listBoxPos + new Vector2(6f * uiScale, 4f * uiScale));
+                using (
+                    var pickerChild = ImRaii.Child(
+                        "##static-friends-picker",
+                        new Vector2(
+                            MathF.Max(20f * uiScale, effectiveInnerW - 12f * uiScale),
+                            MathF.Max(20f * uiScale, listBoxHeight - 8f * uiScale)
+                        ),
+                        false
+                    )
+                )
+                {
+                    if (pickerChild)
+                        DrawStaticFriendPickerRows(modal, snapshot, isSaving, uiScale);
+                }
+
+                cursorY += listBoxHeight + listBottomGap;
+
+                if (statusText is not null && statusBanner is { } statusLayout)
+                {
+                    ChatVisuals.DrawSystemBanner(
+                        bodyDraw,
+                        new Vector2(boxPos.X, cursorY),
+                        boxW,
+                        statusText,
+                        isAlert: statusIsAlert,
+                        uiScale,
+                        statusLayout,
+                        eased,
+                        bgOverride: statusIsAlert ? null : ChatVisuals.OptionNoteBg,
+                        textOverride: statusIsAlert ? null : ChatVisuals.Ink
+                    );
+                    cursorY += statusLayout.Height + 6f * uiScale;
+                }
+
+                var labelFontSize = ImGui.GetFontSize() * 0.92f * cardScale;
+                ChatVisuals.AddBoldText(
+                    bodyDraw,
+                    new Vector2(leftX, cursorY),
+                    labelFontSize,
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, eased)),
+                    Loc.Text("GroupName"),
+                    uiScale
+                );
+                cursorY += labelHeight;
+
+                enter = DrawStaticNameInput(
+                    bodyDraw,
+                    leftX,
+                    cursorY,
+                    effectiveInnerW,
+                    inputHeight,
+                    isSaving,
+                    uiScale,
+                    ref modal.NameDraft,
+                    ref modal.FocusNameInput,
+                    ref modal.NameUserEdited
+                );
+                cursorY += inputHeight;
+
+                if (errorText is not null && errorBanner is { } errLayout)
+                {
+                    cursorY += 6f * uiScale;
+                    ChatVisuals.DrawSystemBanner(
+                        bodyDraw,
+                        new Vector2(boxPos.X, cursorY),
+                        boxW,
+                        errorText,
+                        isAlert: true,
+                        uiScale,
+                        errLayout,
+                        eased
+                    );
+                }
+
+                ImGui.SetCursorScreenPos(bodyOrigin);
+                ImGui.Dummy(new Vector2(availW, naturalBodyHeight));
+            }
         }
 
-        cursorY += searchHeight + searchGap;
+        var footerPos = new Vector2(cardPos.X, cardPos.Y + cardHeight - footerHeight);
+        ChatVisuals.DrawModalFooterBar(draw, footerPos, cardWidth, footerHeight, 11f * uiScale, uiScale, eased);
 
-        var listBoxPos = new Vector2(leftX, cursorY);
-        draw.AddRectFilled(
-            listBoxPos,
-            listBoxPos + new Vector2(innerW, listBoxHeight),
-            ChatVisuals.Color(ChatVisuals.ListBg),
-            8f * scale
-        );
-        ImGui.SetCursorScreenPos(listBoxPos + new Vector2(6f * scale, 4f * scale));
-        using (
-            var pickerChild = ImRaii.Child(
-                "##static-friends-picker",
-                new Vector2(
-                    MathF.Max(20f * scale, innerW - 12f * scale),
-                    MathF.Max(20f * scale, listBoxHeight - 8f * scale)
-                ),
-                false
-            )
-        )
-        {
-            if (pickerChild)
-                DrawStaticFriendPickerRows(modal, snapshot, isSaving, scale);
-        }
-
-        cursorY += listBoxHeight + listBottomGap;
-
-        if (statusText is not null && statusBanner is { } statusLayout)
-        {
-            ChatVisuals.DrawSystemBanner(
-                draw,
-                new Vector2(cardPos.X, cursorY),
-                cardWidth,
-                statusText,
-                isAlert: statusIsAlert,
-                scale,
-                statusLayout,
-                bgOverride: statusIsAlert ? null : ChatVisuals.PartyBannerBg,
-                textOverride: statusIsAlert ? null : ChatVisuals.BadgeText
-            );
-            cursorY += statusLayout.Height + 6f * scale;
-        }
-
-        var labelFontSize = ImGui.GetFontSize() * 0.92f;
-        ChatVisuals.AddBoldText(
-            draw,
-            new Vector2(leftX, cursorY),
-            labelFontSize,
-            ChatVisuals.Color(ChatVisuals.Ink),
-            Loc.Text("GroupName"),
-            scale
-        );
-        cursorY += labelHeight;
-
-        var enter = DrawStaticNameInput(
-            draw,
-            leftX,
-            cursorY,
-            innerW,
-            inputHeight,
-            isSaving,
-            scale,
-            ref modal.NameDraft,
-            ref modal.FocusNameInput,
-            ref modal.NameUserEdited
-        );
-        cursorY += inputHeight;
-
-        if (errorText is not null && errorBanner is { } errLayout)
-        {
-            cursorY += 6f * scale;
-            ChatVisuals.DrawSystemBanner(
-                draw,
-                new Vector2(cardPos.X, cursorY),
-                cardWidth,
-                errorText,
-                isAlert: true,
-                scale,
-                errLayout
-            );
-            cursorY += errLayout.Height;
-        }
-
-        cursorY += buttonsTopGap;
-        var btnGap = 10f * scale;
-        var btnWidth = (innerW - btnGap) * 0.5f;
-        var cancelPos = new Vector2(leftX, cursorY);
-        var confirmPos = new Vector2(leftX + btnWidth + btnGap, cursorY);
+        var btnPadX = 16f * uiScale;
+        var btnGap = 10f * uiScale;
+        var buttonsHeight = 34f * uiScale;
+        var btnWidth = MathF.Max(60f * uiScale, (cardWidth - btnPadX * 2f - btnGap) * 0.5f);
+        var btnY = footerPos.Y + (footerHeight - buttonsHeight) * 0.5f;
+        var cancelPos = new Vector2(footerPos.X + btnPadX, btnY);
+        var confirmPos = new Vector2(cancelPos.X + btnWidth + btnGap, btnY);
         var canSubmit =
             !isSaving
             && modal.SelectedFriends.Count >= 1
@@ -286,7 +335,8 @@ internal sealed partial class MomoTalkWindow
                 new Vector2(btnWidth, buttonsHeight),
                 primary: false,
                 enabled: !isSaving,
-                scale
+                uiScale,
+                alpha: eased
             )
         )
         {
@@ -302,7 +352,9 @@ internal sealed partial class MomoTalkWindow
             new Vector2(btnWidth, buttonsHeight),
             primary: true,
             enabled: canSubmit,
-            scale
+            uiScale,
+            alpha: eased,
+            loading: isSaving
         );
 
         if (canSubmit && (confirmClicked || enter))
@@ -394,7 +446,7 @@ internal sealed partial class MomoTalkWindow
         var listDraw = ImGui.GetWindowDrawList();
         var availW = ImGui.GetContentRegionAvail().X;
         var rowH = 36f * scale;
-        var boxSize = 14f * scale;
+        var boxSize = 16f * scale;
         var avatarSize = 24f * scale;
         var nameFontSize = ImGui.GetFontSize() * 0.94f;
         var worldFontSize = ImGui.GetFontSize() * 0.82f;
@@ -420,7 +472,7 @@ internal sealed partial class MomoTalkWindow
                     listDraw.AddRectFilled(
                         rowOrigin,
                         rowOrigin + rowSize,
-                        ChatVisuals.Color(ChatVisuals.ListHover),
+                        ChatVisuals.Color(isSelected ? ChatVisuals.ThemeSelectedRowBg() : ChatVisuals.MenuHoverBg),
                         6f * scale
                     );
                 }
@@ -429,38 +481,13 @@ internal sealed partial class MomoTalkWindow
                     listDraw.AddRectFilled(
                         rowOrigin,
                         rowOrigin + rowSize,
-                        ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.HeaderPink, 0.10f)),
+                        ChatVisuals.Color(ChatVisuals.ThemeSelectedRowBg()),
                         6f * scale
                     );
                 }
 
                 var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-                var boxBg = isSelected
-                    ? (rowDisabled ? ChatVisuals.WithAlpha(ChatVisuals.HeaderPink, 0.55f) : ChatVisuals.HeaderPink)
-                    : (rowDisabled ? ChatVisuals.ListBg : ChatVisuals.White);
-                var boxBorder = isSelected
-                    ? (rowDisabled ? ChatVisuals.WithAlpha(ChatVisuals.HeaderPink, 0.55f) : ChatVisuals.HeaderPink)
-                    : ChatVisuals.BadgeBorder;
-                listDraw.AddRectFilled(boxPos, boxPos + new Vector2(boxSize), ChatVisuals.Color(boxBg), 3.5f * scale);
-                listDraw.AddRect(
-                    boxPos,
-                    boxPos + new Vector2(boxSize),
-                    ChatVisuals.Color(boxBorder),
-                    3.5f * scale,
-                    ImDrawFlags.None,
-                    1.3f
-                );
-
-                if (isSelected)
-                {
-                    var p1 = boxPos + new Vector2(boxSize * 0.22f, boxSize * 0.54f);
-                    var p2 = boxPos + new Vector2(boxSize * 0.44f, boxSize * 0.74f);
-                    var p3 = boxPos + new Vector2(boxSize * 0.78f, boxSize * 0.28f);
-                    var tickCol = ChatVisuals.Color(ChatVisuals.White);
-                    var tickWidth = MathF.Max(1.6f, 1.8f * scale);
-                    listDraw.AddLine(p1, p2, tickCol, tickWidth);
-                    listDraw.AddLine(p2, p3, tickCol, tickWidth);
-                }
+                ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isSelected, hovered, rowDisabled, scale);
 
                 var avatarPos = new Vector2(boxPos.X + boxSize + 8f * scale, rowOrigin.Y + (rowH - avatarSize) * 0.5f);
                 ChatVisuals.Avatar(listDraw, avatars, friend, avatarPos, avatarSize);

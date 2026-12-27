@@ -19,10 +19,8 @@ internal sealed partial class MomoTalkWindow
     {
         var presetId = config.LlmPromptPreset;
         var isCustom = customExamples is not null;
-        var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
-        ChatVisuals.AddText(draw, pos, metrics.FontSize, ink, Loc.Text("SystemPrompt"));
 
-        var stylePos = pos + new Vector2(0, metrics.LabelHeight);
+        var stylePos = pos;
         var copyLabel = isCustom ? null : Loc.Text("CopyToCustom");
         var copyWidth = copyLabel is null
             ? 0
@@ -401,7 +399,7 @@ internal sealed partial class MomoTalkWindow
         public float SectionGap => 12f * Scale;
         public float FieldGap => 5f * Scale;
         public float PromptHeight => 96f * Scale;
-        public float HeaderHeight => LabelHeight + RowHeight + Gap + PromptHeight + SectionGap + RowHeight + Gap;
+        public float HeaderHeight => RowHeight + Gap + PromptHeight + SectionGap + RowHeight + Gap;
 
         public float EditorHeight(int replyCount) =>
             2f * Gap

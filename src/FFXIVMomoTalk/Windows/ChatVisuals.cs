@@ -13,13 +13,19 @@ internal static partial class ChatVisuals
     public static Vector4 HeaderPinkHover => ActivePalette.AccentHover;
     public static Vector4 HeaderPinkActive => ActivePalette.AccentActive;
     public static Vector4 CoverPink => ActivePalette.Accent;
+    public static readonly Vector4 BaYellow = Hex(0xFFEE00, 0.937f);
     public static readonly Vector4 ModalBackdrop = Hex(0x000000, 0.50f);
+    public static readonly Vector4 ModalHeaderBg = Hex(0xEEF3F4);
+    public static readonly Vector4 ModalInsetBg = Hex(0xEFF3F5);
     public static readonly Vector4 ModalDivider = Hex(0xE7EBEC);
-    public static readonly Vector4 ModalButtonBg = Hex(0xE6ECF1);
-    public static readonly Vector4 ModalButtonHover = Hex(0xD5E0E9);
-    public static readonly Vector4 ModalButtonActive = Hex(0xC0D0DD);
-    public static readonly Vector4 ModalButtonBorder = Hex(0xCED8E0);
-    public static readonly Vector4 ModalButtonHoverBorder = Hex(0x9BB1C4);
+    public static readonly Vector4 ModalButtonBg = Hex(0xEAF4FF);
+    public static readonly Vector4 ModalButtonHover = Hex(0xD8EEFD);
+    public static readonly Vector4 ModalButtonActive = Hex(0xC4E4FA);
+    public static readonly Vector4 ModalButtonBorder = Hex(0xB9D4E6);
+    public static readonly Vector4 ModalButtonHoverBorder = Hex(0x8FB8D6);
+    public static readonly Vector4 MenuHoverBg = Hex(0xE3F3FC);
+    public static readonly Vector4 OptionNoteBg = Hex(0xE8F6FE);
+    public static readonly Vector4 OptionNoteBorder = Hex(0xB9DCEE);
     public static readonly Vector4 SwitchOffBg = Hex(0xE7EBEC);
     public static Vector4 RailBg => ActivePalette.RailBg;
     public static Vector4 RailActive => ActivePalette.RailActive;
@@ -29,8 +35,9 @@ internal static partial class ChatVisuals
     public static readonly Vector4 InputBorder = Hex(0xDCE5EC);
     public static Vector4 InputFocus => ActivePalette.InputFocus;
     public static readonly Vector4 White = Hex(0xFFFFFF);
-    public static readonly Vector4 Ink = Hex(0x2A323E);
-    public static readonly Vector4 Muted = Hex(0x87929E);
+    public static readonly Vector4 Navy = Hex(0x2D4C72);
+    public static readonly Vector4 Ink = Hex(0x2D4664);
+    public static readonly Vector4 Muted = Hex(0x5A6B7C);
     public static readonly Vector4 Placeholder = Hex(0x9E9EA7);
     public static Vector4 IncomingBubble => ActivePalette.IncomingBubble;
     public static Vector4 OutgoingBubble => ActivePalette.OutgoingBubble;
@@ -42,9 +49,6 @@ internal static partial class ChatVisuals
     public static readonly Vector4 AlertText = Hex(0xA6324C);
     public static readonly Vector4 NotificationDot = Hex(0xE8455A);
     public static readonly Vector4 DangerHoverBg = Hex(0xFDECEF);
-    public static readonly Vector4 DangerButton = Hex(0xC9445E);
-    public static readonly Vector4 DangerButtonHover = Hex(0xB33850);
-    public static readonly Vector4 DangerButtonActive = Hex(0x9E2E44);
     public static Vector4 PartyBannerBg => ActivePalette.PartyBannerBg;
     public static Vector4 PartyBannerHover => ActivePalette.PartyBannerHover;
     public static Vector4 PartyBannerDivider => ActivePalette.PartyBannerDivider;
@@ -94,8 +98,8 @@ internal static partial class ChatVisuals
     public static Vector4 ReplyOptionActive => ActivePalette.ReplyOptionActive;
     public static readonly Vector4 ReplyOptionBorder = Hex(0xDCE5EC);
     public static readonly Vector4 ReplyOptionShadow = Hex(0x2D3A4B, 0.10f);
-    public static readonly Vector4 Shadow = Hex(0x2D2342, 0.16f);
-    public static readonly Vector4 WindowBorder = Hex(0x2D2342, 0.20f);
+    public static readonly Vector4 Shadow = Hex(0x2D4C72, 0.16f);
+    public static readonly Vector4 WindowBorder = Hex(0x2D4C72, 0.20f);
 
     public static Vector4 Hex(uint rgb, float alpha = 1f) =>
         new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);

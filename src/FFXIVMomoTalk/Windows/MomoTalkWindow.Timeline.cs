@@ -231,26 +231,33 @@ internal sealed partial class MomoTalkWindow
         if (view.ReadFailed)
         {
             DrawTimelineBanner(Loc.Text("ReadHistoryFailed"), isAlert: true, availWidth, scale);
-            using (ImRaii.Disabled(IsRetryingMigration(messages)))
-            {
-                DrawCenteredPillButton(Loc.Text("Retry"), "##retry-history", availWidth, scale, () =>
+            var retrying = IsRetryingMigration(messages);
+            DrawCenteredPillButton(
+                Loc.Text("Retry"),
+                "##retry-history",
+                availWidth,
+                scale,
+                () =>
                 {
                     if (messages.HasMigrationFailure(CurrentSession!.ContentId))
                         StartStoreMigrationRetry(messages, CurrentSession.ContentId);
                     else
                         view.Retry();
-                });
-            }
+                },
+                enabled: !retrying,
+                loading: retrying
+            );
         }
         else if (view.HasOlder)
         {
-            using var disabled = ImRaii.Disabled(view.IsLoading);
             DrawCenteredPillButton(
                 view.IsLoading ? Loc.Text("LoadingEarlierMessages") : Loc.Text("LoadEarlierMessages"),
                 "##load-older",
                 availWidth,
                 scale,
-                view.LoadPage
+                view.LoadPage,
+                enabled: !view.IsLoading,
+                loading: view.IsLoading
             );
         }
         else if (
@@ -721,32 +728,84 @@ internal sealed partial class MomoTalkWindow
         return SnapHeight(textSize.Y + 20f * scale);
     }
 
-    private static void DrawCenteredPillButton(string label, string id, float availWidth, float scale, Action onClick)
+    private static void DrawCenteredPillButton(
+        string label,
+        string id,
+        float availWidth,
+        float scale,
+        Action onClick,
+        bool enabled = true,
+        bool loading = false
+    )
     {
         var fontSize = ImGui.GetFontSize() * 0.88f;
         var textSize = ChatVisuals.CalcTextSize(label, fontSize);
-        var btnSize = textSize + new Vector2(22f, 10f) * scale;
+        var spinnerRadius = MathF.Min(5f * scale, textSize.Y * 0.42f);
+        var spinnerGap = 6f * scale;
+        var spinnerExtra = loading ? spinnerRadius * 2f + spinnerGap : 0f;
+        var btnSize = new Vector2(textSize.X + spinnerExtra + 22f * scale, textSize.Y + 10f * scale);
         var origin = ImGui.GetCursorScreenPos();
         var btnPos = new Vector2(origin.X + (availWidth - btnSize.X) * 0.5f, origin.Y + 4f * scale);
 
+        var clicked = false;
+        var hovered = false;
+        var active = false;
         ImGui.SetCursorScreenPos(btnPos);
-        if (ImGui.InvisibleButton(id, btnSize))
-            onClick();
+        using (ImRaii.Disabled(!enabled))
+        {
+            clicked = ImGui.InvisibleButton(id, btnSize);
+            hovered = enabled && ImGui.IsItemHovered();
+            active = enabled && ImGui.IsItemActive();
+        }
 
-        var hovered = ImGui.IsItemHovered();
+        if (clicked && enabled)
+            onClick();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+
         var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(
+        var vtxStart = draw.VtxBuffer.Size;
+        var fill =
+            !enabled ? ChatVisuals.ListBg
+            : active ? ChatVisuals.ModalButtonActive
+            : hovered ? ChatVisuals.MenuHoverBg
+            : ChatVisuals.ModalButtonBg;
+        var border =
+            !enabled ? ChatVisuals.ModalDivider
+            : hovered || active ? ChatVisuals.ModalButtonHoverBorder
+            : ChatVisuals.ModalButtonBorder;
+        var fg = ChatVisuals.Color(enabled ? ChatVisuals.Ink : ChatVisuals.Muted);
+        draw.AddRectFilled(btnPos, btnPos + btnSize, ChatVisuals.Color(fill), btnSize.Y * 0.5f);
+        draw.AddRect(
             btnPos,
             btnPos + btnSize,
-            ChatVisuals.Color(hovered ? ChatVisuals.InputBorder : ChatVisuals.SystemBg),
-            btnSize.Y * 0.5f
+            ChatVisuals.Color(border),
+            btnSize.Y * 0.5f,
+            ImDrawFlags.None,
+            MathF.Max(1f, scale)
         );
-        ChatVisuals.AddText(
+
+        var contentStartX = btnPos.X + (btnSize.X - (spinnerExtra + textSize.X)) * 0.5f;
+        var centerY = btnPos.Y + btnSize.Y * 0.5f;
+        if (loading)
+        {
+            ChatVisuals.DrawMiniSpinner(
+                draw,
+                new Vector2(contentStartX + spinnerRadius, centerY),
+                spinnerRadius,
+                fg,
+                (float)ImGui.GetTime(),
+                MathF.Max(1.4f, 1.6f * scale)
+            );
+            contentStartX += spinnerExtra;
+        }
+
+        ChatVisuals.AddText(draw, new Vector2(contentStartX, centerY - textSize.Y * 0.5f), fontSize, fg, label);
+        ChatVisuals.ApplyPressScale(
             draw,
-            btnPos + (btnSize - textSize) * 0.5f,
-            fontSize,
-            ChatVisuals.Color(ChatVisuals.SystemText),
-            label
+            vtxStart,
+            btnPos + btnSize * 0.5f,
+            ChatVisuals.UpdatePressScale(id, enabled, active)
         );
 
         ImGui.SetCursorScreenPos(origin);

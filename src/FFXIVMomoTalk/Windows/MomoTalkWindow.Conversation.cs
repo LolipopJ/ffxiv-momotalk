@@ -41,6 +41,15 @@ internal sealed partial class MomoTalkWindow
 
             var emptyPos = narrow ? pos + new Vector2(0, subHeaderH) : pos;
             var emptySize = narrow ? new Vector2(size.X, MathF.Max(1f, size.Y - subHeaderH)) : size;
+            var emptyBottom = MathF.Min(emptyPos.Y + emptySize.Y, currentWindowBottom);
+            if (emptyBottom > emptyPos.Y)
+                ChatVisuals.DrawEmptyCanvasBackdrop(
+                    draw,
+                    emptyPos,
+                    new Vector2(emptySize.X, MathF.Max(0f, emptyBottom - emptyPos.Y)),
+                    scale,
+                    bottomCorners
+                );
             var emptyPrompt = Loc.Text("ChooseConversation");
             var fontSize = ImGui.GetFontSize();
             var textSize = ChatVisuals.CalcTextSize(emptyPrompt, fontSize);
@@ -440,11 +449,16 @@ internal sealed partial class MomoTalkWindow
                 sessionState.NarrowShowingDetail = false;
             }
 
-            if (ImGui.IsItemHovered())
+            var backHovered = ImGui.IsItemHovered();
+            var backActive = ImGui.IsItemActive();
+            if (backHovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            var backVtxStart = draw.VtxBuffer.Size;
+            if (backHovered || backActive)
                 draw.AddRectFilled(
                     btnPos,
                     btnPos + new Vector2(btnSize),
-                    ChatVisuals.Color(ChatVisuals.ListHover),
+                    ChatVisuals.Color(backActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg),
                     6f * scale
                 );
 
@@ -454,6 +468,12 @@ internal sealed partial class MomoTalkWindow
                 14f * scale,
                 ChatVisuals.Color(ChatVisuals.Ink),
                 MathF.Max(1.6f, 1.8f * scale)
+            );
+            ChatVisuals.ApplyPressScale(
+                draw,
+                backVtxStart,
+                btnPos + new Vector2(btnSize * 0.5f),
+                ChatVisuals.UpdatePressScale("##narrow-back", enabled: true, backActive)
             );
             left = btnPos.X + btnSize + 8f * scale;
         }
@@ -706,6 +726,8 @@ internal sealed partial class MomoTalkWindow
 
             var aiHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
             var aiActive = canGenerate && ImGui.IsItemActive();
+            if (canGenerate && aiHovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             var aiMenuOpen = ImGui.IsPopupOpen("##ai-reply-lang-menu");
             if (canGenerate && aiHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             {
@@ -713,21 +735,43 @@ internal sealed partial class MomoTalkWindow
                 aiMenuOpen = true;
             }
 
+            var aiVtxStart = draw.VtxBuffer.Size;
             if (canGenerate && (aiHovered || aiActive || aiMenuOpen))
             {
-                var bg = aiActive ? ChatVisuals.Divider : ChatVisuals.ListHover;
+                var bg = aiActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg;
                 draw.AddRectFilled(aiPos, aiPos + new Vector2(aiSize), ChatVisuals.Color(bg), 6f * scale);
             }
 
-            var aiIconCol =
-                !canGenerate ? ChatVisuals.SendIconIdle
-                : aiHovered || aiActive || aiMenuOpen ? ChatVisuals.RailBg
-                : ChatVisuals.OutgoingBubble;
-            ChatVisuals.DrawAiSparkleIcon(
+            if (aiLoading)
+            {
+                ChatVisuals.DrawMiniSpinner(
+                    draw,
+                    aiPos + new Vector2(aiSize * 0.5f),
+                    8f * scale,
+                    ChatVisuals.Color(ChatVisuals.OutgoingBubble),
+                    (float)ImGui.GetTime(),
+                    MathF.Max(1.8f, 2f * scale)
+                );
+            }
+            else
+            {
+                var aiIconCol =
+                    !canGenerate ? ChatVisuals.SendIconIdle
+                    : aiHovered || aiActive || aiMenuOpen ? ChatVisuals.RailBg
+                    : ChatVisuals.OutgoingBubble;
+                ChatVisuals.DrawAiSparkleIcon(
+                    draw,
+                    aiPos + new Vector2(aiSize * 0.5f),
+                    20f * scale,
+                    ChatVisuals.Color(aiIconCol)
+                );
+            }
+
+            ChatVisuals.ApplyPressScale(
                 draw,
+                aiVtxStart,
                 aiPos + new Vector2(aiSize * 0.5f),
-                20f * scale,
-                ChatVisuals.Color(aiIconCol)
+                ChatVisuals.UpdatePressScale("##ai-reply", canGenerate, aiActive)
             );
 
             if (aiHovered && !aiMenuOpen)
@@ -791,11 +835,41 @@ internal sealed partial class MomoTalkWindow
 
         var hasText = !string.IsNullOrWhiteSpace(draft.Text);
         var sendHovered = canSend && ImGui.IsItemHovered();
-        var iconCol =
-            !canSend || !hasText ? ChatVisuals.SendIconIdle
-            : sendHovered ? ChatVisuals.RailBg
-            : ChatVisuals.OutgoingBubble;
-        ChatVisuals.DrawSendIcon(draw, sendPos + new Vector2(sendSize * 0.5f), 20f * scale, ChatVisuals.Color(iconCol));
+        var sendActive = canSend && hasText && ImGui.IsItemActive();
+        if (canSend && hasText && sendHovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        var sendVtxStart = draw.VtxBuffer.Size;
+        if (draft.Pending is not null)
+        {
+            ChatVisuals.DrawMiniSpinner(
+                draw,
+                sendPos + new Vector2(sendSize * 0.5f),
+                8f * scale,
+                ChatVisuals.Color(ChatVisuals.OutgoingBubble),
+                (float)ImGui.GetTime(),
+                MathF.Max(1.8f, 2f * scale)
+            );
+        }
+        else
+        {
+            var iconCol =
+                !canSend || !hasText ? ChatVisuals.SendIconIdle
+                : sendHovered || sendActive ? ChatVisuals.RailBg
+                : ChatVisuals.OutgoingBubble;
+            ChatVisuals.DrawSendIcon(
+                draw,
+                sendPos + new Vector2(sendSize * 0.5f),
+                20f * scale,
+                ChatVisuals.Color(iconCol)
+            );
+        }
+
+        ChatVisuals.ApplyPressScale(
+            draw,
+            sendVtxStart,
+            sendPos + new Vector2(sendSize * 0.5f),
+            ChatVisuals.UpdatePressScale("##send", canSend && hasText, sendActive)
+        );
 
         if (clicked && target is not null)
         {

@@ -702,6 +702,8 @@ internal sealed partial class MomoTalkWindow
         {
             ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
             popupHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+            if (popupHovered)
+                ChatVisuals.NoteClickEffectSurfaceHovered();
             popupFocused = ImGui.IsWindowFocused();
 
             var draw = ImGui.GetWindowDrawList();
@@ -892,13 +894,38 @@ internal sealed partial class MomoTalkWindow
             }
 
             var hovered = ImGui.IsItemHovered();
-            if (hovered && ImGui.GetIO().MouseDelta != Vector2.Zero)
-                completionPopup.SelectedIndex = absIndex;
-
-            if (selected || hovered)
+            if (hovered)
             {
-                var bg = selected ? ChatVisuals.ModalButtonHover : ChatVisuals.ListHover;
-                draw.AddRectFilled(rowPos, rowPos + new Vector2(innerW, rowH), ChatVisuals.Color(bg), 6f * scale);
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                if (ImGui.GetIO().MouseDelta != Vector2.Zero)
+                    completionPopup.SelectedIndex = absIndex;
+            }
+
+            if (selected)
+            {
+                draw.AddRectFilled(
+                    rowPos,
+                    rowPos + new Vector2(innerW, rowH),
+                    ChatVisuals.Color(ChatVisuals.ThemeSelectedRowBg()),
+                    6f * scale
+                );
+                var barW = MathF.Max(2f, 2.5f * scale);
+                var barInsetY = 4f * scale;
+                draw.AddRectFilled(
+                    new Vector2(rowPos.X + 1.5f * scale, rowPos.Y + barInsetY),
+                    new Vector2(rowPos.X + 1.5f * scale + barW, rowPos.Y + rowH - barInsetY),
+                    ChatVisuals.Color(ChatVisuals.ThemeAccentOnLight()),
+                    barW * 0.5f
+                );
+            }
+            else if (hovered)
+            {
+                draw.AddRectFilled(
+                    rowPos,
+                    rowPos + new Vector2(innerW, rowH),
+                    ChatVisuals.Color(ChatVisuals.MenuHoverBg),
+                    6f * scale
+                );
             }
 
             var numText = (slot + 1).ToString(CultureInfo.InvariantCulture);
@@ -1086,8 +1113,17 @@ internal sealed partial class MomoTalkWindow
         ImGui.SetCursorScreenPos(pos);
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
+        var active = ImGui.IsItemActive();
         if (hovered)
-            draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        var vtxStart = draw.VtxBuffer.Size;
+        if (hovered || active)
+            draw.AddRectFilled(
+                pos,
+                pos + size,
+                ChatVisuals.Color(active ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg),
+                5f * scale
+            );
 
         var fontSize = ImGui.GetFontSize() * 0.86f;
         var textSize = ChatVisuals.CalcTextSize(label, fontSize);
@@ -1097,6 +1133,12 @@ internal sealed partial class MomoTalkWindow
             fontSize,
             ChatVisuals.Color(hovered ? ChatVisuals.Ink : ChatVisuals.Muted),
             label
+        );
+        ChatVisuals.ApplyPressScale(
+            draw,
+            vtxStart,
+            pos + size * 0.5f,
+            ChatVisuals.UpdatePressScale(id, enabled: true, active)
         );
         return clicked;
     }

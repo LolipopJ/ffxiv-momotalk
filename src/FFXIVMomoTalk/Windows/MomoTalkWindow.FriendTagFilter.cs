@@ -105,10 +105,27 @@ internal sealed partial class MomoTalkWindow
         if (!popup)
             return;
 
+        if (
+            ImGui.IsWindowHovered(
+                ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+            )
+        )
+            ChatVisuals.NoteClickEffectSurfaceHovered();
+
         var draw = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();
         var innerW = MathF.Max(80f * scale, ImGui.GetContentRegionAvail().X);
         var headerH = 24f * scale;
+        var winPos = ImGui.GetWindowPos();
+        var winWidth = ImGui.GetWindowSize().X;
+        var headerBandH = (origin.Y - winPos.Y) + headerH + 6f * scale;
+        draw.AddRectFilled(
+            winPos,
+            new Vector2(winPos.X + winWidth, winPos.Y + headerBandH),
+            ChatVisuals.Color(ChatVisuals.ModalHeaderBg),
+            10f * scale,
+            ImDrawFlags.RoundCornersTop
+        );
 
         var titleFontSize = ImGui.GetFontSize() * 0.94f;
         var clearFontSize = ImGui.GetFontSize() * 0.86f;
@@ -142,14 +159,19 @@ internal sealed partial class MomoTalkWindow
         if (clearHovered)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            draw.AddRectFilled(clearPos, clearPos + clearBtnSize, ChatVisuals.Color(ChatVisuals.ListHover), 5f * scale);
+            draw.AddRectFilled(
+                clearPos,
+                clearPos + clearBtnSize,
+                ChatVisuals.Color(ChatVisuals.MenuHoverBg),
+                5f * scale
+            );
         }
 
         ChatVisuals.AddText(
             draw,
             clearPos + (clearBtnSize - clearSize) * 0.5f,
             clearFontSize,
-            ChatVisuals.Color(hasFilters ? ChatVisuals.HeaderPinkActive : ChatVisuals.Placeholder),
+            ChatVisuals.Color(hasFilters ? ChatVisuals.ThemeAccentOnLight() : ChatVisuals.Placeholder),
             clearLabel
         );
         if (clearClicked)
@@ -157,8 +179,8 @@ internal sealed partial class MomoTalkWindow
 
         var dividerY = origin.Y + headerH + 6f * scale;
         draw.AddLine(
-            new Vector2(origin.X, dividerY),
-            new Vector2(origin.X + innerW, dividerY),
+            new Vector2(winPos.X, dividerY),
+            new Vector2(winPos.X + winWidth, dividerY),
             ChatVisuals.Color(ChatVisuals.ModalDivider),
             1f
         );
@@ -233,38 +255,14 @@ internal sealed partial class MomoTalkWindow
                 listDraw.AddRectFilled(
                     rowOrigin,
                     rowOrigin + rowSize,
-                    ChatVisuals.Color(ChatVisuals.ListHover),
+                    ChatVisuals.Color(ChatVisuals.MenuHoverBg),
                     6f * scale
                 );
             }
 
-            var boxSize = 14f * scale;
+            var boxSize = 16f * scale;
             var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-            listDraw.AddRectFilled(
-                boxPos,
-                boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.White),
-                3.5f * scale
-            );
-            listDraw.AddRect(
-                boxPos,
-                boxPos + new Vector2(boxSize),
-                ChatVisuals.Color(isChecked ? ChatVisuals.HeaderPink : ChatVisuals.BadgeBorder),
-                3.5f * scale,
-                ImDrawFlags.None,
-                1.3f
-            );
-
-            if (isChecked)
-            {
-                var p1 = boxPos + new Vector2(boxSize * 0.22f, boxSize * 0.54f);
-                var p2 = boxPos + new Vector2(boxSize * 0.44f, boxSize * 0.74f);
-                var p3 = boxPos + new Vector2(boxSize * 0.78f, boxSize * 0.28f);
-                var tickCol = ChatVisuals.Color(ChatVisuals.White);
-                var tickWidth = MathF.Max(1.6f, 1.8f * scale);
-                listDraw.AddLine(p1, p2, tickCol, tickWidth);
-                listDraw.AddLine(p2, p3, tickCol, tickWidth);
-            }
+            ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isChecked, hovered, disabled: false, scale);
 
             var countText = count.ToString(CultureInfo.InvariantCulture);
             var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
@@ -349,12 +347,12 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
-                var bg = hovered ? ChatVisuals.ListHover : ChatVisuals.White;
-                draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), layout.ChipHeight * 0.5f);
+                var (chipBg, chipBorder, chipText) = ChatVisuals.GetTagChipColors(selected: true, hovered);
+                draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(chipBg), layout.ChipHeight * 0.5f);
                 draw.AddRect(
                     chipPos,
                     chipPos + chipSize,
-                    ChatVisuals.Color(ChatVisuals.HeaderPink),
+                    ChatVisuals.Color(chipBorder),
                     layout.ChipHeight * 0.5f,
                     ImDrawFlags.None,
                     1.2f
@@ -362,7 +360,7 @@ internal sealed partial class MomoTalkWindow
 
                 var labelSize = ChatVisuals.CalcTextSize(chip.Label, layout.ChipFontSize);
                 var textPos = new Vector2(chipPos.X + 8f * scale, chipPos.Y + (layout.ChipHeight - labelSize.Y) * 0.5f);
-                ChatVisuals.AddText(draw, textPos, layout.ChipFontSize, ChatVisuals.Color(ChatVisuals.Ink), chip.Label);
+                ChatVisuals.AddText(draw, textPos, layout.ChipFontSize, ChatVisuals.Color(chipText), chip.Label);
 
                 var closeSize = 10f * scale;
                 var closeCenter = new Vector2(

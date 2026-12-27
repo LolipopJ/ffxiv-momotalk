@@ -238,6 +238,7 @@
   <data name="SenderFilterRegex" xml:space="preserve"><value>Regex de filtre d&apos;expéditeur</value></data>
   <data name="Settings" xml:space="preserve"><value>Paramètres</value></data>
   <data name="Show" xml:space="preserve"><value>Afficher</value></data>
+  <data name="ShowClickEffects" xml:space="preserve"><value>Afficher les effets de clic</value></data>
   <data name="ShowFloatingEntry" xml:space="preserve"><value>Afficher le bouton flottant</value></data>
   <data name="ShowFriendAnniversaries" xml:space="preserve"><value>Afficher les anniversaires d’amis</value></data>
   <data name="ShowIntroAnimation" xml:space="preserve"><value>Afficher l’animation d’ouverture</value></data>
@@ -419,4 +420,9 @@
   <data name="CrossDcTravelConfirm" xml:space="preserve"><value>Voyager vers {0} nécessite un voyage vers un autre centre de données, ce qui vous ramènera à l&apos;écran de sélection des personnages. Continuer ?</value></data>
   <data name="CrossDcTravelAction" xml:space="preserve"><value>Voyager</value></data>
   <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>Anciens noms (PlayerTrack)</value></data>
+  <data name="SettingsSectionAppearance" xml:space="preserve"><value>Apparence</value></data>
+  <data name="SettingsSectionBehavior" xml:space="preserve"><value>Comportement</value></data>
+  <data name="SettingsSectionTranslation" xml:space="preserve"><value>Traduction</value></data>
+  <data name="SettingsSectionConnection" xml:space="preserve"><value>Connexion</value></data>
+  <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>Filtre de messages</value></data>
 </root>

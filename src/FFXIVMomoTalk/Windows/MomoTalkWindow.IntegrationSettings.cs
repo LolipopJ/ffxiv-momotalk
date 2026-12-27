@@ -61,9 +61,8 @@ internal sealed partial class MomoTalkWindow
     )
     {
         var cfg = config.Integrations;
-        var sectionTitleH = labelFontSize + 6f * uiScale;
-        var dividerH = 20f * uiScale;
-        var itemGap = 12f * uiScale;
+        var sectionFontSize = labelFontSize * 1.04f;
+        var itemGap = 10f * uiScale;
         var switchW = 44f * uiScale;
         var rowH = 30f * uiScale;
         var descFont = subLabelFontSize;
@@ -135,40 +134,51 @@ internal sealed partial class MomoTalkWindow
 
         var tomestoneHeader = MeasureHeader(Loc.Text("IntegrationTomestone"), false, false, null);
 
-        var bodyHeight =
-            sectionTitleH
-            + nativeHeader.HeaderHeight
-            + nativeChildrenH
-            + itemGap
-            + lodestoneHeader.HeaderHeight
-            + dividerH
-            + sectionTitleH
-            + ffLogsHeader.HeaderHeight
+        var builtInTitle = Loc.Text("IntegrationGroupBuiltIn");
+        var thirdPartyTitle = Loc.Text("IntegrationGroupThirdParty");
+        var otherTitle = Loc.Text("IntegrationGroupOther");
+        var builtInContentH = nativeHeader.HeaderHeight + nativeChildrenH + itemGap + lodestoneHeader.HeaderHeight;
+        var thirdPartyContentH =
+            ffLogsHeader.HeaderHeight
             + itemGap
             + lifestreamHeader.HeaderHeight
             + lifestreamChildrenH
             + itemGap
             + playerTrackHeader.HeaderHeight
-            + playerTrackChildrenH
-            + dividerH
-            + sectionTitleH
-            + tomestoneHeader.HeaderHeight
-            + dividerH
-            + inputHeight;
+            + playerTrackChildrenH;
+        var otherContentH = tomestoneHeader.HeaderHeight;
+
+        var cardGap = SettingsCardGap * uiScale;
+        var builtInCardH = MeasureSettingsSectionCardHeight(builtInTitle, builtInContentH, sectionFontSize, uiScale);
+        var thirdPartyCardH = MeasureSettingsSectionCardHeight(
+            thirdPartyTitle,
+            thirdPartyContentH,
+            sectionFontSize,
+            uiScale
+        );
+        var otherCardH = MeasureSettingsSectionCardHeight(otherTitle, otherContentH, sectionFontSize, uiScale);
+
+        var bodyHeight = builtInCardH + cardGap + thirdPartyCardH + cardGap + otherCardH + cardGap + inputHeight;
 
         return new IntegrationSettingsMetrics(
             innerWidth,
             labelFontSize,
+            sectionFontSize,
             descFont,
             inputHeight,
             uiScale,
-            sectionTitleH,
-            dividerH,
+            cardGap,
             itemGap,
             childIndent,
             childPad,
             childRowGap,
             childGapTop,
+            builtInTitle,
+            builtInCardH,
+            thirdPartyTitle,
+            thirdPartyCardH,
+            otherTitle,
+            otherCardH,
             nativeHeader,
             nativeChildren,
             nativeChildrenH,
@@ -187,7 +197,8 @@ internal sealed partial class MomoTalkWindow
 
     private float DrawIntegrationSettings(
         ImDrawListPtr draw,
-        float leftX,
+        float cardLeftX,
+        float cardWidth,
         float cursorY,
         IntegrationSettingsMetrics m,
         float alpha,
@@ -195,33 +206,7 @@ internal sealed partial class MomoTalkWindow
     )
     {
         var cfg = config.Integrations;
-        var mutedCol = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha));
-        var dividerCol = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, alpha));
-
-        void DrawSectionHeader(string label)
-        {
-            ChatVisuals.AddBoldText(
-                draw,
-                new Vector2(leftX, cursorY),
-                m.LabelFontSize * 0.94f,
-                mutedCol,
-                label,
-                m.UiScale
-            );
-            cursorY += m.SectionTitleHeight;
-        }
-
-        void DrawDivider()
-        {
-            var y = MathF.Round(cursorY + m.DividerHeight * 0.5f);
-            draw.AddLine(
-                new Vector2(leftX, y),
-                new Vector2(leftX + m.InnerWidth, y),
-                dividerCol,
-                MathF.Max(1f, m.UiScale)
-            );
-            cursorY += m.DividerHeight;
-        }
+        var leftX = cardLeftX + SettingsCardPadX * m.UiScale;
 
         bool DrawIntegrationRow(
             string id,
@@ -230,6 +215,30 @@ internal sealed partial class MomoTalkWindow
             IntegrationToggleIndex animIndex
         )
         {
+            var rowPos = new Vector2(leftX, cursorY);
+            var rowSize = new Vector2(m.InnerWidth, header.HeaderHeight);
+            var toggled = false;
+            var rowHovered = false;
+            if (interactive)
+            {
+                ImGui.SetCursorScreenPos(rowPos);
+                toggled = ImGui.InvisibleButton(id, rowSize);
+                rowHovered = ImGui.IsItemHovered();
+                if (rowHovered)
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            }
+
+            if (rowHovered)
+            {
+                var pad = 4f * m.UiScale;
+                draw.AddRectFilled(
+                    rowPos - new Vector2(pad, 0f),
+                    rowPos + new Vector2(m.InnerWidth + pad, header.HeaderHeight),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f)),
+                    6f * m.UiScale
+                );
+            }
+
             var switchW = 44f * m.UiScale;
             var switchH = 24f * m.UiScale;
             var iconSize = 15f * m.UiScale;
@@ -273,15 +282,16 @@ internal sealed partial class MomoTalkWindow
                 leftX + m.InnerWidth - switchW,
                 cursorY + (header.HeaderHeight - switchH) * 0.5f
             );
-            var toggled = ChatVisuals.DrawToggleSwitch(
+            ChatVisuals.DrawToggleSwitch(
                 draw,
-                id,
+                $"{id}-sw",
                 switchPos,
                 value,
                 ref integrationSwitchAnims[(int)animIndex],
                 m.UiScale,
                 alpha,
-                interactive
+                interactive: false,
+                hoveredOverride: rowHovered
             );
 
             cursorY += header.HeaderHeight;
@@ -319,6 +329,28 @@ internal sealed partial class MomoTalkWindow
                 var item = items[i];
                 var textSize = ChatVisuals.CalcTextSize(item.Label, m.DescFontSize, maxLabelW);
                 var rowH = MathF.Max(26f * m.UiScale, textSize.Y + 4f * m.UiScale);
+                var rowClicked = false;
+                var rowHovered = false;
+                if (interactive)
+                {
+                    ImGui.SetCursorScreenPos(new Vector2(innerLeft, rowY));
+                    rowClicked = ImGui.InvisibleButton(item.Id, new Vector2(innerW, rowH));
+                    rowHovered = ImGui.IsItemHovered();
+                    if (rowHovered)
+                        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                }
+
+                if (rowHovered)
+                {
+                    var pad = 4f * m.UiScale;
+                    draw.AddRectFilled(
+                        new Vector2(innerLeft - pad, rowY),
+                        new Vector2(innerLeft + innerW + pad, rowY + rowH),
+                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.65f)),
+                        5f * m.UiScale
+                    );
+                }
+
                 ChatVisuals.AddText(
                     draw,
                     new Vector2(innerLeft, rowY + (rowH - textSize.Y) * 0.5f),
@@ -328,18 +360,18 @@ internal sealed partial class MomoTalkWindow
                     maxLabelW
                 );
                 var switchPos = new Vector2(innerLeft + innerW - switchW, rowY + (rowH - switchH) * 0.5f);
-                if (
-                    ChatVisuals.DrawToggleSwitch(
-                        draw,
-                        item.Id,
-                        switchPos,
-                        item.Value,
-                        ref integrationSwitchAnims[(int)item.AnimIndex],
-                        m.UiScale,
-                        alpha,
-                        interactive
-                    )
-                )
+                ChatVisuals.DrawToggleSwitch(
+                    draw,
+                    $"{item.Id}-sw",
+                    switchPos,
+                    item.Value,
+                    ref integrationSwitchAnims[(int)item.AnimIndex],
+                    m.UiScale,
+                    alpha,
+                    interactive: false,
+                    hoveredOverride: rowHovered
+                );
+                if (rowClicked)
                 {
                     item.Toggle();
                     saveConfig();
@@ -351,8 +383,19 @@ internal sealed partial class MomoTalkWindow
             cursorY += actualBoxH;
         }
 
-        // Section 1: Built-in
-        DrawSectionHeader(Loc.Text("IntegrationGroupBuiltIn"));
+        // Card 1: Built-in
+        var card1Top = cursorY;
+        var card1Content = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, card1Top),
+            cardWidth,
+            m.BuiltInCardHeight,
+            m.BuiltInTitle,
+            m.SectionFontSize,
+            m.UiScale,
+            alpha
+        );
+        cursorY = card1Content.Y;
         if (
             DrawIntegrationRow(
                 "##int-native-ctx",
@@ -403,9 +446,20 @@ internal sealed partial class MomoTalkWindow
             saveConfig();
         }
 
-        // Section 2: Third-party plugins
-        DrawDivider();
-        DrawSectionHeader(Loc.Text("IntegrationGroupThirdParty"));
+        // Card 2: Third-party plugins
+        cursorY = card1Top + m.BuiltInCardHeight + m.CardGap;
+        var card2Top = cursorY;
+        var card2Content = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, card2Top),
+            cardWidth,
+            m.ThirdPartyCardHeight,
+            m.ThirdPartyTitle,
+            m.SectionFontSize,
+            m.UiScale,
+            alpha
+        );
+        cursorY = card2Content.Y;
         if (
             DrawIntegrationRow(
                 "##int-fflogs",
@@ -512,9 +566,20 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        // Section 3: Other integrations
-        DrawDivider();
-        DrawSectionHeader(Loc.Text("IntegrationGroupOther"));
+        // Card 3: Other integrations
+        cursorY = card2Top + m.ThirdPartyCardHeight + m.CardGap;
+        var card3Top = cursorY;
+        var card3Content = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, card3Top),
+            cardWidth,
+            m.OtherCardHeight,
+            m.OtherTitle,
+            m.SectionFontSize,
+            m.UiScale,
+            alpha
+        );
+        cursorY = card3Content.Y;
         if (
             DrawIntegrationRow(
                 "##int-tomestone",
@@ -529,14 +594,14 @@ internal sealed partial class MomoTalkWindow
         }
 
         // Reset defaults
-        DrawDivider();
+        cursorY = card3Top + m.OtherCardHeight + m.CardGap;
         if (
             ChatVisuals.DrawModalButton(
                 draw,
                 "##int-reset-defaults",
                 Loc.Text("ResetIntegrationsToDefaults"),
-                new Vector2(leftX, cursorY),
-                new Vector2(m.InnerWidth, m.InputHeight),
+                new Vector2(cardLeftX, cursorY),
+                new Vector2(cardWidth, m.InputHeight),
                 primary: false,
                 enabled: interactive && !cfg.IsAtDefaults(),
                 m.UiScale,
@@ -565,16 +630,22 @@ internal sealed partial class MomoTalkWindow
     private readonly record struct IntegrationSettingsMetrics(
         float InnerWidth,
         float LabelFontSize,
+        float SectionFontSize,
         float DescFontSize,
         float InputHeight,
         float UiScale,
-        float SectionTitleHeight,
-        float DividerHeight,
+        float CardGap,
         float ItemGap,
         float ChildIndent,
         float ChildPad,
         float ChildRowGap,
         float ChildGapTop,
+        string BuiltInTitle,
+        float BuiltInCardHeight,
+        string ThirdPartyTitle,
+        float ThirdPartyCardHeight,
+        string OtherTitle,
+        float OtherCardHeight,
         IntegrationHeaderMetrics NativeHeader,
         string[] NativeChildren,
         float NativeChildrenHeight,

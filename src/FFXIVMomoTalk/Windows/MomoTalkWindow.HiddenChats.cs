@@ -170,6 +170,8 @@ internal sealed partial class MomoTalkWindow
         var restoreHovered = ImGui.IsItemHovered();
         var restoreActive = ImGui.IsItemActive();
         var restoreRightClicked = restoreHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
+        if (rowHovered || restoreHovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
         rightClicked = rowRightClicked || restoreRightClicked;
 
@@ -183,8 +185,16 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        if (isSelected || rowHovered || restoreHovered)
-            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(ChatVisuals.ListHover));
+        var highlight = ChatVisuals.UpdateRowHighlight(
+            $"##hidden-chat-{storageId}",
+            isSelected,
+            rowHovered || restoreHovered
+        );
+        if (highlight > 0.001f)
+        {
+            var bg = Vector4.Lerp(ChatVisuals.ListBg, ChatVisuals.ListHover, highlight);
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+        }
 
         draw.AddLine(
             new Vector2(origin.X, origin.Y + rowHeight - 1f),
@@ -213,6 +223,7 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        var restoreVtxStart = draw.VtxBuffer.Size;
         var restoreBg =
             restoreActive ? ChatVisuals.ModalButtonActive
             : restoreHovered ? ChatVisuals.ModalButtonHover
@@ -237,6 +248,12 @@ internal sealed partial class MomoTalkWindow
             14f * scale,
             ChatVisuals.Color(restoreIconCol),
             MathF.Max(1.4f, 1.5f * scale)
+        );
+        ChatVisuals.ApplyPressScale(
+            draw,
+            restoreVtxStart,
+            restorePos + new Vector2(restoreSize * 0.5f),
+            ChatVisuals.UpdatePressScale($"##restore-hidden-{storageId}", enabled: true, restoreActive)
         );
 
         var tagFontSize = ImGui.GetFontSize() * 0.84f;

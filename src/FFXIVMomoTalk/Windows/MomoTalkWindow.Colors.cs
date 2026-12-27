@@ -312,6 +312,13 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        if (
+            ImGui.IsWindowHovered(
+                ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+            )
+        )
+            ChatVisuals.NoteClickEffectSurfaceHovered();
+
         picker.IsOpen = true;
         var draw = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();

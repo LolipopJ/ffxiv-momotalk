@@ -637,19 +637,36 @@ internal sealed partial class MomoTalkWindow
 
         ImGui.SetCursorPos(new Vector2(12f * scale, 10f * scale));
         ImGui.TextColored(ChatVisuals.AlertText, Loc.Text("ReadConversationsFailed"));
-        ImGui.SetCursorPosX(12f * scale);
-        using (ImRaii.Disabled(IsRetryingMigration(messages)))
+        var retrying = IsRetryingMigration(messages);
+        var label = Loc.Text("Retry");
+        var availW = MathF.Max(60f * scale, ImGui.GetContentRegionAvail().X - 24f * scale);
+        var btnW =
+            ChatVisuals.MeasureCompactModalButton(label, scale, MathF.Min(120f * scale, availW))
+            + (retrying ? 16f * scale : 0f);
+        var btnH = 26f * scale;
+        var btnPos = ImGui.GetCursorScreenPos() + new Vector2(12f * scale, 2f * scale);
+        if (
+            ChatVisuals.DrawCompactModalButton(
+                ImGui.GetWindowDrawList(),
+                "##retry-conversations",
+                label,
+                btnPos,
+                new Vector2(btnW, btnH),
+                enabled: !retrying,
+                scale,
+                alpha: 1f,
+                loading: retrying
+            )
+        )
         {
-            if (ImGui.SmallButton($"{Loc.Text("Retry")}###retry-conversations"))
-            {
-                if (messages.HasMigrationFailure(CurrentSession!.ContentId))
-                    StartStoreMigrationRetry(messages, CurrentSession.ContentId);
-                else
-                    state.SummariesSync.Invalidate();
-            }
+            if (messages.HasMigrationFailure(CurrentSession!.ContentId))
+                StartStoreMigrationRetry(messages, CurrentSession.ContentId);
+            else
+                state.SummariesSync.Invalidate();
         }
 
-        ImGui.Spacing();
+        ImGui.SetCursorScreenPos(new Vector2(btnPos.X - 12f * scale, btnPos.Y + btnH + 6f * scale));
+        ImGui.Dummy(Vector2.Zero);
     }
 
     private void DrawChatsList(SocialSnapshot snapshot, float scale)
@@ -872,6 +889,8 @@ internal sealed partial class MomoTalkWindow
 
         clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         doubleClicked = hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
         rightClicked = hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
 
@@ -887,10 +906,23 @@ internal sealed partial class MomoTalkWindow
                 : (hovered ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg);
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
         }
-        else if (isSelected || hovered)
-            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(ChatVisuals.ListHover));
         else if (rowBgOverride is { } bgOverride)
-            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bgOverride));
+        {
+            var bg =
+                isSelected ? Vector4.Lerp(bgOverride, ChatVisuals.MatchSuccessText, 0.12f)
+                : hovered ? Vector4.Lerp(bgOverride, ChatVisuals.White, 0.22f)
+                : bgOverride;
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+        }
+        else
+        {
+            var highlight = ChatVisuals.UpdateRowHighlight(id, isSelected, hovered);
+            if (highlight > 0.001f)
+            {
+                var bg = Vector4.Lerp(ChatVisuals.ListBg, ChatVisuals.ListHover, highlight);
+                draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+            }
+        }
 
         if (leftAccent is { } accent)
             draw.AddRectFilled(

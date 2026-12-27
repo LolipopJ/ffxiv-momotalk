@@ -45,7 +45,7 @@
   <data name="AiPresetWhiteMageMercy" xml:space="preserve"><value>「白魔法師」之慈悲</value></data>
   <data name="AiRateLimitExceeded" xml:space="preserve"><value>請求過於頻繁（HTTP 429）。請稍後再試。</value></data>
   <data name="AiRequestTimedOut" xml:space="preserve"><value>AI 請求逾時。</value></data>
-  <data name="AiSettings" xml:space="preserve"><value>AI 設定</value></data>
+  <data name="AiSettings" xml:space="preserve"><value>ＡＩ</value></data>
   <data name="AiTranslateFailed" xml:space="preserve"><value>無法翻譯聊天訊息。</value></data>
   <data name="AiUnsupportedContent" xml:space="preserve"><value>LLM 回應使用了不支援的內容格式。</value></data>
   <data name="ApiKey" xml:space="preserve"><value>API 金鑰</value></data>
@@ -238,6 +238,7 @@
   <data name="SenderFilterRegex" xml:space="preserve"><value>人名過濾正規式</value></data>
   <data name="Settings" xml:space="preserve"><value>設定</value></data>
   <data name="Show" xml:space="preserve"><value>顯示</value></data>
+  <data name="ShowClickEffects" xml:space="preserve"><value>顯示點擊動效</value></data>
   <data name="ShowFloatingEntry" xml:space="preserve"><value>顯示浮動按鈕</value></data>
   <data name="ShowFriendAnniversaries" xml:space="preserve"><value>顯示好友紀念日</value></data>
   <data name="ShowIntroAnimation" xml:space="preserve"><value>播放開場動畫</value></data>
@@ -419,4 +420,9 @@
   <data name="CrossDcTravelConfirm" xml:space="preserve"><value>前往 {0} 需要跨大區超域傳送，將會返回角色選擇畫面。是否繼續？</value></data>
   <data name="CrossDcTravelAction" xml:space="preserve"><value>確認傳送</value></data>
   <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>曾用名（PlayerTrack）</value></data>
+  <data name="SettingsSectionAppearance" xml:space="preserve"><value>外觀</value></data>
+  <data name="SettingsSectionBehavior" xml:space="preserve"><value>行為</value></data>
+  <data name="SettingsSectionTranslation" xml:space="preserve"><value>翻譯</value></data>
+  <data name="SettingsSectionConnection" xml:space="preserve"><value>連線</value></data>
+  <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>訊息過濾</value></data>
 </root>

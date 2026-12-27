@@ -238,6 +238,7 @@
   <data name="SenderFilterRegex" xml:space="preserve"><value>Absendername-Filter (Regex)</value></data>
   <data name="Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="Show" xml:space="preserve"><value>Anzeigen</value></data>
+  <data name="ShowClickEffects" xml:space="preserve"><value>Klickeffekte anzeigen</value></data>
   <data name="ShowFloatingEntry" xml:space="preserve"><value>Schwebende Schaltfläche anzeigen</value></data>
   <data name="ShowFriendAnniversaries" xml:space="preserve"><value>Freundschaftsjubiläen anzeigen</value></data>
   <data name="ShowIntroAnimation" xml:space="preserve"><value>Startanimation anzeigen</value></data>
@@ -419,4 +420,9 @@
   <data name="CrossDcTravelConfirm" xml:space="preserve"><value>Für die Reise nach {0} ist eine Datenzentrumsreise erforderlich, die zur Charakterauswahl zurückführt. Fortfahren?</value></data>
   <data name="CrossDcTravelAction" xml:space="preserve"><value>Reisen</value></data>
   <data name="PlayerTrackPreviousNames" xml:space="preserve"><value>Frühere Namen (PlayerTrack)</value></data>
+  <data name="SettingsSectionAppearance" xml:space="preserve"><value>Darstellung</value></data>
+  <data name="SettingsSectionBehavior" xml:space="preserve"><value>Verhalten</value></data>
+  <data name="SettingsSectionTranslation" xml:space="preserve"><value>Übersetzung</value></data>
+  <data name="SettingsSectionConnection" xml:space="preserve"><value>Verbindung</value></data>
+  <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>Nachrichtenfilter</value></data>
 </root>

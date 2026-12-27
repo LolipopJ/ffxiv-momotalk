@@ -154,6 +154,12 @@ internal sealed partial class MomoTalkWindow
             10f * scale,
             ImDrawFlags.RoundCornersBottom
         );
+        draw.AddLine(
+            pos,
+            pos + new Vector2(size.X, 0f),
+            ChatVisuals.Color(ChatVisuals.WithAlpha(ChatVisuals.White, 0.14f)),
+            MathF.Max(1f, scale)
+        );
 
         var quarter = MathF.Floor(size.X / 4f);
         DrawNavTabButton(
@@ -233,6 +239,9 @@ internal sealed partial class MomoTalkWindow
 
         var selectedTab = activeTab == tab;
         var hovered = ImGui.IsItemHovered();
+        var active = ImGui.IsItemActive();
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         var bg =
             selectedTab ? ChatVisuals.RailActive
             : hovered ? Vector4.Lerp(ChatVisuals.RailBg, ChatVisuals.RailActive, 0.55f)
@@ -253,6 +262,7 @@ internal sealed partial class MomoTalkWindow
         var bgCol = ChatVisuals.Color(bg);
         var center = pos + size * 0.5f;
         var iconSize = 24f * scale;
+        var iconVtxStart = draw.VtxBuffer.Size;
         switch (tab)
         {
             case NavTab.Contacts:
@@ -268,6 +278,13 @@ internal sealed partial class MomoTalkWindow
                 ChatVisuals.DrawHiddenChatsIcon(draw, center, iconSize, iconColor, bgCol);
                 break;
         }
+
+        ChatVisuals.ApplyPressScale(
+            draw,
+            iconVtxStart,
+            center,
+            ChatVisuals.UpdatePressScale(id, enabled: true, active)
+        );
 
         if (hovered)
         {

@@ -32,33 +32,6 @@ internal sealed partial class MomoTalkWindow
         return changed;
     }
 
-    private static bool DrawSettingIntField(
-        ImDrawListPtr draw,
-        string id,
-        Vector2 pos,
-        float width,
-        float height,
-        ref int value,
-        string tooltip,
-        float uiScale,
-        float alpha,
-        bool interactive,
-        out bool deactivatedAfterEdit
-    )
-    {
-        var size = PrepareSettingField(draw, pos, width, height, uiScale, alpha, out var rounding);
-        bool changed;
-        using (PushSettingFieldInputScope(width, height, 24f * uiScale, uiScale))
-        {
-            var flags = interactive ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.ReadOnly;
-            changed = ImGui.InputInt(id, ref value, 0, 0, "%d", flags);
-        }
-
-        deactivatedAfterEdit = interactive && ImGui.IsItemDeactivatedAfterEdit();
-        DrawSettingFieldBorder(draw, pos, size, rounding, uiScale, alpha, interactive, tooltip);
-        return changed;
-    }
-
     private static Vector2 PrepareSettingField(
         ImDrawListPtr draw,
         Vector2 pos,

@@ -8,15 +8,17 @@ internal sealed partial class MomoTalkWindow
     private AdvancedSettingsMetrics MeasureAdvancedSettings(
         float innerWidth,
         float labelFontSize,
+        float sectionFontSize,
         float labelHeight,
         float inputHeight,
         float fieldGap,
         float uiScale
     )
     {
+        var sectionTitle = Loc.Text("SettingsSectionMessageFilter");
         var hintText = Loc.Text("MessageFilterHint");
         var hintFontSize = labelFontSize * 0.92f;
-        var hintHeight = ChatVisuals.CalcTextSize(hintText, hintFontSize, innerWidth).Y;
+        var hintHeight = ChatVisuals.MeasureOptionNoteHeight(hintText, innerWidth, hintFontSize, uiScale);
 
         var senderError = config.SenderFilterRegexError is { } senderErr ? Loc.Format("InvalidRegex", senderErr) : null;
         var senderBanner = senderError is not null
@@ -31,7 +33,7 @@ internal sealed partial class MomoTalkWindow
             : (ChatVisuals.BannerLayout?)null;
 
         var bannerGap = 6f * uiScale;
-        var bodyHeight =
+        var contentHeight =
             hintHeight
             + fieldGap
             + labelHeight
@@ -41,14 +43,17 @@ internal sealed partial class MomoTalkWindow
             + labelHeight
             + inputHeight
             + (messageBanner is { } mb ? bannerGap + mb.Height : 0f);
+        var cardHeight = MeasureSettingsSectionCardHeight(sectionTitle, contentHeight, sectionFontSize, uiScale);
 
         return new AdvancedSettingsMetrics(
             innerWidth,
             labelFontSize,
+            sectionFontSize,
             labelHeight,
             inputHeight,
             fieldGap,
             uiScale,
+            sectionTitle,
             hintText,
             hintFontSize,
             hintHeight,
@@ -56,34 +61,47 @@ internal sealed partial class MomoTalkWindow
             senderBanner,
             messageError,
             messageBanner,
-            bodyHeight
+            cardHeight
         );
     }
 
     private float DrawAdvancedSettings(
         ImDrawListPtr draw,
-        float bannerOriginX,
-        float leftX,
-        float cursorY,
+        float cardLeftX,
         float cardWidth,
+        float cursorY,
         in AdvancedSettingsMetrics metrics,
         float alpha,
         bool interactive
     )
     {
+        var cardTop = cursorY;
+        var contentPos = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, cardTop),
+            cardWidth,
+            metrics.BodyHeight,
+            metrics.SectionTitle,
+            metrics.SectionFontSize,
+            metrics.UiScale,
+            alpha
+        );
+        var leftX = contentPos.X;
+        cursorY = contentPos.Y;
+
         var ink = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha));
-        var muted = ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Muted, alpha));
         var bannerGap = 6f * metrics.UiScale;
 
-        ChatVisuals.AddText(
+        cursorY += ChatVisuals.DrawOptionNote(
             draw,
             new Vector2(leftX, cursorY),
-            metrics.HintFontSize,
-            muted,
+            metrics.InnerWidth,
             metrics.HintText,
-            metrics.InnerWidth
+            metrics.HintFontSize,
+            metrics.UiScale,
+            alpha
         );
-        cursorY += metrics.HintHeight + metrics.FieldGap;
+        cursorY += metrics.FieldGap;
 
         ChatVisuals.AddText(
             draw,
@@ -122,8 +140,8 @@ internal sealed partial class MomoTalkWindow
             cursorY += bannerGap;
             ChatVisuals.DrawSystemBanner(
                 draw,
-                new Vector2(bannerOriginX, cursorY),
-                cardWidth,
+                new Vector2(leftX, cursorY),
+                metrics.InnerWidth,
                 metrics.SenderError,
                 isAlert: true,
                 metrics.UiScale,
@@ -171,27 +189,28 @@ internal sealed partial class MomoTalkWindow
             cursorY += bannerGap;
             ChatVisuals.DrawSystemBanner(
                 draw,
-                new Vector2(bannerOriginX, cursorY),
-                cardWidth,
+                new Vector2(leftX, cursorY),
+                metrics.InnerWidth,
                 metrics.MessageError,
                 isAlert: true,
                 metrics.UiScale,
                 messageBanner,
                 alpha
             );
-            cursorY += messageBanner.Height;
         }
 
-        return cursorY;
+        return cardTop + metrics.BodyHeight;
     }
 
     private readonly record struct AdvancedSettingsMetrics(
         float InnerWidth,
         float LabelFontSize,
+        float SectionFontSize,
         float LabelHeight,
         float InputHeight,
         float FieldGap,
         float UiScale,
+        string SectionTitle,
         string HintText,
         float HintFontSize,
         float HintHeight,

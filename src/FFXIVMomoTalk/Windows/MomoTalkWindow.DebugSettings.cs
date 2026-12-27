@@ -29,6 +29,9 @@ internal sealed partial class MomoTalkWindow
         float EggButtonGap,
         float EggGridHeight,
         bool ShowAliceTrueEndingToggle,
+        float PromoCardHeight,
+        float EggCardHeight,
+        float CardGap,
         float BodyHeight
     );
 
@@ -59,7 +62,7 @@ internal sealed partial class MomoTalkWindow
         var screenshotHintText = Loc.Text("DebugScreenshotHint");
         var screenshotHintFontSize = labelFontSize * 0.90f;
         var screenshotHintHeight = ChatVisuals.CalcTextSize(screenshotHintText, screenshotHintFontSize, innerWidth).Y;
-        var promoHeight =
+        var promoContentHeight =
             inputHeight
             + fieldGap
             + inputHeight
@@ -72,12 +75,10 @@ internal sealed partial class MomoTalkWindow
             + labelHeight
             + screenshotHintHeight
             + 6f * uiScale
-            + inputHeight
-            + dividerHeight;
+            + inputHeight;
         var showAliceTrueEndingToggle = ShouldShowDebugAliceTrueEndingToggle();
-        var bodyHeight =
-            promoHeight
-            + labelHeight
+        var eggContentHeight =
+            labelHeight
             + gridHeight
             + fieldGap
             + labelHeight
@@ -90,6 +91,10 @@ internal sealed partial class MomoTalkWindow
             + inputHeight
             + fieldGap
             + inputHeight;
+        var promoCardHeight = MeasureSettingsSectionCardHeight(null, promoContentHeight, labelFontSize, uiScale);
+        var eggCardHeight = MeasureSettingsSectionCardHeight(null, eggContentHeight, labelFontSize, uiScale);
+        var cardGap = SettingsCardGap * uiScale;
+        var bodyHeight = promoCardHeight + cardGap + eggCardHeight;
         return new DebugSettingsMetrics(
             innerWidth,
             labelFontSize,
@@ -105,29 +110,49 @@ internal sealed partial class MomoTalkWindow
             gap,
             gridHeight,
             showAliceTrueEndingToggle,
+            promoCardHeight,
+            eggCardHeight,
+            cardGap,
             bodyHeight
         );
     }
 
     private float DrawDebugSettings(
         ImDrawListPtr draw,
-        float leftX,
+        float cardLeftX,
+        float cardWidth,
         float cursorY,
         DebugSettingsMetrics m,
         float alpha,
         bool interactive
     )
     {
-        cursorY = DrawDebugPromoSection(draw, leftX, cursorY, m, alpha, interactive);
-
-        var dividerY = MathF.Round(cursorY + m.DividerHeight * 0.5f);
-        draw.AddLine(
-            new Vector2(leftX, dividerY),
-            new Vector2(leftX + m.InnerWidth, dividerY),
-            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ModalDivider, alpha)),
-            MathF.Max(1f, m.UiScale)
+        var promoCardTop = cursorY;
+        var promoContentPos = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, promoCardTop),
+            cardWidth,
+            m.PromoCardHeight,
+            null,
+            m.LabelFontSize,
+            m.UiScale,
+            alpha
         );
-        cursorY += m.DividerHeight;
+        DrawDebugPromoSection(draw, promoContentPos.X, promoContentPos.Y, m, alpha, interactive);
+
+        var eggCardTop = promoCardTop + m.PromoCardHeight + m.CardGap;
+        var eggContentPos = DrawSettingsSectionCard(
+            draw,
+            new Vector2(cardLeftX, eggCardTop),
+            cardWidth,
+            m.EggCardHeight,
+            null,
+            m.LabelFontSize,
+            m.UiScale,
+            alpha
+        );
+        var leftX = eggContentPos.X;
+        cursorY = eggContentPos.Y;
 
         ChatVisuals.AddBoldText(
             draw,
@@ -283,6 +308,31 @@ internal sealed partial class MomoTalkWindow
         {
             var switchWidth = 44f * m.UiScale;
             var switchHeight = 24f * m.UiScale;
+            var toggleRowClicked = false;
+            var toggleRowHovered = false;
+            if (interactive)
+            {
+                ImGui.SetCursorScreenPos(new Vector2(leftX, cursorY));
+                toggleRowClicked = ImGui.InvisibleButton(
+                    "##debug-force-alice-true-ending",
+                    new Vector2(m.InnerWidth, m.InputHeight)
+                );
+                toggleRowHovered = ImGui.IsItemHovered();
+                if (toggleRowHovered)
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            }
+
+            if (toggleRowHovered)
+            {
+                var pad = 4f * m.UiScale;
+                draw.AddRectFilled(
+                    new Vector2(leftX - pad, cursorY),
+                    new Vector2(leftX + m.InnerWidth + pad, cursorY + m.InputHeight),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f)),
+                    6f * m.UiScale
+                );
+            }
+
             var toggleLabelMaxW = MathF.Max(40f * m.UiScale, m.InnerWidth - switchWidth - 14f * m.UiScale);
             var toggleLabel = ChatVisuals.TruncateSingleLine(
                 Loc.Text("DebugForceAliceTrueEnding"),
@@ -302,18 +352,18 @@ internal sealed partial class MomoTalkWindow
                 leftX + m.InnerWidth - switchWidth,
                 cursorY + (m.InputHeight - switchHeight) * 0.5f
             );
-            if (
-                ChatVisuals.DrawToggleSwitch(
-                    draw,
-                    "##debug-force-alice-true-ending",
-                    switchPos,
-                    config.DebugForceAliceTrueEnding,
-                    ref debugForceAliceTrueEndingAnim,
-                    m.UiScale,
-                    alpha,
-                    interactive
-                )
-            )
+            ChatVisuals.DrawToggleSwitch(
+                draw,
+                "##debug-force-alice-true-ending-sw",
+                switchPos,
+                config.DebugForceAliceTrueEnding,
+                ref debugForceAliceTrueEndingAnim,
+                m.UiScale,
+                alpha,
+                interactive: false,
+                hoveredOverride: toggleRowHovered
+            );
+            if (toggleRowClicked)
             {
                 config.DebugForceAliceTrueEnding = !config.DebugForceAliceTrueEnding;
                 saveConfig();
@@ -374,8 +424,7 @@ internal sealed partial class MomoTalkWindow
             saveConfig();
         }
 
-        cursorY += m.InputHeight;
-        return cursorY;
+        return eggCardTop + m.EggCardHeight;
     }
 
     private static string FormatEasterEggOption(string? key)
@@ -546,6 +595,31 @@ internal sealed partial class MomoTalkWindow
             interactive && debugPromoController is not null && !debugPromoController.IsShowcaseTransitioning;
         var switchWidth = 44f * m.UiScale;
         var switchHeight = 24f * m.UiScale;
+        var showcaseRowClicked = false;
+        var showcaseRowHovered = false;
+        if (showcaseInteractive)
+        {
+            ImGui.SetCursorScreenPos(new Vector2(leftX, cursorY));
+            showcaseRowClicked = ImGui.InvisibleButton(
+                "##debug-showcase-mode",
+                new Vector2(m.InnerWidth, m.InputHeight)
+            );
+            showcaseRowHovered = ImGui.IsItemHovered();
+            if (showcaseRowHovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+
+        if (showcaseRowHovered)
+        {
+            var pad = 4f * m.UiScale;
+            draw.AddRectFilled(
+                new Vector2(leftX - pad, cursorY),
+                new Vector2(leftX + m.InnerWidth + pad, cursorY + m.InputHeight),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f)),
+                6f * m.UiScale
+            );
+        }
+
         var showcaseLabelMaxW = MathF.Max(40f * m.UiScale, m.InnerWidth - switchWidth - 14f * m.UiScale);
         var showcaseLabel = ChatVisuals.TruncateSingleLine(
             Loc.Text("DebugShowcaseMode"),
@@ -565,21 +639,19 @@ internal sealed partial class MomoTalkWindow
             leftX + m.InnerWidth - switchWidth,
             cursorY + (m.InputHeight - switchHeight) * 0.5f
         );
-        if (
-            ChatVisuals.DrawToggleSwitch(
-                draw,
-                "##debug-showcase-mode",
-                showcaseSwitchPos,
-                showcaseActive,
-                ref debugShowcaseSwitchAnim,
-                m.UiScale,
-                alpha,
-                showcaseInteractive
-            )
-        )
-        {
+        ChatVisuals.DrawToggleSwitch(
+            draw,
+            "##debug-showcase-mode-sw",
+            showcaseSwitchPos,
+            showcaseActive,
+            ref debugShowcaseSwitchAnim,
+            m.UiScale,
+            alpha,
+            interactive: false,
+            hoveredOverride: showcaseRowHovered
+        );
+        if (showcaseRowClicked)
             debugPromoController!.SetShowcaseEnabled(!showcaseActive);
-        }
         cursorY += m.InputHeight + m.FieldGap;
 
         if (

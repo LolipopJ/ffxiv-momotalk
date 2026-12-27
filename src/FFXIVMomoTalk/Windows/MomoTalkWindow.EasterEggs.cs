@@ -702,6 +702,13 @@ internal sealed partial class MomoTalkWindow
             if (!menuOpen)
                 return;
 
+            if (
+                ImGui.IsWindowHovered(
+                    ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem
+                )
+            )
+                ChatVisuals.NoteClickEffectSurfaceHovered();
+
             var menuDraw = ImGui.GetWindowDrawList();
             var rounding = 8f * scale;
             menuDraw.AddRectFilled(
