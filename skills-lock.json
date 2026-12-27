@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ba-frontend-style": {
+      "commit": "8065328e28d20057047e6dfc366bd490c5a69eb0",
+      "computedHash": "82d23549bb9011289670802420999136c80b93586b8c91be61d569679615fdc4",
+      "skillPath": "SKILL.md",
+      "source": "Tommhy0/ba-frontend-style",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

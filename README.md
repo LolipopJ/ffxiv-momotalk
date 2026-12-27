@@ -70,6 +70,14 @@ dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 
+### Project Skills
+
+If you use an AI agent for UI development, run the following command from the repository root (requires Node.js) to install locked skills into `.agents/skills/`:
+
+```powershell
+npx skills install
+```
+
 ### Formatting and lint
 
 This repository uses [CSharpier](https://csharpier.com/) for C# formatting. After restoring tools and dependencies, run these commands from the repository root:

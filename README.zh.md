@@ -70,6 +70,14 @@ dotnet restore .\FFXIVMomoTalk.slnx --locked-mode
 dotnet build .\FFXIVMomoTalk.slnx -c Release
 ```
 
+### 项目级 Skills
+
+使用 AI 代理参与界面开发前，可在仓库根目录执行以下命令（需要 Node.js）按锁文件拉取 Skills 到 `.agents/skills/`：
+
+```powershell
+npx skills install
+```
+
 ### 格式化与 lint
 
 本仓库使用 [CSharpier](https://csharpier.com/) 统一格式化 C# 代码。还原本地工具与依赖后，在仓库根目录运行以下命令：
