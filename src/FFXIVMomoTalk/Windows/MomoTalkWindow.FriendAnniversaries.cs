@@ -141,12 +141,6 @@ internal sealed partial class MomoTalkWindow
         var bg = isSelected || hovered ? ChatVisuals.AnniversaryRowHover : ChatVisuals.AnniversaryRowBg;
         draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
 
-        draw.AddRectFilled(
-            origin,
-            new Vector2(origin.X + 3f * scale, origin.Y + rowHeight),
-            ChatVisuals.Color(anniversary.IsToday ? ChatVisuals.HeaderPink : ChatVisuals.AnniversaryDivider)
-        );
-
         var borderThickness = isLast ? MathF.Max(1.5f, 1.8f * scale) : 1f;
         draw.AddLine(
             new Vector2(origin.X, origin.Y + rowHeight - 1f),

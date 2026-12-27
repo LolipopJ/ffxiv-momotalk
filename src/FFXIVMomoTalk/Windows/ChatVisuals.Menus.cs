@@ -105,17 +105,6 @@ internal static partial class ChatVisuals
             var bgMin = new Vector2(MathF.Max(rowMin.X, draw.GetClipRectMin().X), rowMin.Y);
             var bgMax = new Vector2(MathF.Min(rowMax.X, draw.GetClipRectMax().X), rowMax.Y);
             draw.AddRectFilled(bgMin, bgMax, Color(bg), 5f * scale);
-            if (selected)
-            {
-                var barW = MathF.Max(2f, 2.5f * scale);
-                var barInsetY = MathF.Min(4f * scale, (bgMax.Y - bgMin.Y) * 0.22f);
-                draw.AddRectFilled(
-                    new Vector2(bgMin.X + 1.5f * scale, bgMin.Y + barInsetY),
-                    new Vector2(bgMin.X + 1.5f * scale + barW, bgMax.Y - barInsetY),
-                    Color(ThemeAccentOnLight()),
-                    barW * 0.5f
-                );
-            }
         }
 
         var textSize = CalcTextSize(visibleLabel, fontSize);

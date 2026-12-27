@@ -909,14 +909,6 @@ internal sealed partial class MomoTalkWindow
                     ChatVisuals.Color(ChatVisuals.ThemeSelectedRowBg()),
                     6f * scale
                 );
-                var barW = MathF.Max(2f, 2.5f * scale);
-                var barInsetY = 4f * scale;
-                draw.AddRectFilled(
-                    new Vector2(rowPos.X + 1.5f * scale, rowPos.Y + barInsetY),
-                    new Vector2(rowPos.X + 1.5f * scale + barW, rowPos.Y + rowH - barInsetY),
-                    ChatVisuals.Color(ChatVisuals.ThemeAccentOnLight()),
-                    barW * 0.5f
-                );
             }
             else if (hovered)
             {
