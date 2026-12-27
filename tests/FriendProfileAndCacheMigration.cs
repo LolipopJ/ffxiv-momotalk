@@ -108,10 +108,12 @@ static async Task VerifyFreshCacheStoreAsync(string root)
     if (ownerNotes.Count != 2 || ownerNotes[101UL] != "Line 1\n\nLine 3 😀")
         throw new InvalidOperationException("SyncFriendsAsync must not overwrite or wipe player_track_notes.");
 
-    await cache.DeletePlayerTrackNoteAsync(owner, 102UL);
+    await cache.SavePlayerTrackNotesAsync(owner, [new(102UL, null)]);
     ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);
     if (ownerNotes.Count != 1 || ownerNotes.ContainsKey(102UL) || !ownerNotes.ContainsKey(101UL))
-        throw new InvalidOperationException("DeletePlayerTrackNoteAsync did not delete only the target friend note.");
+        throw new InvalidOperationException(
+            "SavePlayerTrackNotesAsync(null) did not delete only the target friend note."
+        );
 
     await cache.SavePlayerTrackNotesAsync(owner, [new(101UL, " \n ")]);
     ownerNotes = await cache.ReadPlayerTrackNotesAsync(owner);

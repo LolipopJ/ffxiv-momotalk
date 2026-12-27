@@ -195,7 +195,6 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
             friend => TryResolvePublicWorld(friend, out var worldId, out _) ? worldId : 0,
             cache.ReadPlayerTrackNotesAsync,
             cache.SavePlayerTrackNotesAsync,
-            cache.DeletePlayerTrackNoteAsync,
             cache.IsIncompatibleFor,
             message => log.Debug("{Message}", message),
             message => log.Warning("{Message}", message),

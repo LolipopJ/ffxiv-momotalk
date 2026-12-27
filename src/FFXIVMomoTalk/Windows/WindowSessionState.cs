@@ -250,11 +250,82 @@ internal sealed class NoteEdit
         return result;
     }
 
+    private static ReadOnlySpan<byte> EscapePrefixUtf8 => [0xE2, 0x81, 0xA3, (byte)'[', (byte)'U', (byte)'+'];
+
     public string DecodeInput(string text)
     {
         foreach (var (marker, value) in inputEscapes)
             text = text.Replace(marker, value, StringComparison.Ordinal);
         return text.Replace("\u2063[U+2063]", "\u2063", StringComparison.Ordinal);
+    }
+
+    internal static bool TryExpandEscapeRange(ReadOnlySpan<byte> utf8, ref int start, ref int end)
+    {
+        var newStart = start;
+        var newEnd = end;
+        var scan = 0;
+        while (scan < utf8.Length)
+        {
+            var rel = utf8[scan..].IndexOf(EscapePrefixUtf8);
+            if (rel < 0)
+                break;
+
+            var markerStart = scan + rel;
+            if (!TryMatchEscapeMarkerEnd(utf8, markerStart, out var markerEnd))
+            {
+                scan = markerStart + EscapePrefixUtf8.Length;
+                continue;
+            }
+
+            var touches =
+                start < end ? start < markerEnd && end > markerStart : markerStart < start && start < markerEnd;
+            if (touches)
+            {
+                newStart = Math.Min(newStart, markerStart);
+                newEnd = Math.Max(newEnd, markerEnd);
+            }
+
+            scan = markerEnd;
+        }
+
+        if (newStart == start && newEnd == end)
+            return false;
+
+        start = newStart;
+        end = newEnd;
+        return true;
+    }
+
+    private static bool TryMatchEscapeMarkerEnd(ReadOnlySpan<byte> utf8, int markerStart, out int markerEnd)
+    {
+        markerEnd = 0;
+        var digitsStart = markerStart + EscapePrefixUtf8.Length;
+        var cursor = digitsStart;
+        var codePoint = 0;
+        while (cursor < utf8.Length && cursor - digitsStart < 6)
+        {
+            var b = utf8[cursor];
+            int digit;
+            if (b is >= (byte)'0' and <= (byte)'9')
+                digit = b - (byte)'0';
+            else if (b is >= (byte)'A' and <= (byte)'F')
+                digit = b - (byte)'A' + 10;
+            else
+                break;
+
+            codePoint = (codePoint << 4) | digit;
+            cursor++;
+        }
+
+        var digitCount = cursor - digitsStart;
+        if (digitCount is < 4 or > 6 || cursor >= utf8.Length || utf8[cursor] != (byte)']')
+            return false;
+
+        if (!Rune.IsValid(codePoint))
+            return false;
+
+        markerEnd = cursor + 1;
+        return true;
     }
 
     public string GetNote() => NormalizeNoteLineEndings(DecodeInput(Input))!.Trim();

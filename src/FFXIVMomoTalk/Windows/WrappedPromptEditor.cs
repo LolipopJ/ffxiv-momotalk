@@ -25,6 +25,7 @@ internal sealed class WrappedPromptEditor
     private bool undoRequested;
     private bool redoRequested;
     private bool blockEnterNewline;
+    private bool atomicNoteEscapes;
     private string? paste;
     private int maxBytes = MaxPromptBytes;
 
@@ -110,15 +111,15 @@ internal sealed class WrappedPromptEditor
                 (ctrl && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.X, false))
                 || (wasActive && io.KeyShift && !io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.Delete, false))
             );
-        var clipboardText =
-            (copy || cut) && position.Start != position.End
-                ? Encoding.UTF8.GetString(
-                    layout.Original.AsSpan(
-                        Math.Min(position.Start, position.End),
-                        Math.Abs(position.End - position.Start)
-                    )
-                )
-                : null;
+        string? clipboardText = null;
+        if ((copy || cut) && position.Start != position.End)
+        {
+            var copyStart = Math.Min(position.Start, position.End);
+            var copyEnd = Math.Max(position.Start, position.End);
+            if (note is not null)
+                NoteEdit.TryExpandEscapeRange(layout.Original, ref copyStart, ref copyEnd);
+            clipboardText = Encoding.UTF8.GetString(layout.Original.AsSpan(copyStart, copyEnd - copyStart));
+        }
 
         var pasteRequested =
             !readOnly
@@ -160,7 +161,9 @@ internal sealed class WrappedPromptEditor
             flags |= ImGuiInputTextFlags.CallbackCharFilter;
         if (readOnly)
             flags |= ImGuiInputTextFlags.ReadOnly;
+        atomicNoteEscapes = note is not null;
         ImGui.InputTextMultiline(id, inputBuffer.AsSpan(), size, flags, editCallback);
+        atomicNoteEscapes = false;
         paste = null;
         blockEnterNewline = false;
         isActive = ImGui.IsItemActive();
@@ -267,12 +270,7 @@ internal sealed class WrappedPromptEditor
 
         if (paste is { Length: > 0 })
         {
-            var selection = displayPosition.ToOriginal(layout);
-            var start = Math.Min(selection.Start, selection.End);
-            var end = Math.Max(selection.Start, selection.End);
-            var bytes = Encoding.UTF8.GetBytes(paste);
-            var caret = start + bytes.Length;
-            edit = new EditState(Replace(start, end, bytes), new TextPosition(caret, caret, caret));
+            edit = ApplyPasteCore(layout.Original, displayPosition.ToOriginal(layout), paste, atomicNoteEscapes);
             paste = null;
         }
 
@@ -318,7 +316,80 @@ internal sealed class WrappedPromptEditor
         return 0;
     }
 
-    private EditState ReadEdit(ReadOnlySpan<byte> edited, TextPosition displayPosition)
+    internal static (string Text, int Cursor) ApplyPasteCore(
+        string text,
+        int cursor,
+        int selectionStart,
+        int selectionEnd,
+        string pasted,
+        bool atomicNoteEscapes = false
+    )
+    {
+        var state = ApplyPasteCore(
+            Encoding.UTF8.GetBytes(NormalizeLineEndings(text)),
+            new TextPosition(cursor, selectionStart, selectionEnd),
+            pasted,
+            atomicNoteEscapes
+        );
+        return (state.Text, state.Position.Cursor);
+    }
+
+    private static EditState ApplyPasteCore(
+        ReadOnlySpan<byte> original,
+        TextPosition selection,
+        string pasted,
+        bool atomicNoteEscapes
+    )
+    {
+        var hasSelection = selection.Start != selection.End;
+        var start = hasSelection ? Math.Min(selection.Start, selection.End) : selection.Cursor;
+        var end = hasSelection ? Math.Max(selection.Start, selection.End) : selection.Cursor;
+        if (atomicNoteEscapes)
+            NoteEdit.TryExpandEscapeRange(original, ref start, ref end);
+        var bytes = Encoding.UTF8.GetBytes(pasted);
+        var caret = start + bytes.Length;
+        return new EditState(Replace(original, start, end, bytes), new TextPosition(caret, caret, caret));
+    }
+
+    internal static (string Text, int Cursor) ApplyEditCore(
+        string originalText,
+        string editedText,
+        int cursor,
+        bool atomicNoteEscapes
+    )
+    {
+        var normalized = NormalizeLineEndings(originalText);
+        var bytes = Encoding.UTF8.GetBytes(normalized);
+        var unwrapped = new Layout(normalized, bytes, bytes, []);
+        var edit = ReadEditCore(
+            unwrapped,
+            Encoding.UTF8.GetBytes(NormalizeLineEndings(editedText)),
+            new TextPosition(cursor, cursor, cursor),
+            backspacePressed: false,
+            deletePressed: false,
+            atomicNoteEscapes
+        );
+        return (edit.Text, edit.Position.Cursor);
+    }
+
+    private EditState ReadEdit(ReadOnlySpan<byte> edited, TextPosition displayPosition) =>
+        ReadEditCore(
+            layout,
+            edited,
+            displayPosition,
+            ImGui.IsKeyPressed(ImGuiKey.Backspace),
+            ImGui.IsKeyPressed(ImGuiKey.Delete),
+            atomicNoteEscapes
+        );
+
+    private static EditState ReadEditCore(
+        Layout layout,
+        ReadOnlySpan<byte> edited,
+        TextPosition displayPosition,
+        bool backspacePressed,
+        bool deletePressed,
+        bool atomicNoteEscapes
+    )
     {
         var previous = layout.Display.AsSpan();
         var newEnd = displayPosition.Cursor;
@@ -347,19 +418,31 @@ internal sealed class WrappedPromptEditor
         {
             // At a visual boundary the native editor removes only the inserted newline.
             var original = layout.Original.AsSpan();
-            if (originalStart > 0 && ImGui.IsKeyPressed(ImGuiKey.Backspace))
+            if (originalStart > 0 && backspacePressed)
             {
                 Rune.DecodeLastFromUtf8(original[..originalStart], out _, out var bytes);
                 originalStart -= bytes;
             }
-            else if (originalEnd < original.Length && ImGui.IsKeyPressed(ImGuiKey.Delete))
+            else if (originalEnd < original.Length && deletePressed)
             {
                 Rune.DecodeFromUtf8(original[originalEnd..], out _, out var bytes);
                 originalEnd += bytes;
             }
 
+            if (atomicNoteEscapes)
+                NoteEdit.TryExpandEscapeRange(original, ref originalStart, ref originalEnd);
+
             var caret = new TextPosition(originalStart, originalStart, originalStart);
-            return new EditState(Replace(originalStart, originalEnd, inserted), caret);
+            return new EditState(Replace(original, originalStart, originalEnd, inserted), caret);
+        }
+
+        if (atomicNoteEscapes && NoteEdit.TryExpandEscapeRange(layout.Original, ref originalStart, ref originalEnd))
+        {
+            var caret = originalStart + inserted.Length;
+            return new EditState(
+                Replace(layout.Original, originalStart, originalEnd, inserted),
+                new TextPosition(caret, caret, caret)
+            );
         }
 
         var rawDelta = inserted.Length - (originalEnd - originalStart);
@@ -372,12 +455,11 @@ internal sealed class WrappedPromptEditor
             ToOriginal(displayPosition.Start),
             ToOriginal(displayPosition.End)
         );
-        return new EditState(Replace(originalStart, originalEnd, inserted), selection);
+        return new EditState(Replace(layout.Original, originalStart, originalEnd, inserted), selection);
     }
 
-    private string Replace(int start, int end, ReadOnlySpan<byte> inserted)
+    private static string Replace(ReadOnlySpan<byte> original, int start, int end, ReadOnlySpan<byte> inserted)
     {
-        var original = layout.Original.AsSpan();
         var updated = new byte[original.Length - (end - start) + inserted.Length];
         original[..start].CopyTo(updated);
         inserted.CopyTo(updated.AsSpan(start));

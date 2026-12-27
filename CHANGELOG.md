@@ -25,6 +25,7 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 - Show a Retry button on the database error banner for transient SQLite failures while keeping incompatible schema errors read-only.
 - Fix friend tag `###` collisions and UTF-8 length limits, add scrolling to non-static group detail panels, and improve settings context-limit editing, DeepL API key visibility reset, and holiday theme greeting timing.
 - Fix Google, Bing, and DeepL translation error handling, including auth status reporting, empty response validation, DeepL API key format checks, and skipping redundant Bing session retries on rate limits.
+- Fix cursor positioning when pasting after moving the caret with arrow keys in multiline notes, and delete or replace pasted emoji and other supplementary Unicode characters cleanly without leaving broken escape text.
 
 ## [v1.8.0.0] - 2026-12-19
 

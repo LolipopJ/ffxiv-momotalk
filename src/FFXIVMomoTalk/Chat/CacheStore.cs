@@ -450,15 +450,6 @@ internal sealed class CacheStore(string charactersDirectory, Action<string>? onI
         });
     }
 
-    public Task DeletePlayerTrackNoteAsync(ulong owner, ulong contentId) => Enqueue(owner, connection =>
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM player_track_notes WHERE content_id = $cid";
-            BindContentId(command, "$cid", contentId);
-            command.ExecuteNonQuery();
-            return true;
-        });
-
     internal static string? NormalizePlayerTrackNote(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

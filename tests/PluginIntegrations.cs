@@ -433,7 +433,6 @@ try
     var unavailable = false;
     Task writeResult = Task.CompletedTask;
     var syncDbSaves = new List<(ulong Owner, KeyValuePair<ulong, string?>[] Updates)>();
-    var syncDbDeletes = new List<(ulong Owner, ulong Cid)>();
     var syncIpcCalls = new List<(string Name, uint WorldId)>();
     Func<string, uint, string?> syncIpcHandler = (_, _) => null;
     Func<object, uint> syncResolveWorld = f => (uint)playerIdentityType.GetProperty("WorldId")!.GetValue(f)!;
@@ -461,13 +460,6 @@ try
             (owner, updates) =>
             {
                 syncDbSaves.Add((owner, updates.ToArray()));
-                return writeResult;
-            }
-        ),
-        (Func<ulong, ulong, Task>)(
-            (owner, cid) =>
-            {
-                syncDbDeletes.Add((owner, cid));
                 return writeResult;
             }
         ),
@@ -551,7 +543,6 @@ try
     syncIpcCalls.Clear();
     syncDbReads.Clear();
     syncDbSaves.Clear();
-    syncDbDeletes.Clear();
     syncIpcHandler = (n, _) => n == "Alice" ? "fresh-alice" : "";
     SyncCall("Update", sess, MakeFriends(f1, f2), true);
     Check(syncDbReads.Count == 1, "Re-activation must initiate a new cache read.");
@@ -560,13 +551,16 @@ try
         syncDbSaves.SelectMany(s => s.Updates).Any(u => u.Key == 102UL && u.Value is null),
         "Blank IPC return in a multi-item frame batch must schedule deletion."
     );
-    // Single blank result on its own frame calls deleteCacheEntryAsync directly
+    // Single blank result on its own frame persists null deletion via batch writer
     syncIpcHandler = (_, _) => "";
     SyncCall("RequestRefresh", f2);
     SyncCall("Update", sess, MakeFriends(f1, f2), true);
     Check(
-        syncDbDeletes.Any(d => d.Owner == 1UL && d.Cid == 102UL),
-        "Single blank result must call deleteCacheEntryAsync."
+        syncDbSaves[^1].Owner == 1UL
+            && syncDbSaves[^1].Updates.Length == 1
+            && syncDbSaves[^1].Updates[0].Key == 102UL
+            && syncDbSaves[^1].Updates[0].Value is null,
+        "Single blank result must persist null deletion via batch writer."
     );
     syncDbReads[0].Tcs.SetResult(new Dictionary<ulong, string> { [101UL] = "stale-alice", [102UL] = "stale-bob" });
     SyncCall("Update", sess, MakeFriends(f1, f2), true);
@@ -614,7 +608,6 @@ try
 
     // Same-value refresh must retry a failed write, including a failed deletion.
     syncDbSaves.Clear();
-    syncDbDeletes.Clear();
     void RefreshAlice()
     {
         SyncCall("RequestRefresh", f1);
@@ -640,10 +633,21 @@ try
     delayedWrite.SetResult();
     writeResult = Task.FromException(new IOException("delete failure"));
     SyncCall("Update", sess, MakeFriends(f1, f2, f3), true);
-    Check(syncDbDeletes.Count == 1, "Older write completion must not discard a newer deletion.");
+    Check(
+        syncDbSaves.Count == 4
+            && syncDbSaves[^1].Updates.Single().Key == 101UL
+            && syncDbSaves[^1].Updates.Single().Value is null,
+        "Older write completion must not discard a newer deletion."
+    );
     writeResult = Task.CompletedTask;
     RefreshAlice();
-    Check(syncDbDeletes.Count == 2 && syncDbDeletes[^1] == (1UL, 101UL), "Retry failed deletion for original owner.");
+    Check(
+        syncDbSaves.Count == 5
+            && syncDbSaves[^1].Owner == 1UL
+            && syncDbSaves[^1].Updates.Single().Key == 101UL
+            && syncDbSaves[^1].Updates.Single().Value is null,
+        "Retry failed deletion for original owner."
+    );
 
     // Toggling off inside IPC callback must discard late result
     syncDbSaves.Clear();
@@ -886,8 +890,106 @@ try
         "Clearing local note must restore PlayerTrack fallback."
     );
 
-    // Visual line counting and single-line preview normalization
+    // Visual line counting, cursor-aware paste, atomic Unicode escape editing, and single-line preview normalization
     var editorType = WindowType("WrappedPromptEditor");
+    var applyPaste = editorType.GetMethod(
+        "ApplyPasteCore",
+        BindingFlags.Static | BindingFlags.NonPublic,
+        [typeof(string), typeof(int), typeof(int), typeof(int), typeof(string), typeof(bool)]
+    )!;
+    var applyEdit = editorType.GetMethod(
+        "ApplyEditCore",
+        BindingFlags.Static | BindingFlags.NonPublic,
+        [typeof(string), typeof(string), typeof(int), typeof(bool)]
+    )!;
+    (string Text, int Cursor) PasteAt(
+        string current,
+        int cursor,
+        int selStart,
+        int selEnd,
+        string pastedText,
+        bool atomic = false
+    ) => ((string, int))applyPaste.Invoke(null, [current, cursor, selStart, selEnd, pastedText, atomic])!;
+    (string Text, int Cursor) EditText(string current, string edited, int cursor, bool atomic = true) =>
+        ((string, int))applyEdit.Invoke(null, [current, edited, cursor, atomic])!;
+
+    // Regression #1: arrow-moved cursor with no selection must paste at cursor, not stale SelectionStart/End
+    var movedPaste = PasteAt("ab", cursor: 1, selStart: 0, selEnd: 0, "X");
+    Check(movedPaste.Text == "aXb" && movedPaste.Cursor == 2, "Paste with no selection must insert at cursor.");
+    var selectedPaste = PasteAt("ab", cursor: 2, selStart: 0, selEnd: 2, "X");
+    Check(selectedPaste.Text == "X" && selectedPaste.Cursor == 1, "Paste with selection must replace selected range.");
+    var reverseSelectedPaste = PasteAt("abcd", cursor: 1, selStart: 3, selEnd: 1, "X");
+    Check(
+        reverseSelectedPaste.Text == "aXd" && reverseSelectedPaste.Cursor == 2,
+        "Paste with reverse selection must replace normalized endpoints."
+    );
+
+    // Regression #2: paste -> backspace -> save must delete whole escaped code point and preserve literal [U+...]
+    var emojiDraft = BeginEdit(groupKey, null, null);
+    var encodedEmoji = (string)noteType.GetMethod("EncodeInput")!.Invoke(emojiDraft, ["😀"])!;
+    var afterPaste = PasteAt("", 0, 0, 0, encodedEmoji, atomic: true);
+    var truncatedEmoji = afterPaste.Text[..^1];
+    var afterBackspace = EditText(afterPaste.Text, truncatedEmoji, Encoding.UTF8.GetByteCount(truncatedEmoji));
+    Check(
+        afterBackspace.Text == "" && afterBackspace.Cursor == 0,
+        "Backspace on escaped supplementary marker must remove entire marker."
+    );
+    noteType.GetField("Input")!.SetValue(emojiDraft, afterBackspace.Text);
+    Check(
+        (string)noteType.GetMethod("GetNote")!.Invoke(emojiDraft, null)! == "",
+        "Saving after paste -> backspace must not leave partial escape text."
+    );
+    WindowCall("SaveNote", groupKey, emojiDraft, true);
+    if (noteType.GetField("Write")!.GetValue(emojiDraft) is Task emojiWrite)
+        await emojiWrite;
+    WindowCall("UpdateNotes");
+    edits.Clear();
+    Set(state, "EditingNoteFor", null);
+
+    var mixedDraft = BeginEdit(groupKey, null, null);
+    var mixedEncoded = (string)noteType.GetMethod("EncodeInput")!.Invoke(mixedDraft, ["a😀[U+1F600]"])!;
+    var literalBackspace = EditText(mixedEncoded, mixedEncoded[..^1], Encoding.UTF8.GetByteCount(mixedEncoded[..^1]));
+    noteType.GetField("Input")!.SetValue(mixedDraft, literalBackspace.Text);
+    Check(
+        (string)noteType.GetMethod("GetNote")!.Invoke(mixedDraft, null)! == "a😀[U+1F600",
+        "Literal [U+1F600] must still edit character-by-character."
+    );
+    var emojiMarkerEnd = mixedEncoded.IndexOf("][U+", StringComparison.Ordinal) + 1;
+    var emojiBackspaceEdited = mixedEncoded.Remove(emojiMarkerEnd - 1, 1);
+    var emojiBackspace = EditText(
+        mixedEncoded,
+        emojiBackspaceEdited,
+        Encoding.UTF8.GetByteCount(mixedEncoded[..(emojiMarkerEnd - 1)])
+    );
+    noteType.GetField("Input")!.SetValue(mixedDraft, emojiBackspace.Text);
+    Check(
+        (string)noteType.GetMethod("GetNote")!.Invoke(mixedDraft, null)! == "a[U+1F600]" && emojiBackspace.Cursor == 1,
+        "Backspace right after escaped emoji must remove only the emoji and keep literal [U+1F600]."
+    );
+    var emojiDeleteEdited = mixedEncoded.Remove(1, 1);
+    var emojiDelete = EditText(mixedEncoded, emojiDeleteEdited, 1);
+    noteType.GetField("Input")!.SetValue(mixedDraft, emojiDelete.Text);
+    Check(
+        (string)noteType.GetMethod("GetNote")!.Invoke(mixedDraft, null)! == "a[U+1F600]" && emojiDelete.Cursor == 1,
+        "Delete at start of escaped emoji must remove the entire marker."
+    );
+    var insideMarkerCursor = Encoding.UTF8.GetByteCount(mixedEncoded[..5]);
+    var insidePaste = PasteAt(
+        mixedEncoded,
+        insideMarkerCursor,
+        insideMarkerCursor,
+        insideMarkerCursor,
+        "Z",
+        atomic: true
+    );
+    noteType.GetField("Input")!.SetValue(mixedDraft, insidePaste.Text);
+    Check(
+        (string)noteType.GetMethod("GetNote")!.Invoke(mixedDraft, null)! == "aZ[U+1F600]" && insidePaste.Cursor == 2,
+        "Pasting inside an escaped marker must replace the entire marker atomically."
+    );
+    edits.Clear();
+    Set(state, "EditingNoteFor", null);
+
     var countLines = editorType.GetMethod("CountVisualLinesCore", BindingFlags.Static | BindingFlags.NonPublic)!;
     Func<Rune, float> mono = _ => 10f;
     int Lines(string s, float w) => (int)countLines.Invoke(null, [s, w, mono])!;

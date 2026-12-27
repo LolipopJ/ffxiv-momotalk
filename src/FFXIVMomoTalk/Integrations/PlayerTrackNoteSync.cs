@@ -8,7 +8,6 @@ internal sealed class PlayerTrackNoteSync(
     Func<PlayerIdentity, uint> resolvePublicWorldId,
     Func<ulong, Task<Dictionary<ulong, string>>> readCacheAsync,
     Func<ulong, IReadOnlyList<KeyValuePair<ulong, string?>>, Task> saveCacheBatchAsync,
-    Func<ulong, ulong, Task> deleteCacheEntryAsync,
     Func<ulong, bool> isCacheUnavailable,
     Action<string> onDebug,
     Action<string> onWarning,
@@ -370,10 +369,7 @@ internal sealed class PlayerTrackNoteSync(
     {
         try
         {
-            if (batch.Length == 1 && batch[0].Value is null)
-                await deleteCacheEntryAsync(owner, batch[0].Key).ConfigureAwait(false);
-            else
-                await saveCacheBatchAsync(owner, batch).ConfigureAwait(false);
+            await saveCacheBatchAsync(owner, batch).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex)
