@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using NetStone;
@@ -16,7 +17,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 {
     private static readonly TimeSpan CacheAge = TimeSpan.FromDays(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(5);
-    private readonly Dictionary<AvatarKey, Lookup> lookups = new();
+    private readonly Dictionary<AvatarKey, Lookup> lookups = new(AvatarKeyComparer.Instance);
     private readonly SemaphoreSlim requests = new(1);
     private readonly CancellationTokenSource shutdown = new();
     private readonly HttpClient images = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -72,7 +73,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         if (Volatile.Read(ref disposed) == 0 && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
             lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
 
-        return lookup.Path is { } path ? textures.GetFromFileAbsolute(path).GetWrapOrDefault() : null;
+        return lookup.GetTextureWrap(textures);
     }
 
     public string GetLodestoneUrl(PlayerIdentity player)
@@ -382,32 +383,54 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         }
     }
 
-    private readonly record struct AvatarKey(
-        ulong ContentId,
-        uint WorldId,
-        string NormalizedWorld,
-        string NormalizedName
-    )
+    private readonly record struct AvatarKey(ulong ContentId, uint WorldId, string World, string Name)
     {
         public static AvatarKey FromPlayer(PlayerIdentity player) =>
             player.ContentId != 0
                 ? new AvatarKey(player.ContentId, 0, string.Empty, string.Empty)
-                : new AvatarKey(
-                    0,
-                    player.WorldId,
-                    player.WorldId == 0 ? player.World.Trim().ToLowerInvariant() : string.Empty,
-                    player.Name.Trim().ToLowerInvariant()
-                );
+                : new AvatarKey(0, player.WorldId, player.WorldId == 0 ? player.World : string.Empty, player.Name);
 
         public string ToFilePrefix()
         {
             if (ContentId != 0)
                 return $"{ContentId:X16}";
 
+            var normalizedName = Name.Trim().ToLowerInvariant();
+            var normalizedWorld = WorldId == 0 ? World.Trim().ToLowerInvariant() : string.Empty;
             var keyMaterial =
-                WorldId == 0 && NormalizedWorld.Length > 0 ? $"{NormalizedWorld}\0{NormalizedName}" : NormalizedName;
+                WorldId == 0 && normalizedWorld.Length > 0 ? $"{normalizedWorld}\0{normalizedName}" : normalizedName;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial)))[..16];
             return $"w{WorldId}-{hash}";
+        }
+    }
+
+    private sealed class AvatarKeyComparer : IEqualityComparer<AvatarKey>
+    {
+        public static readonly AvatarKeyComparer Instance = new();
+
+        public bool Equals(AvatarKey x, AvatarKey y)
+        {
+            if (x.ContentId != y.ContentId)
+                return false;
+            if (x.ContentId != 0)
+                return true;
+
+            return x.WorldId == y.WorldId
+                && x.World.AsSpan().Trim().Equals(y.World.AsSpan().Trim(), StringComparison.OrdinalIgnoreCase)
+                && x.Name.AsSpan().Trim().Equals(y.Name.AsSpan().Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        public int GetHashCode(AvatarKey obj)
+        {
+            if (obj.ContentId != 0)
+                return obj.ContentId.GetHashCode();
+
+            return HashCode.Combine(
+                0UL,
+                obj.WorldId,
+                string.GetHashCode(obj.World.AsSpan().Trim(), StringComparison.OrdinalIgnoreCase),
+                string.GetHashCode(obj.Name.AsSpan().Trim(), StringComparison.OrdinalIgnoreCase)
+            );
         }
     }
 
@@ -428,14 +451,33 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     {
         private volatile string? path;
         private volatile string? lodestoneId;
+        private string? texturePath;
+        private ISharedImmediateTexture? texture;
 
         public Task<CacheResult>? Work { get; set; }
-
-        public string? Path => path;
 
         public string? LodestoneId => lodestoneId;
 
         public DateTimeOffset RefreshAfter { get; set; }
+
+        public IDalamudTextureWrap? GetTextureWrap(ITextureProvider textures)
+        {
+            var currentPath = path;
+            if (currentPath is null)
+            {
+                texturePath = null;
+                texture = null;
+                return null;
+            }
+
+            if (!ReferenceEquals(currentPath, texturePath) && !StringComparer.Ordinal.Equals(currentPath, texturePath))
+            {
+                texture = textures.GetFromFileAbsolute(currentPath);
+                texturePath = currentPath;
+            }
+
+            return texture?.GetWrapOrDefault();
+        }
 
         public void Publish(string? imagePath, string? id)
         {

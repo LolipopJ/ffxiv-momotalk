@@ -14,18 +14,32 @@ internal sealed partial class MomoTalkWindow
     private void AddActiveTagFilter(string tag)
     {
         if (!HasActiveTagFilter(tag))
+        {
             sessionState.ActiveTagFilters.Add(tag);
+            sessionState.TagFiltersVersion++;
+        }
     }
 
-    private void RemoveActiveTagFilter(string tag) =>
-        sessionState.ActiveTagFilters.RemoveAll(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag));
+    private void RemoveActiveTagFilter(string tag)
+    {
+        if (
+            sessionState.ActiveTagFilters.RemoveAll(existing => StringComparer.OrdinalIgnoreCase.Equals(existing, tag))
+            > 0
+        )
+            sessionState.TagFiltersVersion++;
+    }
 
     private void ToggleActiveTagFilter(string tag)
     {
         if (HasActiveTagFilter(tag))
+        {
             RemoveActiveTagFilter(tag);
+        }
         else
+        {
             sessionState.ActiveTagFilters.Add(tag);
+            sessionState.TagFiltersVersion++;
+        }
     }
 
     private int GetActiveTagFilterOrder(string tag)
@@ -175,7 +189,10 @@ internal sealed partial class MomoTalkWindow
             clearLabel
         );
         if (clearClicked)
+        {
             state.ActiveTagFilters.Clear();
+            state.TagFiltersVersion++;
+        }
 
         var dividerY = origin.Y + headerH + 6f * scale;
         draw.AddLine(
@@ -386,7 +403,10 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (clearAll)
+        {
             sessionState.ActiveTagFilters.Clear();
+            sessionState.TagFiltersVersion++;
+        }
         else if (removeFilter is not null)
             RemoveActiveTagFilter(removeFilter);
 

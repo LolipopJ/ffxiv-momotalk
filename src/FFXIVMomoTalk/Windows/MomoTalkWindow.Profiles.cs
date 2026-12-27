@@ -852,6 +852,7 @@ internal sealed partial class MomoTalkWindow
                 state.Notes.Remove(key);
             else
                 state.Notes[key] = saved;
+            state.NotesVersion++;
 
             (completedNoteKeys ??= []).Add(key);
             if (state.EditingNoteFor == key)
@@ -878,6 +879,7 @@ internal sealed partial class MomoTalkWindow
             state.Notes.Clear();
             foreach (var (key, value) in result.Value!)
                 state.Notes[key] = value;
+            state.NotesVersion++;
         }
     }
 

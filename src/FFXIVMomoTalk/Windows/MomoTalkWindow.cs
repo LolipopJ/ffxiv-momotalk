@@ -140,7 +140,11 @@ internal sealed partial class MomoTalkWindow : Window
         _ = logoTexture.GetWrapOrDefault();
         _ = coverTexture.GetWrapOrDefault();
         themeMascots.Preload();
-        easterEggTextures.Preload();
+        if (sessionEasterEgg is { } activeEgg)
+        {
+            easterEggTextures.Preload(activeEgg);
+            easterEggNeedsPreload = false;
+        }
     }
 
     private void OpenImmediate()

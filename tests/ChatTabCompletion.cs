@@ -489,6 +489,68 @@ Assert(
     "ResetAll must clear RefocusInputNextFrame."
 );
 
+// 9. Pre-folded search + tail pre-filter edge cases (fullwidth, halfwidth kana, voiced marks, 1-char ASCII tail)
+var foldedCatalog = MakeTypedList(
+    completionCategoryType,
+    MakeCategory(
+        "EdgeCases",
+        MakeEntry(1, 1, 101, "Fire", 0, "EdgeCases"),
+        MakeEntry(1, 2, 102, "よろしくお願いします", 0, "EdgeCases"),
+        MakeEntry(1, 3, 103, "がんばれ！", 0, "EdgeCases"),
+        MakeEntry(1, 4, 104, "You have a party", 0, "EdgeCases")
+    )
+);
+var foldedSvc = completionServiceType
+    .GetMethod("FromCategories", BindingFlags.Static | BindingFlags.NonPublic)!
+    .Invoke(null, [foldedCatalog])!;
+var fullwidthHit = Search(foldedSvc, "Ｆｉｒｅ", 4);
+Assert(
+    CountOf(Get(fullwidthHit, "Matches")!) == 1
+        && GetAs<string>(ToList(Get(fullwidthHit, "Matches")!)[0], "Text") == "Fire",
+    "Fullwidth Latin query must match ASCII entry."
+);
+var halfKanaHit = Search(foldedSvc, "ﾖﾛｼｸ", 4);
+Assert(
+    CountOf(Get(halfKanaHit, "Matches")!) == 1
+        && GetAs<string>(ToList(Get(halfKanaHit, "Matches")!)[0], "Text") == "よろしくお願いします",
+    "Halfwidth katakana query must match hiragana entry."
+);
+var voicedKanaHit = Search(foldedSvc, "ｶﾞ", 2);
+Assert(
+    CountOf(Get(voicedKanaHit, "Matches")!) == 1
+        && GetAs<string>(ToList(Get(voicedKanaHit, "Matches")!)[0], "Text") == "がんばれ！",
+    "Halfwidth voiced katakana query must match voiced hiragana entry."
+);
+var oneCharTailHit = Search(foldedSvc, "have a", 6);
+Assert(
+    CountOf(Get(oneCharTailHit, "Matches")!) == 1
+        && GetAs<string>(ToList(Get(oneCharTailHit, "Matches")!)[0], "Text") == "You have a party",
+    "Multi-word query ending with 1-char ASCII token must still match substring phrase."
+);
+var noMatchSentence = Search(foldedSvc, "this phrase definitely zzznotfound", 34);
+Assert(CountOf(Get(noMatchSentence, "Matches")!) == 0, "Non-matching multi-word sentence must return zero matches.");
+
+var splitSurrogate = Search(foldedSvc, "😀", 1);
+Assert(
+    GetAs<string>(Get(splitSurrogate, "Token")!, "Query") == "" && CountOf(Get(splitSurrogate, "Matches")!) == 0,
+    "Cursor landing mid-surrogate must not throw and must return empty query."
+);
+var splitAfterWord = Search(foldedSvc, "Fire😀", 5);
+Assert(
+    GetAs<string>(Get(splitAfterWord, "Token")!, "Query") == "Fire" && CountOf(Get(splitAfterWord, "Matches")!) == 1,
+    "Cursor landing mid-surrogate after a word must step back to the preceding valid boundary."
+);
+var foldMethod = completionServiceType.GetMethod("FoldForSearch", BindingFlags.Static | BindingFlags.NonPublic)!;
+Assert(
+    (string)foldMethod.Invoke(null, ["\uD83DFire"])! == "\uD83Dfire",
+    "FoldForSearch must tolerate unpaired surrogates without throwing."
+);
+var unpairedSearch = Search(foldedSvc, "\uD83D", 1);
+Assert(
+    CountOf(Get(unpairedSearch, "Matches")!) == 0,
+    "SearchAtCursor must tolerate an unpaired surrogate query without throwing."
+);
+
 Console.WriteLine("ChatTabCompletion passed!");
 
 Type TypeOf(string name) => plugin.GetType($"FFXIVMomoTalk.Chat.{name}", throwOnError: true)!;

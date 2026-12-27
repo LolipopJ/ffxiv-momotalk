@@ -21,6 +21,8 @@ internal sealed class TimelineAnimations
 
     public bool HasActiveLayoutAnimation => (typingProgress > 0f && typingProgress < 1f) || messageAnims.Count > 0;
 
+    public bool HasActiveMessageAnimations => messageAnims.Count > 0;
+
     public void Reset()
     {
         activeConversation = null;

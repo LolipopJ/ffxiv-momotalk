@@ -414,12 +414,6 @@ internal sealed class ThemeEasterEggTextures
         }
     }
 
-    public void Preload()
-    {
-        foreach (var texture in staticTextures.Values)
-            _ = texture?.GetWrapOrDefault();
-    }
-
     public void Preload(ThemeEasterEggInfo egg)
     {
         foreach (var resName in egg.AllIconResourceNames)

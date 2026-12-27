@@ -121,6 +121,8 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     protected static ulong ReadContentId(SqliteDataReader reader, int ordinal) =>
         unchecked((ulong)reader.GetInt64(ordinal));
 
+    protected virtual void OnDatabaseOpened(ulong owner) => _ = owner;
+
     private async Task ProcessRequestsAsync()
     {
         try
@@ -164,10 +166,10 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         try
         {
             next.Open();
-            using (var fk = next.CreateCommand())
+            using (var pragmas = next.CreateCommand())
             {
-                fk.CommandText = "PRAGMA foreign_keys = ON;";
-                fk.ExecuteNonQuery();
+                pragmas.CommandText = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;";
+                pragmas.ExecuteNonQuery();
             }
 
             if (existed)
@@ -246,9 +248,16 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 transaction.Commit();
             }
 
+            using (var wal = next.CreateCommand())
+            {
+                wal.CommandText = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;";
+                wal.ExecuteNonQuery();
+            }
+
             incompatibleErrors.TryRemove(owner, out _);
             openedCharacter = owner;
             database = next;
+            OnDatabaseOpened(owner);
             return next;
         }
         catch
@@ -273,12 +282,15 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
             {
                 destination.Open();
                 source.BackupDatabase(destination);
+                using var resetMode = destination.CreateCommand();
+                resetMode.CommandText = "PRAGMA journal_mode = DELETE;";
+                resetMode.ExecuteNonQuery();
             }
 
             File.Move(tempPath, backupPath, overwrite: false);
             tempPath = null;
             onInfo?.Invoke(
-                $"{storeName} v{migration.FromVersion} backup created at '{backupPath}'. To roll back, close the game and replace '{path}' with a copy of this backup."
+                $"{storeName} v{migration.FromVersion} backup created at '{backupPath}'. To roll back, close the game, delete any '{path}-wal' and '{path}-shm' files if present, and replace '{path}' with a copy of this backup."
             );
             return backupPath;
         }

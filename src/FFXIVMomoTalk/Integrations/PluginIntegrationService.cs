@@ -66,6 +66,7 @@ internal interface IPluginIntegrationService
     bool TryTeleportToFreeCompanyHouse();
 
     string? GetCachedPlayerTrackNote(ulong contentId);
+    long PlayerTrackNotesRevision { get; }
     IReadOnlyList<NameWorldHistoryEntry> GetPlayerTrackNameHistory(PlayerIdentity friend);
 }
 
@@ -142,6 +143,8 @@ internal sealed class NullPluginIntegrationService(Configuration config) : IPlug
     public bool TryTeleportToFreeCompanyHouse() => false;
 
     public string? GetCachedPlayerTrackNote(ulong contentId) => null;
+
+    public long PlayerTrackNotesRevision => 0;
 
     public IReadOnlyList<NameWorldHistoryEntry> GetPlayerTrackNameHistory(PlayerIdentity friend) => [];
 }
@@ -631,6 +634,8 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
 
         return noteSync.GetCachedNote(contentId);
     }
+
+    public long PlayerTrackNotesRevision => noteSync.NotesRevision;
 
     public IReadOnlyList<NameWorldHistoryEntry> GetPlayerTrackNameHistory(PlayerIdentity friend)
     {

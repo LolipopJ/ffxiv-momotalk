@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using FFXIVMomoTalk.Chat;
@@ -383,6 +384,77 @@ internal readonly record struct PlayerContextMenuState(
 
 internal readonly record struct GroupContextMenuState(bool ShowViewProfile, GroupMenuIntegrationState Integrations);
 
+internal readonly record struct BubbleMeasurement(
+    string Body,
+    string WrappedBody,
+    string? Footer,
+    string? WrappedFooter,
+    float WrapWidth,
+    Vector2 TextSize,
+    Vector2 FooterSize
+);
+
+internal readonly record struct FriendAnniversaryEntry(PlayerIdentity Friend, UpcomingAnniversary Anniversary);
+
+internal readonly record struct ContactsListCacheKey(
+    IReadOnlyDictionary<ulong, PlayerIdentity> Friends,
+    IReadOnlyDictionary<ulong, long>? FriendAddedAt,
+    string Search,
+    long TagFiltersVersion,
+    long FriendTagsVersion,
+    long NotesVersion,
+    long PinnedVersion,
+    bool ShowAnniversaries,
+    bool PlayerTrackLoaded,
+    bool UsePlayerTrackFallbackNotes,
+    long PlayerTrackNotesRevision,
+    DateOnly Today
+);
+
+internal sealed record ContactsListCache(
+    ContactsListCacheKey Key,
+    FriendAnniversaryEntry[] Anniversaries,
+    PlayerIdentity[] RegularFriends
+);
+
+internal readonly record struct CachedChatRow(
+    ConversationDescriptor ConversationDesc,
+    ConversationDescriptor Display,
+    string Tag,
+    string Subtitle
+);
+
+internal readonly record struct ChatsListCacheKey(
+    ConversationSummary[] Rows,
+    SocialSnapshot Snapshot,
+    string Search,
+    long NotesVersion,
+    long FriendTagsVersion,
+    CultureInfo Culture
+);
+
+internal sealed record ChatsListCache(ChatsListCacheKey Key, CachedChatRow[] FilteredRows);
+
+internal sealed record GroupListItem(
+    ConversationDescriptor Conversation,
+    string Subtitle,
+    string Tag,
+    StaticGroup? Static,
+    bool IsMatched = false
+);
+
+internal readonly record struct CachedGroupRow(GroupListItem Item, ConversationDescriptor Display, string Subtitle);
+
+internal readonly record struct GroupsListCacheKey(
+    SocialSnapshot Snapshot,
+    string Search,
+    long NotesVersion,
+    long PinnedVersion,
+    CultureInfo Culture
+);
+
+internal sealed record GroupsListCache(GroupsListCacheKey Key, bool HasAnyGroups, CachedGroupRow[] FilteredItems);
+
 internal sealed class WindowSessionState(PlayerSession? session = null, long translationRevision = 0)
 {
     public PlayerSession? Session { get; } = session;
@@ -430,10 +502,16 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
 
     public Dictionary<ConversationKey, Draft> Drafts { get; } = new();
     public SendWarning? UnassignedWarning;
-    public Dictionary<
-        long,
-        (string Body, string? Footer, float WrapWidth, Vector2 TextSize, Vector2 FooterSize)
-    > BubbleMeasurements { get; } = new();
+    public Dictionary<long, BubbleMeasurement> BubbleMeasurements { get; } = new();
+    public long NotesVersion;
+    public long PinnedVersion;
+    public long FriendTagsVersion;
+    public long TagFiltersVersion;
+    public ContactsListCache? ContactsListCache;
+    public ChatsListCache? ChatsListCache;
+    public GroupsListCache? GroupsListCache;
+    public ChatsListCache? HiddenChatsListCache;
+    public object? TimelineLayout;
 
     public ConversationKey? InputFocusedConversation;
     public bool InputFocused;
@@ -488,6 +566,7 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
         LastTimelineConv = null;
         LastTimelineScrollY = 0;
         WasTimelineAtBottom = false;
+        TimelineLayout = null;
         TimelineAnimations.Reset();
     }
 
@@ -496,6 +575,7 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
         Selected = null;
         Conversation = null;
         BubbleMeasurements.Clear();
+        TimelineLayout = null;
         ContextMessage = null;
         NarrowShowingDetail = false;
         ClearComposerFocus();

@@ -21,79 +21,112 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var anyMatch = false;
-        foreach (var row in state.HiddenRows)
+        var hiddenKey = new ChatsListCacheKey(
+            state.HiddenRows,
+            snapshot,
+            state.HiddenChatsSearch,
+            state.NotesVersion,
+            state.FriendTagsVersion,
+            Loc.Culture
+        );
+        if (state.HiddenChatsListCache is not { } hiddenCache || hiddenCache.Key != hiddenKey)
         {
-            var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
-            var display = LocalizeChannelName(snapshot, conversationDesc);
-            var tag = FormatChannelTag(snapshot, conversationDesc);
-            var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
-            if (!MatchesChatSearch(snapshot, display, tag, state.HiddenChatsSearch, note))
-                continue;
-
-            anyMatch = true;
-            var isSelected = state.Selected?.Key == conversationDesc.Key;
-            var preview = row.Latest is { } latest
-                ? FormatPreview(conversationDesc.Key, latest)
-                : Loc.Text("NoMessagesPreview");
-            var expiry = TempSessionCoordinator.Expiry(
-                conversationDesc,
-                state.HiddenTimes.GetValueOrDefault(conversationDesc.Key),
-                config.TempConversationRetentionDays
-            );
-            var expiryText = expiry is { } time
-                ? Loc.Format("TempExpiry", DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime)
-                : null;
-            var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
-                ? GetFriendNameColor(tellCid)
-                : GetGroupNameColor(conversationDesc.Key);
-            DrawHiddenChatRow(
-                display,
-                preview,
-                tag,
-                isSelected,
-                conversationDesc.Key.StorageId,
-                out var clicked,
-                out var restoreClicked,
-                out var rightClicked,
-                scale,
-                nameColor,
-                expiryText
-            );
-
-            if (restoreClicked)
+            var filteredHidden = new List<CachedChatRow>(state.HiddenRows.Length);
+            foreach (var row in state.HiddenRows)
             {
-                RestoreHiddenConversation(snapshot, conversationDesc, openInChats: false);
-                continue;
+                var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
+                var display = LocalizeChannelName(snapshot, conversationDesc);
+                var tag = FormatChannelTag(snapshot, conversationDesc);
+                var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
+                if (!MatchesChatSearch(snapshot, display, tag, state.HiddenChatsSearch, note))
+                    continue;
+
+                var preview = row.Latest is { } latest
+                    ? FormatPreview(conversationDesc.Key, latest)
+                    : Loc.Text("NoMessagesPreview");
+                filteredHidden.Add(new CachedChatRow(conversationDesc, display, tag, preview));
             }
 
-            if (rightClicked)
-            {
-                state.ContextHiddenConversation = conversationDesc;
-                if (conversationDesc.ToTellPeer() is { } peer)
-                {
-                    var peerFriend = ResolvePlayerFriend(snapshot, peer);
-                    state.ContextHiddenPlayerIntegrations = CapturePlayerMenuIntegrations(
-                        peerFriend ?? peer,
-                        isFriend: peerFriend is not null,
-                        allowTravel: false
-                    );
-                }
-                else
-                {
-                    state.ContextHiddenPlayerIntegrations = default;
-                }
-
-                ImGui.OpenPopup("##hidden-chat-row-menu");
-            }
-            else if (clicked)
-            {
-                PreviewHiddenConversation(conversationDesc);
-            }
+            hiddenCache = new ChatsListCache(hiddenKey, filteredHidden.ToArray());
+            state.HiddenChatsListCache = hiddenCache;
         }
 
-        if (!anyMatch)
+        var visibleHidden = hiddenCache.FilteredRows;
+        if (visibleHidden.Length == 0)
+        {
             DrawListNotice(Loc.Text("NoMatchingChats"), scale);
+        }
+        else
+        {
+            var rowHeight = ListRowHeight(scale);
+            var (start, end) = ComputeVisibleRowRange(visibleHidden.Length, rowHeight);
+            if (start > 0)
+                ImGui.Dummy(new Vector2(0f, start * rowHeight));
+
+            for (var i = start; i < end; i++)
+            {
+                var cached = visibleHidden[i];
+                var conversationDesc = cached.ConversationDesc;
+                var isSelected = state.Selected?.Key == conversationDesc.Key;
+                var expiry = TempSessionCoordinator.Expiry(
+                    conversationDesc,
+                    state.HiddenTimes.GetValueOrDefault(conversationDesc.Key),
+                    config.TempConversationRetentionDays
+                );
+                var expiryText = expiry is { } time
+                    ? Loc.Format("TempExpiry", DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime)
+                    : null;
+                var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
+                    ? GetFriendNameColor(tellCid)
+                    : GetGroupNameColor(conversationDesc.Key);
+                DrawHiddenChatRow(
+                    cached.Display,
+                    cached.Subtitle,
+                    cached.Tag,
+                    isSelected,
+                    conversationDesc.Key.StorageId,
+                    out var clicked,
+                    out var restoreClicked,
+                    out var rightClicked,
+                    scale,
+                    nameColor,
+                    expiryText
+                );
+
+                if (restoreClicked)
+                {
+                    RestoreHiddenConversation(snapshot, conversationDesc, openInChats: false);
+                    continue;
+                }
+
+                if (rightClicked)
+                {
+                    state.ContextHiddenConversation = conversationDesc;
+                    if (conversationDesc.ToTellPeer() is { } peer)
+                    {
+                        var peerFriend = ResolvePlayerFriend(snapshot, peer);
+                        state.ContextHiddenPlayerIntegrations = CapturePlayerMenuIntegrations(
+                            peerFriend ?? peer,
+                            isFriend: peerFriend is not null,
+                            allowTravel: false
+                        );
+                    }
+                    else
+                    {
+                        state.ContextHiddenPlayerIntegrations = default;
+                    }
+
+                    ImGui.OpenPopup("##hidden-chat-row-menu");
+                }
+                else if (clicked)
+                {
+                    PreviewHiddenConversation(conversationDesc);
+                }
+            }
+
+            if (end < visibleHidden.Length)
+                ImGui.Dummy(new Vector2(0f, (visibleHidden.Length - end) * rowHeight));
+        }
 
         using var hiddenMenu = ChatVisuals.BeginContextMenu("##hidden-chat-row-menu", scale);
         if (hiddenMenu.IsOpen && state.ContextHiddenConversation is { } menuConv)
@@ -159,7 +192,7 @@ internal sealed partial class MomoTalkWindow
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        var rowHeight = 60f * scale;
+        var rowHeight = ListRowHeight(scale);
         var size = new Vector2(width, rowHeight);
         var padX = 12f * scale;
         var restoreSize = 26f * scale;
@@ -434,7 +467,8 @@ internal sealed partial class MomoTalkWindow
         var state = sessionState;
         state.Hidden.Remove(key);
         state.HiddenTimes.Remove(key);
-        state.Pinned.Remove(new PinKey(PinScope.Chat, key));
+        if (state.Pinned.Remove(new PinKey(PinScope.Chat, key)))
+            state.PinnedVersion++;
         var write = social.TempSessions.DeleteMetadata(owner, key);
         ObserveStoreTask(write, "Failed to clean up temporary conversation metadata.");
         state.HiddenSync.TrackWrite(write);

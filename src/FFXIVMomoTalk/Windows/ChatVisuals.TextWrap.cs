@@ -5,11 +5,10 @@ namespace FFXIVMomoTalk.Windows;
 
 internal static partial class ChatVisuals
 {
-    private const int WrapCacheLimit = 512;
+    private const int TextCacheLimit = 1024;
     private const float WrapEpsilon = 0.01f;
 
-    private static readonly Dictionary<WrapCacheKey, string> WrapCache = new();
-    private static readonly Lock WrapCacheGate = new();
+    private static readonly TwoGenTextCache WrapCache = new(TextCacheLimit);
 
     public static unsafe string WrapText(string text, ImFontPtr font, float fontSize, float wrapWidth)
     {
@@ -25,23 +24,53 @@ internal static partial class ChatVisuals
             text
         );
 
-        lock (WrapCacheGate)
-        {
-            if (WrapCache.TryGetValue(key, out var cached))
-                return cached;
-        }
+        if (WrapCache.TryGet(key, out var cached))
+            return cached;
 
         var wrapped = WrapTextCore(text, wrapWidth, rune => MeasureFontRune(font, scale, rune));
+        WrapCache.Set(key, wrapped);
+        return wrapped;
+    }
 
-        lock (WrapCacheGate)
+    private sealed class TwoGenTextCache(int limit)
+    {
+        private Dictionary<WrapCacheKey, string> current = new();
+        private Dictionary<WrapCacheKey, string> previous = new();
+        private readonly Lock gate = new();
+
+        public bool TryGet(WrapCacheKey key, out string value)
         {
-            if (WrapCache.Count >= WrapCacheLimit)
-                WrapCache.Clear();
+            lock (gate)
+            {
+                if (current.TryGetValue(key, out value!))
+                    return true;
 
-            WrapCache[key] = wrapped;
+                if (previous.TryGetValue(key, out value!))
+                {
+                    Promote(key, value);
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        return wrapped;
+        public void Set(WrapCacheKey key, string value)
+        {
+            lock (gate)
+                Promote(key, value);
+        }
+
+        private void Promote(WrapCacheKey key, string value)
+        {
+            if (current.Count >= limit)
+            {
+                (previous, current) = (current, previous);
+                current.Clear();
+            }
+
+            current[key] = value;
+        }
     }
 
     public static int FindUtf8WrapLength(ImFontPtr font, float fontScale, ReadOnlySpan<byte> line, float wrapWidth)

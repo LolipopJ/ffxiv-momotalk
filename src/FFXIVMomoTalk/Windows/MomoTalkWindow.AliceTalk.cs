@@ -58,6 +58,7 @@ internal sealed partial class MomoTalkWindow
         aliceShakenPulseElapsed = AliceTalkTheme.ShakenPulseDuration;
         aliceGarbleSeed = Random.Shared.Next();
         sessionState.BubbleMeasurements.Clear();
+        sessionState.TimelineLayout = null;
     }
 
     private void RerollAliceGarbleSeed()
@@ -67,6 +68,7 @@ internal sealed partial class MomoTalkWindow
 
         aliceGarbleSeed = Random.Shared.Next();
         sessionState.BubbleMeasurements.Clear();
+        sessionState.TimelineLayout = null;
     }
 
     private void OnNavTabSwitched() => ApplyAliceSanLoss();
@@ -122,6 +124,7 @@ internal sealed partial class MomoTalkWindow
 
         ChatVisuals.SetPaletteOverride(AliceTalkTheme.GetPaletteOverride(nextTier));
         sessionState.BubbleMeasurements.Clear();
+        sessionState.TimelineLayout = null;
 
         if (nextTier == AliceSanTier.Awakened && !aliceAwakenedRevealPlayed && !IsAliceCinematicActive)
         {
@@ -423,6 +426,7 @@ internal sealed partial class MomoTalkWindow
                     easterEggSpriteTransition = 1f;
                     ResetEasterEggSpriteTimer();
                     sessionState.BubbleMeasurements.Clear();
+                    sessionState.TimelineLayout = null;
                 }
 
                 var noAlice1 = TryGetAliceSceneFrame(ThemeEasterEggs.AliceBadEndingResourceNames[0], animTime);

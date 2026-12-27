@@ -157,6 +157,7 @@ internal sealed partial class MomoTalkWindow
         {
             state.Pinned.Clear();
             state.Pinned.UnionWith(result.Value!);
+            state.PinnedVersion++;
             Reorder(snapshot);
         }
     }
@@ -174,6 +175,7 @@ internal sealed partial class MomoTalkWindow
         var willPin = !state.Pinned.Remove(pinKey);
         if (willPin)
             state.Pinned.Add(pinKey);
+        state.PinnedVersion++;
 
         if (!cache.IsIncompatibleFor(active.ContentId))
         {

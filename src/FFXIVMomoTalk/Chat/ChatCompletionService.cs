@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Dalamud.Game.Text;
 using Dalamud.Plugin.Services;
@@ -40,10 +39,6 @@ internal sealed record CompletionSearchResult(CompletionTokenSpan Token, IReadOn
 internal sealed class ChatCompletionService : IChatCompletionService
 {
     internal const int MaxSearchResults = 200;
-    private const CompareOptions MatchOptions =
-        CompareOptions.IgnoreCase | CompareOptions.IgnoreKanaType | CompareOptions.IgnoreWidth;
-
-    private static readonly CompareInfo InvariantCompare = CultureInfo.InvariantCulture.CompareInfo;
 
     private readonly ISeStringEvaluator? evaluator;
     private readonly IPluginLog? log;
@@ -52,6 +47,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
 
     private IReadOnlyList<CompletionCategory> categories = [];
     private CompletionEntry[] allEntries = [];
+    private string[] foldedEntries = [];
     private static readonly TimeSpan RefreshFailureBackoff = TimeSpan.FromSeconds(10);
     private Dictionary<string, CompletionEntry> entriesByText = new(StringComparer.Ordinal);
     private int maxCatalogPhraseWords = 1;
@@ -173,10 +169,12 @@ internal sealed class ChatCompletionService : IChatCompletionService
         cursorCharIndex = Math.Clamp(cursorCharIndex, 0, text.Length);
 
         CompletionEntry[] snapshot;
+        string[] foldedSnapshot;
         int maxWords;
         lock (sync)
         {
             snapshot = allEntries;
+            foldedSnapshot = foldedEntries;
             maxWords = maxCatalogPhraseWords;
         }
 
@@ -187,14 +185,39 @@ internal sealed class ChatCompletionService : IChatCompletionService
         if (snapshot.Length == 0)
             return new CompletionSearchResult(candidates[^1], []);
 
-        foreach (var candidate in candidates)
+        if (candidates.Count == 1)
+            return new CompletionSearchResult(
+                candidates[0],
+                SearchFolded(snapshot, foldedSnapshot, candidates[0].Query)
+            );
+
+        var tailQuery = candidates[^1].Query;
+        var foldedTail = FoldForSearch(tailQuery);
+        if (foldedTail.Length == 0)
+            return new CompletionSearchResult(candidates[^1], []);
+
+        var tailHits = new List<int>();
+        for (var i = 0; i < foldedSnapshot.Length; i++)
         {
-            var matches = SearchQuery(snapshot, candidate.Query);
+            if (foldedSnapshot[i].Contains(foldedTail, StringComparison.Ordinal))
+                tailHits.Add(i);
+        }
+
+        if (tailHits.Count == 0)
+            return new CompletionSearchResult(candidates[^1], []);
+
+        for (var c = 0; c < candidates.Count - 1; c++)
+        {
+            var candidate = candidates[c];
+            var matches = SearchFolded(snapshot, foldedSnapshot, candidate.Query, tailHits);
             if (matches.Count > 0)
                 return new CompletionSearchResult(candidate, matches);
         }
 
-        return new CompletionSearchResult(candidates[^1], []);
+        return new CompletionSearchResult(
+            candidates[^1],
+            SearchFolded(snapshot, foldedSnapshot, tailQuery, tailHits, foldedTail)
+        );
     }
 
     public bool TryEncodeCommand(
@@ -550,7 +573,17 @@ internal sealed class ChatCompletionService : IChatCompletionService
             return result;
 
         cursorCharIndex = Math.Clamp(cursorCharIndex, 0, text.Length);
-        if (IsTokenBoundary(text[cursorCharIndex - 1]))
+        if (
+            cursorCharIndex > 0
+            && cursorCharIndex < text.Length
+            && char.IsHighSurrogate(text[cursorCharIndex - 1])
+            && char.IsLowSurrogate(text[cursorCharIndex])
+        )
+        {
+            cursorCharIndex--;
+        }
+
+        if (cursorCharIndex <= 0 || IsTokenBoundary(text[cursorCharIndex - 1]))
             return result;
 
         var wordStarts = new List<int>(Math.Min(limit, 8));
@@ -730,35 +763,130 @@ internal sealed class ChatCompletionService : IChatCompletionService
         return map;
     }
 
-    private static List<CompletionEntry> SearchQuery(CompletionEntry[] entries, string query)
+    internal static string FoldForSearch(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+
+        var needsLower = false;
+        var hasNonAscii = false;
+        foreach (var ch in text)
+        {
+            if (ch > 0x7F)
+            {
+                hasNonAscii = true;
+                break;
+            }
+
+            if (ch is >= 'A' and <= 'Z')
+                needsLower = true;
+        }
+
+        if (!hasNonAscii)
+        {
+            if (!needsLower)
+                return text;
+
+            return string.Create(text.Length, text, static (dst, src) =>
+            {
+                for (var i = 0; i < src.Length; i++)
+                {
+                    var ch = src[i];
+                    dst[i] = ch is >= 'A' and <= 'Z' ? (char)(ch + 32) : ch;
+                }
+            });
+        }
+
+        string normalized;
+        try
+        {
+            normalized = text.Normalize(NormalizationForm.FormKC);
+        }
+        catch (ArgumentException)
+        {
+            normalized = text;
+        }
+        var needsFold = false;
+        foreach (var ch in normalized)
+        {
+            if (ch is >= '\u30A1' and <= '\u30F6' || char.IsUpper(ch))
+            {
+                needsFold = true;
+                break;
+            }
+        }
+
+        if (!needsFold)
+            return normalized;
+
+        var sb = new StringBuilder(normalized.Length);
+        foreach (var ch in normalized)
+        {
+            if (ch is >= '\u30A1' and <= '\u30F6')
+                sb.Append((char)(ch - 0x60));
+            else
+                sb.Append(char.ToLowerInvariant(ch));
+        }
+
+        return sb.ToString();
+    }
+
+    private static List<CompletionEntry> SearchFolded(
+        CompletionEntry[] entries,
+        string[] foldedEntries,
+        string query,
+        List<int>? candidateIndices = null,
+        string? preFoldedQuery = null
+    )
     {
         if (string.IsNullOrWhiteSpace(query))
+            return [];
+
+        var foldedQuery = preFoldedQuery ?? FoldForSearch(query);
+        if (foldedQuery.Length == 0)
             return [];
 
         var allowSubstring = query.Length >= 2 || HasNonAscii(query);
         var scored = new List<(int Tier, CompletionEntry Entry)>();
 
-        foreach (var entry in entries)
+        if (candidateIndices is null)
         {
+            for (var i = 0; i < entries.Length; i++)
+                ScoreEntry(i);
+        }
+        else
+        {
+            foreach (var i in candidateIndices)
+                ScoreEntry(i);
+        }
+
+        return FinalizeSearchResults(scored);
+
+        void ScoreEntry(int i)
+        {
+            var foldedText = foldedEntries[i];
             if (allowSubstring)
             {
-                var idx = InvariantCompare.IndexOf(entry.Text, query, MatchOptions);
+                var idx = foldedText.IndexOf(foldedQuery, StringComparison.Ordinal);
                 if (idx < 0)
-                    continue;
+                    return;
 
                 var tier =
                     idx > 0 ? 2
-                    : InvariantCompare.Compare(entry.Text, query, MatchOptions) == 0 ? 0
+                    : foldedText.Length == foldedQuery.Length ? 0
                     : 1;
-                scored.Add((tier, entry));
+                scored.Add((tier, entries[i]));
             }
-            else if (InvariantCompare.IsPrefix(entry.Text, query, MatchOptions))
+            else if (foldedText.StartsWith(foldedQuery, StringComparison.Ordinal))
             {
-                var tier = InvariantCompare.Compare(entry.Text, query, MatchOptions) == 0 ? 0 : 1;
-                scored.Add((tier, entry));
+                var tier = foldedText.Length == foldedQuery.Length ? 0 : 1;
+                scored.Add((tier, entries[i]));
             }
         }
+    }
 
+    private static List<CompletionEntry> FinalizeSearchResults(List<(int Tier, CompletionEntry Entry)> scored)
+    {
         if (scored.Count == 0)
             return [];
 
@@ -819,6 +947,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
     private void SetCatalog(IReadOnlyList<CompletionCategory> builtCategories)
     {
         var flat = new List<CompletionEntry>();
+        var folded = new List<string>();
         var byText = new Dictionary<string, CompletionEntry>(StringComparer.Ordinal);
         var maxWords = 1;
         foreach (var category in builtCategories)
@@ -826,6 +955,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
             foreach (var entry in category.Entries)
             {
                 flat.Add(entry);
+                folded.Add(FoldForSearch(entry.Text));
                 var words = CountWords(entry.Text);
                 if (words > maxWords)
                     maxWords = words;
@@ -838,6 +968,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
         {
             categories = builtCategories;
             allEntries = [.. flat];
+            foldedEntries = [.. folded];
             entriesByText = byText;
             maxCatalogPhraseWords = maxWords;
             ready = builtCategories.Count > 0;

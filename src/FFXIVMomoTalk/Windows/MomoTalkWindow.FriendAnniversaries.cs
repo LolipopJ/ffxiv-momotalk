@@ -7,16 +7,10 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private HashSet<ulong>? DrawFriendAnniversariesSection(
-        SocialSnapshot snapshot,
-        IReadOnlyList<PlayerIdentity> filtered,
-        float scale
-    )
+    private void DrawFriendAnniversariesSection(FriendAnniversaryEntry[] items, float scale)
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var items = CollectUpcomingAnniversaries(snapshot, filtered, today);
-        if (items.Count == 0)
-            return null;
+        if (items.Length == 0)
+            return;
 
         var draw = ImGui.GetWindowDrawList();
         var headerOrigin = ImGui.GetCursorScreenPos();
@@ -45,7 +39,7 @@ internal sealed partial class MomoTalkWindow
             );
 
             var padX = 12f * scale;
-            var countText = items.Count.ToString(CultureInfo.InvariantCulture);
+            var countText = items.Length.ToString(CultureInfo.InvariantCulture);
             var countFontSize = ImGui.GetFontSize() * 0.80f;
             var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
             var pillH = 17f * scale;
@@ -88,18 +82,16 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
-        var shown = new HashSet<ulong>(items.Count);
-        for (var i = 0; i < items.Count; i++)
+        for (var i = 0; i < items.Length; i++)
         {
             var entry = items[i];
             var friend = entry.Friend;
-            shown.Add(friend.ContentId);
             var isSelected = sessionState.InspectedFriend?.ContentId == friend.ContentId;
             DrawFriendAnniversaryRow(
                 friend,
                 entry.Anniversary,
                 isSelected,
-                isLast: i == items.Count - 1,
+                isLast: i == items.Length - 1,
                 scale,
                 out var clicked,
                 out var doubleClicked,
@@ -108,8 +100,6 @@ internal sealed partial class MomoTalkWindow
 
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
-
-        return shown;
     }
 
     private void DrawFriendAnniversaryRow(
@@ -125,7 +115,7 @@ internal sealed partial class MomoTalkWindow
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        var rowHeight = 60f * scale;
+        var rowHeight = ListRowHeight(scale);
         var size = new Vector2(width, rowHeight);
 
         clicked = ImGui.InvisibleButton($"##anniv-contact-{friend.ContentId:X16}", size);
@@ -298,6 +288,4 @@ internal sealed partial class MomoTalkWindow
             _ => Loc.Format("DurationJoinThree", parts[0], parts[1], parts[2]),
         };
     }
-
-    private readonly record struct FriendAnniversaryEntry(PlayerIdentity Friend, UpcomingAnniversary Anniversary);
 }

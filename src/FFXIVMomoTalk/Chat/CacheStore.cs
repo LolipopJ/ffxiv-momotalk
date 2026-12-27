@@ -76,10 +76,18 @@ internal sealed class CacheStore(string charactersDirectory, Action<string>? onI
 
     private long hiddenRevision;
     private long pinnedRevision;
+    private ulong hiddenCacheOwner;
+    private HashSet<ConversationKey>? hiddenKeys;
 
     public long HiddenRevision => Interlocked.Read(ref hiddenRevision);
 
     public long PinnedRevision => Interlocked.Read(ref pinnedRevision);
+
+    protected override void OnDatabaseOpened(ulong owner)
+    {
+        hiddenKeys = null;
+        hiddenCacheOwner = 0;
+    }
 
     public Task<IReadOnlyList<CachedFriend>?> ReadCachedFriendsAsync(ulong owner) =>
         Enqueue<IReadOnlyList<CachedFriend>?>(owner, connection =>
@@ -262,6 +270,8 @@ internal sealed class CacheStore(string charactersDirectory, Action<string>? onI
             var times = new Dictionary<ConversationKey, long>();
             while (reader.Read())
                 times.Add(new((ConversationKind)reader.GetInt32(0), reader.GetString(1)), reader.GetInt64(2));
+            hiddenKeys = [.. times.Keys];
+            hiddenCacheOwner = owner;
             return times;
         });
 
@@ -277,16 +287,35 @@ internal sealed class CacheStore(string charactersDirectory, Action<string>? onI
             BindConversationKey(command, key);
             if (command.ExecuteNonQuery() != 0)
                 Interlocked.Increment(ref hiddenRevision);
+            if (hiddenKeys is not null && hiddenCacheOwner == owner)
+                hiddenKeys.Add(key);
 
             return true;
         });
 
     public Task UnhideConversationAsync(ulong owner, ConversationKey key) => Enqueue(owner, connection =>
         {
+            if (hiddenKeys is null || hiddenCacheOwner != owner)
+            {
+                var loaded = new HashSet<ConversationKey>();
+                using var read = connection.CreateCommand();
+                read.CommandText = "SELECT kind, stable_key FROM hidden_conversations";
+                using var reader = read.ExecuteReader();
+                while (reader.Read())
+                    loaded.Add(new((ConversationKind)reader.GetInt32(0), reader.GetString(1)));
+                hiddenKeys = loaded;
+                hiddenCacheOwner = owner;
+            }
+
+            if (!hiddenKeys.Contains(key))
+                return true;
+
             using var command = connection.CreateCommand();
             command.CommandText = "DELETE FROM hidden_conversations WHERE kind = $kind AND stable_key = $stableKey";
             BindConversationKey(command, key);
-            if (command.ExecuteNonQuery() != 0)
+            var deleted = command.ExecuteNonQuery();
+            hiddenKeys.Remove(key);
+            if (deleted != 0)
                 Interlocked.Increment(ref hiddenRevision);
 
             return true;

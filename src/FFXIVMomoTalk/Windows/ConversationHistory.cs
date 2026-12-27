@@ -34,6 +34,8 @@ internal sealed class ConversationHistory
 
     public IReadOnlyList<ChatMessage> Messages => bubbles;
 
+    public long Version { get; private set; }
+
     public bool HasOlder { get; private set; }
 
     public bool IsLoading => page is not null;
@@ -233,6 +235,7 @@ internal sealed class ConversationHistory
 
     private void RebuildBubbles()
     {
+        Version++;
         bubbles.Clear();
         mergedBubbleIds.Clear();
         for (var index = 0; index < messages.Count; index++)

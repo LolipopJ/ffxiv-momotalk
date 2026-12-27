@@ -26,6 +26,7 @@ internal sealed partial class MomoTalkWindow
                     state.FriendTags.Remove(pendingTag.FriendId);
                 else
                     state.FriendTags[pendingTag.FriendId] = [.. pendingTag.Task.Result];
+                state.FriendTagsVersion++;
 
                 if (pendingTag.ClearDraftOnSuccess && tagEditor.PopupFriendId == pendingTag.FriendId)
                 {
@@ -66,6 +67,7 @@ internal sealed partial class MomoTalkWindow
             state.FriendTags.Clear();
             foreach (var (cid, tags) in result.Value!.Tags)
                 state.FriendTags[cid] = [.. tags];
+            state.FriendTagsVersion++;
 
             state.FriendColors.Clear();
             foreach (var (cid, rgb) in result.Value.NameColors)

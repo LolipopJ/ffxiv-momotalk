@@ -18,7 +18,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 - Align modals, settings, navigation, lists, and controls with the Blue Archive visual system, and consistent press feedback, hand cursors, and loading spinners.
 - Deduplicate friends displayed in the Friend Anniversaries section so each friend appears only once in the Friends list.
-- **Breaking:** Upgrade per-character `cache.sqlite3` schema from version 4 to version 5 (`player_track_notes`). Existing v4 cache databases are automatically backed up via SQLite backup to `cache.sqlite3.v4.bak` before migrating in place while preserving cached friends, channels, pins, and hidden conversations. To downgrade to an earlier plugin version, close the game and replace `cache.sqlite3` with a copy of `cache.sqlite3.v4.bak` (cache changes made after upgrading are not included in the v4 backup).
+- Improve runtime performance across Tab auto-translate search, SQLite persistence (WAL mode), list and timeline virtualization, text caches, and startup asset loading.
+- **Breaking:** Upgrade per-character `cache.sqlite3` schema from version 4 to version 5 (`player_track_notes`). Existing v4 cache databases are automatically backed up via SQLite backup to `cache.sqlite3.v4.bak` before migrating in place while preserving cached friends, channels, pins, and hidden conversations. To downgrade to an earlier plugin version, close the game, delete any `cache.sqlite3-wal` and `cache.sqlite3-shm` files if present, and replace `cache.sqlite3` with a copy of `cache.sqlite3.v4.bak` (cache changes made after upgrading are not included in the v4 backup).
 
 ### Fixed
 

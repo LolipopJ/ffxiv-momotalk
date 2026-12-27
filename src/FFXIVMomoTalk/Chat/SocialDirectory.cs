@@ -215,25 +215,23 @@ internal sealed unsafe partial class SocialDirectory(
             return null;
         }
 
-        if (
-            playerState.IsLoaded
-            && playerState.ContentId != 0
-            && playerState.HomeWorld.ValueNullable is { } world
-            && !string.IsNullOrEmpty(playerState.CharacterName)
-        )
+        if (playerState.IsLoaded && playerState.ContentId != 0)
         {
             if (Current.Session is { } session && session.ContentId == playerState.ContentId)
                 return session;
 
-            var player = new PlayerIdentity(
-                playerState.ContentId,
-                playerState.CharacterName,
-                world.RowId,
-                world.Name.ToString()
-            );
-            var next = new PlayerSession(playerState.ContentId, player);
-            Reset(next);
-            return next;
+            if (playerState.HomeWorld.ValueNullable is { } world && !string.IsNullOrEmpty(playerState.CharacterName))
+            {
+                var player = new PlayerIdentity(
+                    playerState.ContentId,
+                    playerState.CharacterName,
+                    world.RowId,
+                    world.Name.ToString()
+                );
+                var next = new PlayerSession(playerState.ContentId, player);
+                Reset(next);
+                return next;
+            }
         }
 
         // Preserve the active session across loading screens and duty transitions while still logged in.

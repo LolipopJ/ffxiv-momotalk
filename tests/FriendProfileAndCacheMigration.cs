@@ -24,6 +24,7 @@ try
     await VerifyV2ToV5CacheMigrationAsync(directory.FullName);
     await VerifyV3ToV5CacheMigrationAsync(directory.FullName);
     await VerifyV4ToV5MigrationRollbackRetryAndRestoreAsync(directory.FullName);
+    await VerifyWalBackupUsesDeleteModeAndRollbackClearsSidecarsAsync(directory.FullName);
     await VerifyUnknownVersionPreservedAsync(directory.FullName);
     await VerifyFailedMigrationRollbackAndRetryAsync(directory.FullName);
     await VerifyFailedBackupMigrationRollbackAndRetryAsync(directory.FullName);
@@ -508,6 +509,109 @@ static async Task VerifyV4ToV5MigrationRollbackRetryAndRestoreAsync(string root)
 
     if (!File.Exists(savedV5))
         throw new InvalidOperationException("Preserved v5 file copy went missing during rollback check.");
+}
+
+static async Task VerifyWalBackupUsesDeleteModeAndRollbackClearsSidecarsAsync(string root)
+{
+    const ulong owner = 0x2006UL;
+    var storeRoot = Path.Combine(root, "migrate-v4-wal");
+    var charDir = Path.Combine(storeRoot, $"{owner:X16}");
+    Directory.CreateDirectory(charDir);
+    var dbPath = Path.Combine(charDir, "cache.sqlite3");
+    var backupPath = dbPath + ".v4.bak";
+
+    using (var seed = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+    {
+        seed.Open();
+        using var cmd = seed.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE cached_friends (
+                content_id INTEGER PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                world_id INTEGER NOT NULL,
+                world_name TEXT NOT NULL,
+                added_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE cached_channels (
+                kind INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                has_real_name INTEGER NOT NULL,
+                PRIMARY KEY (kind, slot)
+            );
+            CREATE TABLE hidden_conversations (
+                hidden_at INTEGER NOT NULL DEFAULT 0,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (kind, stable_key)
+            );
+            CREATE TABLE pinned_items (
+                scope INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                stable_key TEXT NOT NULL,
+                PRIMARY KEY (scope, kind, stable_key)
+            );
+            CREATE TABLE store_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            INSERT INTO cached_friends (content_id, display_name, world_id, world_name, added_at)
+            VALUES (5006, 'WAL Friend', 36, 'Zodiark', 1703456789);
+            INSERT INTO store_meta (key, value) VALUES ('friends_cached_at', '1703456789000');
+            PRAGMA user_version = 4;
+            PRAGMA journal_mode = WAL;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    var infoLogs = new List<string>();
+    var walCrashCopy = dbPath + "-wal.crash";
+    var shmCrashCopy = dbPath + "-shm.crash";
+    await using (var cache = new CacheStore(storeRoot, msg => infoLogs.Add(msg)))
+    {
+        await cache.SavePlayerTrackNotesAsync(owner, [new KeyValuePair<ulong, string?>(5006UL, "v5-wal-note")]);
+
+        if (!File.Exists(backupPath))
+            throw new InvalidOperationException("WAL v4->v5 migration did not create a v4 backup.");
+
+        if (
+            infoLogs.Count != 1
+            || !infoLogs[0].Contains("-wal", StringComparison.Ordinal)
+            || !infoLogs[0].Contains("-shm", StringComparison.Ordinal)
+        )
+            throw new InvalidOperationException("Backup rollback log must instruct deleting -wal and -shm sidecars.");
+
+        var bakHeader = new byte[100];
+        using (var fs = File.OpenRead(backupPath))
+            fs.ReadExactly(bakHeader);
+        if (bakHeader[18] != 1 || bakHeader[19] != 1)
+            throw new InvalidOperationException(
+                $"WAL backup must be reset to rollback DELETE mode (got header bytes {bakHeader[18]}, {bakHeader[19]})."
+            );
+
+        if (File.Exists(dbPath + "-wal"))
+            File.Copy(dbPath + "-wal", walCrashCopy, overwrite: true);
+        if (File.Exists(dbPath + "-shm"))
+            File.Copy(dbPath + "-shm", shmCrashCopy, overwrite: true);
+    }
+
+    // Simulate crash leaving stale sidecars, then follow documented rollback: remove -wal/-shm and restore backup.
+    if (File.Exists(walCrashCopy))
+        File.Copy(walCrashCopy, dbPath + "-wal", overwrite: true);
+    if (File.Exists(shmCrashCopy))
+        File.Copy(shmCrashCopy, dbPath + "-shm", overwrite: true);
+
+    File.Delete(dbPath + "-wal");
+    File.Delete(dbPath + "-shm");
+    File.Copy(backupPath, dbPath, overwrite: true);
+
+    using var restored = new SqliteConnection($"Data Source={dbPath};Pooling=False");
+    restored.Open();
+    using var ver = restored.CreateCommand();
+    ver.CommandText = "PRAGMA user_version;";
+    if (Convert.ToInt32(ver.ExecuteScalar(), CultureInfo.InvariantCulture) != 4)
+        throw new InvalidOperationException("Restored WAL backup after clearing sidecars did not stay at version 4.");
 }
 
 static async Task VerifyUnknownVersionPreservedAsync(string root)

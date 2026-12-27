@@ -67,7 +67,8 @@ internal static partial class ChatVisuals
         float scale,
         Vector2 bodySize = default,
         string? translation = null,
-        bool translationPending = false
+        bool translationPending = false,
+        bool textAlreadyWrapped = false
     )
     {
         var fillU32 = Color(fill);
@@ -100,8 +101,9 @@ internal static partial class ChatVisuals
             }
         }
 
+        var textWrapWidth = textAlreadyWrapped ? 0f : maxTextWidth;
         var bodyPos = position + padding;
-        AddText(draw, bodyPos, fontSize, Color(BubbleText), body, maxTextWidth);
+        AddText(draw, bodyPos, fontSize, Color(BubbleText), body, textWrapWidth);
 
         if (!string.IsNullOrEmpty(translation))
         {
@@ -117,7 +119,7 @@ internal static partial class ChatVisuals
 
             var translationPos = new Vector2(bodyPos.X, bodyPos.Y + bodySize.Y + dividerGap * 2f + dividerThickness);
             var translationCol = Color(translationPending ? WithAlpha(BubbleText, 0.72f) : BubbleTranslationText);
-            AddText(draw, translationPos, TranslationFontSize(fontSize), translationCol, translation, maxTextWidth);
+            AddText(draw, translationPos, TranslationFontSize(fontSize), translationCol, translation, textWrapWidth);
         }
     }
 

@@ -31,9 +31,11 @@ internal sealed class PlayerTrackNoteSync(
     private long retryAfter;
 
     private long generation;
+    private long notesRevision;
     private bool active;
     private ulong activeOwner;
     private bool hasFriendList;
+    private IReadOnlyDictionary<ulong, PlayerIdentity>? lastReconciledFriends;
     private (long Generation, ulong Owner, Task<Dictionary<ulong, string>> Task)? pendingCacheRead;
     private bool cacheReadStarted;
     private bool cacheReadFailed;
@@ -41,6 +43,8 @@ internal sealed class PlayerTrackNoteSync(
     public bool IsActive => active;
 
     public bool HasCacheReadFailed => cacheReadFailed;
+
+    public long NotesRevision => Interlocked.Read(ref notesRevision);
 
     public string? GetCachedNote(ulong contentId)
     {
@@ -56,6 +60,7 @@ internal sealed class PlayerTrackNoteSync(
         active = false;
         activeOwner = 0;
         hasFriendList = false;
+        lastReconciledFriends = null;
         pendingCacheRead = null;
         cacheReadStarted = false;
         cacheReadFailed = false;
@@ -63,7 +68,11 @@ internal sealed class PlayerTrackNoteSync(
         pendingWrite = null;
         retryAfter = 0;
         knownFriendIds.Clear();
-        notes.Clear();
+        if (notes.Count > 0)
+        {
+            notes.Clear();
+            Interlocked.Increment(ref notesRevision);
+        }
         resolvedInEpoch.Clear();
         syncedIdentities.Clear();
         queuedPayloads.Clear();
@@ -152,6 +161,7 @@ internal sealed class PlayerTrackNoteSync(
 
         if (completed.Task.IsCompletedSuccessfully)
         {
+            var changed = false;
             foreach (var (contentId, raw) in completed.Task.Result)
             {
                 var normalized = NormalizeNote(raw);
@@ -162,8 +172,18 @@ internal sealed class PlayerTrackNoteSync(
                 if (hasFriendList && !knownFriendIds.Contains(contentId))
                     continue;
 
-                notes[contentId] = normalized;
+                if (
+                    !notes.TryGetValue(contentId, out var existing)
+                    || !StringComparer.Ordinal.Equals(existing, normalized)
+                )
+                {
+                    notes[contentId] = normalized;
+                    changed = true;
+                }
             }
+
+            if (changed)
+                Interlocked.Increment(ref notesRevision);
         }
         else if (completed.Task.Exception is { } ex)
         {
@@ -174,9 +194,10 @@ internal sealed class PlayerTrackNoteSync(
 
     private void ReconcileFriends(IReadOnlyDictionary<ulong, PlayerIdentity>? friends)
     {
-        if (friends is null)
+        if (friends is null || ReferenceEquals(friends, lastReconciledFriends))
             return;
 
+        lastReconciledFriends = friends;
         hasFriendList = true;
         if (knownFriendIds.Count > 0)
         {
@@ -189,15 +210,19 @@ internal sealed class PlayerTrackNoteSync(
 
             if (removed is not null)
             {
+                var notesRemoved = false;
                 foreach (var id in removed)
                 {
                     knownFriendIds.Remove(id);
-                    notes.Remove(id);
+                    notesRemoved |= notes.Remove(id);
                     syncedIdentities.Remove(id);
                     autoQueuedIds.Remove(id);
                     priorityQueuedIds.Remove(id);
                     queuedPayloads.Remove(id);
                 }
+
+                if (notesRemoved)
+                    Interlocked.Increment(ref notesRevision);
             }
         }
 
@@ -319,7 +344,8 @@ internal sealed class PlayerTrackNoteSync(
             retryAfter = 0;
         if (normalized is null)
         {
-            notes.Remove(contentId);
+            if (notes.Remove(contentId))
+                Interlocked.Increment(ref notesRevision);
             dirtyNotes[contentId] = null;
         }
         else if (
@@ -328,6 +354,7 @@ internal sealed class PlayerTrackNoteSync(
         {
             notes[contentId] = normalized;
             dirtyNotes[contentId] = normalized;
+            Interlocked.Increment(ref notesRevision);
         }
 
         return true;

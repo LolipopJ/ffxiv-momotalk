@@ -714,6 +714,30 @@ async Task VerifyCacheStoreHiddenConversationsAsync(string root)
         (long)Get(store, "HiddenRevision")! == rev3,
         "UnhideConversationAsync on non-hidden key must not increment HiddenRevision."
     );
+
+    // WAL mode must be enabled while open
+    var dbPath = Path.Combine(storeRoot, $"{owner:X16}", "cache.sqlite3");
+    Check(File.Exists(dbPath), "cache.sqlite3 must exist while store is open.");
+    await store.DisposeAsync();
+    Check(
+        !File.Exists(dbPath + "-wal") && !File.Exists(dbPath + "-shm"),
+        "WAL sidecar files should be checkpointed and removed after clean DisposeAsync."
+    );
+
+    // Fresh CacheStore calling UnhideConversationAsync BEFORE ReadHiddenConversationsAsync must still delete persisted row
+    await using var reopened = (IAsyncDisposable)New("CacheStore", storeRoot);
+    var reopenedRev0 = (long)Get(reopened, "HiddenRevision")!;
+    await (Task)Call(reopened, "UnhideConversationAsync", owner, staticKey)!;
+    Check(
+        (long)Get(reopened, "HiddenRevision")! == reopenedRev0 + 1,
+        "UnhideConversationAsync before ReadHiddenConversationsAsync must remove persisted hidden row."
+    );
+    var readHiddenAfterReopen = (Task)Call(reopened, "ReadHiddenConversationsAsync", owner)!;
+    await readHiddenAfterReopen;
+    Check(
+        ((IDictionary)Get(readHiddenAfterReopen, "Result")!).Count == 0,
+        "Persisted hidden row must be gone after cold unhide."
+    );
 }
 
 string BuildRosterKey(params ulong[] contentIds) =>

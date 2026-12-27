@@ -297,38 +297,87 @@ internal sealed partial class MomoTalkWindow
         }
 
         var state = sessionState;
-        var filtered = snapshot
-            .Friends.Values.Where(friend =>
-                MatchesFriendTagFilter(friend.ContentId)
-                && MatchesFriendSearch(
-                    friend,
-                    state.ContactsSearch,
-                    GetFriendDisplayNote(friend.ContentId),
-                    GetFriendTags(friend.ContentId)
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var contactsKey = new ContactsListCacheKey(
+            snapshot.Friends,
+            snapshot.FriendAddedAt,
+            state.ContactsSearch,
+            state.TagFiltersVersion,
+            state.FriendTagsVersion,
+            state.NotesVersion,
+            state.PinnedVersion,
+            config.ShowFriendAnniversaries,
+            integrations.IsPlayerTrackLoaded,
+            config.Integrations.UsePlayerTrackFallbackNotes,
+            integrations.PlayerTrackNotesRevision,
+            today
+        );
+        if (state.ContactsListCache is not { } contactsCache || contactsCache.Key != contactsKey)
+        {
+            var filtered = snapshot
+                .Friends.Values.Where(friend =>
+                    MatchesFriendTagFilter(friend.ContentId)
+                    && MatchesFriendSearch(
+                        friend,
+                        state.ContactsSearch,
+                        GetFriendDisplayNote(friend.ContentId),
+                        GetFriendTags(friend.ContentId)
+                    )
                 )
-            )
-            .OrderByDescending(friend => IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId)))
-            .ThenBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(friend => friend.World, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(friend => friend.WorldId)
-            .ThenBy(friend => friend.ContentId)
-            .ToArray();
+                .OrderByDescending(friend => IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId)))
+                .ThenBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(friend => friend.World, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(friend => friend.WorldId)
+                .ThenBy(friend => friend.ContentId)
+                .ToArray();
 
-        if (filtered.Length == 0)
+            var anniversaries =
+                config.ShowFriendAnniversaries && filtered.Length > 0
+                    ? CollectUpcomingAnniversaries(snapshot, filtered, today).ToArray()
+                    : [];
+            PlayerIdentity[] regularFriends;
+            if (anniversaries.Length == 0)
+            {
+                regularFriends = filtered;
+            }
+            else
+            {
+                var annivIds = new HashSet<ulong>(anniversaries.Length);
+                foreach (var entry in anniversaries)
+                    annivIds.Add(entry.Friend.ContentId);
+
+                var regularList = new List<PlayerIdentity>(Math.Max(0, filtered.Length - anniversaries.Length));
+                foreach (var friend in filtered)
+                {
+                    if (!annivIds.Contains(friend.ContentId))
+                        regularList.Add(friend);
+                }
+
+                regularFriends = regularList.ToArray();
+            }
+
+            contactsCache = new ContactsListCache(contactsKey, anniversaries, regularFriends);
+            state.ContactsListCache = contactsCache;
+        }
+
+        if (contactsCache.Anniversaries.Length == 0 && contactsCache.RegularFriends.Length == 0)
         {
             DrawListNotice(Loc.Text("NoMatchingFriends"), scale);
             return;
         }
 
-        var anniversaryIds = config.ShowFriendAnniversaries
-            ? DrawFriendAnniversariesSection(snapshot, filtered, scale)
-            : null;
+        if (contactsCache.Anniversaries.Length > 0)
+            DrawFriendAnniversariesSection(contactsCache.Anniversaries, scale);
 
-        foreach (var friend in filtered)
+        var rowHeight = ListRowHeight(scale);
+        var regular = contactsCache.RegularFriends;
+        var (start, end) = ComputeVisibleRowRange(regular.Length, rowHeight);
+        if (start > 0)
+            ImGui.Dummy(new Vector2(0f, start * rowHeight));
+
+        for (var i = start; i < end; i++)
         {
-            if (anniversaryIds is not null && anniversaryIds.Contains(friend.ContentId))
-                continue;
-
+            var friend = regular[i];
             var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
             var note = GetFriendDisplayNote(friend.ContentId);
             DrawListRow(
@@ -347,6 +396,9 @@ internal sealed partial class MomoTalkWindow
             );
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
+
+        if (end < regular.Length)
+            ImGui.Dummy(new Vector2(0f, (regular.Length - end) * rowHeight));
 
         using var contactMenu = ChatVisuals.BeginContextMenu("##contact-row-menu", scale);
         if (contactMenu.IsOpen && state.ContextFriendIntegrations.Player is { } menuPeer)
@@ -413,11 +465,37 @@ internal sealed partial class MomoTalkWindow
             DrawCurrentPartyBanner(snapshot, activeParty, scale);
         DrawGroupIntegrationPopup("##current-party-menu", sessionState.ContextPartyBannerIntegrations, scale);
 
-        var items = BuildActiveGroupItems(snapshot)
-            .OrderByDescending(item => item.IsMatched)
-            .ThenByDescending(item => IsItemPinned(PinScope.Group, item.Conversation.Key))
-            .ToList();
-        if (items.Count == 0)
+        var state = sessionState;
+        var groupsKey = new GroupsListCacheKey(
+            snapshot,
+            state.GroupsSearch,
+            state.NotesVersion,
+            state.PinnedVersion,
+            Loc.Culture
+        );
+        if (state.GroupsListCache is not { } groupsCache || groupsCache.Key != groupsKey)
+        {
+            var items = BuildActiveGroupItems(snapshot)
+                .OrderByDescending(item => item.IsMatched)
+                .ThenByDescending(item => IsItemPinned(PinScope.Group, item.Conversation.Key))
+                .ToList();
+            var filteredGroups = new List<CachedGroupRow>(items.Count);
+            foreach (var item in items)
+            {
+                var display = LocalizeChannelName(snapshot, item.Conversation);
+                var note = state.Notes.GetValueOrDefault(item.Conversation.Key);
+                if (!MatchesGroupSearch(item, display.DisplayName, state.GroupsSearch, note))
+                    continue;
+
+                var subtitle = string.IsNullOrEmpty(note) ? item.Subtitle : note;
+                filteredGroups.Add(new CachedGroupRow(item, display, subtitle));
+            }
+
+            groupsCache = new GroupsListCache(groupsKey, items.Count > 0, filteredGroups.ToArray());
+            state.GroupsListCache = groupsCache;
+        }
+
+        if (!groupsCache.HasAnyGroups)
         {
             DrawListNotice(Loc.Text("GroupsEmpty"), scale);
             DrawListSyncButtons(
@@ -428,55 +506,61 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var state = sessionState;
-        var anyMatch = false;
-        foreach (var item in items)
+        var visibleGroups = groupsCache.FilteredItems;
+        if (visibleGroups.Length == 0)
         {
-            var display = LocalizeChannelName(snapshot, item.Conversation);
-            var note = state.Notes.GetValueOrDefault(item.Conversation.Key);
-            if (!MatchesGroupSearch(item, display.DisplayName, state.GroupsSearch, note))
-                continue;
-
-            anyMatch = true;
-            var isSelected = state.InspectedGroup?.Key == item.Conversation.Key;
-            var subtitle = string.IsNullOrEmpty(note) ? item.Subtitle : note;
-            DrawListRow(
-                display,
-                subtitle,
-                item.Tag,
-                isSelected,
-                $"##group-{item.Conversation.Key.StorageId}",
-                out var clicked,
-                out var doubleClicked,
-                out var rightClicked,
-                scale,
-                nameColor: GetGroupNameColor(item.Conversation.Key),
-                tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
-                leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
-                rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null,
-                isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key)
-            );
-
-            if (rightClicked)
-            {
-                state.ContextStatic = item.Static;
-                state.ContextGroupIntegrations = CaptureGroupMenuIntegrations(snapshot, item.Conversation);
-                ImGui.OpenPopup("##group-row-menu");
-            }
-            else if (doubleClicked)
-            {
-                CommitActiveNote();
-                CloseColorPicker();
-                OpenConversation(item.Conversation);
-            }
-            else if (clicked)
-            {
-                SelectInspectedGroup(item.Conversation);
-            }
-        }
-
-        if (!anyMatch)
             DrawListNotice(Loc.Text("NoMatchingGroups"), scale);
+        }
+        else
+        {
+            var rowHeight = ListRowHeight(scale);
+            var (start, end) = ComputeVisibleRowRange(visibleGroups.Length, rowHeight);
+            if (start > 0)
+                ImGui.Dummy(new Vector2(0f, start * rowHeight));
+
+            for (var i = start; i < end; i++)
+            {
+                var cached = visibleGroups[i];
+                var item = cached.Item;
+                var isSelected = state.InspectedGroup?.Key == item.Conversation.Key;
+                DrawListRow(
+                    cached.Display,
+                    cached.Subtitle,
+                    item.Tag,
+                    isSelected,
+                    $"##group-{item.Conversation.Key.StorageId}",
+                    out var clicked,
+                    out var doubleClicked,
+                    out var rightClicked,
+                    scale,
+                    nameColor: GetGroupNameColor(item.Conversation.Key),
+                    tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
+                    leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
+                    rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null,
+                    isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key)
+                );
+
+                if (rightClicked)
+                {
+                    state.ContextStatic = item.Static;
+                    state.ContextGroupIntegrations = CaptureGroupMenuIntegrations(snapshot, item.Conversation);
+                    ImGui.OpenPopup("##group-row-menu");
+                }
+                else if (doubleClicked)
+                {
+                    CommitActiveNote();
+                    CloseColorPicker();
+                    OpenConversation(item.Conversation);
+                }
+                else if (clicked)
+                {
+                    SelectInspectedGroup(item.Conversation);
+                }
+            }
+
+            if (end < visibleGroups.Length)
+                ImGui.Dummy(new Vector2(0f, (visibleGroups.Length - end) * rowHeight));
+        }
 
         using var groupMenu = ChatVisuals.BeginContextMenu("##group-row-menu", scale);
         if (groupMenu.IsOpen && state.ContextGroupIntegrations.Conversation is { } menuGroup)
@@ -704,69 +788,102 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        var anyMatch = false;
-        foreach (var row in state.Rows)
+        var chatsKey = new ChatsListCacheKey(
+            state.Rows,
+            snapshot,
+            state.ChatsSearch,
+            state.NotesVersion,
+            state.FriendTagsVersion,
+            Loc.Culture
+        );
+        if (state.ChatsListCache is not { } chatsCache || chatsCache.Key != chatsKey)
         {
-            var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
-            var display = LocalizeChannelName(snapshot, conversationDesc);
-            var tag = FormatChannelTag(snapshot, conversationDesc);
-            var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
-            if (!MatchesChatSearch(snapshot, display, tag, state.ChatsSearch, note))
-                continue;
-
-            anyMatch = true;
-            var isSelected = state.Selected?.Key == conversationDesc.Key;
-            var subtitle = row.Latest is { } latest
-                ? FormatPreview(conversationDesc.Key, latest)
-                : Loc.Text("NoMessagesPreview");
-            var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
-                ? GetFriendNameColor(tellCid)
-                : GetGroupNameColor(conversationDesc.Key);
-            DrawListRow(
-                display,
-                subtitle,
-                tag,
-                isSelected,
-                $"##chat-{conversationDesc.Key.StorageId}",
-                out var clicked,
-                out _,
-                out var rightClicked,
-                scale,
-                nameColor,
-                isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key)
-            );
-            if (rightClicked)
+            var filteredChats = new List<CachedChatRow>(state.Rows.Length);
+            foreach (var row in state.Rows)
             {
-                state.ContextConversation = conversationDesc;
-                if (conversationDesc.ToTellPeer() is { } peer)
-                {
-                    var peerFriend = ResolvePlayerFriend(snapshot, peer);
-                    state.ContextConversationPlayerIntegrations = CapturePlayerMenuIntegrations(
-                        peerFriend ?? peer,
-                        isFriend: peerFriend is not null,
-                        allowTravel: true
-                    );
-                    state.ContextConversationGroupIntegrations = default;
-                }
-                else
-                {
-                    state.ContextConversationPlayerIntegrations = default;
-                    state.ContextConversationGroupIntegrations = CaptureGroupMenuIntegrations(
-                        snapshot,
-                        conversationDesc
-                    );
-                }
+                var conversationDesc = snapshot.RefreshDescriptor(row.Conversation);
+                var display = LocalizeChannelName(snapshot, conversationDesc);
+                var tag = FormatChannelTag(snapshot, conversationDesc);
+                var note = state.Notes.GetValueOrDefault(conversationDesc.Key);
+                if (!MatchesChatSearch(snapshot, display, tag, state.ChatsSearch, note))
+                    continue;
 
-                ImGui.OpenPopup("##chat-row-menu");
+                var subtitle = row.Latest is { } latest
+                    ? FormatPreview(conversationDesc.Key, latest)
+                    : Loc.Text("NoMessagesPreview");
+                filteredChats.Add(new CachedChatRow(conversationDesc, display, tag, subtitle));
             }
-            else if (clicked)
-            {
-                OpenConversation(conversationDesc);
-            }
+
+            chatsCache = new ChatsListCache(chatsKey, filteredChats.ToArray());
+            state.ChatsListCache = chatsCache;
         }
 
-        if (!anyMatch)
+        var visibleChats = chatsCache.FilteredRows;
+        if (visibleChats.Length == 0)
+        {
             DrawListNotice(Loc.Text("NoMatchingChats"), scale);
+        }
+        else
+        {
+            var rowHeight = ListRowHeight(scale);
+            var (start, end) = ComputeVisibleRowRange(visibleChats.Length, rowHeight);
+            if (start > 0)
+                ImGui.Dummy(new Vector2(0f, start * rowHeight));
+
+            for (var i = start; i < end; i++)
+            {
+                var cached = visibleChats[i];
+                var conversationDesc = cached.ConversationDesc;
+                var isSelected = state.Selected?.Key == conversationDesc.Key;
+                var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
+                    ? GetFriendNameColor(tellCid)
+                    : GetGroupNameColor(conversationDesc.Key);
+                DrawListRow(
+                    cached.Display,
+                    cached.Subtitle,
+                    cached.Tag,
+                    isSelected,
+                    $"##chat-{conversationDesc.Key.StorageId}",
+                    out var clicked,
+                    out _,
+                    out var rightClicked,
+                    scale,
+                    nameColor,
+                    isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key)
+                );
+                if (rightClicked)
+                {
+                    state.ContextConversation = conversationDesc;
+                    if (conversationDesc.ToTellPeer() is { } peer)
+                    {
+                        var peerFriend = ResolvePlayerFriend(snapshot, peer);
+                        state.ContextConversationPlayerIntegrations = CapturePlayerMenuIntegrations(
+                            peerFriend ?? peer,
+                            isFriend: peerFriend is not null,
+                            allowTravel: true
+                        );
+                        state.ContextConversationGroupIntegrations = default;
+                    }
+                    else
+                    {
+                        state.ContextConversationPlayerIntegrations = default;
+                        state.ContextConversationGroupIntegrations = CaptureGroupMenuIntegrations(
+                            snapshot,
+                            conversationDesc
+                        );
+                    }
+
+                    ImGui.OpenPopup("##chat-row-menu");
+                }
+                else if (clicked)
+                {
+                    OpenConversation(conversationDesc);
+                }
+            }
+
+            if (end < visibleChats.Length)
+                ImGui.Dummy(new Vector2(0f, (visibleChats.Length - end) * rowHeight));
+        }
 
         using var chatMenu = ChatVisuals.BeginContextMenu("##chat-row-menu", scale);
         if (chatMenu.IsOpen && state.ContextConversation is { } menuConv)
@@ -966,7 +1083,7 @@ internal sealed partial class MomoTalkWindow
     {
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        var rowHeight = 60f * scale;
+        var rowHeight = ListRowHeight(scale);
         var size = new Vector2(width, rowHeight);
 
         clicked = ImGui.InvisibleButton(id, size);
@@ -1346,6 +1463,36 @@ internal sealed partial class MomoTalkWindow
             && group.Members.Any(member => member.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
+    internal static float ListRowHeight(float scale) => SnapHeight(60f * scale);
+
+    private static (int Start, int End) ComputeVisibleRowRange(int totalCount, float rowHeight) =>
+        ComputeVisibleRowRange(
+            totalCount,
+            rowHeight,
+            ImGui.GetCursorPosY(),
+            ImGui.GetScrollY(),
+            ImGui.GetWindowHeight()
+        );
+
+    internal static (int Start, int End) ComputeVisibleRowRange(
+        int totalCount,
+        float rowHeight,
+        float listTopY,
+        float scrollY,
+        float windowHeight
+    )
+    {
+        if (totalCount <= 0 || rowHeight <= 0f)
+            return (0, 0);
+
+        var viewHeight = MathF.Max(rowHeight, windowHeight);
+        var relTop = scrollY - listTopY;
+        var relBottom = relTop + viewHeight;
+        var start = Math.Clamp((int)MathF.Floor(relTop / rowHeight) - 1, 0, totalCount);
+        var end = Math.Clamp((int)MathF.Ceiling(relBottom / rowHeight) + 1, start, totalCount);
+        return (start, end);
+    }
+
     private static bool MatchesNoteQuery(string? note, string trimmedQuery) =>
         !string.IsNullOrEmpty(note)
         && (
@@ -1355,12 +1502,4 @@ internal sealed partial class MomoTalkWindow
                 && ChatVisuals.NormalizeSingleLine(note).Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
             )
         );
-
-    private sealed record GroupListItem(
-        ConversationDescriptor Conversation,
-        string Subtitle,
-        string Tag,
-        StaticGroup? Static,
-        bool IsMatched = false
-    );
 }

@@ -188,11 +188,31 @@ internal static partial class ChatVisuals
         RecolorSpecialSymbols(draw, vtxStart, draw.VtxBuffer.Size, font, text, col);
     }
 
+    private static readonly TwoGenTextCache TruncateCache = new(TextCacheLimit);
+
+    private static unsafe nint GetCurrentFontHandle() => (nint)ImGui.GetFont().Handle;
+
     public static string TruncateSingleLine(string text, float fontSize, float maxWidth)
     {
         if (string.IsNullOrEmpty(text) || maxWidth <= 0)
             return string.Empty;
 
+        var key = new WrapCacheKey(
+            GetCurrentFontHandle(),
+            (int)MathF.Round(fontSize * 100f),
+            (int)MathF.Round(maxWidth * 10f),
+            text
+        );
+        if (TruncateCache.TryGet(key, out var cached))
+            return cached;
+
+        var result = TruncateSingleLineCore(text, fontSize, maxWidth);
+        TruncateCache.Set(key, result);
+        return result;
+    }
+
+    private static string TruncateSingleLineCore(string text, float fontSize, float maxWidth)
+    {
         var singleLine = NormalizeSingleLine(text);
         if (singleLine.Length == 0)
             return string.Empty;

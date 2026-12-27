@@ -435,7 +435,12 @@ try
     var syncDbSaves = new List<(ulong Owner, KeyValuePair<ulong, string?>[] Updates)>();
     var syncIpcCalls = new List<(string Name, uint WorldId)>();
     Func<string, uint, string?> syncIpcHandler = (_, _) => null;
-    Func<object, uint> syncResolveWorld = f => (uint)playerIdentityType.GetProperty("WorldId")!.GetValue(f)!;
+    var resolveWorldCalls = 0;
+    Func<object, uint> syncResolveWorld = f =>
+    {
+        resolveWorldCalls++;
+        return (uint)playerIdentityType.GetProperty("WorldId")!.GetValue(f)!;
+    };
     var syncWarnings = new List<string>();
     object syncObj = null!;
     syncObj = Activator.CreateInstance(
@@ -661,6 +666,23 @@ try
     Check(
         SyncCached(102UL) is null && syncDbSaves.Count == 0,
         "Result returned after deactivation during IPC must be discarded."
+    );
+
+    // Same friends dictionary reference short-circuits ReconcileFriends, and NotesRevision increments on change
+    SyncCall("Deactivate");
+    syncIpcCalls.Clear();
+    var revBefore = (long)syncType.GetProperty("NotesRevision")!.GetValue(syncObj)!;
+    var sharedFriends = MakeFriends(f1, f2);
+    syncIpcHandler = (n, _) => n == "Alice" ? "rev-note" : null;
+    SyncCall("Update", sess, sharedFriends, true);
+    var revAfterSync = (long)syncType.GetProperty("NotesRevision")!.GetValue(syncObj)!;
+    Check(revAfterSync > revBefore, "NotesRevision must increment when cached note is added.");
+    var callsAfterFirst = resolveWorldCalls;
+    SyncCall("Update", sess, sharedFriends, true);
+    SyncCall("Update", sess, sharedFriends, true);
+    Check(
+        resolveWorldCalls == callsAfterFirst,
+        "Repeated Update with same friends dictionary reference must short-circuit ReconcileFriends."
     );
 
     // End-to-end PluginIntegrationService test: real CacheStore persistence + sub-toggle independence + window entry points
