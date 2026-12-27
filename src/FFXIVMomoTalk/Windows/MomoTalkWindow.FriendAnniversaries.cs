@@ -7,7 +7,7 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private void DrawFriendAnniversariesSection(
+    private HashSet<ulong>? DrawFriendAnniversariesSection(
         SocialSnapshot snapshot,
         IReadOnlyList<PlayerIdentity> filtered,
         float scale
@@ -16,7 +16,7 @@ internal sealed partial class MomoTalkWindow
         var today = DateOnly.FromDateTime(DateTime.Now);
         var items = CollectUpcomingAnniversaries(snapshot, filtered, today);
         if (items.Count == 0)
-            return;
+            return null;
 
         var draw = ImGui.GetWindowDrawList();
         var headerOrigin = ImGui.GetCursorScreenPos();
@@ -88,10 +88,12 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        var shown = new HashSet<ulong>(items.Count);
         for (var i = 0; i < items.Count; i++)
         {
             var entry = items[i];
             var friend = entry.Friend;
+            shown.Add(friend.ContentId);
             var isSelected = sessionState.InspectedFriend?.ContentId == friend.ContentId;
             DrawFriendAnniversaryRow(
                 friend,
@@ -106,6 +108,8 @@ internal sealed partial class MomoTalkWindow
 
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
+
+        return shown;
     }
 
     private void DrawFriendAnniversaryRow(

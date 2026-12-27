@@ -101,15 +101,17 @@ internal sealed partial class MomoTalkWindow
                         ShowViewProfile: friend is not null,
                         menuInt
                     );
+                    state.ContextSubHeaderGroup = null;
                     ImGui.OpenPopup("##subheader-context-menu");
                 }
             }
             else
             {
+                var showViewProfile = CanInspectGroup(snapshot, currentConv);
                 var groupInt = CaptureGroupMenuIntegrations(snapshot, currentConv);
-                if (groupInt.HasAny)
+                if (showViewProfile || groupInt.HasAny)
                 {
-                    state.ContextSubHeaderGroupIntegrations = groupInt;
+                    state.ContextSubHeaderGroup = new GroupContextMenuState(ShowViewProfile: showViewProfile, groupInt);
                     state.ContextSubHeaderPlayer = null;
                     ImGui.OpenPopup("##subheader-context-menu");
                 }
@@ -122,7 +124,7 @@ internal sealed partial class MomoTalkWindow
         }
         else
         {
-            DrawGroupIntegrationPopup("##subheader-context-menu", state.ContextSubHeaderGroupIntegrations, scale);
+            DrawGroupContextMenuPopup("##subheader-context-menu", state.ContextSubHeaderGroup, scale);
         }
 
         view.Update();
@@ -795,9 +797,20 @@ internal sealed partial class MomoTalkWindow
                     }
                     else
                     {
+                        var langMenuWidth = 132f * scale;
+                        foreach (var (_, name) in Loc.Languages)
+                            langMenuWidth = MeasureMenuLabelWidth(langMenuWidth, name, scale, hasIcon: true);
                         foreach (var (code, name) in Loc.Languages)
                         {
-                            if (ChatVisuals.ContextMenuItem($"##ai-lang-{code}", name, 132f * scale, scale))
+                            if (
+                                ChatVisuals.ContextMenuItem(
+                                    $"##ai-lang-{code}",
+                                    name,
+                                    langMenuWidth,
+                                    scale,
+                                    icon: ContextMenuIcon.Language
+                                )
+                            )
                             {
                                 requestedLanguage = code;
                                 triggerGenerate = true;

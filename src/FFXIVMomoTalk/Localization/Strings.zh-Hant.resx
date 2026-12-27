@@ -301,6 +301,7 @@
   <data name="TranslationLanguage" xml:space="preserve"><value>翻譯語言</value></data>
   <data name="UnsupportedConversation" xml:space="preserve"><value>不支援此對話類型。</value></data>
   <data name="ViewFriendProfile" xml:space="preserve"><value>查看好友個人資料</value></data>
+  <data name="ViewGroupProfile" xml:space="preserve"><value>查看群組資料</value></data>
   <data name="WriteCrossWorldLinkshell" xml:space="preserve"><value>輸入跨界通訊貝訊息…</value></data>
   <data name="WriteFreeCompany" xml:space="preserve"><value>輸入公會訊息…</value></data>
   <data name="WriteLinkshell" xml:space="preserve"><value>輸入通訊貝訊息…</value></data>

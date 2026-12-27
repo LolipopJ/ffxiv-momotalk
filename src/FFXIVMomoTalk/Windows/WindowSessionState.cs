@@ -381,6 +381,8 @@ internal readonly record struct PlayerContextMenuState(
     PlayerMenuIntegrationState Integrations
 );
 
+internal readonly record struct GroupContextMenuState(bool ShowViewProfile, GroupMenuIntegrationState Integrations);
+
 internal sealed class WindowSessionState(PlayerSession? session = null, long translationRevision = 0)
 {
     public PlayerSession? Session { get; } = session;
@@ -468,7 +470,7 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
     public PlayerContextMenuState? ContextTimelinePlayer;
     public PlayerContextMenuState? ContextProfilePlayer;
     public PlayerContextMenuState? ContextSubHeaderPlayer;
-    public GroupMenuIntegrationState ContextSubHeaderGroupIntegrations;
+    public GroupContextMenuState? ContextSubHeaderGroup;
     public GroupMenuIntegrationState ContextPartyBannerIntegrations;
     public GroupMenuIntegrationState ContextDetailGroupIntegrations;
     public ChatMessage? ContextMessage;

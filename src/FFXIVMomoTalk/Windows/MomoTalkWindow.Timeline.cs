@@ -524,39 +524,31 @@ internal sealed partial class MomoTalkWindow
                 : null;
             var deleteLabel = menuMessage.Id > 0 ? Loc.Text("DeleteMessage") : null;
 
-            var itemFontSize = ImGui.GetFontSize() * 0.96f;
-            var menuWidth = 140f * scale;
-            menuWidth = MathF.Max(menuWidth, ChatVisuals.CalcTextSize(copyLabel, itemFontSize).X + 24f * scale);
+            var menuWidth = MeasureMenuLabelWidth(140f * scale, copyLabel, scale, hasIcon: true);
             if (copyDetailsLabel is not null)
-                menuWidth = MathF.Max(
-                    menuWidth,
-                    ChatVisuals.CalcTextSize(copyDetailsLabel, itemFontSize).X + 24f * scale
-                );
+                menuWidth = MeasureMenuLabelWidth(menuWidth, copyDetailsLabel, scale, hasIcon: true);
             if (copyTransLabel is not null)
-                menuWidth = MathF.Max(
-                    menuWidth,
-                    ChatVisuals.CalcTextSize(copyTransLabel, itemFontSize).X + 24f * scale
-                );
+                menuWidth = MeasureMenuLabelWidth(menuWidth, copyTransLabel, scale, hasIcon: true);
             if (traditionalTranslateLabel is not null)
-                menuWidth = MathF.Max(
-                    menuWidth,
-                    ChatVisuals.CalcTextSize(traditionalTranslateLabel, itemFontSize).X + 24f * scale
-                );
+                menuWidth = MeasureMenuLabelWidth(menuWidth, traditionalTranslateLabel, scale, hasIcon: true);
             if (aiTranslateLabel is not null)
-                menuWidth = MathF.Max(
-                    menuWidth,
-                    ChatVisuals.CalcTextSize(aiTranslateLabel, itemFontSize).X + 24f * scale
-                );
+                menuWidth = MeasureMenuLabelWidth(menuWidth, aiTranslateLabel, scale, hasIcon: true);
             if (deleteLabel is not null)
-                menuWidth = MathF.Max(menuWidth, ChatVisuals.CalcTextSize(deleteLabel, itemFontSize).X + 24f * scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, deleteLabel, scale, hasIcon: true);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale))
+            if (ChatVisuals.ContextMenuItem("##ctx-copy-text", copyLabel, menuWidth, scale, icon: ContextMenuIcon.Copy))
                 ImGui.SetClipboardText(menuMessage.Body);
 
             if (
                 copyDetailsLabel is not null
                 && menuMessage.Detail is { Length: > 0 } copyDetail
-                && ChatVisuals.ContextMenuItem("##ctx-copy-details", copyDetailsLabel, menuWidth, scale)
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-copy-details",
+                    copyDetailsLabel,
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.CopyDetails
+                )
             )
             {
                 ImGui.SetClipboardText(copyDetail);
@@ -565,7 +557,13 @@ internal sealed partial class MomoTalkWindow
             if (
                 copyTransLabel is not null
                 && cachedTranslation is not null
-                && ChatVisuals.ContextMenuItem("##ctx-copy-translation", copyTransLabel, menuWidth, scale)
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-copy-translation",
+                    copyTransLabel,
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.CopyTranslation
+                )
             )
             {
                 ImGui.SetClipboardText(cachedTranslation);
@@ -579,7 +577,8 @@ internal sealed partial class MomoTalkWindow
                     traditionalTranslateLabel,
                     menuWidth,
                     scale,
-                    enabled: !isTranslating
+                    enabled: !isTranslating,
+                    icon: ContextMenuIcon.Translate
                 )
             )
             {
@@ -600,7 +599,8 @@ internal sealed partial class MomoTalkWindow
                     aiTranslateLabel,
                     menuWidth,
                     scale,
-                    enabled: !isTranslating
+                    enabled: !isTranslating,
+                    icon: ContextMenuIcon.AiTranslate
                 )
             )
             {
@@ -616,7 +616,14 @@ internal sealed partial class MomoTalkWindow
 
             if (
                 deleteLabel is not null
-                && ChatVisuals.ContextMenuItem("##ctx-delete-message", deleteLabel, menuWidth, scale, danger: true)
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-delete-message",
+                    deleteLabel,
+                    menuWidth,
+                    scale,
+                    danger: true,
+                    icon: ContextMenuIcon.Delete
+                )
             )
             {
                 OpenDeleteMessageModal(currentConv.Key, menuMessage);

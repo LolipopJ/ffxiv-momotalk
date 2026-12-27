@@ -57,7 +57,16 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawTempRenameItem(ConversationDescriptor chat, float scale, float width)
     {
-        if (chat.Key.IsTemporary && ChatVisuals.ContextMenuItem("##rename-temp", Loc.Text("RenameGroup"), width, scale))
+        if (
+            chat.Key.IsTemporary
+            && ChatVisuals.ContextMenuItem(
+                "##rename-temp",
+                Loc.Text("RenameGroup"),
+                width,
+                scale,
+                icon: ContextMenuIcon.Rename
+            )
+        )
             OpenRenameStaticModal(chat.Key.StableKey, chat.IsCustomNamed ? chat.DisplayName : string.Empty, chat);
     }
 

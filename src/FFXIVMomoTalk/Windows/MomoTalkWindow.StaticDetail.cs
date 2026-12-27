@@ -119,8 +119,8 @@ internal sealed partial class MomoTalkWindow
             var menuWidth = 156f * scale;
             if (menuFriend is not null)
             {
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale);
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale, hasIcon: true);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale, hasIcon: true);
             }
             menuWidth = MeasurePlayerIntegrationMenuWidth(
                 sessionState.ContextStaticMemberIntegrations,
@@ -130,14 +130,30 @@ internal sealed partial class MomoTalkWindow
 
             if (menuFriend is not null)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-sm-chat", Loc.Text("OpenChat"), menuWidth, scale))
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-sm-chat",
+                        Loc.Text("OpenChat"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.OpenChat
+                    )
+                )
                 {
                     CommitActiveNote();
                     CloseColorPicker();
                     OpenConversation(ConversationDescriptor.FromFriend(menuFriend));
                 }
 
-                if (ChatVisuals.ContextMenuItem("##ctx-sm-profile", Loc.Text("ViewFriendProfile"), menuWidth, scale))
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-sm-profile",
+                        Loc.Text("ViewFriendProfile"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.ViewProfile
+                    )
+                )
                 {
                     SelectInspectedFriend(menuFriend, switchToContacts: true);
                 }

@@ -101,14 +101,22 @@ internal sealed partial class MomoTalkWindow
             var tellPeer = state.ContextHiddenPlayerIntegrations.Player;
             var menuWidth = 156f * scale;
             if (menuConv.Key.IsTemporary)
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
-            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RestoreAndOpen"), scale);
-            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("PermanentlyDeleteChat"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale, hasIcon: true);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RestoreAndOpen"), scale, hasIcon: true);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("PermanentlyDeleteChat"), scale, hasIcon: true);
             if (tellPeer is not null)
                 menuWidth = MeasurePlayerIntegrationMenuWidth(state.ContextHiddenPlayerIntegrations, menuWidth, scale);
 
             DrawTempRenameItem(menuConv, scale, menuWidth);
-            if (ChatVisuals.ContextMenuItem("##ctx-hidden-restore-open", Loc.Text("RestoreAndOpen"), menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-hidden-restore-open",
+                    Loc.Text("RestoreAndOpen"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.Restore
+                )
+            )
                 RestoreHiddenConversation(snapshot, menuConv, openInChats: true);
 
             if (
@@ -117,7 +125,8 @@ internal sealed partial class MomoTalkWindow
                     Loc.Text("PermanentlyDeleteChat"),
                     menuWidth,
                     scale,
-                    danger: true
+                    danger: true,
+                    icon: ContextMenuIcon.Delete
                 )
             )
                 OpenDeleteChatModal(menuConv);

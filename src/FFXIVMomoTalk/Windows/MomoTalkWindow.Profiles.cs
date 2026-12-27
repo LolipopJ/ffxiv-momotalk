@@ -384,19 +384,36 @@ internal sealed partial class MomoTalkWindow
 
         var friend = context.Integrations.Player;
         var friendKey = ConversationKey.Tell(friend.ContentId);
-        var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
-        var menuWidth = MeasureMenuLabelWidth(156f * scale, Loc.Text("OpenChat"), scale);
-        menuWidth = MeasureMenuLabelWidth(menuWidth, pinLabel, scale);
+        var isPinned = IsItemPinned(PinScope.Friend, friendKey);
+        var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+        var menuWidth = MeasureMenuLabelWidth(156f * scale, Loc.Text("OpenChat"), scale, hasIcon: true);
+        menuWidth = MeasureMenuLabelWidth(menuWidth, pinLabel, scale, hasIcon: true);
         menuWidth = MeasurePlayerIntegrationMenuWidth(context.Integrations, menuWidth, scale);
 
-        if (ChatVisuals.ContextMenuItem("##ctx-pf-open-chat", Loc.Text("OpenChat"), menuWidth, scale))
+        if (
+            ChatVisuals.ContextMenuItem(
+                "##ctx-pf-open-chat",
+                Loc.Text("OpenChat"),
+                menuWidth,
+                scale,
+                icon: ContextMenuIcon.OpenChat
+            )
+        )
         {
             CommitActiveNote();
             CloseColorPicker();
             OpenConversation(ConversationDescriptor.FromFriend(friend));
         }
 
-        if (ChatVisuals.ContextMenuItem("##ctx-pf-pin", pinLabel, menuWidth, scale))
+        if (
+            ChatVisuals.ContextMenuItem(
+                "##ctx-pf-pin",
+                pinLabel,
+                menuWidth,
+                scale,
+                icon: isPinned ? ContextMenuIcon.Unpin : ContextMenuIcon.Pin
+            )
+        )
             TogglePin(snapshot, PinScope.Friend, friendKey);
 
         DrawPlayerIntegrationMenuSections(context.Integrations, hasPreviousSection: true, menuWidth, scale);
@@ -429,6 +446,36 @@ internal sealed partial class MomoTalkWindow
         state.InspectedFriend = friend;
         state.NarrowShowingDetail = true;
         integrations.RequestPlayerTrackNoteRefresh(friend);
+    }
+
+    private static bool CanInspectGroup(SocialSnapshot snapshot, ConversationDescriptor conversation) =>
+        conversation.Key.Kind switch
+        {
+            ConversationKind.FreeCompany => snapshot.FreeCompany?.Key == conversation.Key,
+            ConversationKind.Linkshell => snapshot.FindActiveSlot(conversation.Key) is not null,
+            ConversationKind.CrossWorldLinkshell => snapshot.FindActiveSlot(conversation.Key) is not null,
+            ConversationKind.Static => snapshot.Statics is not null
+                && snapshot.Statics.ContainsKey(conversation.Key.StableKey),
+            _ => false,
+        };
+
+    private void SelectInspectedGroup(ConversationDescriptor group, bool switchToGroups = false)
+    {
+        var state = sessionState;
+        if (switchToGroups)
+        {
+            CommitActiveNote();
+            CloseColorPicker();
+            activeTab = NavTab.Groups;
+        }
+        else if (state.InspectedGroup?.Key != group.Key)
+        {
+            CommitActiveNote();
+            CloseColorPicker();
+        }
+
+        state.InspectedGroup = group;
+        state.NarrowShowingDetail = true;
     }
 
     private static void DrawPlayerTrackNoteTooltip(string externalNote, float scale, string? leadingError = null)

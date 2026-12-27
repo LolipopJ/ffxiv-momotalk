@@ -109,7 +109,7 @@ internal sealed partial class MomoTalkWindow
         float currentWidth,
         string label,
         float scale,
-        bool hasIcon = false,
+        bool hasIcon = true,
         bool hasSubMenu = false
     )
     {
@@ -451,15 +451,23 @@ internal sealed partial class MomoTalkWindow
 
         var menuWidth = 156f * scale;
         if (context.ShowOpenChat)
-            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale, hasIcon: true);
         if (context.ShowViewProfile)
-            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale);
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale, hasIcon: true);
         menuWidth = MeasurePlayerIntegrationMenuWidth(context.Integrations, menuWidth, scale);
 
         var hasOwnSection = false;
         if (context.ShowOpenChat && context.ResolvedFriend is { } chatFriend)
         {
-            if (ChatVisuals.ContextMenuItem("##ctx-pl-open-chat", Loc.Text("OpenChat"), menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-pl-open-chat",
+                    Loc.Text("OpenChat"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.OpenChat
+                )
+            )
             {
                 CommitActiveNote();
                 CloseColorPicker();
@@ -471,7 +479,15 @@ internal sealed partial class MomoTalkWindow
 
         if (context.ShowViewProfile && context.ResolvedFriend is { } profileFriend)
         {
-            if (ChatVisuals.ContextMenuItem("##ctx-pl-view-profile", Loc.Text("ViewFriendProfile"), menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-pl-view-profile",
+                    Loc.Text("ViewFriendProfile"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.ViewProfile
+                )
+            )
             {
                 SelectInspectedFriend(profileFriend, switchToContacts: true);
             }
@@ -480,6 +496,49 @@ internal sealed partial class MomoTalkWindow
         }
 
         DrawPlayerIntegrationMenuSections(context.Integrations, hasOwnSection, menuWidth, scale);
+    }
+
+    private void DrawGroupContextMenuPopup(string popupId, GroupContextMenuState? state, float scale)
+    {
+        using var menu = ChatVisuals.BeginContextMenu(popupId, scale);
+        if (!menu.IsOpen || state is not { } context)
+            return;
+
+        var snapshot = directory.Current;
+        if (context.ShowViewProfile && !CanInspectGroup(snapshot, context.Integrations.Conversation))
+        {
+            ImGui.CloseCurrentPopup();
+            return;
+        }
+
+        var menuWidth = 156f * scale;
+        if (context.ShowViewProfile)
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewGroupProfile"), scale, hasIcon: true);
+        menuWidth = MeasureGroupIntegrationMenuWidth(context.Integrations, menuWidth, scale);
+
+        var hasOwnSection = false;
+        if (context.ShowViewProfile)
+        {
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-grp-view-profile",
+                    Loc.Text("ViewGroupProfile"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.ViewGroupProfile
+                )
+            )
+            {
+                SelectInspectedGroup(
+                    snapshot.RefreshDescriptor(context.Integrations.Conversation),
+                    switchToGroups: true
+                );
+            }
+
+            hasOwnSection = true;
+        }
+
+        DrawGroupIntegrationMenuSections(context.Integrations, hasOwnSection, menuWidth, scale);
     }
 
     private void OpenCrossDcTravelModal(PlayerIdentity target, string worldName)

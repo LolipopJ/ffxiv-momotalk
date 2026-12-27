@@ -562,16 +562,18 @@ internal sealed partial class MomoTalkWindow
         var isFiltered = HasActiveTagFilter(tag);
         var filterLabel = isFiltered ? Loc.Text("RemoveTagFilter") : Loc.Text("FilterByTag");
         var removeLabel = Loc.Text("RemoveTag");
-        var itemFontSize = ImGui.GetFontSize() * 0.96f;
-        var menuWidth = MathF.Max(
-            140f * scale,
-            MathF.Max(
-                ChatVisuals.CalcTextSize(filterLabel, itemFontSize).X + 24f * scale,
-                ChatVisuals.CalcTextSize(removeLabel, itemFontSize).X + 24f * scale
-            )
-        );
+        var menuWidth = MeasureMenuLabelWidth(140f * scale, filterLabel, scale, hasIcon: true);
+        menuWidth = MeasureMenuLabelWidth(menuWidth, removeLabel, scale, hasIcon: true);
 
-        if (ChatVisuals.ContextMenuItem("##ctx-friend-tag-filter", filterLabel, menuWidth, scale))
+        if (
+            ChatVisuals.ContextMenuItem(
+                "##ctx-friend-tag-filter",
+                filterLabel,
+                menuWidth,
+                scale,
+                icon: isFiltered ? ContextMenuIcon.ClearFilter : ContextMenuIcon.Filter
+            )
+        )
         {
             if (isFiltered)
             {
@@ -591,7 +593,8 @@ internal sealed partial class MomoTalkWindow
                 menuWidth,
                 scale,
                 danger: true,
-                enabled: !state.TagEditor.IsSaving
+                enabled: !state.TagEditor.IsSaving,
+                icon: ContextMenuIcon.Delete
             )
         )
         {

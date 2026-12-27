@@ -320,11 +320,15 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
-        if (config.ShowFriendAnniversaries)
-            DrawFriendAnniversariesSection(snapshot, filtered, scale);
+        var anniversaryIds = config.ShowFriendAnniversaries
+            ? DrawFriendAnniversariesSection(snapshot, filtered, scale)
+            : null;
 
         foreach (var friend in filtered)
         {
+            if (anniversaryIds is not null && anniversaryIds.Contains(friend.ContentId))
+                continue;
+
             var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
             var note = GetFriendDisplayNote(friend.ContentId);
             DrawListRow(
@@ -348,11 +352,20 @@ internal sealed partial class MomoTalkWindow
         if (contactMenu.IsOpen && state.ContextFriendIntegrations.Player is { } menuPeer)
         {
             var friendKey = ConversationKey.Tell(menuPeer.ContentId);
-            var pinLabel = IsItemPinned(PinScope.Friend, friendKey) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
-            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            var isPinned = IsItemPinned(PinScope.Friend, friendKey);
+            var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
             menuWidth = MeasurePlayerIntegrationMenuWidth(state.ContextFriendIntegrations, menuWidth, scale);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-contact-pin", pinLabel, menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-contact-pin",
+                    pinLabel,
+                    menuWidth,
+                    scale,
+                    icon: isPinned ? ContextMenuIcon.Unpin : ContextMenuIcon.Pin
+                )
+            )
                 TogglePin(snapshot, PinScope.Friend, friendKey);
 
             DrawPlayerIntegrationMenuSections(
@@ -458,14 +471,7 @@ internal sealed partial class MomoTalkWindow
             }
             else if (clicked)
             {
-                if (state.InspectedGroup?.Key != item.Conversation.Key)
-                {
-                    CommitActiveNote();
-                    CloseColorPicker();
-                }
-
-                state.InspectedGroup = item.Conversation;
-                state.NarrowShowingDetail = true;
+                SelectInspectedGroup(item.Conversation);
             }
         }
 
@@ -475,23 +481,38 @@ internal sealed partial class MomoTalkWindow
         using var groupMenu = ChatVisuals.BeginContextMenu("##group-row-menu", scale);
         if (groupMenu.IsOpen && state.ContextGroupIntegrations.Conversation is { } menuGroup)
         {
-            var pinLabel = IsItemPinned(PinScope.Group, menuGroup.Key)
-                ? Loc.Text("UnpinFromTop")
-                : Loc.Text("PinToTop");
-            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            var isPinned = IsItemPinned(PinScope.Group, menuGroup.Key);
+            var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
             if (state.ContextStatic is not null)
             {
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DisbandStatic"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale, hasIcon: true);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DisbandStatic"), scale, hasIcon: true);
             }
             menuWidth = MeasureGroupIntegrationMenuWidth(state.ContextGroupIntegrations, menuWidth, scale);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-group-pin", pinLabel, menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-group-pin",
+                    pinLabel,
+                    menuWidth,
+                    scale,
+                    icon: isPinned ? ContextMenuIcon.Unpin : ContextMenuIcon.Pin
+                )
+            )
                 TogglePin(snapshot, PinScope.Group, menuGroup.Key);
 
             if (state.ContextStatic is { } menuStatic)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-group-rename", Loc.Text("RenameGroup"), menuWidth, scale))
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-group-rename",
+                        Loc.Text("RenameGroup"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.Rename
+                    )
+                )
                     OpenRenameStaticModal(menuStatic.StableKey, menuStatic.Name);
 
                 if (
@@ -500,7 +521,8 @@ internal sealed partial class MomoTalkWindow
                         Loc.Text("DisbandStatic"),
                         menuWidth,
                         scale,
-                        danger: true
+                        danger: true,
+                        icon: ContextMenuIcon.Delete
                     )
                 )
                     OpenDisbandStaticModal(menuStatic);
@@ -749,7 +771,8 @@ internal sealed partial class MomoTalkWindow
         using var chatMenu = ChatVisuals.BeginContextMenu("##chat-row-menu", scale);
         if (chatMenu.IsOpen && state.ContextConversation is { } menuConv)
         {
-            var pinLabel = IsItemPinned(PinScope.Chat, menuConv.Key) ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            var isPinned = IsItemPinned(PinScope.Chat, menuConv.Key);
+            var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
             var isExistingStatic =
                 menuConv.Key.Kind == ConversationKind.Static
                 && snapshot.Statics is not null
@@ -758,26 +781,85 @@ internal sealed partial class MomoTalkWindow
                 (!menuConv.Key.IsTemporary || menuConv.EndedAt != 0)
                 && state.Summaries.Any(row => row.Conversation.Key == menuConv.Key);
             var tellPeer = state.ContextConversationPlayerIntegrations.Player;
+            var menuFriend = tellPeer is not null ? ResolvePlayerFriend(snapshot, tellPeer) : null;
+            var canInspectGroup = tellPeer is null && CanInspectGroup(snapshot, menuConv);
 
-            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale);
+            var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
+            if (menuFriend is not null)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale, hasIcon: true);
+            else if (canInspectGroup)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewGroupProfile"), scale, hasIcon: true);
             if (menuConv.Key.IsTemporary || isExistingStatic)
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale, hasIcon: true);
             if (canHide)
-                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("HideChat"), scale);
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("HideChat"), scale, hasIcon: true);
             menuWidth = tellPeer is not null
                 ? MeasurePlayerIntegrationMenuWidth(state.ContextConversationPlayerIntegrations, menuWidth, scale)
                 : MeasureGroupIntegrationMenuWidth(state.ContextConversationGroupIntegrations, menuWidth, scale);
 
-            if (ChatVisuals.ContextMenuItem("##ctx-chat-pin", pinLabel, menuWidth, scale))
+            if (
+                ChatVisuals.ContextMenuItem(
+                    "##ctx-chat-pin",
+                    pinLabel,
+                    menuWidth,
+                    scale,
+                    icon: isPinned ? ContextMenuIcon.Unpin : ContextMenuIcon.Pin
+                )
+            )
                 TogglePin(snapshot, PinScope.Chat, menuConv.Key);
+
+            if (menuFriend is not null)
+            {
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-chat-view-friend-profile",
+                        Loc.Text("ViewFriendProfile"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.ViewProfile
+                    )
+                )
+                    SelectInspectedFriend(menuFriend, switchToContacts: true);
+            }
+            else if (canInspectGroup)
+            {
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-chat-view-group-profile",
+                        Loc.Text("ViewGroupProfile"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.ViewGroupProfile
+                    )
+                )
+                    SelectInspectedGroup(snapshot.RefreshDescriptor(menuConv), switchToGroups: true);
+            }
+
             DrawTempRenameItem(menuConv, scale, menuWidth);
             if (isExistingStatic)
             {
-                if (ChatVisuals.ContextMenuItem("##ctx-chat-rename", Loc.Text("RenameGroup"), menuWidth, scale))
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-chat-rename",
+                        Loc.Text("RenameGroup"),
+                        menuWidth,
+                        scale,
+                        icon: ContextMenuIcon.Rename
+                    )
+                )
                     OpenRenameStaticModal(menuConv.Key.StableKey, menuConv.DisplayName);
             }
 
-            if (canHide && ChatVisuals.ContextMenuItem("##ctx-chat-hide", Loc.Text("HideChat"), menuWidth, scale))
+            if (
+                canHide
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-chat-hide",
+                    Loc.Text("HideChat"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.Archive
+                )
+            )
                 HideChatFromList(snapshot, menuConv);
 
             if (tellPeer is not null)

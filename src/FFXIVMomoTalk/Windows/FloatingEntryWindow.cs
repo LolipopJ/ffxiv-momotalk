@@ -155,7 +155,8 @@ internal sealed class FloatingEntryWindow : Window
                     "##ctx-hide-floating-entry",
                     Loc.Text("HideFloatingEntry"),
                     140f * scale,
-                    scale
+                    scale,
+                    icon: ContextMenuIcon.Hide
                 )
             )
             {
