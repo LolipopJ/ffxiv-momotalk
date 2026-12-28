@@ -532,8 +532,10 @@ Assert(CountOf(Get(noMatchSentence, "Matches")!) == 0, "Non-matching multi-word 
 
 var splitSurrogate = Search(foldedSvc, "😀", 1);
 Assert(
-    GetAs<string>(Get(splitSurrogate, "Token")!, "Query") == "" && CountOf(Get(splitSurrogate, "Matches")!) == 0,
-    "Cursor landing mid-surrogate must not throw and must return empty query."
+    GetAs<int>(Get(splitSurrogate, "Token")!, "StartCharIndex") == 0
+        && GetAs<string>(Get(splitSurrogate, "Token")!, "Query") == ""
+        && CountOf(Get(splitSurrogate, "Matches")!) == 0,
+    "Cursor landing mid-surrogate must step back to StartCharIndex 0 and return empty query."
 );
 var splitAfterWord = Search(foldedSvc, "Fire😀", 5);
 Assert(

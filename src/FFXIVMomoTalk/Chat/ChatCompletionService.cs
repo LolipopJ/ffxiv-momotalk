@@ -166,7 +166,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
     public CompletionSearchResult SearchAtCursor(string text, int cursorCharIndex)
     {
         text ??= string.Empty;
-        cursorCharIndex = Math.Clamp(cursorCharIndex, 0, text.Length);
+        cursorCharIndex = NormalizeCursorCharIndex(text, cursorCharIndex);
 
         CompletionEntry[] snapshot;
         string[] foldedSnapshot;
@@ -561,6 +561,22 @@ internal sealed class ChatCompletionService : IChatCompletionService
         return Encoding.UTF8.GetByteCount(text.AsSpan(0, clamped));
     }
 
+    private static int NormalizeCursorCharIndex(string text, int cursorCharIndex)
+    {
+        cursorCharIndex = Math.Clamp(cursorCharIndex, 0, text.Length);
+        if (
+            cursorCharIndex > 0
+            && cursorCharIndex < text.Length
+            && char.IsHighSurrogate(text[cursorCharIndex - 1])
+            && char.IsLowSurrogate(text[cursorCharIndex])
+        )
+        {
+            cursorCharIndex--;
+        }
+
+        return cursorCharIndex;
+    }
+
     internal static List<CompletionTokenSpan> ExtractCandidateSpans(
         string text,
         int cursorCharIndex,
@@ -572,16 +588,7 @@ internal sealed class ChatCompletionService : IChatCompletionService
         if (string.IsNullOrEmpty(text) || cursorCharIndex <= 0)
             return result;
 
-        cursorCharIndex = Math.Clamp(cursorCharIndex, 0, text.Length);
-        if (
-            cursorCharIndex > 0
-            && cursorCharIndex < text.Length
-            && char.IsHighSurrogate(text[cursorCharIndex - 1])
-            && char.IsLowSurrogate(text[cursorCharIndex])
-        )
-        {
-            cursorCharIndex--;
-        }
+        cursorCharIndex = NormalizeCursorCharIndex(text, cursorCharIndex);
 
         if (cursorCharIndex <= 0 || IsTokenBoundary(text[cursorCharIndex - 1]))
             return result;

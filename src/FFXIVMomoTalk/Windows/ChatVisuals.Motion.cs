@@ -174,7 +174,7 @@ internal static partial class ChatVisuals
         List<uint>? expired = null;
         foreach (var (key, entry) in PressStates)
         {
-            if (frame - entry.LastFrame > PressPruneIntervalFrames && entry.Scale >= 0.9995f)
+            if (frame - entry.LastFrame > PressPruneIntervalFrames)
                 (expired ??= []).Add(key);
         }
 
