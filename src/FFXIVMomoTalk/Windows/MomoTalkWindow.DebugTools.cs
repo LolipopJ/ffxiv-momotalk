@@ -33,6 +33,7 @@ internal sealed partial class MomoTalkWindow
         CommitActiveNote();
         CloseColorPicker();
         CloseStaticModal();
+        ResetEdgeDockForHandoff();
         clickEffects.Clear();
         lastClickEffectsFrame = -1;
     }
@@ -108,6 +109,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         ExpandWindowImmediate();
+        RevealOnExplicitOpen();
         BringToFront();
         playingIntro = false;
         introWaitingCover = false;
@@ -154,12 +156,14 @@ internal sealed partial class MomoTalkWindow
         {
             debugPromoController.ClearScreenshotToast();
             screenshotCaptureNextFrame = true;
+            suppressEdgeDockOverlayThisFrame = true;
             return;
         }
 
         if (screenshotCaptureNextFrame)
         {
             screenshotCaptureNextFrame = false;
+            suppressEdgeDockOverlayThisFrame = true;
             var viewport = ImGui.GetWindowViewport();
             if (!viewport.IsNull && viewport.Size.X > 1f && viewport.Size.Y > 1f)
             {

@@ -361,6 +361,7 @@
   <data name="DeepLApiKey" xml:space="preserve"><value>DeepL API-Schlüssel (optional)</value></data>
   <data name="DeepLApiKeyHint" xml:space="preserve"><value>Offiziellen Free/Pro-Schlüssel für Stapelübersetzung eingeben oder leer lassen für Web-Einzelübersetzung.</value></data>
   <data name="EnableAiTranslation" xml:space="preserve"><value>KI-Übersetzung aktivieren</value></data>
+  <data name="EnableEdgeAutoHide" xml:space="preserve"><value>Am Bildschirmrand automatisch ausblenden</value></data>
   <data name="TranslateWithEngine" xml:space="preserve"><value>Mit {0} übersetzen</value></data>
   <data name="TranslateWithAi" xml:space="preserve"><value>Mit KI übersetzen</value></data>
   <data name="TranslationTimedOut" xml:space="preserve"><value>Zeitüberschreitung bei der Übersetzungsanfrage.</value></data>

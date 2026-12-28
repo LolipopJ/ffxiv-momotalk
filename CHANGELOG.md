@@ -6,6 +6,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add main window edge and corner magnetic auto-hide with theme-colored handles, drag edge preview, and a toggle in General settings.
+
 ## [v1.9.0.0] - 2026-12-27
 
 ### Added

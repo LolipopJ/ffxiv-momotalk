@@ -20,7 +20,8 @@ internal sealed partial class MomoTalkWindow
         ImGuiWindowFlags.NoTitleBar
         | ImGuiWindowFlags.NoBackground
         | ImGuiWindowFlags.NoScrollbar
-        | ImGuiWindowFlags.NoScrollWithMouse;
+        | ImGuiWindowFlags.NoScrollWithMouse
+        | ImGuiWindowFlags.NoMove;
 
     private static readonly WindowSizeConstraints ExpandedSizeConstraints = new()
     {
@@ -38,9 +39,22 @@ internal sealed partial class MomoTalkWindow
     private float lastLogicalWidth = DefaultExpandedWidth;
     private bool hasObservedWindowSize;
     private bool applyRestoredSizeOnce;
+    private bool collapseAppliedRestoredSizeThisFrame;
     private float currentWindowBottom;
 
     private bool IsFullyCollapsed => windowCollapsed && !collapseTransitionActive;
+
+    private bool IsCollapseDrivingSize =>
+        collapseTransitionActive || windowCollapsed || collapseAppliedRestoredSizeThisFrame;
+
+    private Vector2 GetCurrentFrameTargetPixelSize(float scale, Vector2 fallbackPixelSize) =>
+        SizeCondition == ImGuiCond.Always && Size is { } logicalSize ? logicalSize * scale : fallbackPixelSize;
+
+    private Vector2 GetExpandedPixelSize(float scale) =>
+        new(
+            MathF.Max(MinExpandedWidth, lastLogicalWidth) * scale,
+            MathF.Max(MinExpandedHeight, expandedLogicalHeight) * scale
+        );
 
     internal static float EvaluateCollapseProgress(float start, float target, float elapsed, float duration)
     {
@@ -57,6 +71,7 @@ internal sealed partial class MomoTalkWindow
 
     private void UpdateCollapseBeforeDraw()
     {
+        collapseAppliedRestoredSizeThisFrame = false;
         if (collapseTransitionActive)
         {
             var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.0001f, 0.05f);
@@ -106,6 +121,7 @@ internal sealed partial class MomoTalkWindow
         else if (applyRestoredSizeOnce)
         {
             applyRestoredSizeOnce = false;
+            collapseAppliedRestoredSizeThisFrame = true;
             Flags = BaseWindowFlags;
             SizeConstraints = ExpandedSizeConstraints;
             Size = new Vector2(lastLogicalWidth, expandedLogicalHeight);

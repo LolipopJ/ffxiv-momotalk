@@ -330,6 +330,8 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool ShowClickEffects { get; set; } = true;
 
+    public bool EnableEdgeAutoHide { get; set; } = true;
+
     public bool ShowSelfAvatar { get; set; }
 
     public bool ShowFriendAnniversaries { get; set; } = true;

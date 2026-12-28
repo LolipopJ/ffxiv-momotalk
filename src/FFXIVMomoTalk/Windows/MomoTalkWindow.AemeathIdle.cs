@@ -305,7 +305,12 @@ internal sealed partial class MomoTalkWindow
 
         dt = Math.Clamp(dt, 0f, 0.05f);
 
-        var blocked = settingsOpen || IsStaticModalOpen || playingIntro || easterEggRevealActive;
+        var blocked =
+            settingsOpen
+            || IsStaticModalOpen
+            || playingIntro
+            || easterEggRevealActive
+            || IsEdgeDockHiddenOrTransitioning;
         if (blocked)
         {
             aemeathIdleSeconds = 0.0;

@@ -207,7 +207,7 @@ internal sealed partial class MomoTalkWindow
         );
         var generalBehaviorCardH = MeasureSettingsSectionCardHeight(
             behaviorTitle,
-            rowHeight * 6f + rowGap * 5f + retentionHintHeight,
+            rowHeight * 7f + rowGap * 6f + retentionHintHeight,
             sectionFontSize,
             uiScale
         );
@@ -564,6 +564,29 @@ internal sealed partial class MomoTalkWindow
                         config.ShowClickEffects = !config.ShowClickEffects;
                         if (!config.ShowClickEffects)
                             clickEffects.Clear();
+                        saveConfig();
+                    }
+                    cursorY += rowHeight + rowGap;
+                    if (
+                        DrawSettingToggleRow(
+                            bodyDraw,
+                            "##setting-edge-auto-hide",
+                            Loc.Text("EnableEdgeAutoHide"),
+                            new Vector2(leftX, cursorY),
+                            innerW,
+                            rowHeight,
+                            config.EnableEdgeAutoHide,
+                            ref edgeAutoHideSwitchAnim,
+                            uiScale,
+                            cardScale,
+                            eased,
+                            interactive
+                        )
+                    )
+                    {
+                        config.EnableEdgeAutoHide = !config.EnableEdgeAutoHide;
+                        if (!config.EnableEdgeAutoHide)
+                            DisableEdgeAutoHideAndReveal();
                         saveConfig();
                     }
                     cursorY += rowHeight + rowGap;

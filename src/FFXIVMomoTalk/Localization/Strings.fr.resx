@@ -361,6 +361,7 @@
   <data name="DeepLApiKey" xml:space="preserve"><value>Clé API DeepL (optionnelle)</value></data>
   <data name="DeepLApiKeyHint" xml:space="preserve"><value>Saisissez une clé officielle Free/Pro pour la traduction par lot, ou laissez vide pour la traduction web message par message.</value></data>
   <data name="EnableAiTranslation" xml:space="preserve"><value>Activer la traduction IA</value></data>
+  <data name="EnableEdgeAutoHide" xml:space="preserve"><value>Masquage auto sur les bords</value></data>
   <data name="TranslateWithEngine" xml:space="preserve"><value>Traduire avec {0}</value></data>
   <data name="TranslateWithAi" xml:space="preserve"><value>Traduire avec l&apos;IA</value></data>
   <data name="TranslationTimedOut" xml:space="preserve"><value>La requête de traduction a expiré.</value></data>

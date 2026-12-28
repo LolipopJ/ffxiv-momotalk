@@ -63,6 +63,7 @@ internal sealed partial class MomoTalkWindow : Window
     private float entrySwitchAnim;
     private float introSwitchAnim;
     private float clickEffectsSwitchAnim;
+    private float edgeAutoHideSwitchAnim;
     private float selfAvatarSwitchAnim;
     private float friendAnniversariesSwitchAnim;
     private float enableAiTranslationSwitchAnim;
@@ -121,6 +122,7 @@ internal sealed partial class MomoTalkWindow : Window
         entrySwitchAnim = config.ShowFloatingEntry ? 1f : 0f;
         introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
         clickEffectsSwitchAnim = config.ShowClickEffects ? 1f : 0f;
+        edgeAutoHideSwitchAnim = config.EnableEdgeAutoHide ? 1f : 0f;
         selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
         enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
@@ -156,6 +158,7 @@ internal sealed partial class MomoTalkWindow : Window
         }
 
         ExpandWindowImmediate();
+        RevealOnExplicitOpen();
         BringToFront();
         playingIntro = false;
         introWaitingCover = false;
@@ -164,6 +167,8 @@ internal sealed partial class MomoTalkWindow : Window
 
     public override void OnOpen()
     {
+        edgeDockNeedsViewportClamp = true;
+        RevealOnExplicitOpen();
         chatTranslation.WarmUpConfiguredTraditionalProvider();
         ResolveEasterEggOnOpen();
         if (suppressNextIntro)
@@ -195,6 +200,7 @@ internal sealed partial class MomoTalkWindow : Window
         CancelAliceCinematics();
         ResetAemeathIdleState();
         ExpandWindowImmediate();
+        OnEdgeDockWindowClosed();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
         if (sessionState.ActiveModal is { ActionFailed: false })
@@ -211,8 +217,10 @@ internal sealed partial class MomoTalkWindow : Window
     public override void PreDraw()
     {
         UpdateCollapseBeforeDraw();
+        UpdateEdgeDockBeforeDraw();
         RespectCloseHotkey =
-            !settingsOpen
+            !IsEdgeDockHiddenOrTransitioning
+            && !settingsOpen
             && !IsStaticModalOpen
             && sessionState.EditingNoteFor is null
             && !completionPopup.IsOpen
@@ -254,6 +262,7 @@ internal sealed partial class MomoTalkWindow : Window
     {
         ImGui.PopStyleVar(6);
         ImGui.PopStyleColor(23);
+        DrawEdgeDockForeground();
     }
 
     public override void Draw()
@@ -261,17 +270,19 @@ internal sealed partial class MomoTalkWindow : Window
         var scale = ImGuiHelpers.GlobalScale;
         var winPos = ImGui.GetWindowPos();
         var winSize = ImGui.GetWindowSize();
+        winPos = ObserveWindowBoundsInDraw(winPos, winSize, scale);
         var draw = ImGui.GetWindowDrawList();
         DrawWindowContent(draw, winPos, winSize, scale);
         UpdateAndDrawClickEffects(scale);
 #if DEBUG
-        UpdateDebugPromoTools(winPos, winSize, scale);
+        if (!IsEdgeDockHidden)
+            UpdateDebugPromoTools(winPos, winSize, scale);
 #endif
     }
 
     private void UpdateAndDrawClickEffects(float scale)
     {
-        if (!IsOpen || !config.ShowClickEffects)
+        if (!IsOpen || !config.ShowClickEffects || IsEdgeDockHiddenOrTransitioning)
         {
             if (clickEffects.HasActiveEffects || lastClickEffectsFrame >= 0)
             {
@@ -334,6 +345,9 @@ internal sealed partial class MomoTalkWindow : Window
             UpdateGroupProfiles();
             UpdateStaticModal(snapshot);
         }
+
+        if (IsEdgeDockHidden)
+            return;
 
         if (playingIntro && introWaitingCover)
         {
@@ -532,14 +546,25 @@ internal sealed partial class MomoTalkWindow : Window
         ImGui.InvisibleButton("##header-drag", new Vector2(dragWidth, height));
         var headerHovered = ImGui.IsItemHovered();
         var headerActive = ImGui.IsItemActive();
+        var headerWindowPos = ImGui.GetWindowPos();
+        var headerWindowSize = ImGui.GetWindowSize();
         if (ImGui.IsItemActivated())
         {
-            dragWindowOrigin = ImGui.GetWindowPos();
+            dragWindowOrigin = headerWindowPos;
             dragMouseOrigin = ImGui.GetIO().MousePos;
+            OnHeaderDragStarted(headerWindowPos);
         }
 
         if (headerActive && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0f))
-            ImGui.SetWindowPos(dragWindowOrigin + (ImGui.GetIO().MousePos - dragMouseOrigin));
+        {
+            var nextPos = dragWindowOrigin + (ImGui.GetIO().MousePos - dragMouseOrigin);
+            ImGui.SetWindowPos(nextPos);
+            OnHeaderDragMoved(nextPos, headerWindowSize, scale);
+            headerWindowPos = nextPos;
+        }
+
+        if (ImGui.IsItemDeactivated())
+            OnHeaderDragEnded(headerWindowPos, headerWindowSize, scale);
 
         DrawHeaderIdentity(draw, winPos, height, settingsPos.X, scale, headerHovered, headerActive);
 

@@ -254,6 +254,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
         CommandManager.RemoveHandler(ShortCommandName);
         CommandManager.RemoveHandler(CommandName);
+        mainWindow.RestorePositionBeforeUnload();
+#if DEBUG
+        if (debugPromo.ActiveMainWindow != mainWindow)
+            debugPromo.ActiveMainWindow.RestorePositionBeforeUnload();
+#endif
         windows.RemoveAllWindows();
 #if DEBUG
         debugPromo.Detach();
@@ -333,7 +338,14 @@ public sealed class Plugin : IAsyncDalamudPlugin
         mainWindow;
 #endif
 
-    private void ToggleMainWindow() => ActiveMainWindow.Toggle();
+    private void ToggleMainWindow()
+    {
+        var window = ActiveMainWindow;
+        if (window.IsOpen && window.RevealIfDockedHidden())
+            return;
+
+        window.Toggle();
+    }
 
     private void ToggleFloatingEntry()
     {
@@ -345,6 +357,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     {
         var window = ActiveMainWindow;
         window.IsOpen = true;
+        window.RevealOnExplicitOpen();
         window.BringToFront();
     }
 
