@@ -503,7 +503,7 @@ internal static partial class ChatVisuals
 
     public static Vector4 ThemeTint(float t) => Vector4.Lerp(White, ActivePalette.Accent, Math.Clamp(t, 0f, 1f));
 
-    public static Vector4 ThemeSidebarBg() => Vector4.Lerp(ModalButtonBg, ActivePalette.Accent, 0.08f);
+    public static Vector4 ThemeSidebarBg() => ActivePalette.PinnedRowHover;
 
     public static Vector4 ThemeSelectedRowBg() => Vector4.Lerp(White, ActivePalette.Accent, 0.14f);
 

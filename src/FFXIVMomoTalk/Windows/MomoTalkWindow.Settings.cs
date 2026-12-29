@@ -1933,21 +1933,18 @@ internal sealed partial class MomoTalkWindow
         }
 
         var fontSize = ImGui.GetFontSize() * 0.94f * fontScale;
-        var padLeft = 12f * uiScale;
+        var padX = 8f * uiScale;
         var visibleLabel = ChatVisuals.TruncateSingleLine(
             label,
             fontSize,
-            MathF.Max(20f * uiScale, size.X - padLeft - 8f * uiScale)
+            MathF.Max(20f * uiScale, size.X - padX * 2f)
         );
         var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
-        var textPos = new Vector2(pos.X + padLeft, pos.Y + (size.Y - textSize.Y) * 0.5f);
+        var textPos = pos + (size - textSize) * 0.5f;
         var textCol = ChatVisuals.Color(
             ChatVisuals.ScaleAlpha(active || hovered || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
         );
-        if (active)
-            ChatVisuals.AddBoldText(draw, textPos, fontSize, textCol, visibleLabel, uiScale);
-        else
-            ChatVisuals.AddText(draw, textPos, fontSize, textCol, visibleLabel);
+        ChatVisuals.AddBoldText(draw, textPos, fontSize, textCol, visibleLabel, uiScale);
 
         ChatVisuals.ApplyPressScale(
             draw,
