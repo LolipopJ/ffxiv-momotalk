@@ -15,6 +15,10 @@ internal sealed partial class MomoTalkWindow
     private const float SettingsCardPadX = 12f;
     private const float SettingsCardPadTop = 10f;
     private const float SettingsCardPadBottom = 12f;
+    private const float SettingsChildIndent = 12f;
+    private const float SettingsChildPad = 10f;
+    private const float SettingsChildGapTop = 6f;
+    private const float SettingsChildMinRowHeight = 26f;
 
     private static readonly (SettingsTab Tab, string Id, string Label)[] SettingsTabs =
     [
@@ -32,6 +36,7 @@ internal sealed partial class MomoTalkWindow
     private int? pendingContextMinutes;
     private int? pendingContextMaxMessages;
     private int? pendingContextMinMessages;
+    private bool edgeHandleOpacityDirty;
 
     private bool IsSettingsVisible => settingsOpen || settingsAnim > 0.001f;
 
@@ -71,6 +76,11 @@ internal sealed partial class MomoTalkWindow
         pendingContextMinutes = null;
         pendingContextMaxMessages = null;
         pendingContextMinMessages = null;
+        if (edgeHandleOpacityDirty)
+        {
+            edgeHandleOpacityDirty = false;
+            saveConfig();
+        }
         ClearHoveredEggMenu();
         ResetAboutLogoClicks();
         aiReply.ResetConnectionTest();
@@ -197,6 +207,13 @@ internal sealed partial class MomoTalkWindow
         var retentionHintHeight = retentionHint is not null
             ? 4f * uiScale + ChatVisuals.CalcTextSize(retentionHint, subLabelFontSize, innerW).Y
             : 0f;
+        var showEdgeHandleOpacity = config.EnableEdgeAutoHide;
+        var childIndent = SettingsChildIndent * uiScale;
+        var childPad = SettingsChildPad * uiScale;
+        var childGapTop = SettingsChildGapTop * uiScale;
+        var edgeHandleRowH = SettingsChildMinRowHeight * uiScale;
+        var edgeHandleBoxH = childPad * 2f + edgeHandleRowH;
+        var edgeHandleOpacityHeight = showEdgeHandleOpacity ? childGapTop + edgeHandleBoxH : 0f;
 
         var appearanceTitle = Loc.Text("SettingsSectionAppearance");
         var behaviorTitle = Loc.Text("SettingsSectionBehavior");
@@ -209,7 +226,7 @@ internal sealed partial class MomoTalkWindow
         );
         var generalBehaviorCardH = MeasureSettingsSectionCardHeight(
             behaviorTitle,
-            rowHeight * 7f + rowGap * 6f + retentionHintHeight,
+            rowHeight * 7f + rowGap * 6f + edgeHandleOpacityHeight + retentionHintHeight,
             sectionFontSize,
             uiScale
         );
@@ -588,10 +605,53 @@ internal sealed partial class MomoTalkWindow
                     {
                         config.EnableEdgeAutoHide = !config.EnableEdgeAutoHide;
                         if (!config.EnableEdgeAutoHide)
+                        {
                             DisableEdgeAutoHideAndReveal();
+                            edgeHandleOpacityDirty = false;
+                        }
                         saveConfig();
                     }
-                    cursorY += rowHeight + rowGap;
+                    cursorY += rowHeight;
+                    if (showEdgeHandleOpacity)
+                    {
+                        cursorY += childGapTop;
+                        var childBoxPos = new Vector2(leftX + childIndent, cursorY);
+                        var childBoxW = MathF.Max(80f * uiScale, innerW - childIndent);
+                        DrawSettingsChildBox(bodyDraw, childBoxPos, childBoxW, edgeHandleBoxH, uiScale, eased);
+
+                        var opacity = config.EdgeDockHandleOpacity;
+                        if (
+                            DrawSettingSliderRow(
+                                bodyDraw,
+                                "##setting-edge-handle-opacity",
+                                Loc.Text("EdgeDockHandleOpacity"),
+                                childBoxPos + new Vector2(childPad, childPad),
+                                MathF.Max(60f * uiScale, childBoxW - childPad * 2f),
+                                edgeHandleRowH,
+                                ref opacity,
+                                Configuration.MinEdgeDockHandleOpacity,
+                                Configuration.MaxEdgeDockHandleOpacity,
+                                uiScale,
+                                subLabelFontSize,
+                                eased,
+                                interactive,
+                                out var sliderActive
+                            )
+                        )
+                        {
+                            config.EdgeDockHandleOpacity = opacity;
+                            edgeHandleOpacityDirty = true;
+                        }
+
+                        if (edgeHandleOpacityDirty && !sliderActive)
+                        {
+                            edgeHandleOpacityDirty = false;
+                            saveConfig();
+                        }
+
+                        cursorY += edgeHandleBoxH;
+                    }
+                    cursorY += rowGap;
                     if (
                         DrawSettingToggleRow(
                             bodyDraw,
@@ -2043,6 +2103,89 @@ internal sealed partial class MomoTalkWindow
             hoveredOverride: hovered
         );
         return clicked;
+    }
+
+    private static void DrawSettingsChildBox(
+        ImDrawListPtr draw,
+        Vector2 pos,
+        float width,
+        float height,
+        float uiScale,
+        float alpha
+    ) =>
+        draw.AddRectFilled(
+            pos,
+            pos + new Vector2(width, height),
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ListBg, alpha)),
+            8f * uiScale
+        );
+
+    private static bool DrawSettingSliderRow(
+        ImDrawListPtr draw,
+        string id,
+        string label,
+        Vector2 pos,
+        float width,
+        float height,
+        ref int value,
+        int min,
+        int max,
+        float uiScale,
+        float fontSize,
+        float alpha,
+        bool interactive,
+        out bool isActive
+    )
+    {
+        var valueGap = 8f * uiScale;
+        var valueWidth = ChatVisuals.CalcTextSize("100%", fontSize).X;
+        var controlTotalW = MathF.Max(110f * uiScale, width * 0.48f);
+        var sliderW = MathF.Max(68f * uiScale, controlTotalW - valueWidth - valueGap);
+        var maxLabelW = MathF.Max(40f * uiScale, width - controlTotalW - 10f * uiScale);
+
+        var labelText = ChatVisuals.TruncateSingleLine(label, fontSize, maxLabelW);
+        var labelSize = ChatVisuals.CalcTextSize(labelText, fontSize);
+        var labelPos = new Vector2(pos.X, pos.Y + (height - labelSize.Y) * 0.5f);
+        ChatVisuals.AddText(
+            draw,
+            labelPos,
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            labelText
+        );
+        if (interactive && labelText != label && ImGui.IsWindowHovered())
+        {
+            var mouse = ImGui.GetIO().MousePos;
+            if (mouse.X >= pos.X && mouse.X <= pos.X + maxLabelW && mouse.Y >= pos.Y && mouse.Y <= pos.Y + height)
+                ChatVisuals.SetTooltip(label);
+        }
+
+        var sliderPos = new Vector2(pos.X + width - valueWidth - valueGap - sliderW, pos.Y);
+        var changed = ChatVisuals.DrawBaSlider(
+            draw,
+            id,
+            sliderPos,
+            new Vector2(sliderW, height),
+            ref value,
+            min,
+            max,
+            uiScale,
+            alpha,
+            interactive,
+            out isActive
+        );
+
+        var valueText = $"{value}%";
+        var valueSize = ChatVisuals.CalcTextSize(valueText, fontSize);
+        var valuePos = new Vector2(pos.X + width - valueSize.X, pos.Y + (height - valueSize.Y) * 0.5f);
+        ChatVisuals.AddText(
+            draw,
+            valuePos,
+            fontSize,
+            ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
+            valueText
+        );
+        return changed;
     }
 
     private void SaveAiConfig()

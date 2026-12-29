@@ -285,6 +285,326 @@ internal static partial class ChatVisuals
         return clicked;
     }
 
+    public static float MeasureBaRadioBooleanGroup(
+        string onLabel,
+        string offLabel,
+        float fontSize,
+        float scale,
+        out float onOptionWidth,
+        out float offOptionWidth
+    )
+    {
+        var diameter = 18f * scale;
+        var labelGap = 6f * scale;
+        var optionGap = 16f * scale;
+        onOptionWidth = diameter + labelGap + CalcTextSize(onLabel, fontSize).X;
+        offOptionWidth = diameter + labelGap + CalcTextSize(offLabel, fontSize).X;
+        return onOptionWidth + optionGap + offOptionWidth;
+    }
+
+    public static bool DrawBaRadioBooleanGroup(
+        ImDrawListPtr draw,
+        string idPrefix,
+        Vector2 pos,
+        float height,
+        string onLabel,
+        string offLabel,
+        float fontSize,
+        bool value,
+        ref float anim,
+        float scale,
+        float alpha,
+        bool interactive,
+        out bool newValue
+    )
+    {
+        var target = value ? 1f : 0f;
+        var step = MathF.Min(1f, MathF.Max(0.001f, ImGui.GetIO().DeltaTime) * 12f);
+        anim = anim < target ? MathF.Min(target, anim + step) : MathF.Max(target, anim - step);
+
+        _ = MeasureBaRadioBooleanGroup(onLabel, offLabel, fontSize, scale, out var onOptionW, out var offOptionW);
+        var optionGap = 16f * scale;
+        var onClicked = DrawBaRadioOption(
+            draw,
+            $"{idPrefix}-on",
+            pos,
+            new Vector2(onOptionW, height),
+            onLabel,
+            fontSize,
+            anim,
+            scale,
+            alpha,
+            interactive
+        );
+        var offClicked = DrawBaRadioOption(
+            draw,
+            $"{idPrefix}-off",
+            new Vector2(pos.X + onOptionW + optionGap, pos.Y),
+            new Vector2(offOptionW, height),
+            offLabel,
+            fontSize,
+            1f - anim,
+            scale,
+            alpha,
+            interactive
+        );
+
+        if (onClicked && !value)
+        {
+            newValue = true;
+            return true;
+        }
+
+        if (offClicked && value)
+        {
+            newValue = false;
+            return true;
+        }
+
+        newValue = value;
+        return false;
+    }
+
+    private static bool DrawBaRadioOption(
+        ImDrawListPtr draw,
+        string id,
+        Vector2 pos,
+        Vector2 size,
+        string label,
+        float fontSize,
+        float selectedAmount,
+        float scale,
+        float alpha,
+        bool interactive
+    )
+    {
+        var clicked = false;
+        var hovered = false;
+        if (interactive)
+        {
+            ImGui.SetCursorScreenPos(pos);
+            clicked = ImGui.InvisibleButton(id, size);
+            hovered = ImGui.IsItemHovered();
+            if (hovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+
+        if (hovered)
+        {
+            var padX = 4f * scale;
+            draw.AddRectFilled(
+                new Vector2(pos.X - padX, pos.Y),
+                new Vector2(pos.X + size.X + padX, pos.Y + size.Y),
+                Color(ScaleAlpha(MenuHoverBg, alpha * 0.55f)),
+                5f * scale
+            );
+        }
+
+        var radius = 9f * scale;
+        var labelGap = 6f * scale;
+        var center = new Vector2(pos.X + radius, pos.Y + size.Y * 0.5f);
+        DrawBaRadioCircle(draw, center, radius, selectedAmount, scale, alpha, hovered);
+
+        var textSize = CalcTextSize(label, fontSize);
+        var textBlend = MathF.Max(selectedAmount, hovered ? 0.55f : 0f);
+        var textCol = Vector4.Lerp(Hex(0x788590), Ink, textBlend);
+        AddText(
+            draw,
+            new Vector2(pos.X + radius * 2f + labelGap, pos.Y + (size.Y - textSize.Y) * 0.5f),
+            fontSize,
+            Color(ScaleAlpha(textCol, alpha)),
+            label
+        );
+        return clicked;
+    }
+
+    private static void DrawBaRadioCircle(
+        ImDrawListPtr draw,
+        Vector2 center,
+        float radius,
+        float selectedAmount,
+        float scale,
+        float alpha,
+        bool hovered
+    )
+    {
+        // BA circular radio: white outer ring with subtle border and 130deg cyan gradient center.
+        draw.AddCircleFilled(center, radius, Color(ScaleAlpha(White, alpha)), 24);
+
+        var borderCol = Vector4.Lerp(Hex(0xADB9BF), Hex(0x8BA6B4), selectedAmount);
+        if (hovered)
+            borderCol = Vector4.Lerp(borderCol, Hex(0x699AAD), 0.45f);
+        draw.AddCircle(center, radius, Color(ScaleAlpha(borderCol, alpha)), 24, MathF.Max(1f, 1.15f * scale));
+
+        if (selectedAmount > 0.01f)
+        {
+            var ringGap = MathF.Max(2.2f, 2.8f * scale);
+            var dotRadius = MathF.Max(1.5f, (radius - ringGap) * selectedAmount);
+            var gradTopLeft = Hex(0x96EFFF);
+            var gradBottomRight = Hex(0x35B8EE);
+            if (hovered)
+                gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.12f);
+
+            var vtxStart = draw.VtxBuffer.Size;
+            draw.AddCircleFilled(center, dotRadius, Color(ScaleAlpha(White, alpha)), 24);
+            var gradOffset = new Vector2(dotRadius * 0.77f, dotRadius * 0.64f);
+            ShadeLinearGradient(
+                draw,
+                vtxStart,
+                center - gradOffset,
+                center + gradOffset,
+                ScaleAlpha(gradTopLeft, alpha * selectedAmount),
+                ScaleAlpha(gradBottomRight, alpha * selectedAmount)
+            );
+        }
+    }
+
+    public static bool DrawBaSlider(
+        ImDrawListPtr draw,
+        string id,
+        Vector2 pos,
+        Vector2 size,
+        ref int value,
+        int min,
+        int max,
+        float scale,
+        float alpha,
+        bool interactive,
+        out bool isActive
+    )
+    {
+        var clampedMin = Math.Min(min, max);
+        var clampedMax = Math.Max(min, max);
+        value = Math.Clamp(value, clampedMin, clampedMax);
+
+        var capRadius = 6.5f * scale;
+        var thumbRadius = 7.2f * scale;
+        var edgeInset = MathF.Max(capRadius, thumbRadius) + 2f * scale;
+        var trackStartX = pos.X + edgeInset;
+        var trackEndX = MathF.Max(trackStartX + 1f, pos.X + size.X - edgeInset);
+        var centerY = pos.Y + size.Y * 0.5f;
+
+        var hovered = false;
+        var focused = false;
+        isActive = false;
+        var changed = false;
+        if (interactive)
+        {
+            ImGui.SetCursorScreenPos(pos);
+            _ = ImGui.InvisibleButton(id, size);
+            hovered = ImGui.IsItemHovered();
+            isActive = ImGui.IsItemActive();
+            focused = ImGui.IsItemFocused();
+            if (hovered || isActive)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+
+            if (isActive)
+            {
+                var mouseX = ImGui.GetIO().MousePos.X;
+                var ratio = Math.Clamp((mouseX - trackStartX) / (trackEndX - trackStartX), 0f, 1f);
+                var updated = (int)MathF.Round(clampedMin + ratio * (clampedMax - clampedMin));
+                if (updated != value)
+                {
+                    value = updated;
+                    changed = true;
+                }
+            }
+            else if (focused && !ImGui.GetIO().WantTextInput)
+            {
+                var step = ImGui.GetIO().KeyShift ? 5 : 1;
+                var updated = value;
+                if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow) || ImGui.IsKeyPressed(ImGuiKey.DownArrow))
+                    updated = Math.Clamp(value - step, clampedMin, clampedMax);
+                else if (ImGui.IsKeyPressed(ImGuiKey.RightArrow) || ImGui.IsKeyPressed(ImGuiKey.UpArrow))
+                    updated = Math.Clamp(value + step, clampedMin, clampedMax);
+                else if (ImGui.IsKeyPressed(ImGuiKey.Home))
+                    updated = clampedMin;
+                else if (ImGui.IsKeyPressed(ImGuiKey.End))
+                    updated = clampedMax;
+
+                if (updated != value)
+                {
+                    value = updated;
+                    changed = true;
+                }
+            }
+        }
+
+        // BA volume-style slider: light gray track with circular gray end caps and cyan gradient thumb.
+        var trackHalfH = 2.25f * scale;
+        var trackColor = Color(ScaleAlpha(Hex(0xCDD5D9), alpha));
+        var endCapColor = Color(ScaleAlpha(Hex(0xD0D7DA), alpha));
+        draw.AddCircleFilled(new Vector2(trackStartX, centerY), capRadius, endCapColor, 20);
+        draw.AddCircleFilled(new Vector2(trackEndX, centerY), capRadius, endCapColor, 20);
+        draw.AddRectFilled(
+            new Vector2(trackStartX, centerY - trackHalfH),
+            new Vector2(trackEndX, centerY + trackHalfH),
+            trackColor,
+            trackHalfH
+        );
+
+        var t = clampedMax > clampedMin ? (float)(value - clampedMin) / (clampedMax - clampedMin) : 0f;
+        var thumbCenter = new Vector2(float.Lerp(trackStartX, trackEndX, t), centerY);
+        var emphasized = hovered || isActive || focused;
+        var haloRadius = thumbRadius + (emphasized ? 3.2f : 2.2f) * scale;
+        var haloAlpha = emphasized ? 0.85f : 0.67f;
+        draw.AddCircleFilled(thumbCenter, haloRadius, Color(ScaleAlpha(Hex(0xCBD6DC, haloAlpha), alpha)), 24);
+
+        var gradTopLeft = Hex(0x9AF0FF);
+        var gradBottomRight = Hex(0x36B8EE);
+        if (isActive)
+        {
+            gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.14f);
+            gradBottomRight = Vector4.Lerp(gradBottomRight, Hex(0x28A7DF), 0.18f);
+        }
+        else if (hovered)
+        {
+            gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.10f);
+        }
+
+        var vtxStart = draw.VtxBuffer.Size;
+        draw.AddCircleFilled(thumbCenter, thumbRadius, Color(ScaleAlpha(White, alpha)), 24);
+        ShadeLinearGradient(
+            draw,
+            vtxStart,
+            thumbCenter - new Vector2(thumbRadius * 0.75f, thumbRadius * 0.75f),
+            thumbCenter + new Vector2(thumbRadius * 0.75f, thumbRadius * 0.75f),
+            ScaleAlpha(gradTopLeft, alpha),
+            ScaleAlpha(gradBottomRight, alpha)
+        );
+
+        var borderCol = emphasized ? Hex(0x4F87A0) : Hex(0x699AAD);
+        draw.AddCircle(thumbCenter, thumbRadius, Color(ScaleAlpha(borderCol, alpha)), 24, MathF.Max(1f, 1.1f * scale));
+        return changed;
+    }
+
+    private static unsafe void ShadeLinearGradient(
+        ImDrawListPtr draw,
+        int vtxStart,
+        Vector2 start,
+        Vector2 end,
+        Vector4 startColor,
+        Vector4 endColor
+    )
+    {
+        var safeStart = Math.Max(0, vtxStart);
+        var safeEnd = draw.VtxBuffer.Size;
+        if (safeStart >= safeEnd)
+            return;
+
+        var dir = end - start;
+        var lenSq = dir.LengthSquared();
+        if (lenSq <= 0.0001f)
+            return;
+
+        var data = draw.VtxBuffer.Data;
+        for (var i = safeStart; i < safeEnd; i++)
+        {
+            var t = Math.Clamp(Vector2.Dot(data[i].Pos - start, dir) / lenSq, 0f, 1f);
+            data[i].Col = Color(Vector4.Lerp(startColor, endColor, t));
+        }
+    }
+
     public static bool DrawProfileChatButton(ImDrawListPtr draw, string id, Vector2 center, float radius, float scale)
     {
         var topLeft = center - new Vector2(radius);

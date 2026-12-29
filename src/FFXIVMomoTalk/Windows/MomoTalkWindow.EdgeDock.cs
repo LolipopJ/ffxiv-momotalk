@@ -422,8 +422,13 @@ internal sealed partial class MomoTalkWindow
         if (!edgeDock.IsHiddenOrTransitioning || edgeDock.HideProgress <= 0.65f)
             return;
 
-        var alpha = edgeDock.IsHidden ? 1f : Math.Clamp((edgeDock.HideProgress - 0.65f) / 0.35f, 0f, 1f);
-        if (alpha <= 0.01f)
+        var handleOpacity = config.EdgeDockHandleOpacity / 100f;
+        if (handleOpacity <= 0f)
+            return;
+
+        var hideAlpha = edgeDock.IsHidden ? 1f : Math.Clamp((edgeDock.HideProgress - 0.65f) / 0.35f, 0f, 1f);
+        var alpha = hideAlpha * handleOpacity;
+        if (alpha <= 0.004f)
             return;
 
         var fallbackSize = hasObservedWindowBounds ? lastObservedWinSize : GetExpandedPixelSize(scale);

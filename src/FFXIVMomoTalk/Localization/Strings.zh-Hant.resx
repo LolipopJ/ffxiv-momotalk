@@ -367,6 +367,9 @@
   <data name="DeepLApiKeyHint" xml:space="preserve"><value>填寫官方免費/Pro 金鑰以啟用批次翻譯；留空則自動使用網頁單則翻譯。</value></data>
   <data name="EnableAiTranslation" xml:space="preserve"><value>啟用 AI 翻譯</value></data>
   <data name="EnableEdgeAutoHide" xml:space="preserve"><value>邊緣磁吸自動隱藏</value></data>
+  <data name="EdgeDockHandleOpacity" xml:space="preserve"><value>展開把手透明度</value></data>
+  <data name="OptionOn" xml:space="preserve"><value>開啟</value></data>
+  <data name="OptionOff" xml:space="preserve"><value>關閉</value></data>
   <data name="TranslateWithEngine" xml:space="preserve"><value>使用 {0} 翻譯</value></data>
   <data name="TranslateWithAi" xml:space="preserve"><value>使用 AI 翻譯</value></data>
   <data name="TranslationTimedOut" xml:space="preserve"><value>翻譯請求逾時。</value></data>

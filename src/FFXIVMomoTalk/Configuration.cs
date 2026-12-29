@@ -41,6 +41,10 @@ public sealed class Configuration : IPluginConfiguration
     public const int DefaultContextMinMessages = 5;
     public const int MinContextMinMessages = 0;
     public const int MaxContextMinMessages = 500;
+
+    public const int DefaultEdgeDockHandleOpacity = 100;
+    public const int MinEdgeDockHandleOpacity = 0;
+    public const int MaxEdgeDockHandleOpacity = 100;
     public const string TraditionalEngineNone = "none";
     public const string TraditionalEngineGoogle = "google";
     public const string TraditionalEngineBing = "bing";
@@ -67,6 +71,7 @@ public sealed class Configuration : IPluginConfiguration
     private int llmContextWindowMinutes = DefaultContextWindowMinutes;
     private int llmContextMaxMessages = DefaultContextMaxMessages;
     private int llmContextMinMessages = DefaultContextMinMessages;
+    private int edgeDockHandleOpacity = DefaultEdgeDockHandleOpacity;
     private CompiledRegexFilter senderFilter = CompiledRegexFilter.Empty;
     private CompiledRegexFilter messageFilter = CompiledRegexFilter.Empty;
     private IntegrationConfig integrations = new();
@@ -331,6 +336,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowClickEffects { get; set; } = true;
 
     public bool EnableEdgeAutoHide { get; set; } = true;
+
+    public int EdgeDockHandleOpacity
+    {
+        get => edgeDockHandleOpacity;
+        set => edgeDockHandleOpacity = Math.Clamp(value, MinEdgeDockHandleOpacity, MaxEdgeDockHandleOpacity);
+    }
 
     public bool ShowSelfAvatar { get; set; }
 

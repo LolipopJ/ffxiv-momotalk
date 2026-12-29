@@ -367,6 +367,9 @@
   <data name="DeepLApiKeyHint" xml:space="preserve"><value>Enter an official Free/Pro key for batch translation, or leave blank to use web single-message translation.</value></data>
   <data name="EnableAiTranslation" xml:space="preserve"><value>Enable AI Translation</value></data>
   <data name="EnableEdgeAutoHide" xml:space="preserve"><value>Enable Edge Auto-Hide</value></data>
+  <data name="EdgeDockHandleOpacity" xml:space="preserve"><value>Edge Handle Opacity</value></data>
+  <data name="OptionOn" xml:space="preserve"><value>On</value></data>
+  <data name="OptionOff" xml:space="preserve"><value>Off</value></data>
   <data name="TranslateWithEngine" xml:space="preserve"><value>Translate with {0}</value></data>
   <data name="TranslateWithAi" xml:space="preserve"><value>Translate with AI</value></data>
   <data name="TranslationTimedOut" xml:space="preserve"><value>Translation request timed out.</value></data>

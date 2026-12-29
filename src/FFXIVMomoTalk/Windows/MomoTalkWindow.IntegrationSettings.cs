@@ -63,25 +63,38 @@ internal sealed partial class MomoTalkWindow
         var cfg = config.Integrations;
         var sectionFontSize = labelFontSize * 1.04f;
         var itemGap = 10f * uiScale;
-        var switchW = 44f * uiScale;
         var rowH = 30f * uiScale;
         var descFont = subLabelFontSize;
-        var childIndent = 12f * uiScale;
-        var childPad = 10f * uiScale;
+        var childIndent = SettingsChildIndent * uiScale;
+        var childPad = SettingsChildPad * uiScale;
         var childInnerW = MathF.Max(60f * uiScale, innerWidth - childIndent - childPad * 2f);
         var childRowGap = 8f * uiScale;
-        var childGapTop = 6f * uiScale;
+        var childGapTop = SettingsChildGapTop * uiScale;
+        var optionOnText = Loc.Text("OptionOn");
+        var optionOffText = Loc.Text("OptionOff");
+        var radioGroupW = ChatVisuals.MeasureBaRadioBooleanGroup(
+            optionOnText,
+            optionOffText,
+            descFont,
+            uiScale,
+            out _,
+            out _
+        );
+        var labelGap = 10f * uiScale;
+        var stackRadio = childInnerW - radioGroupW - labelGap < 90f * uiScale;
+        var radioRowH = SettingsChildMinRowHeight * uiScale;
+        var stackGap = 4f * uiScale;
 
         float MeasureChildBox(string[] labels)
         {
-            var maxLabelW = MathF.Max(40f * uiScale, childInnerW - switchW - 10f * uiScale);
+            var maxLabelW = stackRadio ? childInnerW : MathF.Max(40f * uiScale, childInnerW - radioGroupW - labelGap);
             var h = childPad * 2f;
             for (var i = 0; i < labels.Length; i++)
             {
                 if (i > 0)
                     h += childRowGap;
                 var textH = ChatVisuals.CalcTextSize(labels[i], descFont, maxLabelW).Y;
-                h += MathF.Max(26f * uiScale, textH + 4f * uiScale);
+                h += stackRadio ? textH + stackGap + radioRowH : MathF.Max(radioRowH, textH + 4f * uiScale);
             }
             return h;
         }
@@ -173,6 +186,10 @@ internal sealed partial class MomoTalkWindow
             childPad,
             childRowGap,
             childGapTop,
+            optionOnText,
+            optionOffText,
+            radioGroupW,
+            stackRadio,
             builtInTitle,
             builtInCardH,
             thirdPartyTitle,
@@ -307,18 +324,14 @@ internal sealed partial class MomoTalkWindow
             var actualBoxH = boxHeight - m.ChildGapTop;
             var boxPos = new Vector2(leftX + m.ChildIndent, cursorY);
             var boxW = MathF.Max(80f * m.UiScale, m.InnerWidth - m.ChildIndent);
-            draw.AddRectFilled(
-                boxPos,
-                boxPos + new Vector2(boxW, actualBoxH),
-                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ListBg, alpha)),
-                8f * m.UiScale
-            );
+            DrawSettingsChildBox(draw, boxPos, boxW, actualBoxH, m.UiScale, alpha);
 
-            var switchW = 44f * m.UiScale;
-            var switchH = 24f * m.UiScale;
             var innerLeft = boxPos.X + m.ChildPad;
             var innerW = MathF.Max(60f * m.UiScale, boxW - m.ChildPad * 2f);
-            var maxLabelW = MathF.Max(40f * m.UiScale, innerW - switchW - 10f * m.UiScale);
+            var labelGap = 10f * m.UiScale;
+            var radioRowH = SettingsChildMinRowHeight * m.UiScale;
+            var stackGap = 4f * m.UiScale;
+            var maxLabelW = m.StackRadio ? innerW : MathF.Max(40f * m.UiScale, innerW - m.RadioGroupWidth - labelGap);
             var rowY = boxPos.Y + m.ChildPad;
 
             for (var i = 0; i < items.Length; i++)
@@ -328,50 +341,44 @@ internal sealed partial class MomoTalkWindow
 
                 var item = items[i];
                 var textSize = ChatVisuals.CalcTextSize(item.Label, m.DescFontSize, maxLabelW);
-                var rowH = MathF.Max(26f * m.UiScale, textSize.Y + 4f * m.UiScale);
-                var rowClicked = false;
-                var rowHovered = false;
-                if (interactive)
-                {
-                    ImGui.SetCursorScreenPos(new Vector2(innerLeft, rowY));
-                    rowClicked = ImGui.InvisibleButton(item.Id, new Vector2(innerW, rowH));
-                    rowHovered = ImGui.IsItemHovered();
-                    if (rowHovered)
-                        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                }
+                var rowH = m.StackRadio
+                    ? textSize.Y + stackGap + radioRowH
+                    : MathF.Max(radioRowH, textSize.Y + 4f * m.UiScale);
 
-                if (rowHovered)
-                {
-                    var pad = 4f * m.UiScale;
-                    draw.AddRectFilled(
-                        new Vector2(innerLeft - pad, rowY),
-                        new Vector2(innerLeft + innerW + pad, rowY + rowH),
-                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.65f)),
-                        5f * m.UiScale
-                    );
-                }
-
+                var labelPos = m.StackRadio
+                    ? new Vector2(innerLeft, rowY)
+                    : new Vector2(innerLeft, rowY + (rowH - textSize.Y) * 0.5f);
                 ChatVisuals.AddText(
                     draw,
-                    new Vector2(innerLeft, rowY + (rowH - textSize.Y) * 0.5f),
+                    labelPos,
                     m.DescFontSize,
                     ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.Ink, alpha)),
                     item.Label,
                     maxLabelW
                 );
-                var switchPos = new Vector2(innerLeft + innerW - switchW, rowY + (rowH - switchH) * 0.5f);
-                ChatVisuals.DrawToggleSwitch(
-                    draw,
-                    $"{item.Id}-sw",
-                    switchPos,
-                    item.Value,
-                    ref integrationSwitchAnims[(int)item.AnimIndex],
-                    m.UiScale,
-                    alpha,
-                    interactive: false,
-                    hoveredOverride: rowHovered
-                );
-                if (rowClicked)
+
+                var radioPos = m.StackRadio
+                    ? new Vector2(innerLeft + MathF.Max(0f, innerW - m.RadioGroupWidth), rowY + textSize.Y + stackGap)
+                    : new Vector2(innerLeft + innerW - m.RadioGroupWidth, rowY);
+                var radioHeight = m.StackRadio ? radioRowH : rowH;
+                var animIndex = (int)item.AnimIndex;
+                if (
+                    ChatVisuals.DrawBaRadioBooleanGroup(
+                        draw,
+                        item.Id,
+                        radioPos,
+                        radioHeight,
+                        m.OptionOnText,
+                        m.OptionOffText,
+                        m.DescFontSize,
+                        item.Value,
+                        ref integrationSwitchAnims[animIndex],
+                        m.UiScale,
+                        alpha,
+                        interactive,
+                        out _
+                    )
+                )
                 {
                     item.Toggle();
                     saveConfig();
@@ -640,6 +647,10 @@ internal sealed partial class MomoTalkWindow
         float ChildPad,
         float ChildRowGap,
         float ChildGapTop,
+        string OptionOnText,
+        string OptionOffText,
+        float RadioGroupWidth,
+        bool StackRadio,
         string BuiltInTitle,
         float BuiltInCardHeight,
         string ThirdPartyTitle,
