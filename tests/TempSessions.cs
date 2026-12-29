@@ -17,6 +17,7 @@
 #:include ../src/FFXIVMomoTalk/Chat/MessageStore.Temp.cs
 #:include ../src/FFXIVMomoTalk/Chat/GroupProfileStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/NotesStore.cs
+#:include ../src/FFXIVMomoTalk/Chat/DiscordSyncStore.cs
 #:include ../src/FFXIVMomoTalk/Chat/TempSessionCoordinator.cs
 #:include ../src/FFXIVMomoTalk/Migrations/GroupProfiles/V1ToV2.cs
 using System.Text.Json;
@@ -405,6 +406,48 @@ try
     retentionCoord.Update(SocialSnapshot.Empty(null), 0);
     await retentionCoord.EndAll();
     Check(!(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(retentionKey));
+
+    // Discord sync binding cleanup hooks for temp sessions: zero-message end, retention=0 end, and DeleteMetadata.
+    await using var discordSync = new DiscordSyncStore(root.FullName);
+    var syncCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex),
+        discordSync
+    );
+    syncCoord.Update(initialPartySnap, 30);
+    await syncCoord.ReadyAsync();
+    var zeroTemp = syncCoord.Update(initialPartySnap, 30).TempParty!;
+    await discordSync.UpsertAsync(1, zeroTemp.Key, "https://discord.com/api/webhooks/1/tok", true, true, false, "");
+    Check((await discordSync.ReadAllAsync(1)).ContainsKey(zeroTemp.Key));
+    await syncCoord.EndAll();
+    Check(!(await discordSync.ReadAllAsync(1)).ContainsKey(zeroTemp.Key));
+
+    var immediateTemp = syncCoord.Update(initialPartySnap, 0).TempParty!;
+    await messages.RecordAsync(new(session, immediateTemp, known, 8000, false, "drop binding"));
+    await discordSync.UpsertAsync(
+        1,
+        immediateTemp.Key,
+        "https://discord.com/api/webhooks/2/tok",
+        true,
+        true,
+        false,
+        ""
+    );
+    await syncCoord.EndAll();
+    Check(!(await discordSync.ReadAllAsync(1)).ContainsKey(immediateTemp.Key));
+
+    var namedTemp = syncCoord.Update(initialPartySnap, 0).TempParty!;
+    await syncCoord.Rename(1, namedTemp, "KeepBinding");
+    await messages.RecordAsync(new(session, namedTemp, known, 8001, false, "keep binding"));
+    await discordSync.UpsertAsync(1, namedTemp.Key, "https://discord.com/api/webhooks/3/tok", true, true, false, "");
+    await syncCoord.EndAll();
+    Check((await discordSync.ReadAllAsync(1)).ContainsKey(namedTemp.Key));
+    await syncCoord.DeleteMetadata(1, namedTemp.Key);
+    Check(!(await discordSync.ReadAllAsync(1)).ContainsKey(namedTemp.Key));
 }
 finally
 {

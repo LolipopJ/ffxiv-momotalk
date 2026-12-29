@@ -40,7 +40,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
         var key = AvatarKey.FromPlayer(player);
         Lookup lookup;
-        Task<CacheResult>? completed = null;
+        AggregateException? faulted;
         lock (gate)
         {
             if (disposed)
@@ -52,42 +52,112 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                 lookups.Add(key, lookup);
             }
 
-            if (lookup.Work is { IsCompleted: true } finished)
-            {
-                lookup.Work = null;
-                completed = finished;
-            }
-        }
+            faulted = CompleteWorkLocked(lookup);
 
-        if (completed is not null)
-        {
-            if (completed.IsCompletedSuccessfully)
-            {
-                var result = completed.Result;
-                lookup.Publish(result.Path, result.LodestoneId);
-                lookup.RefreshAfter = result.RefreshAfter;
-            }
-            else
-            {
-                if (completed.Exception is { } exception)
-                {
-                    log.Debug(
-                        "Lodestone avatar lookup faulted ({FailureType}).",
-                        exception.InnerException?.GetType().Name ?? exception.GetType().Name
-                    );
-                }
-
-                lookup.RefreshAfter = DateTimeOffset.UtcNow + RetryDelay;
-            }
-        }
-
-        lock (gate)
-        {
-            if (!disposed && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
+            if (lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
                 lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
         }
 
+        if (faulted is not null)
+        {
+            log.Debug(
+                "Lodestone avatar lookup faulted ({FailureType}).",
+                faulted.InnerException?.GetType().Name ?? faulted.GetType().Name
+            );
+        }
+
         return lookup.GetTextureWrap(textures);
+    }
+
+    public string? TryGetCachedAvatarUrl(PlayerIdentity player, bool triggerWarmup)
+    {
+        if (
+            player.ContentId == 0
+            && (string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World))
+        )
+            return null;
+
+        var key = AvatarKey.FromPlayer(player);
+        Lookup lookup;
+        AggregateException? faulted;
+        var shouldReadDisk = false;
+        lock (gate)
+        {
+            if (disposed)
+                return null;
+
+            if (!lookups.TryGetValue(key, out lookup!))
+            {
+                lookup = new Lookup();
+                lookups.Add(key, lookup);
+            }
+
+            faulted = CompleteWorkLocked(lookup);
+
+            if (lookup.AvatarUrl is null && !lookup.DiskMetadataChecked)
+            {
+                lookup.DiskMetadataChecked = true;
+                shouldReadDisk = true;
+            }
+        }
+
+        if (faulted is not null)
+        {
+            log.Debug(
+                "Lodestone avatar lookup faulted ({FailureType}).",
+                faulted.InnerException?.GetType().Name ?? faulted.GetType().Name
+            );
+        }
+
+        if (lookup.AvatarUrl is { } cachedUrl)
+            return cachedUrl;
+
+        if (shouldReadDisk)
+        {
+            var entry = TryReadCacheSync(key);
+            if (entry is not null)
+            {
+                var imagePath = Path.Combine(directory, entry.Image);
+                lookup.Publish(File.Exists(imagePath) ? imagePath : null, entry.LodestoneId, url: entry.AvatarUrl);
+            }
+        }
+
+        var url = lookup.AvatarUrl;
+        if (
+            triggerWarmup
+            && url is null
+            && (
+                (!string.IsNullOrWhiteSpace(player.Name) && !string.IsNullOrWhiteSpace(player.World))
+                || !string.IsNullOrEmpty(lookup.LodestoneId)
+            )
+        )
+        {
+            lock (gate)
+            {
+                if (!disposed && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
+                    lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
+            }
+        }
+
+        return url;
+    }
+
+    private static AggregateException? CompleteWorkLocked(Lookup lookup)
+    {
+        if (lookup.Work is not { IsCompleted: true } finished)
+            return null;
+
+        lookup.Work = null;
+        if (finished.IsCompletedSuccessfully)
+        {
+            var result = finished.Result;
+            lookup.Publish(result.Path, result.LodestoneId, url: result.AvatarUrl);
+            lookup.RefreshAfter = result.RefreshAfter;
+            return null;
+        }
+
+        lookup.RefreshAfter = DateTimeOffset.UtcNow + RetryDelay;
+        return finished.Exception;
     }
 
     public string GetLodestoneUrl(PlayerIdentity player)
@@ -163,9 +233,14 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
         if (current is not null && currentImagePath is not null)
         {
-            lookup.Publish(currentImagePath, current.LodestoneId);
+            lookup.Publish(currentImagePath, current.LodestoneId, url: current.AvatarUrl);
             if (DateTimeOffset.UtcNow < current.FetchedAt + CacheAge)
-                return new CacheResult(currentImagePath, current.LodestoneId, current.FetchedAt + CacheAge);
+                return new CacheResult(
+                    currentImagePath,
+                    current.LodestoneId,
+                    ValidateAvatarUrlString(current.AvatarUrl),
+                    current.FetchedAt + CacheAge
+                );
         }
 
         try
@@ -204,7 +279,12 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             log.Debug("Lodestone avatar lookup failed ({FailureType}).", exception.GetType().Name);
         }
 
-        return new CacheResult(currentImagePath, current?.LodestoneId, DateTimeOffset.UtcNow + RetryDelay);
+        return new CacheResult(
+            currentImagePath,
+            current?.LodestoneId,
+            ValidateAvatarUrlString(current?.AvatarUrl),
+            DateTimeOffset.UtcNow + RetryDelay
+        );
     }
 
     private async Task<CacheResult> FetchAndStoreAsync(
@@ -247,7 +327,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
                 LastModified = nextLastModified,
             };
             await WriteMetadataAsync(metadataPath, renewed, token).ConfigureAwait(false);
-            return new CacheResult(currentImagePath, avatar.Id, fetchedAt + CacheAge);
+            return new CacheResult(currentImagePath, avatar.Id, avatar.Url.AbsoluteUri, fetchedAt + CacheAge);
         }
 
         response.EnsureSuccessStatusCode();
@@ -278,9 +358,9 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             currentImagePath is not null && !StringComparer.OrdinalIgnoreCase.Equals(currentImagePath, nextImagePath)
                 ? currentImagePath
                 : null;
-        lookup.Publish(nextImagePath, avatar.Id, retired);
+        lookup.Publish(nextImagePath, avatar.Id, retired, avatar.Url.AbsoluteUri);
 
-        return new CacheResult(nextImagePath, avatar.Id, fetchedAt + CacheAge);
+        return new CacheResult(nextImagePath, avatar.Id, avatar.Url.AbsoluteUri, fetchedAt + CacheAge);
     }
 
     private async Task WriteMetadataAsync(string metadataPath, CacheEntry entry, CancellationToken token)
@@ -392,6 +472,34 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             ? url
             : null;
 
+    private static string? ValidateAvatarUrlString(string? candidate) =>
+        !string.IsNullOrWhiteSpace(candidate)
+        && Uri.TryCreate(candidate.Trim(), UriKind.Absolute, out var uri)
+        && ValidateAvatarUrl(uri) is { } valid
+            ? valid.AbsoluteUri
+            : null;
+
+    private CacheEntry? TryReadCacheSync(AvatarKey key)
+    {
+        try
+        {
+            var metadataPath = Path.Combine(directory, $"{key.ToFilePrefix()}.json");
+            if (!File.Exists(metadataPath))
+                return null;
+
+            var json = File.ReadAllText(metadataPath);
+            var entry = JsonSerializer.Deserialize<CacheEntry>(json);
+            if (entry is not { LodestoneId.Length: > 0, Image.Length: > 0 })
+                return null;
+
+            return StringComparer.Ordinal.Equals(Path.GetFileName(entry.Image), entry.Image) ? entry : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
     private static void TryDeleteOldImage(string path)
     {
         try
@@ -477,12 +585,18 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
     private sealed record AvatarMatch(string Id, Uri Url);
 
-    private readonly record struct CacheResult(string? Path, string? LodestoneId, DateTimeOffset RefreshAfter);
+    private readonly record struct CacheResult(
+        string? Path,
+        string? LodestoneId,
+        string? AvatarUrl,
+        DateTimeOffset RefreshAfter
+    );
 
     private sealed class Lookup
     {
         private volatile string? path;
         private volatile string? lodestoneId;
+        private volatile string? avatarUrl;
         private string? retiredPath;
         private string? texturePath;
         private ISharedImmediateTexture? texture;
@@ -490,6 +604,10 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         public Task<CacheResult>? Work { get; set; }
 
         public string? LodestoneId => lodestoneId;
+
+        public string? AvatarUrl => avatarUrl;
+
+        public bool DiskMetadataChecked { get; set; }
 
         public DateTimeOffset RefreshAfter { get; set; }
 
@@ -514,12 +632,14 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             return texture?.GetWrapOrDefault();
         }
 
-        public void Publish(string? imagePath, string? id, string? retired = null)
+        public void Publish(string? imagePath, string? id, string? retired = null, string? url = null)
         {
             if (!string.IsNullOrEmpty(imagePath))
                 path = imagePath;
             if (!string.IsNullOrEmpty(id))
                 lodestoneId = id;
+            if (ValidateAvatarUrlString(url) is { } validUrl)
+                avatarUrl = validUrl;
             if (!string.IsNullOrEmpty(retired))
             {
                 var previous = Interlocked.Exchange(ref retiredPath, retired);

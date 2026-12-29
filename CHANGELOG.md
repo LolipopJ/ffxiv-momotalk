@@ -9,6 +9,8 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Added
 
 - Add main window edge and corner magnetic auto-hide with theme-colored handles, configurable handle opacity (0-100%), drag edge preview, and General settings controls.
+- Add one-way Discord Webhook real-time chat sync across all seven conversation types with per-character bindings, an Integrations settings toggle and audit list, and configuration and status entry points.
+- Add Blue Archive-style top-left avatar corner badges on Friends, Groups, and Chats lists for pinned items and Discord sync status.
 
 ### Changed
 

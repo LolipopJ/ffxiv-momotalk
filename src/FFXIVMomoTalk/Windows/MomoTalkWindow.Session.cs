@@ -12,6 +12,7 @@ internal sealed partial class MomoTalkWindow
         if (ReferenceEquals(sessionState.Session, active))
             return;
 
+        discordSync?.SyncSession(active);
         aiReply.SyncSession(active);
         chatTranslation.SyncSession(active);
         integrations.SyncSession(active);
@@ -376,6 +377,10 @@ internal sealed partial class MomoTalkWindow
             else if (store == groupProfileStore)
             {
                 state.GroupProfilesSync.Invalidate();
+            }
+            else if (store == discordSyncStore)
+            {
+                discordSync?.ReloadBindings();
             }
         }
     }

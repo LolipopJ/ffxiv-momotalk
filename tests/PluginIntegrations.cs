@@ -50,19 +50,29 @@ Check(!freshInt.EnablePlayerTrack, "PlayerTrack master must default to disabled.
 Check(freshInt.PlayerTrackFallbackNotes, "PlayerTrackFallbackNotes child must default to enabled.");
 Check(freshInt.PlayerTrackNameHistory, "PlayerTrackNameHistory child must default to enabled.");
 Check(!freshInt.EnableTomestone, "Tomestone must default to disabled.");
+Check(!freshInt.EnableDiscordWebhookSync, "Discord Webhook sync must default to disabled.");
+Check(!freshInt.UseDiscordWebhookSync, "UseDiscordWebhookSync must default to disabled.");
 
 // Deserialize existing v2 JSON without Integrations field
 dynamic missing = Deserialize("""{"Version":2,"ShowSelfAvatar":true}""");
 Check(missing.ShowSelfAvatar, "Existing v2 fields must be preserved.");
 Check(missing.Integrations.IsAtDefaults(), "Missing Integrations section must populate defaults.");
+Check(
+    !missing.Integrations.EnableDiscordWebhookSync,
+    "Missing Integrations section must default EnableDiscordWebhookSync to false."
+);
 
 // Deserialize v2 JSON with null Integrations field
 dynamic nullSection = Deserialize("""{"Version":2,"Integrations":null}""");
 Check(nullSection.Integrations.IsAtDefaults(), "Null Integrations section must populate defaults.");
+Check(
+    !nullSection.Integrations.EnableDiscordWebhookSync,
+    "Null Integrations section must default EnableDiscordWebhookSync to false."
+);
 
 // Deserialize partial Integrations object
 dynamic partial = Deserialize(
-    """{"Version":2,"Integrations":{"EnableLifestream":true,"LifestreamFcHouse":false,"EnableTomestone":true}}"""
+    """{"Version":2,"Integrations":{"EnableLifestream":true,"LifestreamFcHouse":false,"EnableTomestone":true,"EnableDiscordWebhookSync":true}}"""
 );
 dynamic partialInt = partial.Integrations;
 Check(partialInt.EnableLifestream, "Partial EnableLifestream must be preserved.");
@@ -70,8 +80,14 @@ Check(partialInt.LifestreamWorldTravel, "Omitted LifestreamWorldTravel must defa
 Check(partialInt.LifestreamFriendHousing, "Omitted LifestreamFriendHousing must default to true.");
 Check(!partialInt.LifestreamFcHouse, "Partial LifestreamFcHouse must be preserved.");
 Check(partialInt.EnableTomestone, "Partial EnableTomestone must be preserved.");
+Check(partialInt.EnableDiscordWebhookSync, "Partial EnableDiscordWebhookSync must be preserved.");
+Check(partialInt.UseDiscordWebhookSync, "UseDiscordWebhookSync must reflect enabled state.");
 Check(partialInt.EnableLodestone, "Omitted EnableLodestone must default to true.");
 Check(!partialInt.IsAtDefaults(), "Modified config must report IsAtDefaults() == false.");
+partialInt.EnableDiscordWebhookSync = false;
+Check(!partialInt.UseDiscordWebhookSync, "UseDiscordWebhookSync must reflect disabled state.");
+partialInt.EnableDiscordWebhookSync = true;
+Check(partialInt.UseDiscordWebhookSync, "UseDiscordWebhookSync must reflect re-enabled state.");
 
 // Master/child combination and preservation across master toggle off/on
 partialInt.EnableNativeContextMenu = true;
@@ -117,8 +133,8 @@ Check(
     "ResetToDefaults() must enable native context menu and children."
 );
 Check(
-    partialInt.EnableLodestone && !partialInt.EnableTomestone,
-    "ResetToDefaults() must enable Lodestone and disable Tomestone."
+    partialInt.EnableLodestone && !partialInt.EnableTomestone && !partialInt.EnableDiscordWebhookSync,
+    "ResetToDefaults() must enable Lodestone and disable Tomestone and Discord Webhook sync."
 );
 Check(
     !partialInt.EnableFFLogsViewer && !partialInt.EnableLifestream && !partialInt.EnablePlayerTrack,

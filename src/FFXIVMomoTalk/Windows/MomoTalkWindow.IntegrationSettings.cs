@@ -5,7 +5,7 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed partial class MomoTalkWindow
 {
-    private readonly float[] integrationSwitchAnims = new float[13];
+    private readonly float[] integrationSwitchAnims = new float[14];
 
     private enum IntegrationToggleIndex
     {
@@ -22,6 +22,7 @@ internal sealed partial class MomoTalkWindow
         PlayerTrackFallbackNotes,
         PlayerTrackNameHistory,
         Tomestone,
+        DiscordWebhookSync,
     }
 
     private void SyncIntegrationSwitchAnimations()
@@ -50,6 +51,7 @@ internal sealed partial class MomoTalkWindow
             ? 1f
             : 0f;
         integrationSwitchAnims[(int)IntegrationToggleIndex.Tomestone] = cfg.EnableTomestone ? 1f : 0f;
+        integrationSwitchAnims[(int)IntegrationToggleIndex.DiscordWebhookSync] = cfg.EnableDiscordWebhookSync ? 1f : 0f;
     }
 
     private IntegrationSettingsMetrics MeasureIntegrationSettings(
@@ -146,6 +148,11 @@ internal sealed partial class MomoTalkWindow
         var playerTrackChildrenH = cfg.EnablePlayerTrack ? childGapTop + MeasureChildBox(playerTrackChildren) : 0f;
 
         var tomestoneHeader = MeasureHeader(Loc.Text("IntegrationTomestone"), false, false, null);
+        var discordSyncHeader = MeasureHeader(Loc.Text("IntegrationDiscordWebhookSync"), false, false, null);
+        var discordSyncAudit = cfg.EnableDiscordWebhookSync
+            ? MeasureDiscordSyncAudit(innerWidth, descFont, uiScale, childIndent, childPad, childGapTop)
+            : (DiscordSyncAuditMetrics?)null;
+        var discordSyncAuditH = discordSyncAudit is { } audit ? audit.ChildGapTop + audit.BoxHeight : 0f;
 
         var builtInTitle = Loc.Text("IntegrationGroupBuiltIn");
         var thirdPartyTitle = Loc.Text("IntegrationGroupThirdParty");
@@ -159,7 +166,7 @@ internal sealed partial class MomoTalkWindow
             + itemGap
             + playerTrackHeader.HeaderHeight
             + playerTrackChildrenH;
-        var otherContentH = tomestoneHeader.HeaderHeight;
+        var otherContentH = tomestoneHeader.HeaderHeight + itemGap + discordSyncHeader.HeaderHeight + discordSyncAuditH;
 
         var cardGap = SettingsCardGap * uiScale;
         var builtInCardH = MeasureSettingsSectionCardHeight(builtInTitle, builtInContentH, sectionFontSize, uiScale);
@@ -208,6 +215,8 @@ internal sealed partial class MomoTalkWindow
             playerTrackChildren,
             playerTrackChildrenH,
             tomestoneHeader,
+            discordSyncHeader,
+            discordSyncAudit,
             bodyHeight
         );
     }
@@ -600,6 +609,36 @@ internal sealed partial class MomoTalkWindow
             saveConfig();
         }
 
+        cursorY += m.ItemGap;
+        if (
+            DrawIntegrationRow(
+                "##int-discord-sync",
+                m.DiscordSyncHeader,
+                cfg.EnableDiscordWebhookSync,
+                IntegrationToggleIndex.DiscordWebhookSync
+            )
+        )
+        {
+            cfg.EnableDiscordWebhookSync = !cfg.EnableDiscordWebhookSync;
+            discordSync.OnMasterToggleChanged(cfg.EnableDiscordWebhookSync);
+            saveConfig();
+        }
+
+        if (m.DiscordSyncAudit is { } audit)
+        {
+            cursorY = DrawDiscordSyncAudit(
+                draw,
+                leftX,
+                m.InnerWidth,
+                cursorY,
+                audit,
+                m.DescFontSize,
+                m.UiScale,
+                alpha,
+                interactive
+            );
+        }
+
         // Reset defaults
         cursorY = card3Top + m.OtherCardHeight + m.CardGap;
         if (
@@ -617,6 +656,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.ResetToDefaults();
+            discordSync.OnMasterToggleChanged(cfg.EnableDiscordWebhookSync);
             integrations.ClearPlayerTrackCache();
             SyncIntegrationSwitchAnimations();
             saveConfig();
@@ -669,6 +709,8 @@ internal sealed partial class MomoTalkWindow
         string[] PlayerTrackChildren,
         float PlayerTrackChildrenHeight,
         IntegrationHeaderMetrics TomestoneHeader,
+        IntegrationHeaderMetrics DiscordSyncHeader,
+        DiscordSyncAuditMetrics? DiscordSyncAudit,
         float BodyHeight
     );
 }

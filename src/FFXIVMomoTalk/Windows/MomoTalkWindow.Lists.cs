@@ -310,7 +310,9 @@ internal sealed partial class MomoTalkWindow
             integrations.IsPlayerTrackLoaded,
             config.Integrations.UsePlayerTrackFallbackNotes,
             integrations.PlayerTrackNotesRevision,
-            today
+            today,
+            discordSync.IsMasterEnabled,
+            discordSync.Revision
         );
         if (state.ContactsListCache is not { } contactsCache || contactsCache.Key != contactsKey)
         {
@@ -378,6 +380,7 @@ internal sealed partial class MomoTalkWindow
         for (var i = start; i < end; i++)
         {
             var friend = regular[i];
+            var friendKey = ConversationKey.Tell(friend.ContentId);
             var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
             var note = GetFriendDisplayNote(friend.ContentId);
             DrawListRow(
@@ -391,8 +394,9 @@ internal sealed partial class MomoTalkWindow
                 out var rightClicked,
                 scale,
                 nameColor: GetFriendNameColor(friend.ContentId),
-                isPinned: IsItemPinned(PinScope.Friend, ConversationKey.Tell(friend.ContentId)),
-                externalNoteTooltip: integrations.GetCachedPlayerTrackNote(friend.ContentId)
+                isPinned: IsItemPinned(PinScope.Friend, friendKey),
+                externalNoteTooltip: integrations.GetCachedPlayerTrackNote(friend.ContentId),
+                discordSyncStatus: GetDiscordSyncStatus(friendKey)
             );
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
@@ -404,9 +408,13 @@ internal sealed partial class MomoTalkWindow
         if (contactMenu.IsOpen && state.ContextFriendIntegrations.Player is { } menuPeer)
         {
             var friendKey = ConversationKey.Tell(menuPeer.ContentId);
+            var friendDesc = ConversationDescriptor.FromFriend(menuPeer);
             var isPinned = IsItemPinned(PinScope.Friend, friendKey);
             var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            var showDiscordSync = CanShowDiscordSyncMenu(snapshot, friendDesc);
             var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
+            if (showDiscordSync)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DiscordSyncMenu"), scale, hasIcon: true);
             menuWidth = MeasurePlayerIntegrationMenuWidth(state.ContextFriendIntegrations, menuWidth, scale);
 
             if (
@@ -419,6 +427,18 @@ internal sealed partial class MomoTalkWindow
                 )
             )
                 TogglePin(snapshot, PinScope.Friend, friendKey);
+
+            if (
+                showDiscordSync
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-contact-discord-sync",
+                    Loc.Text("DiscordSyncMenu"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.DiscordSync
+                )
+            )
+                OpenDiscordSyncModal(snapshot, friendDesc);
 
             DrawPlayerIntegrationMenuSections(
                 state.ContextFriendIntegrations,
@@ -471,7 +491,9 @@ internal sealed partial class MomoTalkWindow
             state.GroupsSearch,
             state.NotesVersion,
             state.PinnedVersion,
-            Loc.Culture
+            Loc.Culture,
+            discordSync.IsMasterEnabled,
+            discordSync.Revision
         );
         if (state.GroupsListCache is not { } groupsCache || groupsCache.Key != groupsKey)
         {
@@ -537,7 +559,8 @@ internal sealed partial class MomoTalkWindow
                     tagColor: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                     leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                     rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null,
-                    isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key)
+                    isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key),
+                    discordSyncStatus: GetDiscordSyncStatus(item.Conversation.Key)
                 );
 
                 if (rightClicked)
@@ -567,7 +590,10 @@ internal sealed partial class MomoTalkWindow
         {
             var isPinned = IsItemPinned(PinScope.Group, menuGroup.Key);
             var pinLabel = isPinned ? Loc.Text("UnpinFromTop") : Loc.Text("PinToTop");
+            var showDiscordSync = CanShowDiscordSyncMenu(snapshot, menuGroup);
             var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
+            if (showDiscordSync)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DiscordSyncMenu"), scale, hasIcon: true);
             if (state.ContextStatic is not null)
             {
                 menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale, hasIcon: true);
@@ -585,6 +611,18 @@ internal sealed partial class MomoTalkWindow
                 )
             )
                 TogglePin(snapshot, PinScope.Group, menuGroup.Key);
+
+            if (
+                showDiscordSync
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-group-discord-sync",
+                    Loc.Text("DiscordSyncMenu"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.DiscordSync
+                )
+            )
+                OpenDiscordSyncModal(snapshot, menuGroup);
 
             if (state.ContextStatic is { } menuStatic)
             {
@@ -794,7 +832,9 @@ internal sealed partial class MomoTalkWindow
             state.ChatsSearch,
             state.NotesVersion,
             state.FriendTagsVersion,
-            Loc.Culture
+            Loc.Culture,
+            discordSync.IsMasterEnabled,
+            discordSync.Revision
         );
         if (state.ChatsListCache is not { } chatsCache || chatsCache.Key != chatsKey)
         {
@@ -849,7 +889,8 @@ internal sealed partial class MomoTalkWindow
                     out var rightClicked,
                     scale,
                     nameColor,
-                    isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key)
+                    isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key),
+                    discordSyncStatus: GetDiscordSyncStatus(conversationDesc.Key)
                 );
                 if (rightClicked)
                 {
@@ -900,12 +941,15 @@ internal sealed partial class MomoTalkWindow
             var tellPeer = state.ContextConversationPlayerIntegrations.Player;
             var menuFriend = tellPeer is not null ? ResolvePlayerFriend(snapshot, tellPeer) : null;
             var canInspectGroup = tellPeer is null && CanInspectGroup(snapshot, menuConv);
+            var showDiscordSync = CanShowDiscordSyncMenu(snapshot, menuConv);
 
             var menuWidth = MeasureMenuLabelWidth(156f * scale, pinLabel, scale, hasIcon: true);
             if (menuFriend is not null)
                 menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale, hasIcon: true);
             else if (canInspectGroup)
                 menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewGroupProfile"), scale, hasIcon: true);
+            if (showDiscordSync)
+                menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DiscordSyncMenu"), scale, hasIcon: true);
             if (menuConv.Key.IsTemporary || isExistingStatic)
                 menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("RenameGroup"), scale, hasIcon: true);
             if (canHide)
@@ -951,6 +995,18 @@ internal sealed partial class MomoTalkWindow
                 )
                     SelectInspectedGroup(snapshot.RefreshDescriptor(menuConv), switchToGroups: true);
             }
+
+            if (
+                showDiscordSync
+                && ChatVisuals.ContextMenuItem(
+                    "##ctx-chat-discord-sync",
+                    Loc.Text("DiscordSyncMenu"),
+                    menuWidth,
+                    scale,
+                    icon: ContextMenuIcon.DiscordSync
+                )
+            )
+                OpenDiscordSyncModal(snapshot, menuConv);
 
             DrawTempRenameItem(menuConv, scale, menuWidth);
             if (isExistingStatic)
@@ -1078,7 +1134,8 @@ internal sealed partial class MomoTalkWindow
         Vector4? leftAccent = null,
         Vector4? rowBgOverride = null,
         bool isPinned = false,
-        string? externalNoteTooltip = null
+        string? externalNoteTooltip = null,
+        DiscordSyncStatusSnapshot discordSyncStatus = default
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -1098,29 +1155,31 @@ internal sealed partial class MomoTalkWindow
 
         var draw = ImGui.GetWindowDrawList();
         var usePinnedStyle = isPinned && rowBgOverride is null;
+        Vector4 actualRowBg;
         if (usePinnedStyle)
         {
-            var bg = isSelected
+            actualRowBg = isSelected
                 ? ChatVisuals.PinnedRowSelected
                 : (hovered ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg);
-            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(actualRowBg));
         }
         else if (rowBgOverride is { } bgOverride)
         {
-            var bg =
+            actualRowBg =
                 isSelected ? Vector4.Lerp(bgOverride, ChatVisuals.MatchSuccessText, 0.12f)
                 : hovered ? Vector4.Lerp(bgOverride, ChatVisuals.White, 0.22f)
                 : bgOverride;
-            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
+            draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(actualRowBg));
         }
         else
         {
             var highlight = ChatVisuals.UpdateRowHighlight(id, isSelected, hovered);
+            actualRowBg =
+                highlight > 0.001f
+                    ? Vector4.Lerp(ChatVisuals.ListBg, ChatVisuals.ListHover, highlight)
+                    : ChatVisuals.ListBg;
             if (highlight > 0.001f)
-            {
-                var bg = Vector4.Lerp(ChatVisuals.ListBg, ChatVisuals.ListHover, highlight);
-                draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
-            }
+                draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(actualRowBg));
         }
 
         if (leftAccent is { } accent)
@@ -1156,6 +1215,26 @@ internal sealed partial class MomoTalkWindow
                 icon: GetGroupAvatarIcon(conversationDesc.Key),
                 iconColor: GetGroupAvatarIconColor(conversationDesc.Key)
             );
+        }
+
+        ChatVisuals.DrawListAvatarCornerBadges(
+            draw,
+            avatarPos,
+            actualRowBg,
+            isPinned,
+            discordSyncStatus,
+            scale,
+            out var syncBadgeCenter,
+            out var syncBadgeRadius
+        );
+        if (
+            hovered
+            && syncBadgeRadius > 0f
+            && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup)
+            && Vector2.DistanceSquared(ImGui.GetIO().MousePos, syncBadgeCenter) <= syncBadgeRadius * syncBadgeRadius
+        )
+        {
+            ShowDiscordSyncBadgeTooltip(discordSyncStatus);
         }
 
         ApplyPeripheralRowGlitch(conversationDesc.Key, isSelected, hovered, ref subtitle, ref trailingTag);

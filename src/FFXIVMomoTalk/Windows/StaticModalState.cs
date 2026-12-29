@@ -127,3 +127,75 @@ internal sealed class CrossDcTravelModal(PlayerIdentity target, string worldName
 
     public override bool IsBusy => false;
 }
+
+internal sealed class DiscordSyncModal : StaticModal
+{
+    public DiscordSyncModal(
+        ConversationDescriptor target,
+        string displayName,
+        string channelTag,
+        DiscordSyncBinding? existing,
+        bool isEndedTemporary
+    )
+    {
+        Target = target;
+        DisplayName = displayName;
+        ChannelTag = channelTag;
+        HasExistingBinding = existing is not null;
+        IsEndedTemporary = isEndedTemporary;
+        Enabled = existing?.Enabled ?? !isEndedTemporary;
+        WebhookUrl = existing?.WebhookUrl ?? string.Empty;
+        IncludeSelf = existing?.IncludeSelf ?? true;
+        IncludeSystem = existing?.IncludeSystem ?? false;
+        SourcePrefix = existing?.SourcePrefix ?? string.Empty;
+        AutoPausedReason = existing?.AutoPausedReason;
+        EnabledAnim = Enabled ? 1f : 0f;
+        IncludeSelfAnim = IncludeSelf ? 1f : 0f;
+        IncludeSystemAnim = IncludeSystem ? 1f : 0f;
+    }
+
+    public ConversationDescriptor Target { get; }
+    public string DisplayName { get; }
+    public string ChannelTag { get; }
+    public bool HasExistingBinding { get; }
+    public bool IsEndedTemporary { get; }
+
+    public bool Enabled;
+    public string WebhookUrl;
+    public bool ShowWebhookUrl;
+    public bool IncludeSelf;
+    public bool IncludeSystem;
+    public string SourcePrefix;
+    public string? AutoPausedReason;
+
+    public float EnabledAnim;
+    public float IncludeSelfAnim;
+    public float IncludeSystemAnim;
+
+    public string? ValidationError;
+    public DiscordWebhookTestResult? TestResult;
+    public Task<DiscordWebhookTestResult>? TestTask;
+    public CancellationTokenSource? TestCts;
+    public Task<DiscordSyncBinding>? SaveTask;
+    public Task<bool>? DeleteTask;
+
+    public bool IsTesting => TestTask is not null;
+
+    public override bool IsBusy => SaveTask is not null || DeleteTask is not null;
+
+    public void CancelTest()
+    {
+        if (TestCts is not null)
+        {
+            try
+            {
+                TestCts.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+            TestCts.Dispose();
+            TestCts = null;
+        }
+
+        TestTask = null;
+    }
+}

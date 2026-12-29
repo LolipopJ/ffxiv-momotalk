@@ -26,6 +26,8 @@ internal interface IAvatarProvider
     IDalamudTextureWrap? GetTexture(PlayerIdentity player);
 
     string GetLodestoneUrl(PlayerIdentity player);
+
+    string? TryGetCachedAvatarUrl(PlayerIdentity player, bool triggerWarmup) => null;
 }
 
 internal interface IChatSender

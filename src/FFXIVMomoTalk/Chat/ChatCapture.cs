@@ -29,15 +29,20 @@ internal sealed partial class ChatCapture(
 
     public event Action<CapturedMessage, Task<long>?>? Captured;
 
+    public event Action<PlayerSession, ConversationKey, CapturedMessage, string>? Rejected;
+
     public ulong FailedWriteOwner => Volatile.Read(ref failedWriteOwner);
 
     public void ClearFailedWrite(ulong contentId) => Interlocked.CompareExchange(ref failedWriteOwner, 0, contentId);
 
-    public void RecordRejection(PlayerSession session, Task<long> echo, CapturedMessage original, string reason) =>
+    public void RecordRejection(PlayerSession session, Task<long> echo, CapturedMessage original, string reason)
+    {
+        Rejected?.Invoke(session, original.Conversation.Key, original, reason);
         _ = ObserveWriteAsync(
             session.ContentId,
             messages.RecordRejectionAsync(session.ContentId, echo, original, reason)
         );
+    }
 
     public bool RecordFailedTell(PlayerSession session, PlayerIdentity peer, long sentAt, string body, string reason)
     {
@@ -611,6 +616,13 @@ internal sealed partial class ChatCapture(
                 break;
 
             case ConversationKind.TempAlliance:
+            {
+                var areaChat = incoming.ChatType switch
+                {
+                    XivChatType.Yell => AreaChatKind.Yell,
+                    XivChatType.Shout => AreaChatKind.Shout,
+                    _ => AreaChatKind.None,
+                };
                 Archive(
                     new CapturedMessage(
                         session,
@@ -621,12 +633,14 @@ internal sealed partial class ChatCapture(
                         incoming.Body
                     )
                     {
-                        IsAreaChat = incoming.ChatType is XivChatType.Yell or XivChatType.Shout,
+                        IsAreaChat = areaChat != AreaChatKind.None,
+                        AreaChat = areaChat,
                     },
                     updateDisplayName: false,
                     filtered: incoming.Filtered
                 );
                 break;
+            }
 
             case ConversationKind.Static:
                 if (!snapshot.TryGetConfirmedParty(out var party))

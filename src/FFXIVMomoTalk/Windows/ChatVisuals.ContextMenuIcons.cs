@@ -92,6 +92,9 @@ internal static partial class ChatVisuals
             case ContextMenuIcon.FreeCompany:
                 DrawFlagIcon(draw, center, size, col);
                 break;
+            case ContextMenuIcon.DiscordSync:
+                DrawDiscordSyncIcon(draw, center, size, col, bgCol);
+                break;
         }
     }
 
@@ -528,4 +531,5 @@ internal enum ContextMenuIcon
     House,
     Apartment,
     FreeCompany,
+    DiscordSync,
 }

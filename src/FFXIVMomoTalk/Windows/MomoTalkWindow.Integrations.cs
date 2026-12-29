@@ -510,11 +510,15 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        var showDiscordSync =
+            context.DiscordSyncTarget is { } syncTarget && CanShowDiscordSyncMenu(directory.Current, syncTarget);
         var menuWidth = 156f * scale;
         if (context.ShowOpenChat)
             menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale, hasIcon: true);
         if (context.ShowViewProfile)
             menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewFriendProfile"), scale, hasIcon: true);
+        if (showDiscordSync)
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DiscordSyncMenu"), scale, hasIcon: true);
         menuWidth = MeasurePlayerIntegrationMenuWidth(context.Integrations, menuWidth, scale);
 
         var hasOwnSection = false;
@@ -556,6 +560,25 @@ internal sealed partial class MomoTalkWindow
             hasOwnSection = true;
         }
 
+        if (
+            showDiscordSync
+            && ChatVisuals.ContextMenuItem(
+                "##ctx-pl-discord-sync",
+                Loc.Text("DiscordSyncMenu"),
+                menuWidth,
+                scale,
+                icon: ContextMenuIcon.DiscordSync
+            )
+        )
+        {
+            OpenDiscordSyncModal(directory.Current, context.DiscordSyncTarget!);
+            hasOwnSection = true;
+        }
+        else if (showDiscordSync)
+        {
+            hasOwnSection = true;
+        }
+
         DrawValidatedPlayerIntegrationMenuSections(
             context.Integrations,
             hasOwnSection,
@@ -578,9 +601,13 @@ internal sealed partial class MomoTalkWindow
             return;
         }
 
+        var showDiscordSync =
+            context.DiscordSyncTarget is { } syncTarget && CanShowDiscordSyncMenu(snapshot, syncTarget);
         var menuWidth = 156f * scale;
         if (context.ShowViewProfile)
             menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("ViewGroupProfile"), scale, hasIcon: true);
+        if (showDiscordSync)
+            menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("DiscordSyncMenu"), scale, hasIcon: true);
         menuWidth = MeasureGroupIntegrationMenuWidth(context.Integrations, menuWidth, scale);
 
         var hasOwnSection = false;
@@ -602,6 +629,25 @@ internal sealed partial class MomoTalkWindow
                 );
             }
 
+            hasOwnSection = true;
+        }
+
+        if (
+            showDiscordSync
+            && ChatVisuals.ContextMenuItem(
+                "##ctx-grp-discord-sync",
+                Loc.Text("DiscordSyncMenu"),
+                menuWidth,
+                scale,
+                icon: ContextMenuIcon.DiscordSync
+            )
+        )
+        {
+            OpenDiscordSyncModal(snapshot, context.DiscordSyncTarget!);
+            hasOwnSection = true;
+        }
+        else if (showDiscordSync)
+        {
             hasOwnSection = true;
         }
 

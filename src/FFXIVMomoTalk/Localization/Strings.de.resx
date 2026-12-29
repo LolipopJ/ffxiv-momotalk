@@ -435,4 +435,48 @@
   <data name="SettingsSectionTranslation" xml:space="preserve"><value>Übersetzung</value></data>
   <data name="SettingsSectionConnection" xml:space="preserve"><value>Verbindung</value></data>
   <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>Nachrichtenfilter</value></data>
+  <data name="IntegrationDiscordWebhookSync" xml:space="preserve"><value>Discord-Webhook-Sync</value></data>
+  <data name="DiscordWebhookUrlRequired" xml:space="preserve"><value>Bitte eine Discord-Webhook-URL eingeben.</value></data>
+  <data name="DiscordWebhookUrlInvalid" xml:space="preserve"><value>Verwende eine gültige HTTPS-Webhook-URL (HTTP nur für Loopback) ohne Leer- oder Steuerzeichen.</value></data>
+  <data name="DiscordSyncMenu" xml:space="preserve"><value>Discord-Sync...</value></data>
+  <data name="DiscordSyncModalTitle" xml:space="preserve"><value>Discord-Webhook-Sync</value></data>
+  <data name="DiscordSyncEnable" xml:space="preserve"><value>Synchronisierung für diesen Chat aktivieren</value></data>
+  <data name="DiscordSyncWebhookUrl" xml:space="preserve"><value>Webhook-URL</value></data>
+  <data name="DiscordSyncTestSend" xml:space="preserve"><value>Test senden</value></data>
+  <data name="DiscordSyncTesting" xml:space="preserve"><value>Teste...</value></data>
+  <data name="DiscordSyncTestMessage" xml:space="preserve"><value>FFXIV-MomoTalk-Testnachricht für {0}.</value></data>
+  <data name="DiscordSyncTestSuccess" xml:space="preserve"><value>Testnachricht gesendet ({0} ms).</value></data>
+  <data name="DiscordSyncTestFailed" xml:space="preserve"><value>Test fehlgeschlagen: {0}</value></data>
+  <data name="DiscordSyncIncludeSelf" xml:space="preserve"><value>Eigene Nachrichten synchronisieren</value></data>
+  <data name="DiscordSyncIncludeSystem" xml:space="preserve"><value>Systemnachrichten einschließen</value></data>
+  <data name="DiscordSyncSourcePrefix" xml:space="preserve"><value>Quellpräfix (optional)</value></data>
+  <data name="DiscordSyncSourcePrefixHint" xml:space="preserve"><value>z. B. [Static]</value></data>
+  <data name="DiscordSyncPrivacyHint" xml:space="preserve"><value>Nur neue Echtzeitnachrichten werden einseitig an die obige Webhook-URL gesendet (lokale Notizen werden nie gesendet). Um Duplikate zu vermeiden, sollte pro Gruppe nur ein Mitglied die Synchronisierung aktivieren.</value></data>
+  <data name="DiscordSyncEndedTempNotice" xml:space="preserve"><value>Dieser temporäre Chat ist beendet. Du kannst die Verknüpfung ansehen oder lösen, aber nicht erneut aktivieren.</value></data>
+  <data name="DiscordSyncAutoPausedBanner" xml:space="preserve"><value>Synchronisierung wurde automatisch pausiert: {0}</value></data>
+  <data name="DiscordSyncUnbind" xml:space="preserve"><value>Webhook trennen</value></data>
+  <data name="DiscordSyncSaveFailed" xml:space="preserve"><value>Discord-Sync-Einstellungen konnten nicht gespeichert werden.</value></data>
+  <data name="DiscordSyncDeleteFailed" xml:space="preserve"><value>Discord-Sync-Verknüpfung konnte nicht getrennt werden.</value></data>
+  <data name="DiscordSyncStatusActive" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="DiscordSyncStatusPaused" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="DiscordSyncStatusError" xml:space="preserve"><value>Fehler</value></data>
+  <data name="DiscordSyncBadgeActiveTooltip" xml:space="preserve"><value>Discord-Sync ist aktiv.</value></data>
+  <data name="DiscordSyncBadgeErrorTooltip" xml:space="preserve"><value>Discord-Sync-Fehler: {0}</value></data>
+  <data name="DiscordSyncSubheaderActiveTooltip" xml:space="preserve"><value>Discord-Sync ist aktiv. Klicken zum Konfigurieren.</value></data>
+  <data name="DiscordSyncSubheaderPausedTooltip" xml:space="preserve"><value>Discord-Sync ist pausiert. Klicken zum Konfigurieren.</value></data>
+  <data name="DiscordSyncSubheaderErrorTooltip" xml:space="preserve"><value>Discord-Sync-Fehler: {0} Klicken zum Konfigurieren.</value></data>
+  <data name="DiscordSyncAuditEmpty" xml:space="preserve"><value>Für diesen Charakter sind keine Chats mit einem Discord-Webhook verknüpft.</value></data>
+  <data name="DiscordSyncAuditLoggedOut" xml:space="preserve"><value>Melde dich mit einem Charakter an, um verknüpfte Chats anzuzeigen.</value></data>
+  <data name="DiscordSyncAuditPause" xml:space="preserve"><value>Pausieren</value></data>
+  <data name="DiscordSyncAuditResume" xml:space="preserve"><value>Fortsetzen</value></data>
+  <data name="DiscordSyncAuditUnbind" xml:space="preserve"><value>Trennen</value></data>
+  <data name="DiscordSyncErrorAutoPaused" xml:space="preserve"><value>Webhook hat HTTP {0} zurückgegeben und wurde pausiert.</value></data>
+  <data name="DiscordSyncErrorHttp" xml:space="preserve"><value>Webhook hat HTTP {0} zurückgegeben.</value></data>
+  <data name="DiscordSyncErrorRedirect" xml:space="preserve"><value>Weiterleitung blockiert (HTTP {0}).</value></data>
+  <data name="DiscordSyncErrorRateLimit" xml:space="preserve"><value>Ratenlimit (HTTP 429) nach Wiederholungen überschritten.</value></data>
+  <data name="DiscordSyncErrorNetwork" xml:space="preserve"><value>Webhook-Endpunkt nicht erreichbar.</value></data>
+  <data name="DiscordSyncErrorTimeout" xml:space="preserve"><value>Webhook-Anfrage hat das Zeitlimit überschritten.</value></data>
+  <data name="DiscordSyncErrorOverflow" xml:space="preserve"><value>Warteschlange voll; {0} Nachricht(en) verworfen.</value></data>
+  <data name="DiscordSyncErrorUnavailable" xml:space="preserve"><value>Discord-Sync ist nicht verfügbar.</value></data>
+  <data name="DiscordSyncErrorUnknown" xml:space="preserve"><value>Unerwarteter Übertragungsfehler.</value></data>
 </root>

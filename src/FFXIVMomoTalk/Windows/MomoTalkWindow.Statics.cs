@@ -85,8 +85,12 @@ internal sealed partial class MomoTalkWindow
 
     private void CloseStaticModal()
     {
-        if (sessionState.ActiveModal is { IsBusy: false })
+        if (sessionState.ActiveModal is { IsBusy: false } modal)
+        {
+            if (modal is DiscordSyncModal syncModal)
+                syncModal.CancelTest();
             sessionState.ActiveModal = null;
+        }
     }
 
     private void UpdateStaticModal(SocialSnapshot snapshot)
@@ -182,6 +186,10 @@ internal sealed partial class MomoTalkWindow
                     deleteMsg.ActionFailed = true;
                 }
                 break;
+
+            case DiscordSyncModal syncModal:
+                UpdateDiscordSyncModal(syncModal);
+                break;
         }
     }
 
@@ -209,6 +217,9 @@ internal sealed partial class MomoTalkWindow
                 break;
             case CrossDcTravelModal crossDc:
                 DrawCrossDcTravelModal(crossDc, winPos, winSize, scale);
+                break;
+            case DiscordSyncModal syncModal:
+                DrawDiscordSyncModal(syncModal, winPos, winSize, scale);
                 break;
         }
     }

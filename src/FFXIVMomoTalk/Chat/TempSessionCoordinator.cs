@@ -8,7 +8,8 @@ internal sealed class TempSessionCoordinator(
     NotesStore notes,
     GroupProfileStore profiles,
     Func<ConversationDescriptor, string> defaultName,
-    Action<Exception> report
+    Action<Exception> report,
+    DiscordSyncStore? discordSync = null
 )
 {
     private sealed record SavedTempSlot(
@@ -621,8 +622,24 @@ internal sealed class TempSessionCoordinator(
             cache.UnhideConversationAsync(id, key),
             cache.UnpinItemAsync(id, new(PinScope.Chat, key)),
             notes.SaveNoteAsync(id, key, ""),
-            profiles.DeleteAsync(id, key)
+            profiles.DeleteAsync(id, key),
+            DeleteDiscordSyncSafeAsync(id, key)
         );
+
+    private async Task DeleteDiscordSyncSafeAsync(ulong id, ConversationKey key)
+    {
+        if (discordSync is null || discordSync.IsIncompatibleFor(id))
+            return;
+
+        try
+        {
+            await discordSync.DeleteAsync(id, key).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            report(error);
+        }
+    }
 
     // Serialized queue protecting cross-DB ordering even if called off the framework thread.
     private Task Queue(Func<Task> operation)

@@ -763,6 +763,13 @@ internal sealed record SocialSnapshot(
 
 internal readonly record struct TellPeer(string Name, uint WorldId, string? World, bool HasPlayerPayload = false);
 
+internal enum AreaChatKind
+{
+    None = 0,
+    Yell = 1,
+    Shout = 2,
+}
+
 internal sealed record CapturedMessage(
     PlayerSession Session,
     ConversationDescriptor Conversation,
@@ -775,6 +782,7 @@ internal sealed record CapturedMessage(
 )
 {
     public bool IsAreaChat { get; init; }
+    public AreaChatKind AreaChat { get; init; }
     public bool IsSilentSystem => Kind == MessageKind.SilentSystem;
 }
 

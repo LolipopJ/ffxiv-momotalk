@@ -435,4 +435,48 @@
   <data name="SettingsSectionTranslation" xml:space="preserve"><value>翻訳</value></data>
   <data name="SettingsSectionConnection" xml:space="preserve"><value>接続</value></data>
   <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>メッセージフィルター</value></data>
+  <data name="IntegrationDiscordWebhookSync" xml:space="preserve"><value>Discord Webhook 同期</value></data>
+  <data name="DiscordWebhookUrlRequired" xml:space="preserve"><value>Discord Webhook URL を入力してください。</value></data>
+  <data name="DiscordWebhookUrlInvalid" xml:space="preserve"><value>空白や制御文字を含まない有効な HTTPS Webhook URL（ループバックのみ HTTP 可）を使用してください。</value></data>
+  <data name="DiscordSyncMenu" xml:space="preserve"><value>Discord 同期...</value></data>
+  <data name="DiscordSyncModalTitle" xml:space="preserve"><value>Discord Webhook 同期</value></data>
+  <data name="DiscordSyncEnable" xml:space="preserve"><value>このチャットの同期を有効にする</value></data>
+  <data name="DiscordSyncWebhookUrl" xml:space="preserve"><value>Webhook URL</value></data>
+  <data name="DiscordSyncTestSend" xml:space="preserve"><value>テスト送信</value></data>
+  <data name="DiscordSyncTesting" xml:space="preserve"><value>送信中...</value></data>
+  <data name="DiscordSyncTestMessage" xml:space="preserve"><value>FFXIV MomoTalk テスト送信（{0}）。</value></data>
+  <data name="DiscordSyncTestSuccess" xml:space="preserve"><value>テスト送信に成功しました（{0} ms）。</value></data>
+  <data name="DiscordSyncTestFailed" xml:space="preserve"><value>テスト送信に失敗しました: {0}</value></data>
+  <data name="DiscordSyncIncludeSelf" xml:space="preserve"><value>自分の発言を同期する</value></data>
+  <data name="DiscordSyncIncludeSystem" xml:space="preserve"><value>システムメッセージを含める</value></data>
+  <data name="DiscordSyncSourcePrefix" xml:space="preserve"><value>送信元プレフィックス（任意）</value></data>
+  <data name="DiscordSyncSourcePrefixHint" xml:space="preserve"><value>例: [固定]</value></data>
+  <data name="DiscordSyncPrivacyHint" xml:space="preserve"><value>有効化後の新着メッセージのみ上記 Webhook URL へ片方向転送されます（ローカルメモは送信されません）。重複送信を防ぐため、同じグループでは1人のみ有効にすることを推奨します。</value></data>
+  <data name="DiscordSyncEndedTempNotice" xml:space="preserve"><value>この一時チャットは終了しています。設定の確認と解除のみ可能で、再有効化はできません。</value></data>
+  <data name="DiscordSyncAutoPausedBanner" xml:space="preserve"><value>同期は自動的に一時停止されました: {0}</value></data>
+  <data name="DiscordSyncUnbind" xml:space="preserve"><value>連携を解除</value></data>
+  <data name="DiscordSyncSaveFailed" xml:space="preserve"><value>Discord 同期設定の保存に失敗しました。</value></data>
+  <data name="DiscordSyncDeleteFailed" xml:space="preserve"><value>Discord 同期連携の解除に失敗しました。</value></data>
+  <data name="DiscordSyncStatusActive" xml:space="preserve"><value>同期中</value></data>
+  <data name="DiscordSyncStatusPaused" xml:space="preserve"><value>一時停止</value></data>
+  <data name="DiscordSyncStatusError" xml:space="preserve"><value>エラー</value></data>
+  <data name="DiscordSyncBadgeActiveTooltip" xml:space="preserve"><value>Discord 同期は有効です。</value></data>
+  <data name="DiscordSyncBadgeErrorTooltip" xml:space="preserve"><value>Discord 同期エラー: {0}</value></data>
+  <data name="DiscordSyncSubheaderActiveTooltip" xml:space="preserve"><value>Discord 同期は有効です。クリックして設定。</value></data>
+  <data name="DiscordSyncSubheaderPausedTooltip" xml:space="preserve"><value>Discord 同期は一時停止中です。クリックして設定。</value></data>
+  <data name="DiscordSyncSubheaderErrorTooltip" xml:space="preserve"><value>Discord 同期エラー: {0} クリックして設定。</value></data>
+  <data name="DiscordSyncAuditEmpty" xml:space="preserve"><value>このキャラクターに Discord Webhook と連携されたチャットはありません。</value></data>
+  <data name="DiscordSyncAuditLoggedOut" xml:space="preserve"><value>連携済みチャットを表示するにはキャラクターにログインしてください。</value></data>
+  <data name="DiscordSyncAuditPause" xml:space="preserve"><value>停止</value></data>
+  <data name="DiscordSyncAuditResume" xml:space="preserve"><value>再開</value></data>
+  <data name="DiscordSyncAuditUnbind" xml:space="preserve"><value>解除</value></data>
+  <data name="DiscordSyncErrorAutoPaused" xml:space="preserve"><value>Webhook が HTTP {0} を返したため一時停止しました。</value></data>
+  <data name="DiscordSyncErrorHttp" xml:space="preserve"><value>Webhook が HTTP {0} を返しました。</value></data>
+  <data name="DiscordSyncErrorRedirect" xml:space="preserve"><value>リダイレクト応答を拒否しました（HTTP {0}）。</value></data>
+  <data name="DiscordSyncErrorRateLimit" xml:space="preserve"><value>再試行後もレート制限（HTTP 429）が続いています。</value></data>
+  <data name="DiscordSyncErrorNetwork" xml:space="preserve"><value>Webhook エンドポイントに接続できません。</value></data>
+  <data name="DiscordSyncErrorTimeout" xml:space="preserve"><value>Webhook リクエストがタイムアウトしました。</value></data>
+  <data name="DiscordSyncErrorOverflow" xml:space="preserve"><value>送信キューが上限に達したため {0} 件を破棄しました。</value></data>
+  <data name="DiscordSyncErrorUnavailable" xml:space="preserve"><value>Discord 同期は利用できません。</value></data>
+  <data name="DiscordSyncErrorUnknown" xml:space="preserve"><value>予期しない送信エラーが発生しました。</value></data>
 </root>

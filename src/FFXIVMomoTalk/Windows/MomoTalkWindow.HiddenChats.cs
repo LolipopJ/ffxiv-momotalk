@@ -27,7 +27,9 @@ internal sealed partial class MomoTalkWindow
             state.HiddenChatsSearch,
             state.NotesVersion,
             state.FriendTagsVersion,
-            Loc.Culture
+            Loc.Culture,
+            DiscordSyncEnabled: false,
+            DiscordSyncRevision: 0L
         );
         if (state.HiddenChatsListCache is not { } hiddenCache || hiddenCache.Key != hiddenKey)
         {
@@ -438,9 +440,14 @@ internal sealed partial class MomoTalkWindow
 
         sender.InvalidateConversation(active, conversationDesc.Key);
         if (conversationDesc.Key.IsTemporary)
+        {
             CleanupTempConversationMetadata(active.ContentId, conversationDesc.Key, directory as SocialDirectory);
+        }
         else
+        {
             UnhideConversation(conversationDesc.Key);
+            DeleteDiscordSyncBinding(active.ContentId, conversationDesc.Key);
+        }
 
         aiReply.Clear(conversationDesc.Key);
         chatTranslation.ClearTranslationState(conversationDesc.Key);
@@ -461,6 +468,7 @@ internal sealed partial class MomoTalkWindow
         if (social is null)
         {
             UnhideConversation(key);
+            DeleteDiscordSyncBinding(owner, key);
             return;
         }
 
@@ -473,5 +481,16 @@ internal sealed partial class MomoTalkWindow
         ObserveStoreTask(write, "Failed to clean up temporary conversation metadata.");
         state.HiddenSync.TrackWrite(write);
         state.PinnedSync.TrackWrite(write);
+    }
+
+    private void DeleteDiscordSyncBinding(ulong owner, ConversationKey key)
+    {
+        if (discordSyncStore is null || discordSyncStore.IsIncompatibleFor(owner))
+            return;
+
+        ObserveStoreTask(
+            discordSyncStore.DeleteAsync(owner, key),
+            "Failed to delete Discord sync binding for deleted conversation."
+        );
     }
 }

@@ -194,7 +194,9 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             config,
             saveConfig,
             textures,
-            log
+            log,
+            discordSyncStore: null,
+            discordSync: NullDiscordSyncService.Instance
         );
         Window.AttachDebugPromoController(controller);
         Window.PreloadAssets();

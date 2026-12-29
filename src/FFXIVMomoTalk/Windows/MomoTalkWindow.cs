@@ -27,6 +27,8 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly CacheStore cache;
     private readonly FriendProfileStore friendProfileStore;
     private readonly GroupProfileStore groupProfileStore;
+    private readonly DiscordSyncStore? discordSyncStore;
+    private readonly IDiscordSyncService discordSync;
     private readonly IChatWriteStatus capture;
     private readonly IChatSender sender;
     private readonly IAvatarProvider avatars;
@@ -92,7 +94,9 @@ internal sealed partial class MomoTalkWindow : Window
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
-        IPluginLog log
+        IPluginLog log,
+        DiscordSyncStore? discordSyncStore = null,
+        IDiscordSyncService? discordSync = null
     )
         : base("FFXIV MomoTalk")
     {
@@ -102,8 +106,12 @@ internal sealed partial class MomoTalkWindow : Window
         this.staticsStore = staticsStore;
         this.cache = cache;
         this.friendProfileStore = friendProfileStore;
-        stores = [messages, notesStore, staticsStore, cache, friendProfileStore, groupProfileStore];
         this.groupProfileStore = groupProfileStore;
+        this.discordSyncStore = discordSyncStore;
+        this.discordSync = discordSync ?? NullDiscordSyncService.Instance;
+        stores = discordSyncStore is not null
+            ? [messages, notesStore, staticsStore, cache, friendProfileStore, groupProfileStore, discordSyncStore]
+            : [messages, notesStore, staticsStore, cache, friendProfileStore, groupProfileStore];
         this.capture = capture;
         this.sender = sender;
         this.avatars = avatars;

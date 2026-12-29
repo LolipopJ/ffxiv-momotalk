@@ -748,8 +748,8 @@ var lookupType = avatarCacheType.GetNestedType("Lookup", BindingFlags.NonPublic)
 var lookupInstance = Activator.CreateInstance(lookupType)!;
 var publishMethod = lookupType.GetMethod("Publish")!;
 var pathField = lookupType.GetField("path", BindingFlags.Instance | BindingFlags.NonPublic)!;
-publishMethod.Invoke(lookupInstance, ["C:\\tmp\\avatar-1.jpg", "12345", null]);
-publishMethod.Invoke(lookupInstance, [null, null, null]);
+publishMethod.Invoke(lookupInstance, ["C:\\tmp\\avatar-1.jpg", "12345", null, null]);
+publishMethod.Invoke(lookupInstance, [null, null, null, null]);
 Check(
     (string?)pathField.GetValue(lookupInstance) == "C:\\tmp\\avatar-1.jpg",
     "Lookup.Publish(null, null) must preserve an already-published avatar image path."

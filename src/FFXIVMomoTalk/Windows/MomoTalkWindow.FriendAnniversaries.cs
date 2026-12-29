@@ -157,6 +157,26 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        var friendKey = ConversationKey.Tell(friend.ContentId);
+        var syncStatus = GetDiscordSyncStatus(friendKey);
+        ChatVisuals.DrawListAvatarCornerBadges(
+            draw,
+            avatarPos,
+            bg,
+            IsItemPinned(PinScope.Friend, friendKey),
+            syncStatus,
+            scale,
+            out var syncBadgeCenter,
+            out var syncBadgeRadius
+        );
+        var badgeHovered =
+            hovered
+            && syncBadgeRadius > 0f
+            && !ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup)
+            && Vector2.DistanceSquared(ImGui.GetIO().MousePos, syncBadgeCenter) <= syncBadgeRadius * syncBadgeRadius;
+        if (badgeHovered)
+            ShowDiscordSyncBadgeTooltip(syncStatus);
+
         var badgeSize = 24f * scale;
         var badgePos = new Vector2(origin.X + width - padX - badgeSize, origin.Y + (rowHeight - badgeSize) * 0.5f);
         var badgeCenter = badgePos + new Vector2(badgeSize * 0.5f);
@@ -198,7 +218,7 @@ internal sealed partial class MomoTalkWindow
 
         draw.PopClipRect();
 
-        if (hovered && subText != countdown)
+        if (hovered && !badgeHovered && subText != countdown)
             ChatVisuals.SetTooltip(countdown);
     }
 

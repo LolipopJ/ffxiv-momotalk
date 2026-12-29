@@ -109,6 +109,13 @@ internal sealed partial class SocialDirectory
                         return false;
 
                     confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null, statics.Revision));
+                    if (DiscordSyncStore is { } syncStore && !syncStore.IsIncompatibleFor(owner.ContentId))
+                    {
+                        ObserveTask(
+                            syncStore.PauseIfBoundAsync(owner.ContentId, existing.Key),
+                            "Failed to pause Discord sync binding for disbanded static."
+                        );
+                    }
                     ObserveTask(
                         messages.RecordExistingOnlyAsync(
                             new CapturedMessage(

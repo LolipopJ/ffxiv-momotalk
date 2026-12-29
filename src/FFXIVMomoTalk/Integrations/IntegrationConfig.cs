@@ -31,6 +31,8 @@ public sealed class IntegrationConfig
 
     public bool EnableTomestone { get; set; }
 
+    public bool EnableDiscordWebhookSync { get; set; }
+
     [JsonIgnore]
     public bool UseNativeFriendChat => EnableNativeContextMenu && NativeContextMenuFriendChat;
 
@@ -61,6 +63,9 @@ public sealed class IntegrationConfig
     [JsonIgnore]
     public bool UseTomestone => EnableTomestone;
 
+    [JsonIgnore]
+    public bool UseDiscordWebhookSync => EnableDiscordWebhookSync;
+
     public bool IsAtDefaults() =>
         EnableNativeContextMenu
         && NativeContextMenuFriendChat
@@ -74,7 +79,8 @@ public sealed class IntegrationConfig
         && !EnablePlayerTrack
         && PlayerTrackFallbackNotes
         && PlayerTrackNameHistory
-        && !EnableTomestone;
+        && !EnableTomestone
+        && !EnableDiscordWebhookSync;
 
     public void ResetToDefaults()
     {
@@ -91,5 +97,6 @@ public sealed class IntegrationConfig
         PlayerTrackFallbackNotes = true;
         PlayerTrackNameHistory = true;
         EnableTomestone = false;
+        EnableDiscordWebhookSync = false;
     }
 }

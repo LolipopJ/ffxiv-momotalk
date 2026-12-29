@@ -76,6 +76,7 @@ internal sealed unsafe partial class SocialDirectory(
 
     public required TempSessionCoordinator TempSessions { get; init; }
     public required Configuration Config { get; init; }
+    public DiscordSyncStore? DiscordSyncStore { get; init; }
 
     public SocialSnapshot Current => Volatile.Read(ref current);
 

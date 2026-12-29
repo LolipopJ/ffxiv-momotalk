@@ -395,10 +395,15 @@ internal readonly record struct PlayerContextMenuState(
     PlayerIdentity? ResolvedFriend,
     bool ShowOpenChat,
     bool ShowViewProfile,
-    PlayerMenuIntegrationState Integrations
+    PlayerMenuIntegrationState Integrations,
+    ConversationDescriptor? DiscordSyncTarget = null
 );
 
-internal readonly record struct GroupContextMenuState(bool ShowViewProfile, GroupMenuIntegrationState Integrations);
+internal readonly record struct GroupContextMenuState(
+    bool ShowViewProfile,
+    GroupMenuIntegrationState Integrations,
+    ConversationDescriptor? DiscordSyncTarget = null
+);
 
 internal readonly record struct BubbleMeasurement(
     string Body,
@@ -424,7 +429,9 @@ internal readonly record struct ContactsListCacheKey(
     bool PlayerTrackLoaded,
     bool UsePlayerTrackFallbackNotes,
     long PlayerTrackNotesRevision,
-    DateOnly Today
+    DateOnly Today,
+    bool DiscordSyncEnabled,
+    long DiscordSyncRevision
 );
 
 internal sealed record ContactsListCache(
@@ -446,7 +453,9 @@ internal readonly record struct ChatsListCacheKey(
     string Search,
     long NotesVersion,
     long FriendTagsVersion,
-    CultureInfo Culture
+    CultureInfo Culture,
+    bool DiscordSyncEnabled,
+    long DiscordSyncRevision
 );
 
 internal sealed record ChatsListCache(ChatsListCacheKey Key, CachedChatRow[] FilteredRows);
@@ -466,7 +475,9 @@ internal readonly record struct GroupsListCacheKey(
     string Search,
     long NotesVersion,
     long PinnedVersion,
-    CultureInfo Culture
+    CultureInfo Culture,
+    bool DiscordSyncEnabled,
+    long DiscordSyncRevision
 );
 
 internal sealed record GroupsListCache(GroupsListCacheKey Key, bool HasAnyGroups, CachedGroupRow[] FilteredItems);

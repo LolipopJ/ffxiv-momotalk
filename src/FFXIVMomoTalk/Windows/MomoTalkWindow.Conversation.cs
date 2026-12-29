@@ -68,6 +68,7 @@ internal sealed partial class MomoTalkWindow
                 ? (string.IsNullOrEmpty(currentConv.WorldName) ? null : $"@ {currentConv.WorldName}")
                 : FormatChannelTag(snapshot, currentConv);
         var isHiddenPreview = activeTab == NavTab.HiddenChats && state.Hidden.Contains(currentConv.Key);
+        var syncStatus = GetDiscordSyncStatus(currentConv.Key);
         if (
             DrawSubHeader(
                 draw,
@@ -79,27 +80,35 @@ internal sealed partial class MomoTalkWindow
                 showBack: narrow,
                 scale,
                 out var titleRightClicked,
-                showRestore: isHiddenPreview
+                showRestore: isHiddenPreview,
+                discordSyncStatus: syncStatus,
+                out var discordSyncClicked
             )
         )
         {
             RestoreHiddenConversation(snapshot, currentConv, openInChats: false);
         }
+        else if (discordSyncClicked)
+        {
+            OpenDiscordSyncModal(snapshot, currentConv);
+        }
 
         if (titleRightClicked)
         {
+            var showDiscordSync = CanShowDiscordSyncMenu(snapshot, currentConv);
             if (currentConv.ToTellPeer() is { } peer)
             {
                 var friend = ResolvePlayerFriend(snapshot, peer);
                 var effective = friend ?? peer;
                 var menuInt = CapturePlayerMenuIntegrations(effective, isFriend: friend is not null, allowTravel: true);
-                if (friend is not null || menuInt.HasAny)
+                if (friend is not null || showDiscordSync || menuInt.HasAny)
                 {
                     state.ContextSubHeaderPlayer = new PlayerContextMenuState(
                         ResolvedFriend: friend,
                         ShowOpenChat: false,
                         ShowViewProfile: friend is not null,
-                        menuInt
+                        menuInt,
+                        DiscordSyncTarget: showDiscordSync ? currentConv : null
                     );
                     state.ContextSubHeaderGroup = null;
                     ImGui.OpenPopup("##subheader-context-menu");
@@ -109,9 +118,13 @@ internal sealed partial class MomoTalkWindow
             {
                 var showViewProfile = CanInspectGroup(snapshot, currentConv);
                 var groupInt = CaptureGroupMenuIntegrations(snapshot, currentConv);
-                if (showViewProfile || groupInt.HasAny)
+                if (showViewProfile || showDiscordSync || groupInt.HasAny)
                 {
-                    state.ContextSubHeaderGroup = new GroupContextMenuState(ShowViewProfile: showViewProfile, groupInt);
+                    state.ContextSubHeaderGroup = new GroupContextMenuState(
+                        ShowViewProfile: showViewProfile,
+                        groupInt,
+                        DiscordSyncTarget: showDiscordSync ? currentConv : null
+                    );
                     state.ContextSubHeaderPlayer = null;
                     ImGui.OpenPopup("##subheader-context-menu");
                 }
@@ -422,7 +435,7 @@ internal sealed partial class MomoTalkWindow
         bool showBack,
         float scale,
         bool showRestore = false
-    ) => DrawSubHeader(draw, pos, width, height, title, subtitle, showBack, scale, out _, showRestore);
+    ) => DrawSubHeader(draw, pos, width, height, title, subtitle, showBack, scale, out _, showRestore, default, out _);
 
     private bool DrawSubHeader(
         ImDrawListPtr draw,
@@ -434,7 +447,9 @@ internal sealed partial class MomoTalkWindow
         bool showBack,
         float scale,
         out bool titleRightClicked,
-        bool showRestore = false
+        bool showRestore,
+        DiscordSyncStatusSnapshot discordSyncStatus,
+        out bool discordSyncClicked
     )
     {
         var left = pos.X + 14f * scale;
@@ -482,6 +497,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         var restoreClicked = false;
+        discordSyncClicked = false;
         var rightLimit = pos.X + width - 14f * scale;
         if (showRestore)
         {
@@ -504,6 +520,42 @@ internal sealed partial class MomoTalkWindow
                 alpha: 1f
             );
             rightLimit = btnPos.X - 8f * scale;
+        }
+
+        if (discordSyncStatus.IsBound)
+        {
+            var syncBtnSize = 26f * scale;
+            var syncBtnPos = new Vector2(rightLimit - syncBtnSize, pos.Y + (height - syncBtnSize) * 0.5f);
+            ImGui.SetCursorScreenPos(syncBtnPos);
+            discordSyncClicked = ImGui.InvisibleButton("##subheader-discord-sync", new Vector2(syncBtnSize));
+            var syncHovered = ImGui.IsItemHovered();
+            var syncActive = ImGui.IsItemActive();
+            if (syncHovered)
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+
+            var syncVtxStart = draw.VtxBuffer.Size;
+            if (syncHovered || syncActive)
+            {
+                draw.AddRectFilled(
+                    syncBtnPos,
+                    syncBtnPos + new Vector2(syncBtnSize),
+                    ChatVisuals.Color(syncActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg),
+                    6f * scale
+                );
+            }
+
+            var syncCenter = syncBtnPos + new Vector2(syncBtnSize * 0.5f);
+            ChatVisuals.DrawDiscordSyncStatusBadgeIcon(draw, syncCenter, 18f * scale, discordSyncStatus.VisualState);
+            ChatVisuals.ApplyPressScale(
+                draw,
+                syncVtxStart,
+                syncCenter,
+                ChatVisuals.UpdatePressScale("##subheader-discord-sync", enabled: true, syncActive)
+            );
+            if (syncHovered)
+                ShowDiscordSyncSubheaderTooltip(discordSyncStatus);
+
+            rightLimit = syncBtnPos.X - 8f * scale;
         }
 
         var avail = MathF.Max(30f * scale, rightLimit - left);

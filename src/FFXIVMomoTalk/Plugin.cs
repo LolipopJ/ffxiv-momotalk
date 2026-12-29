@@ -75,6 +75,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly CacheStore cache;
     private readonly FriendProfileStore friendProfiles;
     private readonly GroupProfileStore groupProfiles;
+    private readonly DiscordSyncStore discordSyncStore;
     private readonly SocialDirectory directory;
     private readonly ChatCapture capture;
     private readonly ChatCompletionService completion;
@@ -82,6 +83,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly AvatarCache avatars;
     private readonly AiReplyService aiReply;
     private readonly ChatTranslationService chatTranslation;
+    private readonly DiscordSyncService discordSync;
     private readonly PluginIntegrationService integrations;
     private readonly GameContextMenu gameContextMenu;
     private readonly MomoTalkWindow mainWindow;
@@ -106,6 +108,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         cache = new CacheStore(charactersRoot, info => Log.Information("{Message}", info));
         friendProfiles = new FriendProfileStore(charactersRoot);
         groupProfiles = new GroupProfileStore(charactersRoot, info => Log.Information("{Message}", info));
+        discordSyncStore = new DiscordSyncStore(charactersRoot, info => Log.Information("{Message}", info));
         directory = new SocialDirectory(
             ClientState,
             PlayerState,
@@ -119,8 +122,15 @@ public sealed class Plugin : IAsyncDalamudPlugin
         )
         {
             Config = config,
-            TempSessions = new(messages, cache, notes, groupProfiles, Loc.TempName, ex =>
-                Log.Error(ex, "Temporary chat operation failed.")
+            DiscordSyncStore = discordSyncStore,
+            TempSessions = new(
+                messages,
+                cache,
+                notes,
+                groupProfiles,
+                Loc.TempName,
+                ex => Log.Error(ex, "Temporary chat operation failed."),
+                discordSyncStore
             ),
         };
         capture = new ChatCapture(Chat, Framework, directory, messages, cache, Log, config, SeStringEvaluator);
@@ -132,6 +142,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         avatars = new AvatarCache(Path.Combine(root, "avatars"), Textures, Log);
         aiReply = new AiReplyService(config, capture, messages, Log);
         chatTranslation = new ChatTranslationService(config, aiReply, Log);
+        discordSync = new DiscordSyncService(config, capture, avatars, discordSyncStore, Log);
         integrations = new PluginIntegrationService(
             PluginInterface,
             CommandManager,
@@ -158,7 +169,9 @@ public sealed class Plugin : IAsyncDalamudPlugin
             config,
             SaveConfig,
             Textures,
-            Log
+            Log,
+            discordSyncStore,
+            discordSync
         )
         {
             Completion = completion,
@@ -211,6 +224,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                 uiFont = CreateUiFont();
                 directory.Attach();
                 capture.Attach();
+                discordSync.Attach();
                 aiReply.Attach();
                 sender.Attach();
                 gameContextMenu.Attach();
@@ -248,6 +262,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         finally
         {
             await directory.TempSessions.SuspendAll().ConfigureAwait(false);
+            await discordSync.DisposeAsync().ConfigureAwait(false);
             await chatTranslation.DisposeAsync().ConfigureAwait(false);
             await aiReply.DisposeAsync().ConfigureAwait(false);
             await Task.WhenAll(
@@ -257,6 +272,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
                     cache.DisposeAsync().AsTask(),
                     friendProfiles.DisposeAsync().AsTask(),
                     groupProfiles.DisposeAsync().AsTask(),
+                    discordSyncStore.DisposeAsync().AsTask(),
                     avatars.DisposeAsync().AsTask()
 #if DEBUG
                     ,
@@ -299,6 +315,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         gameContextMenu.Dispose();
         sender.Dispose();
         aiReply.Detach();
+        discordSync.Detach();
         integrations.ClearPlayerTrackCache();
         capture.Dispose();
         directory.Dispose();
@@ -308,6 +325,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     {
         completion.RefreshFromGame();
         var snapshot = directory.Update();
+        discordSync.SyncSession(snapshot.Session);
         aiReply.SyncSession(snapshot.Session);
         chatTranslation.SyncSession(snapshot.Session);
         integrations.SyncSession(snapshot.Session);

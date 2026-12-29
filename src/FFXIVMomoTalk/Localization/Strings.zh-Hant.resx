@@ -435,4 +435,48 @@
   <data name="SettingsSectionTranslation" xml:space="preserve"><value>翻譯</value></data>
   <data name="SettingsSectionConnection" xml:space="preserve"><value>連線</value></data>
   <data name="SettingsSectionMessageFilter" xml:space="preserve"><value>訊息過濾</value></data>
+  <data name="IntegrationDiscordWebhookSync" xml:space="preserve"><value>Discord Webhook 同步</value></data>
+  <data name="DiscordWebhookUrlRequired" xml:space="preserve"><value>請輸入 Discord Webhook URL。</value></data>
+  <data name="DiscordWebhookUrlInvalid" xml:space="preserve"><value>請使用有效的 HTTPS Webhook URL（僅迴環位址允許 HTTP），且不能包含空白或控制字元。</value></data>
+  <data name="DiscordSyncMenu" xml:space="preserve"><value>Discord 同步...</value></data>
+  <data name="DiscordSyncModalTitle" xml:space="preserve"><value>Discord Webhook 同步</value></data>
+  <data name="DiscordSyncEnable" xml:space="preserve"><value>啟用此會話同步</value></data>
+  <data name="DiscordSyncWebhookUrl" xml:space="preserve"><value>Webhook URL</value></data>
+  <data name="DiscordSyncTestSend" xml:space="preserve"><value>測試發送</value></data>
+  <data name="DiscordSyncTesting" xml:space="preserve"><value>測試中...</value></data>
+  <data name="DiscordSyncTestMessage" xml:space="preserve"><value>FFXIV MomoTalk 測試訊息（{0}）。</value></data>
+  <data name="DiscordSyncTestSuccess" xml:space="preserve"><value>測試訊息已發送（{0} ms）。</value></data>
+  <data name="DiscordSyncTestFailed" xml:space="preserve"><value>測試失敗：{0}</value></data>
+  <data name="DiscordSyncIncludeSelf" xml:space="preserve"><value>同步本人發言</value></data>
+  <data name="DiscordSyncIncludeSystem" xml:space="preserve"><value>包含系統訊息</value></data>
+  <data name="DiscordSyncSourcePrefix" xml:space="preserve"><value>來源前綴（選填）</value></data>
+  <data name="DiscordSyncSourcePrefixHint" xml:space="preserve"><value>例如：[固定團]</value></data>
+  <data name="DiscordSyncPrivacyHint" xml:space="preserve"><value>僅將啟用後的即時新訊息單向轉發至上方 Webhook URL（絕不發送本地備註）。為避免重複訊息，建議同群僅由一名成員開啟同步。</value></data>
+  <data name="DiscordSyncEndedTempNotice" xml:space="preserve"><value>此臨時會話已結束，僅支援檢視目前狀態或解除綁定，無法重新啟用。</value></data>
+  <data name="DiscordSyncAutoPausedBanner" xml:space="preserve"><value>同步已自動暫停：{0}</value></data>
+  <data name="DiscordSyncUnbind" xml:space="preserve"><value>解除綁定</value></data>
+  <data name="DiscordSyncSaveFailed" xml:space="preserve"><value>儲存 Discord 同步設定失敗。</value></data>
+  <data name="DiscordSyncDeleteFailed" xml:space="preserve"><value>解除 Discord 同步綁定失敗。</value></data>
+  <data name="DiscordSyncStatusActive" xml:space="preserve"><value>同步中</value></data>
+  <data name="DiscordSyncStatusPaused" xml:space="preserve"><value>已暫停</value></data>
+  <data name="DiscordSyncStatusError" xml:space="preserve"><value>異常</value></data>
+  <data name="DiscordSyncBadgeActiveTooltip" xml:space="preserve"><value>Discord 同步中。</value></data>
+  <data name="DiscordSyncBadgeErrorTooltip" xml:space="preserve"><value>Discord 同步異常：{0}</value></data>
+  <data name="DiscordSyncSubheaderActiveTooltip" xml:space="preserve"><value>Discord 同步中，點擊設定。</value></data>
+  <data name="DiscordSyncSubheaderPausedTooltip" xml:space="preserve"><value>Discord 同步已暫停，點擊設定。</value></data>
+  <data name="DiscordSyncSubheaderErrorTooltip" xml:space="preserve"><value>Discord 同步異常：{0} 點擊設定。</value></data>
+  <data name="DiscordSyncAuditEmpty" xml:space="preserve"><value>目前角色尚無已綁定 Discord Webhook 的會話。</value></data>
+  <data name="DiscordSyncAuditLoggedOut" xml:space="preserve"><value>請登入角色後檢視已綁定會話。</value></data>
+  <data name="DiscordSyncAuditPause" xml:space="preserve"><value>暫停</value></data>
+  <data name="DiscordSyncAuditResume" xml:space="preserve"><value>恢復</value></data>
+  <data name="DiscordSyncAuditUnbind" xml:space="preserve"><value>解綁</value></data>
+  <data name="DiscordSyncErrorAutoPaused" xml:space="preserve"><value>Webhook 回傳 HTTP {0}，已自動暫停。</value></data>
+  <data name="DiscordSyncErrorHttp" xml:space="preserve"><value>Webhook 回傳 HTTP {0}。</value></data>
+  <data name="DiscordSyncErrorRedirect" xml:space="preserve"><value>已拒絕重新導向回應（HTTP {0}）。</value></data>
+  <data name="DiscordSyncErrorRateLimit" xml:space="preserve"><value>多次重試後仍觸發限流（HTTP 429）。</value></data>
+  <data name="DiscordSyncErrorNetwork" xml:space="preserve"><value>無法連線至 Webhook 位址。</value></data>
+  <data name="DiscordSyncErrorTimeout" xml:space="preserve"><value>Webhook 請求逾時。</value></data>
+  <data name="DiscordSyncErrorOverflow" xml:space="preserve"><value>待發佇列已滿，已丟棄 {0} 則訊息。</value></data>
+  <data name="DiscordSyncErrorUnavailable" xml:space="preserve"><value>Discord 同步目前無法使用。</value></data>
+  <data name="DiscordSyncErrorUnknown" xml:space="preserve"><value>發生未知投遞錯誤。</value></data>
 </root>

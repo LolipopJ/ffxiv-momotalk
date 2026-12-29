@@ -173,6 +173,13 @@ internal sealed class ShowcaseAvatarProvider(
         return "https://na.finalfantasyxiv.com/lodestone/";
     }
 
+    public string? TryGetCachedAvatarUrl(PlayerIdentity player, bool triggerWarmup)
+    {
+        _ = player;
+        _ = triggerWarmup;
+        return null;
+    }
+
     public void Dispose()
     {
         CancellationTokenSource oldCts;
