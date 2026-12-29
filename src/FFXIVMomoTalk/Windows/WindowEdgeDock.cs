@@ -38,6 +38,7 @@ internal readonly record struct DockRect(Vector2 Min, Vector2 Max)
 internal sealed class WindowEdgeDock
 {
     public const float DefaultSnapThreshold = 18f;
+    public const float RestoreSnapThreshold = 4f;
     public const float HideGraceSeconds = 0.26f;
     public const float WakeHoverConfirmSeconds = 0.08f;
     public const float SlideDurationSeconds = 0.22f;
@@ -64,6 +65,7 @@ internal sealed class WindowEdgeDock
     private bool snapActive;
     private Vector2 snapStartPos;
     private float snapElapsed;
+    private bool manualHideBypassBlocked;
 
     public EdgeDockTarget Target { get; private set; } = EdgeDockTarget.None;
 
@@ -186,8 +188,7 @@ internal sealed class WindowEdgeDock
             case EdgeDockTarget.Left:
             case EdgeDockTarget.Right:
             {
-                var availY = MathF.Max(0f, viewportSize.Y - winSize.Y);
-                return availY > 0.001f ? Math.Clamp((winPos.Y - viewportPos.Y) / availY, 0f, 1f) : 0f;
+                return viewportSize.Y > 0.001f ? Math.Clamp((winPos.Y - viewportPos.Y) / viewportSize.Y, 0f, 1f) : 0f;
             }
             default:
                 return 0f;
@@ -213,9 +214,12 @@ internal sealed class WindowEdgeDock
         return target switch
         {
             EdgeDockTarget.Top => new Vector2(vpLeft + availX * ratio, vpTop),
-            EdgeDockTarget.Right => new Vector2(vpRight - winSize.X, vpTop + availY * ratio),
+            EdgeDockTarget.Right => new Vector2(
+                vpRight - winSize.X,
+                vpTop + Math.Clamp(viewportSize.Y * ratio, 0f, availY)
+            ),
             EdgeDockTarget.Bottom => new Vector2(vpLeft + availX * ratio, vpBottom - winSize.Y),
-            EdgeDockTarget.Left => new Vector2(vpLeft, vpTop + availY * ratio),
+            EdgeDockTarget.Left => new Vector2(vpLeft, vpTop + Math.Clamp(viewportSize.Y * ratio, 0f, availY)),
             EdgeDockTarget.TopRight => new Vector2(vpRight - winSize.X, vpTop),
             EdgeDockTarget.BottomRight => new Vector2(vpRight - winSize.X, vpBottom - winSize.Y),
             EdgeDockTarget.BottomLeft => new Vector2(vpLeft, vpBottom - winSize.Y),
@@ -491,10 +495,43 @@ internal sealed class WindowEdgeDock
         HideProgress = 0f;
         AwaitingArm = false;
         UndockAfterShow = false;
+        manualHideBypassBlocked = false;
         leaveGraceElapsed = 0f;
         wakeHoverElapsed = 0f;
         HandleHoverProgress = 0f;
         snapActive = true;
+        snapStartPos = winPos;
+        snapElapsed = 0f;
+        return resolved;
+    }
+
+    public EdgeDockTarget DockFromRestoredBounds(
+        Vector2 winPos,
+        Vector2 winSize,
+        Vector2 viewportPos,
+        Vector2 viewportSize,
+        float threshold,
+        bool enabled
+    )
+    {
+        if (!enabled)
+            return EdgeDockTarget.None;
+
+        var resolved = ResolveTarget(winPos, winSize, viewportPos, viewportSize, threshold);
+        if (resolved == EdgeDockTarget.None)
+            return EdgeDockTarget.None;
+
+        Target = resolved;
+        AnchorRatio = ComputeAnchorRatio(resolved, winPos, winSize, viewportPos, viewportSize);
+        State = EdgeDockState.DockedShown;
+        HideProgress = 0f;
+        AwaitingArm = true;
+        UndockAfterShow = false;
+        manualHideBypassBlocked = false;
+        leaveGraceElapsed = 0f;
+        wakeHoverElapsed = 0f;
+        HandleHoverProgress = 0f;
+        snapActive = false;
         snapStartPos = winPos;
         snapElapsed = 0f;
         return resolved;
@@ -516,9 +553,26 @@ internal sealed class WindowEdgeDock
 
         AwaitingArm = true;
         UndockAfterShow = false;
+        manualHideBypassBlocked = false;
         leaveGraceElapsed = 0f;
         wakeHoverElapsed = 0f;
         BeginSlide(EdgeDockState.Showing, targetProgress: 0f);
+        return true;
+    }
+
+    public bool TryHideIfShown()
+    {
+        if (State is not (EdgeDockState.DockedShown or EdgeDockState.Showing))
+            return false;
+
+        AwaitingArm = false;
+        UndockAfterShow = false;
+        manualHideBypassBlocked = true;
+        leaveGraceElapsed = 0f;
+        wakeHoverElapsed = 0f;
+        snapActive = false;
+        snapElapsed = 0f;
+        BeginSlide(EdgeDockState.Hiding, targetProgress: 1f);
         return true;
     }
 
@@ -529,6 +583,7 @@ internal sealed class WindowEdgeDock
 
         AwaitingArm = true;
         UndockAfterShow = false;
+        manualHideBypassBlocked = false;
         leaveGraceElapsed = 0f;
         wakeHoverElapsed = 0f;
         if (State is EdgeDockState.DockedHidden or EdgeDockState.Hiding)
@@ -537,6 +592,7 @@ internal sealed class WindowEdgeDock
 
     public void DisableAndReveal()
     {
+        manualHideBypassBlocked = false;
         if (State is EdgeDockState.Hiding or EdgeDockState.DockedHidden or EdgeDockState.Showing)
         {
             UndockAfterShow = true;
@@ -558,6 +614,7 @@ internal sealed class WindowEdgeDock
         HideProgress = 0f;
         AwaitingArm = false;
         UndockAfterShow = false;
+        manualHideBypassBlocked = false;
         HandleHoverProgress = 0f;
         slideStartProgress = 0f;
         slideTargetProgress = 0f;
@@ -596,6 +653,7 @@ internal sealed class WindowEdgeDock
         HideProgress = 0f;
         AwaitingArm = true;
         UndockAfterShow = false;
+        manualHideBypassBlocked = false;
         HandleHoverProgress = 0f;
         leaveGraceElapsed = 0f;
         wakeHoverElapsed = 0f;
@@ -675,7 +733,7 @@ internal sealed class WindowEdgeDock
             {
                 var inWakeZone = ComputeWakeZone(Target, shownPos, winSize, viewportPos, viewportSize, s)
                     .Contains(mousePos);
-                if (blocked || ((isMouseInWindow || inWakeZone) && !anyCameraButtonDown))
+                if (!manualHideBypassBlocked && (blocked || ((isMouseInWindow || inWakeZone) && !anyCameraButtonDown)))
                 {
                     BeginSlide(EdgeDockState.Showing, targetProgress: 0f);
                 }
@@ -683,6 +741,7 @@ internal sealed class WindowEdgeDock
                 {
                     HideProgress = 1f;
                     State = EdgeDockState.DockedHidden;
+                    manualHideBypassBlocked = false;
                     wakeHoverElapsed = 0f;
                 }
 

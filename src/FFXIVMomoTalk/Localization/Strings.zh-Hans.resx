@@ -123,6 +123,11 @@
   <data name="Filter" xml:space="preserve"><value>筛选</value></data>
   <data name="FilterByTag" xml:space="preserve"><value>过滤此标签</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>按标签过滤</value></data>
+  <data name="FloatingEntryClose" xml:space="preserve"><value>关闭 MomoTalk</value></data>
+  <data name="FloatingEntryExpand" xml:space="preserve"><value>展开 MomoTalk</value></data>
+  <data name="FloatingEntryHide" xml:space="preserve"><value>收起 MomoTalk</value></data>
+  <data name="FloatingEntryOpen" xml:space="preserve"><value>打开 MomoTalk</value></data>
+  <data name="FloatingEntryReveal" xml:space="preserve"><value>呼出 MomoTalk</value></data>
   <data name="FollowClient" xml:space="preserve"><value>跟随客户端</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>跟随插件语言</value></data>
   <data name="FreeCompany" xml:space="preserve"><value>部队</value></data>

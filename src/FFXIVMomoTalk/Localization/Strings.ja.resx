@@ -123,6 +123,11 @@
   <data name="Filter" xml:space="preserve"><value>絞り込み</value></data>
   <data name="FilterByTag" xml:space="preserve"><value>このタグで絞り込む</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>タグで絞り込み</value></data>
+  <data name="FloatingEntryClose" xml:space="preserve"><value>MomoTalk を閉じる</value></data>
+  <data name="FloatingEntryExpand" xml:space="preserve"><value>MomoTalk を展開</value></data>
+  <data name="FloatingEntryHide" xml:space="preserve"><value>MomoTalk をしまう</value></data>
+  <data name="FloatingEntryOpen" xml:space="preserve"><value>MomoTalk を開く</value></data>
+  <data name="FloatingEntryReveal" xml:space="preserve"><value>MomoTalk を表示</value></data>
   <data name="FollowClient" xml:space="preserve"><value>クライアントに従う</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>プラグイン言語に従う</value></data>
   <data name="FreeCompany" xml:space="preserve"><value>フリーカンパニー</value></data>

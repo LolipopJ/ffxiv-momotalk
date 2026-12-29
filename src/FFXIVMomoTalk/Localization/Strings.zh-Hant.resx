@@ -123,6 +123,11 @@
   <data name="Filter" xml:space="preserve"><value>篩選</value></data>
   <data name="FilterByTag" xml:space="preserve"><value>篩選此標籤</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>依標籤篩選</value></data>
+  <data name="FloatingEntryClose" xml:space="preserve"><value>關閉 MomoTalk</value></data>
+  <data name="FloatingEntryExpand" xml:space="preserve"><value>展開 MomoTalk</value></data>
+  <data name="FloatingEntryHide" xml:space="preserve"><value>收起 MomoTalk</value></data>
+  <data name="FloatingEntryOpen" xml:space="preserve"><value>開啟 MomoTalk</value></data>
+  <data name="FloatingEntryReveal" xml:space="preserve"><value>呼出 MomoTalk</value></data>
   <data name="FollowClient" xml:space="preserve"><value>跟隨遊戲語言</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>跟隨插件語言</value></data>
   <data name="FreeCompany" xml:space="preserve"><value>公會</value></data>

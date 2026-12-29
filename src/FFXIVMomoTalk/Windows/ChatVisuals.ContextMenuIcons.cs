@@ -40,6 +40,9 @@ internal static partial class ChatVisuals
             case ContextMenuIcon.Hide:
                 DrawEyeOffIcon(draw, center, size, col, bgCol);
                 break;
+            case ContextMenuIcon.Close:
+                DrawCloseIcon(draw, center, size * 0.86f, col, MathF.Max(1.35f, size * 0.115f));
+                break;
             case ContextMenuIcon.Restore:
                 DrawRestoreIcon(draw, center, size * 0.96f, col, MathF.Max(1.3f, size * 0.105f));
                 break;
@@ -507,6 +510,7 @@ internal enum ContextMenuIcon
     Rename,
     Archive,
     Hide,
+    Close,
     Restore,
     Delete,
     Filter,

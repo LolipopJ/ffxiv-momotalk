@@ -20,7 +20,9 @@ internal sealed class FloatingEntryWindow : Window
     private readonly Configuration config;
     private readonly Action saveConfig;
     private readonly ISharedImmediateTexture entryTexture;
+    private readonly Func<MainWindowToggleAction> getToggleAction;
     private readonly Action onToggleMain;
+    private readonly Action onCloseMain;
 
     private bool dragging;
     private Vector2 dragWindowOrigin;
@@ -32,14 +34,18 @@ internal sealed class FloatingEntryWindow : Window
         Configuration config,
         Action saveConfig,
         ITextureProvider textures,
-        Action onToggleMain
+        Func<MainWindowToggleAction> getToggleAction,
+        Action onToggleMain,
+        Action onCloseMain
     )
         : base("##FFXIVMomoTalkEntry")
     {
         this.directory = directory;
         this.config = config;
         this.saveConfig = saveConfig;
+        this.getToggleAction = getToggleAction;
         this.onToggleMain = onToggleMain;
+        this.onCloseMain = onCloseMain;
         entryTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, EntryResourceName);
 
         IsOpen = true;
@@ -144,24 +150,41 @@ internal sealed class FloatingEntryWindow : Window
         if (clicked && !wasDragging)
             onToggleMain();
 
+        var toggleAction = getToggleAction();
         if (hovered && !dragging && !menuOpen)
-            ChatVisuals.SetTooltip(Loc.Text("AppName"));
+            ChatVisuals.SetTooltip(GetTooltipText(toggleAction));
 
         using (var menu = ChatVisuals.BeginContextMenu(ContextMenuId, scale))
         {
-            if (
-                menu.IsOpen
-                && ChatVisuals.ContextMenuItem(
-                    "##ctx-hide-floating-entry",
-                    Loc.Text("HideFloatingEntry"),
-                    140f * scale,
-                    scale,
-                    icon: ContextMenuIcon.Hide
-                )
-            )
+            if (menu.IsOpen)
             {
-                config.ShowFloatingEntry = false;
-                saveConfig();
+                if (
+                    toggleAction != MainWindowToggleAction.Open
+                    && ChatVisuals.ContextMenuItem(
+                        "##ctx-close-momotalk",
+                        Loc.Text("FloatingEntryClose"),
+                        140f * scale,
+                        scale,
+                        icon: ContextMenuIcon.Close
+                    )
+                )
+                {
+                    onCloseMain();
+                }
+
+                if (
+                    ChatVisuals.ContextMenuItem(
+                        "##ctx-hide-floating-entry",
+                        Loc.Text("HideFloatingEntry"),
+                        140f * scale,
+                        scale,
+                        icon: ContextMenuIcon.Hide
+                    )
+                )
+                {
+                    config.ShowFloatingEntry = false;
+                    saveConfig();
+                }
             }
         }
 
@@ -177,6 +200,17 @@ internal sealed class FloatingEntryWindow : Window
         var half = imageSize * (0.5f * zoom);
         ImGui.GetWindowDrawList().AddImage(wrap.Handle, center - half, center + half);
     }
+
+    private static string GetTooltipText(MainWindowToggleAction action) =>
+        action switch
+        {
+            MainWindowToggleAction.Open => Loc.Text("FloatingEntryOpen"),
+            MainWindowToggleAction.Close => Loc.Text("FloatingEntryClose"),
+            MainWindowToggleAction.Expand => Loc.Text("FloatingEntryExpand"),
+            MainWindowToggleAction.RevealFromEdge => Loc.Text("FloatingEntryReveal"),
+            MainWindowToggleAction.HideToEdge => Loc.Text("FloatingEntryHide"),
+            _ => Loc.Text("AppName"),
+        };
 
     private static Vector2 ComputeImageSize(float scale)
     {

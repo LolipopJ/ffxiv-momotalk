@@ -210,6 +210,38 @@ foreach (var target in new[] { "Bottom", "BottomLeft", "BottomRight" })
     }
 }
 
+// 3b. Left/Right top-edge anchor stability across collapse/expand height changes.
+foreach (var target in new[] { "Left", "Right" })
+{
+    var expandedSize = new Vector2(840f, 560f);
+    var startPos = new Vector2(target == "Left" ? vpPos.X : vpPos.X + vpSize.X - expandedSize.X, vpPos.Y + 400f);
+    var ratio = (float)
+        dockType
+            .GetMethod("ComputeAnchorRatio")!
+            .Invoke(null, [Enum.Parse(targetType, target), startPos, expandedSize, vpPos, vpSize])!;
+    foreach (var height in new[] { 560f, 240f, 46f, 560f })
+    {
+        var size = new Vector2(840f, height);
+        var shown = ComputeShown(target, size, vpPos, vpSize, ratio);
+        Assert(
+            Approx(shown.Y, startPos.Y),
+            $"{target} height {height} must keep top header bar at Y={startPos.Y}, got {shown.Y}."
+        );
+    }
+
+    // If a collapsed bar was parked near the viewport bottom, expanding must clamp cleanly within the viewport.
+    var bottomCollapsedPos = new Vector2(startPos.X, vpBottom - 46f);
+    var bottomRatio = (float)
+        dockType
+            .GetMethod("ComputeAnchorRatio")!
+            .Invoke(null, [Enum.Parse(targetType, target), bottomCollapsedPos, new Vector2(840f, 46f), vpPos, vpSize])!;
+    var expandedFromBottom = ComputeShown(target, expandedSize, vpPos, vpSize, bottomRatio);
+    Assert(
+        Approx(expandedFromBottom.Y + expandedSize.Y, vpBottom),
+        $"{target} expanding from near bottom must clamp within viewport bottom."
+    );
+}
+
 // 4. Wake zones (single-edge padded handle vs corner diagonal zone).
 var rightShown = ComputeShown("Right", stdSize, vpPos, vpSize, 0.5f);
 var rightCenterY = rightShown.Y + stdSize.Y * 0.5f;
@@ -363,10 +395,114 @@ Assert(!GetAwaitingArm(dock), "Outside click must disarm awaitingArm.");
 Advance(dock, 0.60f, stdSize, vpPos, vpSize, outsideMouse);
 Assert(GetState(dock) == "DockedHidden", "After outside click, window must auto-hide.");
 
+// 7b. Manual hide via TryHideIfShown bypasses blocked/inWin during slide and reverses cleanly on re-reveal.
+_ = dockType.GetMethod("TryRevealIfHidden")!.Invoke(dock, null);
+Advance(dock, 0.30f, stdSize, vpPos, vpSize, outsideMouse);
+Assert(GetState(dock) == "DockedShown" && GetAwaitingArm(dock), "Window must be DockedShown before manual hide test.");
+
+var manualHidden = (bool)dockType.GetMethod("TryHideIfShown")!.Invoke(dock, null)!;
+Assert(
+    manualHidden && GetState(dock) == "Hiding" && !GetAwaitingArm(dock),
+    "TryHideIfShown must enter Hiding and disarm."
+);
+
+// Even with blocked=true (e.g. Settings/Static modal open) and mouse inside window, manual hide must complete to DockedHidden.
+Advance(dock, 0.40f, stdSize, vpPos, vpSize, insidePt, inWin: true, blocked: true);
+Assert(GetState(dock) == "DockedHidden", "Manual hide must complete to DockedHidden despite blocked and inWin.");
+Assert(
+    !(bool)dockType.GetMethod("TryHideIfShown")!.Invoke(dock, null)!,
+    "TryHideIfShown must return false when already DockedHidden."
+);
+
+// Reveal mid-slide, then immediately manual-hide mid-Showing.
+Assert(
+    (bool)dockType.GetMethod("TryRevealIfHidden")!.Invoke(dock, null)!,
+    "TryRevealIfHidden must reveal from DockedHidden."
+);
+Advance(dock, 0.06f, stdSize, vpPos, vpSize, outsideMouse);
+Assert(GetState(dock) == "Showing", "Window should be mid-Showing before mid-slide manual hide.");
+Assert(
+    (bool)dockType.GetMethod("TryHideIfShown")!.Invoke(dock, null)!,
+    "TryHideIfShown must reverse Showing into Hiding."
+);
+Advance(dock, 0.06f, stdSize, vpPos, vpSize, insidePt, inWin: true, blocked: true);
+Assert(GetState(dock) == "Hiding", "Mid-slide manual hide must remain in Hiding despite blocked/inWin.");
+
+// Re-reveal mid-Hiding must reverse back to Showing and finish in DockedShown.
+Assert(
+    (bool)dockType.GetMethod("TryRevealIfHidden")!.Invoke(dock, null)!,
+    "TryRevealIfHidden must reverse manual Hiding into Showing."
+);
+Advance(dock, 0.40f, stdSize, vpPos, vpSize, outsideMouse, blocked: true);
+Assert(GetState(dock) == "DockedShown", "Re-reveal during manual Hiding must finish in DockedShown.");
+
+// Return to DockedHidden before DisableAndReveal test.
+Assert((bool)dockType.GetMethod("TryHideIfShown")!.Invoke(dock, null)!, "Manual hide before DisableAndReveal.");
+Advance(dock, 0.40f, stdSize, vpPos, vpSize, outsideMouse);
+Assert(GetState(dock) == "DockedHidden", "Window must be DockedHidden before DisableAndReveal test.");
+
 // 8. DisableAndReveal slides back to shownPos and ends in Free.
 dockType.GetMethod("DisableAndReveal")!.Invoke(dock, null);
 Advance(dock, 0.40f, stdSize, vpPos, vpSize, outsideMouse);
 Assert(GetState(dock) == "Free" && GetTarget(dock) == "None", "DisableAndReveal must return to Free/None.");
+
+// 8b. Restoring dock state after plugin reload from an edge-aligned ImGui position.
+var reloadedDock = Activator.CreateInstance(dockType)!;
+var restoreMethod = dockType.GetMethod("DockFromRestoredBounds")!;
+var restoredTarget = restoreMethod
+    .Invoke(reloadedDock, [new Vector2(vpRight - stdSize.X, vpPos.Y + 200f), stdSize, vpPos, vpSize, 4f, true])!
+    .ToString();
+Assert(
+    restoredTarget == "Right" && GetState(reloadedDock) == "DockedShown" && GetAwaitingArm(reloadedDock),
+    "Edge-aligned restored window must immediately enter DockedShown with AwaitingArm=true."
+);
+Assert(
+    !(bool)dockType.GetProperty("IsSnapActive")!.GetValue(reloadedDock)!,
+    "Restored dock must not trigger a drag snap animation."
+);
+
+// Must stay visible until mouse enters+leaves or clicks outside, then auto-hide without dragging.
+Advance(reloadedDock, 0.50f, stdSize, vpPos, vpSize, outsideMouse);
+Assert(
+    GetState(reloadedDock) == "DockedShown",
+    "Restored dock must remain visible before first interaction disarms AwaitingArm."
+);
+_ = Tick(
+    reloadedDock,
+    0.02f,
+    stdSize,
+    vpPos,
+    vpSize,
+    1f,
+    new Vector2(vpRight - 50f, vpPos.Y + 250f),
+    inWin: true,
+    blocked: false,
+    camDown: false,
+    outClick: false
+);
+Advance(reloadedDock, 0.60f, stdSize, vpPos, vpSize, outsideMouse);
+Assert(
+    GetState(reloadedDock) == "DockedHidden",
+    "Restored dock must auto-hide after mouse enters and leaves without requiring a drag."
+);
+
+// Non-edge window or disabled setting must not auto-dock on restore.
+var freeReloaded = Activator.CreateInstance(dockType)!;
+Assert(
+    restoreMethod
+        .Invoke(
+            freeReloaded,
+            [new Vector2(vpRight - stdSize.X - 12f, vpPos.Y + 200f), stdSize, vpPos, vpSize, 4f, true]
+        )!
+        .ToString() == "None",
+    "Window 12px away from edge must stay Free on restore."
+);
+Assert(
+    restoreMethod
+        .Invoke(freeReloaded, [new Vector2(vpRight - stdSize.X, vpPos.Y + 200f), stdSize, vpPos, vpSize, 4f, false])!
+        .ToString() == "None",
+    "Disabled EnableEdgeAutoHide must not restore dock."
+);
 
 // 9. Viewport out-of-bounds clamping.
 Assert(

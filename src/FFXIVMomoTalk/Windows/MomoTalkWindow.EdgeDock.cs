@@ -4,6 +4,15 @@ using Dalamud.Interface.Utility;
 
 namespace FFXIVMomoTalk.Windows;
 
+internal enum MainWindowToggleAction
+{
+    Open,
+    Close,
+    Expand,
+    RevealFromEdge,
+    HideToEdge,
+}
+
 internal sealed partial class MomoTalkWindow
 {
     private readonly WindowEdgeDock edgeDock = new();
@@ -12,6 +21,7 @@ internal sealed partial class MomoTalkWindow
     private bool isWindowResizing;
     private bool lastFrameWindowFocused;
     private bool edgeDockNeedsViewportClamp;
+    private bool edgeDockNeedsInitialRestore = true;
     private Vector2? pendingClampedWindowPos;
     private bool forceApplyDockedPosOnce;
     private Vector2 lastObservedWinPos;
@@ -29,13 +39,47 @@ internal sealed partial class MomoTalkWindow
 
     internal bool IsEdgeDockHiddenOrTransitioning => edgeDock.IsHiddenOrTransitioning;
 
+    public MainWindowToggleAction GetToggleAction()
+    {
+        if (!IsOpen)
+            return MainWindowToggleAction.Open;
+
+        if (edgeDock.IsDocked)
+            return edgeDock.State is EdgeDockState.DockedHidden or EdgeDockState.Hiding
+                ? MainWindowToggleAction.RevealFromEdge
+                : MainWindowToggleAction.HideToEdge;
+
+        return windowCollapsed ? MainWindowToggleAction.Expand : MainWindowToggleAction.Close;
+    }
+
     public bool RevealIfDockedHidden()
     {
         if (!edgeDock.TryRevealIfHidden())
             return false;
 
+        if (windowCollapsed)
+            SetWindowCollapsed(false);
+
         explicitRevealFrame = ImGui.GetFrameCount();
         BringToFront();
+        return true;
+    }
+
+    public bool HideIfDockedShown()
+    {
+        if (!edgeDock.TryHideIfShown())
+            return false;
+
+        CommitActiveNote();
+        CloseColorPicker();
+        ResetCompletionState();
+        sessionState.ClearComposerFocus();
+        sessionState.TagEditor.PopupFriendId = null;
+        sessionState.TagEditor.FocusInput = false;
+        sessionState.ContextTagFriendId = null;
+        sessionState.ContextTagValue = null;
+        isHoveringEggMenu = false;
+        hoveredEggMenu = default;
         return true;
     }
 
@@ -94,6 +138,7 @@ internal sealed partial class MomoTalkWindow
         isWindowResizing = false;
         dragPreviewTarget = EdgeDockTarget.None;
         suppressEdgeDockOverlayThisFrame = false;
+        edgeDockNeedsInitialRestore = false;
         edgeDock.UndockImmediate();
     }
 #endif
@@ -170,6 +215,13 @@ internal sealed partial class MomoTalkWindow
                 )
             )
             {
+                if (
+                    prevState == EdgeDockState.DockedHidden
+                    && edgeDock.State == EdgeDockState.Showing
+                    && windowCollapsed
+                )
+                    SetWindowCollapsed(false);
+
                 var shouldPushPos =
                     edgeDock.State != EdgeDockState.DockedShown
                     || edgeDock.IsSnapActive
@@ -263,6 +315,7 @@ internal sealed partial class MomoTalkWindow
     private Vector2 ObserveWindowBoundsInDraw(Vector2 winPos, Vector2 winSize, float scale)
     {
         var vp = ImGui.GetMainViewport();
+        var clampedOutOfBounds = false;
         if (edgeDockNeedsViewportClamp)
         {
             edgeDockNeedsViewportClamp = false;
@@ -274,6 +327,30 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetWindowPos(clamped, ImGuiCond.Always);
                 pendingClampedWindowPos = clamped;
                 winPos = clamped;
+                clampedOutOfBounds = true;
+            }
+        }
+
+        if (edgeDockNeedsInitialRestore)
+        {
+            edgeDockNeedsInitialRestore = false;
+            if (
+                !edgeDock.IsDocked
+                && !clampedOutOfBounds
+                && config.EnableEdgeAutoHide
+                && WindowEdgeDock.IsPointInsideRect(winPos + winSize * 0.5f, vp.Pos, vp.Size)
+                && edgeDock.DockFromRestoredBounds(
+                    winPos,
+                    winSize,
+                    vp.Pos,
+                    vp.Size,
+                    WindowEdgeDock.RestoreSnapThreshold * scale,
+                    enabled: true
+                ) != EdgeDockTarget.None
+            )
+            {
+                explicitRevealFrame = ImGui.GetFrameCount();
+                forceApplyDockedPosOnce = true;
             }
         }
 

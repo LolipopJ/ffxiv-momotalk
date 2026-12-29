@@ -123,6 +123,11 @@
   <data name="Filter" xml:space="preserve"><value>Filtrer</value></data>
   <data name="FilterByTag" xml:space="preserve"><value>Filtrer par ce tag</value></data>
   <data name="FilterByTags" xml:space="preserve"><value>Filtrer par tags</value></data>
+  <data name="FloatingEntryClose" xml:space="preserve"><value>Fermer MomoTalk</value></data>
+  <data name="FloatingEntryExpand" xml:space="preserve"><value>Déplier MomoTalk</value></data>
+  <data name="FloatingEntryHide" xml:space="preserve"><value>Masquer MomoTalk</value></data>
+  <data name="FloatingEntryOpen" xml:space="preserve"><value>Ouvrir MomoTalk</value></data>
+  <data name="FloatingEntryReveal" xml:space="preserve"><value>Afficher MomoTalk</value></data>
   <data name="FollowClient" xml:space="preserve"><value>Langue du jeu</value></data>
   <data name="FollowPluginLanguage" xml:space="preserve"><value>Langue du plugin</value></data>
   <data name="FreeCompany" xml:space="preserve"><value>Compagnie libre</value></data>

@@ -149,6 +149,12 @@ internal sealed partial class MomoTalkWindow
 
     private void ToggleWindowCollapsed() => SetWindowCollapsed(!windowCollapsed);
 
+    public void ExpandFromToggle()
+    {
+        SetWindowCollapsed(false);
+        BringToFront();
+    }
+
     private void SetWindowCollapsed(bool collapsed)
     {
         if (windowCollapsed == collapsed && !collapseTransitionActive)

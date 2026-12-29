@@ -10,6 +10,10 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 - Add main window edge and corner magnetic auto-hide with theme-colored handles, drag edge preview, and a toggle in General settings.
 
+### Changed
+
+- Coordinate the floating entry button and `/momotalk` with edge auto-hide and collapsed bar mode (tucking docked windows back to the edge while preserving open modals, expanding collapsed windows, adding dynamic action tooltips, and adding Close MomoTalk to the floating entry context menu).
+
 ### Fixed
 
 - Fix a crash when deleting the last message of an ended temporary chat, and preserve active custom-named temporary chats, party recovery, and friend or channel cache state across reloads and zone changes.

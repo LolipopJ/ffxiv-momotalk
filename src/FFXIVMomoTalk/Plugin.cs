@@ -172,7 +172,15 @@ public sealed class Plugin : IAsyncDalamudPlugin
             mainWindow.OpenCreateStaticModal,
             mainWindow.OpenStaticConversation
         );
-        entryWindow = new FloatingEntryWindow(directory, config, SaveConfig, Textures, ToggleMainWindow);
+        entryWindow = new FloatingEntryWindow(
+            directory,
+            config,
+            SaveConfig,
+            Textures,
+            () => ActiveMainWindow.GetToggleAction(),
+            ToggleMainWindow,
+            CloseMainWindow
+        );
 #if DEBUG
         debugPromo = new DebugPromoController(
             root,
@@ -362,11 +370,25 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void ToggleMainWindow()
     {
         var window = ActiveMainWindow;
-        if (window.IsOpen && window.RevealIfDockedHidden())
-            return;
-
-        window.Toggle();
+        switch (window.GetToggleAction())
+        {
+            case MainWindowToggleAction.Open:
+            case MainWindowToggleAction.Close:
+                window.Toggle();
+                break;
+            case MainWindowToggleAction.Expand:
+                window.ExpandFromToggle();
+                break;
+            case MainWindowToggleAction.RevealFromEdge:
+                window.RevealIfDockedHidden();
+                break;
+            case MainWindowToggleAction.HideToEdge:
+                window.HideIfDockedShown();
+                break;
+        }
     }
+
+    private void CloseMainWindow() => ActiveMainWindow.IsOpen = false;
 
     private void ToggleFloatingEntry()
     {
