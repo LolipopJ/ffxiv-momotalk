@@ -133,7 +133,8 @@ internal sealed partial class MomoTalkWindow
         if (draft.Pending is { Submission.IsCompleted: true } pending)
         {
             if (
-                pending.Submission.IsCompletedSuccessfully
+                pending.ClearDraftOnSuccess
+                && pending.Submission.IsCompletedSuccessfully
                 && pending.Submission.Result
                 && draft.Revision == pending.Revision
             )
@@ -970,11 +971,14 @@ internal sealed partial class MomoTalkWindow
     private void SubmitDraft(SendTarget target, Draft draft)
     {
         if (draft.Pending is null && SubmitText(target, draft, draft.Text, draft.AutoTranslateTokens) is { } submission)
-            draft.Pending = (draft.Revision, submission);
+            draft.Pending = new(draft.Revision, submission, ClearDraftOnSuccess: true);
     }
 
-    private void SubmitReplyOption(SendTarget target, Draft draft, string replyText) =>
-        SubmitText(target, draft, replyText, autoTranslateTokens: null);
+    private void SubmitReplyOption(SendTarget target, Draft draft, string replyText)
+    {
+        if (draft.Pending is null && SubmitText(target, draft, replyText, autoTranslateTokens: null) is { } submission)
+            draft.Pending = new(draft.Revision, submission, ClearDraftOnSuccess: false);
+    }
 
     private Task<bool>? SubmitText(
         SendTarget target,

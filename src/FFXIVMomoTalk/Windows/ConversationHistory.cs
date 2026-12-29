@@ -5,6 +5,14 @@ namespace FFXIVMomoTalk.Windows;
 
 internal sealed class ConversationHistory
 {
+    private enum LoadPhase
+    {
+        Idle,
+        InitialLoading,
+        LoadingOlder,
+        PollingUpdates,
+    }
+
     private readonly MessageStore store;
     private readonly ulong owner;
     private readonly ConversationKey conversation;
@@ -13,8 +21,11 @@ internal sealed class ConversationHistory
     private readonly Dictionary<long, long[]> mergedBubbleIds = new();
     private readonly HashSet<long> loadedIds = new();
     private readonly List<long> arrivedIncomingIds = new();
+    private const int MaxArrivedIncomingIds = 64;
     private Task<MessagePage>? page;
     private Task<IReadOnlyList<ChatMessage>>? updates;
+    private LoadPhase phase;
+    private bool pendingLoadOlder;
     private bool initialized;
     private bool updateFailed;
     private long historyRevision;
@@ -38,10 +49,11 @@ internal sealed class ConversationHistory
 
     public bool HasOlder { get; private set; }
 
-    public bool IsLoading => page is not null;
+    public bool IsLoading => phase is LoadPhase.InitialLoading or LoadPhase.LoadingOlder;
 
     public bool ShowLoadingPlaceholder =>
-        IsLoading && !initialized && Environment.TickCount64 - initialLoadStartedAt >= LoadingPlaceholderDelayMs;
+        phase == LoadPhase.InitialLoading
+        && Environment.TickCount64 - initialLoadStartedAt >= LoadingPlaceholderDelayMs;
 
     public bool ReadFailed { get; private set; }
 
@@ -57,9 +69,16 @@ internal sealed class ConversationHistory
 
     public void LoadPage()
     {
-        if (page is not null || updates is not null)
+        if (page is not null)
             return;
 
+        if (updates is not null)
+        {
+            pendingLoadOlder = true;
+            return;
+        }
+
+        pendingLoadOlder = false;
         ReadFailed = false;
         updateFailed = false;
         if (!initialized)
@@ -69,6 +88,7 @@ internal sealed class ConversationHistory
             rejectionRevision = store.RejectionRevision;
         }
 
+        phase = initialized ? LoadPhase.LoadingOlder : LoadPhase.InitialLoading;
         MessageCursor? before = messages.Count > 0 ? messages[0].Cursor : null;
         page = ObserveFault(store.ReadPageAsync(owner, conversation, before));
     }
@@ -78,6 +98,7 @@ internal sealed class ConversationHistory
         if (page is { IsCompleted: true } loaded)
         {
             page = null;
+            phase = LoadPhase.Idle;
             if (loaded.IsCompletedSuccessfully)
             {
                 var result = loaded.Result;
@@ -112,6 +133,7 @@ internal sealed class ConversationHistory
         if (updates is { IsCompleted: true } refreshing)
         {
             updates = null;
+            phase = LoadPhase.Idle;
             if (refreshing.IsCompletedSuccessfully)
             {
                 ApplyUpdates(refreshing.Result);
@@ -124,6 +146,14 @@ internal sealed class ConversationHistory
             }
         }
 
+        if (pendingLoadOlder && !ReadFailed && page is null && updates is null)
+        {
+            if (HasOlder)
+                LoadPage();
+            else
+                pendingLoadOlder = false;
+        }
+
         if (!ReadFailed && store.Revision != historyRevision && initialized && page is null && updates is null)
         {
             historyRevision = store.Revision;
@@ -131,6 +161,7 @@ internal sealed class ConversationHistory
             var latestDisplayedId = bubbles.Count == 0 ? 0 : bubbles[^1].Id;
             long? rejectionMinId =
                 currentRejectionRevision != rejectionRevision && messages.Count > 0 ? minLoadedId : null;
+            phase = LoadPhase.PollingUpdates;
             updates = ObserveFault(
                 store.ReadUpdatesAsync(owner, conversation, latestId, latestDisplayedId, rejectionMinId)
             );
@@ -140,6 +171,7 @@ internal sealed class ConversationHistory
 
     public void Retry()
     {
+        pendingLoadOlder = false;
         if (updateFailed)
         {
             updateFailed = false;
@@ -210,7 +242,7 @@ internal sealed class ConversationHistory
                 messages.Add(message);
                 if (message.Outgoing)
                     AddedOutgoingMessages = true;
-                else if (!message.IsSystem)
+                else if (!message.IsSystem && arrivedIncomingIds.Count < MaxArrivedIncomingIds)
                     arrivedIncomingIds.Add(message.Id);
             }
             else

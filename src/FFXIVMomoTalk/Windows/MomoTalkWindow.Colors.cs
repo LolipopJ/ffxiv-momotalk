@@ -229,7 +229,8 @@ internal sealed partial class MomoTalkWindow
                 target,
                 storedRgb,
                 defaultRgb,
-                new Vector2(namePos.X, boxPos.Y + boxSize.Y + 4f * scale)
+                new Vector2(namePos.X, boxPos.Y + boxSize.Y + 4f * scale),
+                openedFrame: ImGui.GetFrameCount()
             );
             ImGui.OpenPopup(ColorPickerPopupId);
         }
@@ -303,9 +304,13 @@ internal sealed partial class MomoTalkWindow
         using var popup = ImRaii.Popup(ColorPickerPopupId);
         if (!popup)
         {
-            if (picker.IsOpen)
+            if (picker.Phase == ColorPickerPhase.Open)
             {
                 CommitPendingColor();
+                picker.Close();
+            }
+            else if (picker.Phase == ColorPickerPhase.Opening && ImGui.GetFrameCount() > picker.OpenedFrame)
+            {
                 picker.Close();
             }
 
@@ -319,7 +324,7 @@ internal sealed partial class MomoTalkWindow
         )
             ChatVisuals.NoteClickEffectSurfaceHovered();
 
-        picker.IsOpen = true;
+        picker.Phase = ColorPickerPhase.Open;
         var draw = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();
         var innerW = MathF.Max(100f * scale, ImGui.GetContentRegionAvail().X);
@@ -337,7 +342,7 @@ internal sealed partial class MomoTalkWindow
         if (resetClicked)
         {
             picker.LoadColor(null, defaultRgb);
-            SaveColor(target, null);
+            SaveColor(saveTarget, null);
         }
 
         DrawColorPickerBody(
@@ -499,7 +504,7 @@ internal sealed partial class MomoTalkWindow
             if (picked)
             {
                 picker.LoadColor(presetRgb, defaultRgb);
-                SaveColor(target, presetRgb);
+                SaveColor(saveTarget, presetRgb);
             }
         }
 
@@ -540,7 +545,7 @@ internal sealed partial class MomoTalkWindow
         if (ImGui.IsItemDeactivatedAfterEdit() && picker.Dirty)
         {
             picker.Dirty = false;
-            SaveColor(target, Vec3ToRgb(picker.Rgb));
+            SaveColor(saveTarget, Vec3ToRgb(picker.Rgb));
         }
 
         ImGui.Dummy(new Vector2(innerW, 6f * scale));
@@ -608,10 +613,11 @@ internal sealed partial class MomoTalkWindow
             if (FriendProfileStore.TryParseHexColor(picker.Hex, allowShortForm: true, out var parsedRgb))
             {
                 picker.LoadColor(parsedRgb, defaultRgb);
-                SaveColor(target, parsedRgb);
+                SaveColor(saveTarget, parsedRgb);
             }
             else
             {
+                picker.Dirty = false;
                 picker.HexInvalid = true;
             }
         }
@@ -668,7 +674,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         picker.Dirty = false;
-        SaveColor(picker.Target, Vec3ToRgb(picker.Rgb));
+        SaveColor(picker.CurrentSaveTarget, Vec3ToRgb(picker.Rgb));
     }
 
     private void CloseColorPicker()
@@ -677,89 +683,86 @@ internal sealed partial class MomoTalkWindow
         sessionState.ColorPicker.Close();
     }
 
-    private void SaveColor(ColorPickerTarget target, uint? colorRgb)
+    private void SaveColor(ColorSaveTarget saveTarget, uint? colorRgb)
     {
         var state = sessionState;
         if (state.Session is not { } active)
             return;
 
         var picker = state.ColorPicker;
-        switch (target.Kind)
+        switch (saveTarget.Kind)
         {
             case ColorPickerKind.FriendName:
             {
                 if (colorRgb is { } friendRgb)
-                    state.FriendColors[target.FriendContentId] = friendRgb & 0xFFFFFF;
+                    state.FriendColors[saveTarget.FriendContentId] = friendRgb & 0xFFFFFF;
                 else
-                    state.FriendColors.Remove(target.FriendContentId);
+                    state.FriendColors.Remove(saveTarget.FriendContentId);
 
                 state.FriendProfilesSync.MarkLocalMutation();
                 var nextFriendColorSave = friendProfileStore.SaveColorAsync(
                     active.ContentId,
-                    target.FriendContentId,
+                    saveTarget.FriendContentId,
                     colorRgb
                 );
                 ObserveStoreTask(nextFriendColorSave, "Failed to save friend name color.");
-                picker.TrackFriendSave(ColorSaveTarget.FriendName(target.FriendContentId), nextFriendColorSave);
+                picker.TrackFriendSave(saveTarget, nextFriendColorSave);
                 break;
             }
 
             case ColorPickerKind.GroupName:
             {
                 if (colorRgb is { } groupNameRgb)
-                    state.GroupNameColors[target.GroupKey] = groupNameRgb & 0xFFFFFF;
+                    state.GroupNameColors[saveTarget.GroupKey] = groupNameRgb & 0xFFFFFF;
                 else
-                    state.GroupNameColors.Remove(target.GroupKey);
+                    state.GroupNameColors.Remove(saveTarget.GroupKey);
 
                 state.GroupProfilesSync.MarkLocalMutation();
                 var nextGroupNameSave = groupProfileStore.SaveNameColorAsync(
                     active.ContentId,
-                    target.GroupKey,
+                    saveTarget.GroupKey,
                     colorRgb
                 );
                 ObserveStoreTask(nextGroupNameSave, "Failed to save group name color.");
-                picker.TrackGroupSave(ColorSaveTarget.GroupName(target.GroupKey), nextGroupNameSave);
+                picker.TrackGroupSave(saveTarget, nextGroupNameSave);
                 break;
             }
 
             case ColorPickerKind.GroupAvatar:
             {
+                if (saveTarget.AvatarTab == GroupAvatarTab.Icon)
+                    return;
+
                 state.GroupProfilesSync.MarkLocalMutation();
-                if (picker.AvatarTab == GroupAvatarTab.IconColor)
+                if (saveTarget.AvatarTab == GroupAvatarTab.IconColor)
                 {
                     if (colorRgb is { } iconRgb)
-                        state.GroupAvatarIconColors[target.GroupKey] = iconRgb & 0xFFFFFF;
+                        state.GroupAvatarIconColors[saveTarget.GroupKey] = iconRgb & 0xFFFFFF;
                     else
-                        state.GroupAvatarIconColors.Remove(target.GroupKey);
+                        state.GroupAvatarIconColors.Remove(saveTarget.GroupKey);
 
                     var nextIconColorSave = groupProfileStore.SaveAvatarIconColorAsync(
                         active.ContentId,
-                        target.GroupKey,
+                        saveTarget.GroupKey,
                         colorRgb
                     );
                     ObserveStoreTask(nextIconColorSave, "Failed to save group avatar icon color.");
-                    picker.TrackGroupSave(
-                        ColorSaveTarget.GroupAvatar(target.GroupKey, GroupAvatarTab.IconColor),
-                        nextIconColorSave
-                    );
+                    picker.TrackGroupSave(saveTarget, nextIconColorSave);
                 }
                 else
                 {
                     if (colorRgb is { } groupAvatarRgb)
-                        state.GroupAvatarColors[target.GroupKey] = groupAvatarRgb & 0xFFFFFF;
+                        state.GroupAvatarColors[saveTarget.GroupKey] = groupAvatarRgb & 0xFFFFFF;
                     else
-                        state.GroupAvatarColors.Remove(target.GroupKey);
+                        state.GroupAvatarColors.Remove(saveTarget.GroupKey);
 
                     var nextAvatarColorSave = groupProfileStore.SaveAvatarColorAsync(
                         active.ContentId,
-                        target.GroupKey,
+                        saveTarget.GroupKey,
                         colorRgb
                     );
                     ObserveStoreTask(nextAvatarColorSave, "Failed to save group avatar color.");
-                    picker.TrackGroupSave(
-                        ColorSaveTarget.GroupAvatar(target.GroupKey, GroupAvatarTab.Background),
-                        nextAvatarColorSave
-                    );
+                    picker.TrackGroupSave(saveTarget, nextAvatarColorSave);
                 }
 
                 break;

@@ -68,7 +68,11 @@ internal sealed partial class ChatCapture
                         PruneObservedLogsLocked();
                         var outgoing =
                             activeTrade is { } existing
-                            && existing.Partner.WorldId == waitingPartner.WorldId
+                            && (
+                                existing.Partner.WorldId == waitingPartner.WorldId
+                                || existing.Partner.WorldId == 0
+                                || waitingPartner.WorldId == 0
+                            )
                             && StringComparer.OrdinalIgnoreCase.Equals(existing.Partner.Name, waitingPartner.Name)
                             && existing.Outgoing;
                         activeTrade = new PendingTrade(waitingPartner, outgoing, new TradeDetailBuffer(), now);

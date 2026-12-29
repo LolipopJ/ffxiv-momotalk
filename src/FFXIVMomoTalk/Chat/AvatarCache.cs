@@ -17,6 +17,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 {
     private static readonly TimeSpan CacheAge = TimeSpan.FromDays(1);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(5);
+    private readonly Lock gate = new();
     private readonly Dictionary<AvatarKey, Lookup> lookups = new(AvatarKeyComparer.Instance);
     private readonly SemaphoreSlim requests = new(1);
     private readonly CancellationTokenSource shutdown = new();
@@ -27,13 +28,10 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     };
 
     private Task<LodestoneClient>? client;
-    private int disposed;
+    private bool disposed;
 
     public IDalamudTextureWrap? GetTexture(PlayerIdentity player)
     {
-        if (Volatile.Read(ref disposed) != 0)
-            return null;
-
         if (
             player.ContentId == 0
             && (string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World))
@@ -41,15 +39,28 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             return null;
 
         var key = AvatarKey.FromPlayer(player);
-        if (!lookups.TryGetValue(key, out var lookup))
+        Lookup lookup;
+        Task<CacheResult>? completed = null;
+        lock (gate)
         {
-            lookup = new Lookup();
-            lookups.Add(key, lookup);
+            if (disposed)
+                return null;
+
+            if (!lookups.TryGetValue(key, out lookup!))
+            {
+                lookup = new Lookup();
+                lookups.Add(key, lookup);
+            }
+
+            if (lookup.Work is { IsCompleted: true } finished)
+            {
+                lookup.Work = null;
+                completed = finished;
+            }
         }
 
-        if (lookup.Work is { IsCompleted: true } completed)
+        if (completed is not null)
         {
-            lookup.Work = null;
             if (completed.IsCompletedSuccessfully)
             {
                 var result = completed.Result;
@@ -70,8 +81,11 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             }
         }
 
-        if (Volatile.Read(ref disposed) == 0 && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
-            lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
+        lock (gate)
+        {
+            if (!disposed && lookup.Work is null && DateTimeOffset.UtcNow >= lookup.RefreshAfter)
+                lookup.Work = Task.Run(() => LoadAsync(key, player, lookup, shutdown.Token));
+        }
 
         return lookup.GetTextureWrap(textures);
     }
@@ -79,7 +93,11 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     public string GetLodestoneUrl(PlayerIdentity player)
     {
         var key = AvatarKey.FromPlayer(player);
-        if (lookups.TryGetValue(key, out var lookup) && lookup.LodestoneId is { Length: > 0 } id)
+        string? lodestoneId;
+        lock (gate)
+            lodestoneId = lookups.TryGetValue(key, out var lookup) ? lookup.LodestoneId : null;
+
+        if (lodestoneId is { Length: > 0 } id)
             return $"https://na.finalfantasyxiv.com/lodestone/character/{id}/";
 
         return $"https://na.finalfantasyxiv.com/lodestone/character/?q={Uri.EscapeDataString(player.Name)}&worldname={Uri.EscapeDataString(player.World)}";
@@ -87,14 +105,23 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
 
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0)
-            return;
+        Task<CacheResult>[] pendingWork;
+        Lookup[] allLookups;
+        lock (gate)
+        {
+            if (disposed)
+                return;
+
+            disposed = true;
+            allLookups = lookups.Values.ToArray();
+            pendingWork = allLookups.Select(lookup => lookup.Work).OfType<Task<CacheResult>>().ToArray();
+        }
 
         await shutdown.CancelAsync().ConfigureAwait(false);
         try
         {
-            await Task.WhenAll(lookups.Values.Select(lookup => lookup.Work ?? Task.FromResult(default(CacheResult))))
-                .ConfigureAwait(false);
+            if (pendingWork.Length > 0)
+                await Task.WhenAll(pendingWork).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -102,6 +129,9 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         }
         finally
         {
+            foreach (var lookup in allLookups)
+                lookup.FlushRetiredFile();
+
             images.Dispose();
             requests.Dispose();
             shutdown.Dispose();
@@ -244,9 +274,11 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
         );
         await WriteMetadataAsync(metadataPath, metadata, token).ConfigureAwait(false);
 
-        lookup.Publish(nextImagePath, avatar.Id);
-        if (currentImagePath is not null && !StringComparer.OrdinalIgnoreCase.Equals(currentImagePath, nextImagePath))
-            TryDeleteOldImage(currentImagePath);
+        var retired =
+            currentImagePath is not null && !StringComparer.OrdinalIgnoreCase.Equals(currentImagePath, nextImagePath)
+                ? currentImagePath
+                : null;
+        lookup.Publish(nextImagePath, avatar.Id, retired);
 
         return new CacheResult(nextImagePath, avatar.Id, fetchedAt + CacheAge);
     }
@@ -451,6 +483,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
     {
         private volatile string? path;
         private volatile string? lodestoneId;
+        private string? retiredPath;
         private string? texturePath;
         private ISharedImmediateTexture? texture;
 
@@ -467,6 +500,7 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             {
                 texturePath = null;
                 texture = null;
+                FlushRetiredFile();
                 return null;
             }
 
@@ -474,16 +508,30 @@ internal sealed class AvatarCache(string directory, ITextureProvider textures, I
             {
                 texture = textures.GetFromFileAbsolute(currentPath);
                 texturePath = currentPath;
+                FlushRetiredFile();
             }
 
             return texture?.GetWrapOrDefault();
         }
 
-        public void Publish(string? imagePath, string? id)
+        public void Publish(string? imagePath, string? id, string? retired = null)
         {
-            path = imagePath;
+            if (!string.IsNullOrEmpty(imagePath))
+                path = imagePath;
             if (!string.IsNullOrEmpty(id))
                 lodestoneId = id;
+            if (!string.IsNullOrEmpty(retired))
+            {
+                var previous = Interlocked.Exchange(ref retiredPath, retired);
+                if (previous is not null && !StringComparer.OrdinalIgnoreCase.Equals(previous, retired))
+                    TryDeleteOldImage(previous);
+            }
+        }
+
+        public void FlushRetiredFile()
+        {
+            if (Interlocked.Exchange(ref retiredPath, null) is { } old)
+                TryDeleteOldImage(old);
         }
     }
 }

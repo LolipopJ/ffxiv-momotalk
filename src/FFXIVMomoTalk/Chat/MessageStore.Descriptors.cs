@@ -459,11 +459,13 @@ internal sealed partial class MessageStore
             using var transaction = connection.BeginTransaction();
             long conversationId;
             long? lastMessageId;
+            long endedAt;
+            bool isCustomNamed;
             using (var select = connection.CreateCommand())
             {
                 select.Transaction = transaction;
                 select.CommandText = """
-                    SELECT id, last_message_id
+                    SELECT id, last_message_id, ended_at, is_custom_named
                     FROM conversations
                     WHERE kind = $kind AND stable_key = $stableKey
                     """;
@@ -477,6 +479,8 @@ internal sealed partial class MessageStore
 
                 conversationId = reader.GetInt64(0);
                 lastMessageId = reader.IsDBNull(1) ? null : reader.GetInt64(1);
+                endedAt = reader.GetInt64(2);
+                isCustomNamed = reader.GetBoolean(3);
             }
 
             var deletedRejections = 0;
@@ -546,7 +550,7 @@ internal sealed partial class MessageStore
                 }
 
                 var shouldPruneEmptyTemp = false;
-                if (nextLastId is null && key.IsTemporary)
+                if (nextLastId is null && key.IsTemporary && !(endedAt == 0 && isCustomNamed))
                 {
                     using var anyRemaining = connection.CreateCommand();
                     anyRemaining.Transaction = transaction;

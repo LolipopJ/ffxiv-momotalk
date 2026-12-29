@@ -190,6 +190,9 @@ internal sealed partial class MomoTalkWindow
             Reorder(snapshot);
     }
 
+    private void ClearConversationSelection() =>
+        sessionState.ClearConversationSelection(clearNarrowDetail: activeTab is NavTab.Chats or NavTab.HiddenChats);
+
     private void UpdateSummaries(SocialSnapshot snapshot)
     {
         var state = sessionState;
@@ -226,7 +229,7 @@ internal sealed partial class MomoTalkWindow
                 && deferred?.Key != selected.Key
             )
             {
-                state.ClearConversationSelection();
+                ClearConversationSelection();
                 ResetCompletionState();
             }
         }
@@ -284,7 +287,7 @@ internal sealed partial class MomoTalkWindow
         aiReply.Clear(conversationDesc.Key);
         chatTranslation.ClearTranslationState(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
-            state.ClearConversationSelection();
+            ClearConversationSelection();
 
         Reorder(snapshot);
     }

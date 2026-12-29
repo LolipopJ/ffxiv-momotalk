@@ -56,6 +56,13 @@ internal sealed partial class MomoTalkWindow
 
     private void OnEdgeDockWindowClosed()
     {
+        isHeaderDragging = false;
+        hasDraggedHeader = false;
+        isWindowResizing = false;
+        dragPreviewTarget = EdgeDockTarget.None;
+        pendingClampedWindowPos = null;
+        forceApplyDockedPosOnce = false;
+        suppressEdgeDockOverlayThisFrame = false;
         RestorePositionIfHiddenOrSnapping();
         edgeDock.OnWindowClosed();
     }
@@ -270,22 +277,26 @@ internal sealed partial class MomoTalkWindow
             }
         }
 
-        if (!isHeaderDragging && !IsCollapseDrivingSize && !edgeDock.IsHiddenOrTransitioning && hasObservedWindowBounds)
+        var mouseLeftDown = ImGui.IsMouseDown(ImGuiMouseButton.Left);
+        if (isWindowResizing && !mouseLeftDown)
         {
-            var sizeChanged = (winSize - lastObservedWinSize).LengthSquared() > 0.25f;
-            if (sizeChanged && ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            isWindowResizing = false;
+            if (!isHeaderDragging && !IsCollapseDrivingSize && !edgeDock.IsHiddenOrTransitioning && edgeDock.IsDocked)
             {
-                isWindowResizing = true;
+                edgeDock.UpdateAnchorFromBounds(winPos, winSize, vp.Pos, vp.Size);
+                forceApplyDockedPosOnce = true;
             }
-            else if (isWindowResizing && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
-            {
-                isWindowResizing = false;
-                if (edgeDock.IsDocked)
-                {
-                    edgeDock.UpdateAnchorFromBounds(winPos, winSize, vp.Pos, vp.Size);
-                    forceApplyDockedPosOnce = true;
-                }
-            }
+        }
+        else if (
+            !isHeaderDragging
+            && !IsCollapseDrivingSize
+            && !edgeDock.IsHiddenOrTransitioning
+            && hasObservedWindowBounds
+            && mouseLeftDown
+            && (winSize - lastObservedWinSize).LengthSquared() > 0.25f
+        )
+        {
+            isWindowResizing = true;
         }
 
         lastObservedWinPos = winPos;

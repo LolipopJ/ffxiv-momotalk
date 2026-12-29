@@ -57,6 +57,7 @@ internal sealed partial class AiReplyService(
 ) : IAiReplyService, IAsyncDisposable
 {
     private const int MaxErrorPreviewLength = 140;
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
     private static readonly AiNotice InvalidEndpointMessage = new("AiInvalidEndpoint");
     private static readonly JsonSerializerOptions ExampleJsonOptions = new()
     {
@@ -72,7 +73,7 @@ internal sealed partial class AiReplyService(
         }
     )
     {
-        Timeout = TimeSpan.FromSeconds(30),
+        Timeout = TimeSpan.FromSeconds(35),
         MaxResponseContentBufferSize = 1024 * 1024,
     };
     private readonly CancellationTokenSource shutdown = new();
@@ -93,20 +94,26 @@ internal sealed partial class AiReplyService(
 
     public void Attach()
     {
-        if (attached)
-            return;
+        lock (gate)
+        {
+            if (disposed || attached)
+                return;
 
-        capture.Captured += OnCaptured;
-        attached = true;
+            capture.Captured += OnCaptured;
+            attached = true;
+        }
     }
 
     public void Detach()
     {
-        if (!attached)
-            return;
+        lock (gate)
+        {
+            if (!attached)
+                return;
 
-        capture.Captured -= OnCaptured;
-        attached = false;
+            capture.Captured -= OnCaptured;
+            attached = false;
+        }
     }
 
     public AiReplySnapshot GetState(ConversationKey key)
@@ -148,7 +155,7 @@ internal sealed partial class AiReplyService(
         List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
-            if (ReferenceEquals(activeSession, session))
+            if (disposed || ReferenceEquals(activeSession, session))
                 return;
 
             toCancel = SyncSessionLocked(session);
@@ -168,6 +175,7 @@ internal sealed partial class AiReplyService(
     )
     {
         List<CancellationTokenSource>? toCancel = null;
+        var alreadyLoading = false;
         lock (gate)
         {
             if (disposed || !config.IsAiReplyConfigured)
@@ -176,68 +184,82 @@ internal sealed partial class AiReplyService(
             if (!ReferenceEquals(activeSession, session))
                 toCancel = SyncSessionLocked(session);
 
-            if (states.TryGetValue(conversation.Key, out var existing) && existing.Status == AiReplyStatus.Loading)
+            if (states.TryGetValue(conversation.Key, out var existing))
             {
-                CancelAllSafely(toCancel);
-                return false;
+                if (existing.Status == AiReplyStatus.Loading)
+                {
+                    alreadyLoading = true;
+                }
+                else if (existing.Cts is { } staleCts)
+                {
+                    (toCancel ??= []).Add(staleCts);
+                    existing.Cts = null;
+                }
             }
 
-            var endpoint = config.LlmEndpoint;
-            var apiKey = config.LlmApiKey;
-            var model = config.LlmModel;
-            var prompt = config.EffectiveLlmPrompt;
-            var examples = SnapshotExamples(config.EffectiveLlmExamples);
-            var windowMinutes = config.LlmContextWindowMinutes;
-            var maxMessages = config.LlmContextMaxMessages;
-            var minMessages = Math.Min(config.LlmContextMinMessages, maxMessages);
-            var forcedLanguage = string.IsNullOrWhiteSpace(forcedLanguageCode)
-                ? null
-                : Loc.NormalizeLanguageCode(forcedLanguageCode);
-            var uiLanguage = Loc.NormalizeLanguageCode(Loc.Culture.Name);
-
-            var fallbackMessages = messages
-                .Where(message => message.Rejection is null && message.IncludeInAiContext)
-                .TakeLast(maxMessages)
-                .ToArray();
-
-            var generationId = ++nextGenerationId;
-            var requestCts = new CancellationTokenSource();
-            var state = new ConversationReplyState
+            if (alreadyLoading)
             {
-                Status = AiReplyStatus.Loading,
-                Options = [],
-                ErrorMessage = null,
-                GenerationId = generationId,
-                Cts = requestCts,
-            };
-            states[conversation.Key] = state;
+                // Cancel any detached session CTS outside lock.
+            }
+            else
+            {
+                var endpoint = config.LlmEndpoint;
+                var apiKey = config.LlmApiKey;
+                var model = config.LlmModel;
+                var prompt = config.EffectiveLlmPrompt;
+                var examples = SnapshotExamples(config.EffectiveLlmExamples);
+                var windowMinutes = config.LlmContextWindowMinutes;
+                var maxMessages = config.LlmContextMaxMessages;
+                var minMessages = Math.Min(config.LlmContextMinMessages, maxMessages);
+                var forcedLanguage = string.IsNullOrWhiteSpace(forcedLanguageCode)
+                    ? null
+                    : Loc.NormalizeLanguageCode(forcedLanguageCode);
+                var uiLanguage = Loc.NormalizeLanguageCode(Loc.Culture.Name);
 
-            var request = new GenerationRequest(
-                session,
-                conversation,
-                target,
-                channelTag,
-                endpoint,
-                apiKey,
-                model,
-                prompt,
-                examples,
-                windowMinutes,
-                minMessages,
-                maxMessages,
-                fallbackMessages,
-                note?.Trim(),
-                forcedLanguage,
-                uiLanguage,
-                generationId,
-                requestCts
-            );
+                var fallbackMessages = messages
+                    .Where(message => message.Rejection is null && message.IncludeInAiContext)
+                    .TakeLast(maxMessages)
+                    .ToArray();
 
-            inFlight[generationId] = Task.Run(() => RunGenerateAsync(request));
+                var generationId = ++nextGenerationId;
+                var requestCts = new CancellationTokenSource();
+                var state = new ConversationReplyState
+                {
+                    Status = AiReplyStatus.Loading,
+                    Options = [],
+                    ErrorMessage = null,
+                    GenerationId = generationId,
+                    Cts = requestCts,
+                };
+                states[conversation.Key] = state;
+
+                var request = new GenerationRequest(
+                    session,
+                    conversation,
+                    target,
+                    channelTag,
+                    endpoint,
+                    apiKey,
+                    model,
+                    prompt,
+                    examples,
+                    windowMinutes,
+                    minMessages,
+                    maxMessages,
+                    fallbackMessages,
+                    note?.Trim(),
+                    forcedLanguage,
+                    uiLanguage,
+                    generationId,
+                    requestCts
+                );
+
+                inFlight[generationId] = Task.Run(() => RunGenerateAsync(request));
+            }
         }
 
         CancelAllSafely(toCancel);
-        return true;
+        return !alreadyLoading;
     }
 
     public async ValueTask DisposeAsync()
@@ -252,6 +274,11 @@ internal sealed partial class AiReplyService(
 
             disposed = true;
             activeSession = null;
+            if (attached)
+            {
+                capture.Captured -= OnCaptured;
+                attached = false;
+            }
             running = inFlight.Values.ToArray();
             stateCts = TakeAllStateCtsLocked();
             testCts = ResetConnectionTestLocked();
@@ -259,7 +286,6 @@ internal sealed partial class AiReplyService(
 
         CancelAllSafely(stateCts);
         CancelSafely(testCts);
-        Detach();
         await shutdown.CancelAsync().ConfigureAwait(false);
 
         if (running.Length > 0)
@@ -347,6 +373,7 @@ internal sealed partial class AiReplyService(
 
     private async Task RunGenerateAsync(GenerationRequest request)
     {
+        using var timeoutCts = new CancellationTokenSource(RequestTimeout);
         try
         {
             if (!TryBuildCompletionsUri(request.Endpoint, out var endpointUri) || endpointUri is null)
@@ -362,7 +389,11 @@ internal sealed partial class AiReplyService(
                 return;
             }
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, request.Cts.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                shutdown.Token,
+                request.Cts.Token,
+                timeoutCts.Token
+            );
             IReadOnlyList<ChatMessage> loadedMessages;
             try
             {
@@ -448,6 +479,17 @@ internal sealed partial class AiReplyService(
             when (shutdown.IsCancellationRequested || request.Cts.IsCancellationRequested)
         {
             // Superseded, cleared, switched character, or shutting down.
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+        {
+            CommitResult(
+                request.Session,
+                request.Conversation.Key,
+                request.GenerationId,
+                AiReplyStatus.Error,
+                [],
+                new("AiRequestTimedOut")
+            );
         }
         catch (OperationCanceledException)
         {

@@ -378,7 +378,7 @@ internal sealed partial class MomoTalkWindow
         UnhideConversation(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
         {
-            state.ClearConversationSelection();
+            ClearConversationSelection();
             ResetCompletionState();
         }
 
@@ -447,7 +447,7 @@ internal sealed partial class MomoTalkWindow
         state.Drafts.Remove(conversationDesc.Key);
         if (state.Selected?.Key == conversationDesc.Key)
         {
-            state.ClearConversationSelection();
+            ClearConversationSelection();
             ResetCompletionState();
         }
 

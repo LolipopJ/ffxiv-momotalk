@@ -2,7 +2,12 @@ namespace FFXIVMomoTalk.Chat;
 
 internal sealed partial class SocialDirectory
 {
-    private readonly record struct ConfirmedStaticChange(PlayerSession Owner, string StableKey, StaticGroup? Group);
+    private readonly record struct ConfirmedStaticChange(
+        PlayerSession Owner,
+        string StableKey,
+        StaticGroup? Group,
+        long Revision
+    );
 
     public Task<StaticGroup?> CreateStaticAsync(PlayerSession owner, ActiveParty party, string rawName) =>
         CreateStaticAsync(owner, party.Members, rawName);
@@ -103,7 +108,7 @@ internal sealed partial class SocialDirectory
                     if (!completed.GetAwaiter().GetResult())
                         return false;
 
-                    confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null));
+                    confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, stableKey, null, statics.Revision));
                     ObserveTask(
                         messages.RecordExistingOnlyAsync(
                             new CapturedMessage(
@@ -133,7 +138,7 @@ internal sealed partial class SocialDirectory
         System.Globalization.CultureInfo culture
     )
     {
-        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
+        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group, statics.Revision));
         var reformNotice = string.Format(culture, Loc.TextFor(culture, "StaticReformed"), group.Name);
         ObserveTask(
             messages.RecordStaticReformedAsync(owner.ContentId, group.Key, group.Name, reformNotice, owner.Player),
@@ -144,7 +149,7 @@ internal sealed partial class SocialDirectory
 
     private StaticGroup ConfirmStaticWrite(PlayerSession owner, StaticGroup group, string? renameNotice = null)
     {
-        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group));
+        confirmedStatics.Enqueue(new ConfirmedStaticChange(owner, group.StableKey, group, statics.Revision));
         ObserveTask(
             messages.RenameConversationAsync(
                 owner.ContentId,
@@ -177,11 +182,24 @@ internal sealed partial class SocialDirectory
                     foreach (var group in completed.Result)
                         loadedStatics[group.StableKey] = group;
 
+                    loadedStaticsRevision = staticsRevision;
+                    staticsRetryAfter = 0;
                     Publish(Current with { Statics = loadedStatics });
                 }
                 else if (completed.Exception is { } exception)
                 {
                     log.Error(exception, "Failed to read static groups.");
+                    if (
+                        Current.Statics is null
+                        && !statics.IsIncompatibleFor(session.ContentId)
+                        && !statics.HasMigrationFailure(session.ContentId)
+                    )
+                    {
+                        staticsRevision = -1;
+                        staticsRetryAfter =
+                            System.Diagnostics.Stopwatch.GetTimestamp()
+                            + (long)(TimeSpan.FromSeconds(5).TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+                    }
                 }
             }
         }
@@ -190,7 +208,7 @@ internal sealed partial class SocialDirectory
         {
             while (confirmedStatics.TryDequeue(out var confirmed))
             {
-                if (!ReferenceEquals(confirmed.Owner, session))
+                if (!ReferenceEquals(confirmed.Owner, session) || confirmed.Revision <= loadedStaticsRevision)
                     continue;
 
                 var snapshot = Current;
@@ -222,10 +240,16 @@ internal sealed partial class SocialDirectory
         {
             staticsReloadRequested = false;
             staticsRevision = -1;
+            staticsRetryAfter = 0;
         }
 
-        if (staticsQuery is null && staticsRevision != statics.Revision)
+        if (
+            staticsQuery is null
+            && staticsRevision != statics.Revision
+            && (staticsRetryAfter == 0 || System.Diagnostics.Stopwatch.GetTimestamp() >= staticsRetryAfter)
+        )
         {
+            staticsRetryAfter = 0;
             staticsRevision = statics.Revision;
             staticsQueryFor = session;
             staticsQuery = statics.ReadStaticsAsync(session.ContentId);

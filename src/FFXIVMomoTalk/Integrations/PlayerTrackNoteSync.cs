@@ -26,9 +26,19 @@ internal sealed class PlayerTrackNoteSync(
     private readonly Queue<ulong> priorityQueue = new();
     private readonly HashSet<ulong> priorityQueuedIds = [];
 
+    private enum CacheReadPhase
+    {
+        NotStarted,
+        Reading,
+        Completed,
+        Failed,
+    }
+
     private readonly Dictionary<ulong, string?> dirtyNotes = [];
-    private (Task<bool> Task, KeyValuePair<ulong, string?>[] Batch)? pendingWrite;
+    private (long Generation, ulong Owner, Task<bool> Task, KeyValuePair<ulong, string?>[] Batch)? pendingWrite;
     private long retryAfter;
+    private readonly HashSet<ulong> ipcNotReadyRetryIds = [];
+    private long ipcNotReadyRetryAfter;
 
     private long generation;
     private long notesRevision;
@@ -37,12 +47,11 @@ internal sealed class PlayerTrackNoteSync(
     private bool hasFriendList;
     private IReadOnlyDictionary<ulong, PlayerIdentity>? lastReconciledFriends;
     private (long Generation, ulong Owner, Task<Dictionary<ulong, string>> Task)? pendingCacheRead;
-    private bool cacheReadStarted;
-    private bool cacheReadFailed;
+    private CacheReadPhase cacheReadPhase;
 
     public bool IsActive => active;
 
-    public bool HasCacheReadFailed => cacheReadFailed;
+    public bool HasCacheReadFailed => cacheReadPhase == CacheReadPhase.Failed;
 
     public long NotesRevision => Interlocked.Read(ref notesRevision);
 
@@ -62,11 +71,12 @@ internal sealed class PlayerTrackNoteSync(
         hasFriendList = false;
         lastReconciledFriends = null;
         pendingCacheRead = null;
-        cacheReadStarted = false;
-        cacheReadFailed = false;
+        cacheReadPhase = CacheReadPhase.NotStarted;
         dirtyNotes.Clear();
         pendingWrite = null;
         retryAfter = 0;
+        ipcNotReadyRetryIds.Clear();
+        ipcNotReadyRetryAfter = 0;
         knownFriendIds.Clear();
         if (notes.Count > 0)
         {
@@ -87,8 +97,7 @@ internal sealed class PlayerTrackNoteSync(
         if (!active || activeOwner == 0)
             return;
 
-        cacheReadStarted = false;
-        cacheReadFailed = false;
+        cacheReadPhase = CacheReadPhase.NotStarted;
         pendingCacheRead = null;
         retryAfter = 0;
     }
@@ -127,20 +136,20 @@ internal sealed class PlayerTrackNoteSync(
             Deactivate();
             active = true;
             activeOwner = owner;
-            generation++;
         }
 
-        if (!cacheReadStarted && !isCacheUnavailable(activeOwner))
+        if (cacheReadPhase == CacheReadPhase.NotStarted && !isCacheUnavailable(activeOwner))
         {
-            cacheReadStarted = true;
-            cacheReadFailed = false;
+            cacheReadPhase = CacheReadPhase.Reading;
             try
             {
-                pendingCacheRead = (generation, activeOwner, readCacheAsync(activeOwner));
+                var readTask = readCacheAsync(activeOwner);
+                ObserveFault(readTask);
+                pendingCacheRead = (generation, activeOwner, readTask);
             }
             catch (Exception ex)
             {
-                cacheReadFailed = true;
+                cacheReadPhase = CacheReadPhase.Failed;
                 onError(ex, "Failed to start PlayerTrack notes cache read.");
             }
         }
@@ -161,6 +170,7 @@ internal sealed class PlayerTrackNoteSync(
 
         if (completed.Task.IsCompletedSuccessfully)
         {
+            cacheReadPhase = CacheReadPhase.Completed;
             var changed = false;
             foreach (var (contentId, raw) in completed.Task.Result)
             {
@@ -187,7 +197,7 @@ internal sealed class PlayerTrackNoteSync(
         }
         else if (completed.Task.Exception is { } ex)
         {
-            cacheReadFailed = true;
+            cacheReadPhase = CacheReadPhase.Failed;
             onError(ex, "Failed to read PlayerTrack notes cache.");
         }
     }
@@ -219,6 +229,9 @@ internal sealed class PlayerTrackNoteSync(
                     autoQueuedIds.Remove(id);
                     priorityQueuedIds.Remove(id);
                     queuedPayloads.Remove(id);
+                    resolvedInEpoch.Remove(id);
+                    dirtyNotes.Remove(id);
+                    ipcNotReadyRetryIds.Remove(id);
                 }
 
                 if (notesRemoved)
@@ -261,6 +274,18 @@ internal sealed class PlayerTrackNoteSync(
         var opOwner = activeOwner;
         var opGen = generation;
         PollPendingWrite();
+
+        if (ipcNotReadyRetryIds.Count > 0 && Environment.TickCount64 >= ipcNotReadyRetryAfter)
+        {
+            foreach (var id in ipcNotReadyRetryIds)
+            {
+                if (knownFriendIds.Contains(id) && !priorityQueuedIds.Contains(id) && autoQueuedIds.Add(id))
+                    autoQueue.Enqueue(id);
+            }
+
+            ipcNotReadyRetryIds.Clear();
+            ipcNotReadyRetryAfter = 0;
+        }
 
         while (priorityQueue.Count > 0)
         {
@@ -324,6 +349,8 @@ internal sealed class PlayerTrackNoteSync(
         catch (IpcNotReadyError)
         {
             onDebug("PlayerTrack.GetPlayerNotes IPC is not ready.");
+            ipcNotReadyRetryIds.Add(contentId);
+            ipcNotReadyRetryAfter = Environment.TickCount64 + 5000;
             return true;
         }
         catch (Exception ex)
@@ -366,6 +393,9 @@ internal sealed class PlayerTrackNoteSync(
             return;
 
         pendingWrite = null;
+        if (!active || write.Generation != generation || write.Owner != activeOwner)
+            return;
+
         if (!write.Task.Result)
         {
             retryAfter = Environment.TickCount64 + 5000;
@@ -389,8 +419,16 @@ internal sealed class PlayerTrackNoteSync(
             return;
 
         var batch = dirtyNotes.ToArray();
-        pendingWrite = (WriteBatchAsync(activeOwner, batch), batch);
+        pendingWrite = (generation, activeOwner, WriteBatchAsync(activeOwner, batch), batch);
     }
+
+    private static void ObserveFault(Task task) =>
+        _ = task.ContinueWith(
+            static completed => _ = completed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
 
     private async Task<bool> WriteBatchAsync(ulong owner, KeyValuePair<ulong, string?>[] batch)
     {

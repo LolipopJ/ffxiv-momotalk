@@ -32,6 +32,7 @@ internal sealed class StoreSync<T>
 
     public void Invalidate()
     {
+        writeGeneration++;
         failed = false;
         revision = -1;
     }
@@ -69,6 +70,8 @@ internal sealed class StoreSync<T>
         }
         else if (hadWrites && pendingWrites.Count == 0)
         {
+            if (failed)
+                revision = -1;
             failed = false;
         }
 
@@ -104,9 +107,22 @@ internal sealed class StoreSync<T>
 
         if (query is null && pendingWrites.Count == 0 && !pauseQuery && !failed && revision != currentRevision)
         {
+            Task<T> started;
+            try
+            {
+                started = startQuery();
+            }
+            catch (Exception exception)
+            {
+                onQueryError?.Invoke(exception);
+                failed = true;
+                queryFailed = true;
+                return new StorePollResult<T>(hasValue, value, queryFailed);
+            }
+
             revision = currentRevision;
             queryWriteGeneration = writeGeneration;
-            query = startQuery();
+            query = started;
             ObserveFault(query);
         }
 

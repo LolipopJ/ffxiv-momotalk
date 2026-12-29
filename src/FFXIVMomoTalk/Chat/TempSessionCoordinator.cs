@@ -23,6 +23,16 @@ internal sealed class TempSessionCoordinator(
 
     private sealed record SavedTempState(SavedTempSlot? Party, SavedTempSlot? Alliance);
 
+    private enum TempResumePhase
+    {
+        Idle,
+        Loading,
+        AwaitingResolution,
+        Ready,
+        Suspended,
+    }
+
+    private readonly Lock queueGate = new();
     private ulong owner;
     private ConversationDescriptor? party;
     private ConversationDescriptor? alliance;
@@ -31,7 +41,7 @@ internal sealed class TempSessionCoordinator(
     private ConversationKey? viewed;
     private (ulong Owner, ConversationDescriptor Chat)? deferred;
     private Task<SavedTempState?>? resumeTask;
-    private bool resumeLoaded;
+    private TempResumePhase resumePhase;
     private SavedTempSlot? pendingPartyResume;
     private SavedTempSlot? pendingAllianceResume;
     private long nextScan;
@@ -46,32 +56,43 @@ internal sealed class TempSessionCoordinator(
     public SocialSnapshot Update(SocialSnapshot snapshot, int retentionDays)
     {
         var id = snapshot.Session?.ContentId ?? 0;
+        var retentionChanged = owner == id && days != retentionDays;
+        days = retentionDays;
         if (owner != id)
         {
             EndAll();
             owner = id;
             nextScan = 0;
-            resumeLoaded = false;
             pendingPartyResume = null;
             pendingAllianceResume = null;
-            resumeTask = id == 0 ? null : LoadResumeStateAsync(id);
+            if (id == 0)
+            {
+                resumePhase = TempResumePhase.Idle;
+                resumeTask = null;
+            }
+            else
+            {
+                resumePhase = TempResumePhase.Loading;
+                resumeTask = LoadResumeStateAsync(id);
+            }
         }
         if (id == 0)
             return snapshot;
 
         var now = Now;
-        var retentionChanged = days != retentionDays;
-        days = retentionDays;
 
-        if (!resumeLoaded)
+        if (resumePhase == TempResumePhase.Loading)
         {
             if (resumeTask is not { IsCompleted: true })
                 return snapshot.TempReady ? snapshot with { TempReady = false } : snapshot;
 
-            resumeLoaded = true;
             var saved = resumeTask.Status == TaskStatus.RanToCompletion ? resumeTask.Result : null;
             pendingPartyResume = saved?.Party;
             pendingAllianceResume = saved?.Alliance;
+            resumePhase =
+                pendingPartyResume is null && pendingAllianceResume is null
+                    ? TempResumePhase.Ready
+                    : TempResumePhase.AwaitingResolution;
         }
 
         var stateChanged = false;
@@ -170,6 +191,15 @@ internal sealed class TempSessionCoordinator(
             allianceMembers = snapshot.Alliance.Members;
         }
 
+        if (
+            resumePhase == TempResumePhase.AwaitingResolution
+            && pendingPartyResume is null
+            && pendingAllianceResume is null
+        )
+        {
+            resumePhase = TempResumePhase.Ready;
+        }
+
         if (stateChanged)
             PersistResumeState(id, now);
 
@@ -180,13 +210,14 @@ internal sealed class TempSessionCoordinator(
             Queue(() => ScanAsync(id, now, retentionDays, liveKeys));
         }
 
-        return snapshot.TempParty == party && snapshot.TempAlliance == alliance && snapshot.TempReady
+        var tempReady = resumePhase == TempResumePhase.Ready;
+        return snapshot.TempParty == party && snapshot.TempAlliance == alliance && snapshot.TempReady == tempReady
             ? snapshot
             : snapshot with
             {
                 TempParty = party,
                 TempAlliance = alliance,
-                TempReady = true,
+                TempReady = tempReady,
             };
     }
 
@@ -231,13 +262,17 @@ internal sealed class TempSessionCoordinator(
             deferred = null;
             ArchiveEnded(item.Owner, item.Chat, days);
         }
-        if (owner != 0 && resumeLoaded)
+        if (owner != 0 && resumePhase is TempResumePhase.AwaitingResolution or TempResumePhase.Ready)
             PersistResumeState(owner, Now);
         party = null;
         alliance = null;
         partyMembers = null;
         allianceMembers = null;
-        return pending;
+        pendingPartyResume = null;
+        pendingAllianceResume = null;
+        resumePhase = TempResumePhase.Suspended;
+        lock (queueGate)
+            return pending;
     }
 
     public Task EndAll()
@@ -263,7 +298,8 @@ internal sealed class TempSessionCoordinator(
         }
         if (hadActive && owner != 0)
             PersistResumeState(owner, now);
-        return pending;
+        lock (queueGate)
+            return pending;
     }
 
     private void End(ref ConversationDescriptor? current, bool immediate = false)
@@ -588,21 +624,24 @@ internal sealed class TempSessionCoordinator(
             profiles.DeleteAsync(id, key)
         );
 
-    // Framework-thread submissions preserve ordering across the independent database queues.
+    // Serialized queue protecting cross-DB ordering even if called off the framework thread.
     private Task Queue(Func<Task> operation)
     {
-        var previous = pending;
-        return pending = Task.Run(async () =>
+        lock (queueGate)
         {
-            await previous.ConfigureAwait(false);
-            try
+            var previous = pending;
+            return pending = Task.Run(async () =>
             {
-                await operation().ConfigureAwait(false);
-            }
-            catch (Exception error)
-            {
-                report(error);
-            }
-        });
+                await previous.ConfigureAwait(false);
+                try
+                {
+                    await operation().ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    report(error);
+                }
+            });
+        }
     }
 }

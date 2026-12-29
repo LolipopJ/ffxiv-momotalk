@@ -58,6 +58,25 @@ try
     if (history.Messages.Count != 2)
         throw new InvalidOperationException("Removing a merged outgoing bubble left constituent rows behind.");
 
+    // Calling LoadPage() while an incremental update poll is in flight queues an older-page load instead of dropping it.
+    var olderPageTcs = new TaskCompletionSource<IReadOnlyList<ChatMessage>>();
+    var updatesField = typeof(ConversationHistory).GetField(
+        "updates",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+    )!;
+    var hasOlderProp = typeof(ConversationHistory).GetProperty("HasOlder")!;
+    hasOlderProp.SetValue(history, true);
+    updatesField.SetValue(history, olderPageTcs.Task);
+    history.LoadPage();
+    if (history.IsLoading)
+        throw new InvalidOperationException("LoadPage must wait for in-flight updates before starting page load.");
+    olderPageTcs.SetResult([]);
+    history.Update();
+    if (!history.IsLoading)
+        throw new InvalidOperationException("Queued LoadPage must start automatically once updates complete.");
+    await store.ReadPageAsync(owner.ContentId, conversation.Key);
+    history.Update();
+
     Console.WriteLine("Live history refreshed the lower-ID bubble after an out-of-order write.");
 }
 finally

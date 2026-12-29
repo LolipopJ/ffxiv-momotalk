@@ -229,6 +229,52 @@ try
         "Incomplete cross-realm roster must keep party unresolved even when main party has 2 members."
     );
 
+    // Delayed rejection arriving before echo (outside submitting window) must match and attach without duplicating.
+    pending.Clear();
+    var asyncRejected = Submit();
+    SetField(sender, "submitting", null);
+    Call(sender, "Reject", asyncRejected, busy);
+    var delayedEcho = (Task<long>)Call(store, "RecordAsync", outgoing, true)!;
+    await delayedEcho;
+    Call(sender, "OnCaptured", outgoing, delayedEcho);
+    Check(
+        pending.Count == 1
+            && Get(asyncRejected, "Echo") == delayedEcho
+            && (bool)Get(asyncRejected, "EchoObserved")!
+            && (bool)
+                Get(asyncRejected, "Rejection")!
+                    .GetType()
+                    .GetField("AttachedToMessage")!
+                    .GetValue(Get(asyncRejected, "Rejection")!)!,
+        "Async echo arriving after rejection with no unrejected retry must attach to the rejected attempt."
+    );
+
+    // Invalidated submitting request must not absorb rejections for other active requests.
+    pending.Clear();
+    var invalidatedAttempt = Submit();
+    Call(invalidatedAttempt, "MarkInvalidated");
+    var validPending = Activator.CreateInstance(pendingType, session, target, "Other text")!;
+    validPending.GetType().GetProperty("StartedAt")!.SetValue(validPending, Stopwatch.GetTimestamp());
+    validPending
+        .GetType()
+        .GetProperty("SentAt")!
+        .SetValue(validPending, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    pending.Add(validPending);
+    Call(sender, "HandleRejection", session, 50U, rightWorld, true, false, busy);
+    Check(
+        Get(invalidatedAttempt, "Rejection") is null && Get(validPending, "Rejection") is not null,
+        "Invalidated submitting request must not absorb rejections meant for valid pending requests."
+    );
+    SetField(sender, "submitting", null);
+
+    // RecordRejectionAsync must await an incomplete echo Task instead of dropping the rejection.
+    var delayedTcs = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var lateMsgId = await (Task<long>)Call(store, "RecordAsync", outgoing, true)!;
+    var attachTask = (Task<bool>)Call(store, "RecordRejectionAsync", 1UL, delayedTcs.Task, outgoing, busy)!;
+    Check(!attachTask.IsCompleted, "RecordRejectionAsync should wait for an incomplete echo task.");
+    delayedTcs.SetResult(lateMsgId);
+    Check(await attachTask, "RecordRejectionAsync must attach rejection once the awaited echo task completes.");
+
     Console.WriteLine("Tell echo priority, failed-attempt history, and rejection world matching passed.");
 
     object Submit()

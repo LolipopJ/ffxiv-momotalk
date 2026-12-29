@@ -14,7 +14,11 @@ internal sealed partial class ChatCapture
     private readonly Dictionary<ConversationKey, ChannelInfo> lastKnownLinkshells = new();
     private readonly Dictionary<ConversationKey, ChannelInfo> lastKnownCrossWorldLinkshells = new();
     private readonly Lock fcAnnouncementGate = new();
-    private readonly Dictionary<(ulong Owner, string StableKey), string> lastRecordedFcAnnouncements = new();
+    private readonly Dictionary<
+        (ulong Owner, string StableKey),
+        (string DedupKey, long Generation)
+    > lastRecordedFcAnnouncements = new();
+    private long nextFcAnnouncementGeneration;
     private SocialSnapshot? lastTrackedSnapshot;
     private ChannelInfo? lastKnownFreeCompany;
     private (StaticGroup Group, long ObservedAt)? lastMatchedStatic;
@@ -467,26 +471,29 @@ internal sealed partial class ChatCapture
             return;
 
         var cacheKey = (captured.Session.ContentId, captured.Conversation.Key.StableKey);
+        long generation;
         lock (fcAnnouncementGate)
         {
             if (
                 lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var recorded)
-                && StringComparer.Ordinal.Equals(recorded, normalized)
+                && StringComparer.Ordinal.Equals(recorded.DedupKey, normalized)
             )
             {
                 return;
             }
 
-            lastRecordedFcAnnouncements[cacheKey] = normalized;
+            generation = ++nextFcAnnouncementGeneration;
+            lastRecordedFcAnnouncements[cacheKey] = (normalized, generation);
         }
 
-        _ = PersistFreeCompanyAnnouncementAsync(captured, cacheKey, normalized, updateDisplayName);
+        _ = PersistFreeCompanyAnnouncementAsync(captured, cacheKey, normalized, generation, updateDisplayName);
     }
 
     private async Task PersistFreeCompanyAnnouncementAsync(
         CapturedMessage captured,
         (ulong Owner, string StableKey) cacheKey,
         string dedupKey,
+        long generation,
         bool updateDisplayName
     )
     {
@@ -520,7 +527,7 @@ internal sealed partial class ChatCapture
             {
                 if (
                     lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var current)
-                    && StringComparer.Ordinal.Equals(current, dedupKey)
+                    && current.Generation == generation
                 )
                 {
                     lastRecordedFcAnnouncements.Remove(cacheKey);
@@ -530,7 +537,7 @@ internal sealed partial class ChatCapture
             return;
         }
 
-        if (disposed)
+        if (disposed || !ReferenceEquals(owner, captured.Session))
             return;
 
         if (write.Result > 0)
@@ -539,17 +546,27 @@ internal sealed partial class ChatCapture
             {
                 _ = framework.RunOnFrameworkThread(() =>
                 {
-                    if (!disposed)
+                    if (!disposed && ReferenceEquals(owner, captured.Session))
                         Captured?.Invoke(captured, write);
                 });
             }
-            else
+            else if (!disposed && ReferenceEquals(owner, captured.Session))
             {
                 Captured?.Invoke(captured, write);
             }
         }
 
-        if (useCacheStore && !disposed)
+        if (!useCacheStore || disposed || !ReferenceEquals(owner, captured.Session))
+            return;
+
+        bool isLatest;
+        lock (fcAnnouncementGate)
+        {
+            isLatest =
+                lastRecordedFcAnnouncements.TryGetValue(cacheKey, out var current) && current.Generation == generation;
+        }
+
+        if (isLatest)
             await ObserveCacheAsync(cache.SaveFreeCompanyAnnouncementAsync(ownerId, cacheKey.StableKey, dedupKey))
                 .ConfigureAwait(false);
     }

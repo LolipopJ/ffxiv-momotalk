@@ -90,6 +90,8 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private readonly DebugPromoController debugPromo;
 #endif
     private bool attached;
+    private int disposed;
+    private bool loggedPreserveSaveSkipped;
 
     public Plugin()
     {
@@ -191,29 +193,43 @@ public sealed class Plugin : IAsyncDalamudPlugin
         Framework.RunOnFrameworkThread(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            attached = true;
-            clientLanguage = ClientState.ClientLanguage.ToCode();
-            ApplyLanguage();
-            uiFont = CreateUiFont();
-            directory.Attach();
-            capture.Attach();
-            aiReply.Attach();
-            sender.Attach();
-            gameContextMenu.Attach();
-            Framework.Update += Update;
+            if (Volatile.Read(ref disposed) != 0 || attached)
+                return;
 
-            windows.AddWindow(entryWindow);
-            windows.AddWindow(mainWindow);
-            mainWindow.PreloadAssets();
-            CommandManager.AddHandler(CommandName, commandInfo);
-            CommandManager.AddHandler(ShortCommandName, commandInfo);
-            PluginInterface.UiBuilder.Draw += Draw;
-            PluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
-            PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
+            try
+            {
+                clientLanguage = ClientState.ClientLanguage.ToCode();
+                ApplyLanguage();
+                uiFont = CreateUiFont();
+                directory.Attach();
+                capture.Attach();
+                aiReply.Attach();
+                sender.Attach();
+                gameContextMenu.Attach();
+                Framework.Update += Update;
+
+                windows.AddWindow(entryWindow);
+                windows.AddWindow(mainWindow);
+                mainWindow.PreloadAssets();
+                CommandManager.AddHandler(CommandName, commandInfo);
+                CommandManager.AddHandler(ShortCommandName, commandInfo);
+                PluginInterface.UiBuilder.Draw += Draw;
+                PluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
+                PluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
+                attached = true;
+            }
+            catch
+            {
+                CleanupAttachedResources();
+                throw;
+            }
         });
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+
         try
         {
             if (Framework.IsFrameworkUnloading)
@@ -249,6 +265,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
             return;
 
         attached = false;
+        CleanupAttachedResources();
+    }
+
+    private void CleanupAttachedResources()
+    {
         PluginInterface.UiBuilder.Draw -= Draw;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
@@ -409,6 +430,18 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void SaveConfig()
     {
         ApplyLanguage();
+        if (config.PreserveExistingFile)
+        {
+            if (!loggedPreserveSaveSkipped)
+            {
+                loggedPreserveSaveSkipped = true;
+                Log.Warning(
+                    "Configuration file is in read-only preservation mode; changes are applied in memory only and will not overwrite the existing file."
+                );
+            }
+            return;
+        }
+
         config.Save(PluginInterface);
     }
 }

@@ -25,6 +25,8 @@ internal sealed unsafe partial class SocialDirectory(
     private PlayerSession? requestedFor;
     private bool inFriendRequestData;
     private PlayerSession? loadedFor;
+    private PlayerSession? confirmedEmptyFriendsFor;
+    private bool forceApplyCachedFriends;
     private PlayerSession? cachedQueryFor;
     private Task<IReadOnlyList<CachedFriend>?>? cachedFriendsQuery;
     private PlayerSession? cachedChannelsQueryFor;
@@ -56,6 +58,8 @@ internal sealed unsafe partial class SocialDirectory(
     private PlayerSession? staticsQueryFor;
     private Task<IReadOnlyList<StaticGroup>>? staticsQuery;
     private long staticsRevision = -1;
+    private long loadedStaticsRevision = -1;
+    private long staticsRetryAfter;
     private readonly ConcurrentQueue<ConfirmedStaticChange> confirmedStatics = new();
     private InfoProxyInterface* friendProxy;
     private readonly Dictionary<nint, Hook<InfoProxyInterface.Delegates.RequestData>> requestHooks = new();
@@ -65,6 +69,7 @@ internal sealed unsafe partial class SocialDirectory(
     private long lastFriendsRead;
     private long lastSocialRead;
     private bool loggedOut;
+    private bool disposed;
     private volatile bool staticsReloadRequested;
     private volatile bool cacheReloadRequested;
     private readonly Dictionary<ulong, PlayerIdentity> syncedPartyMembers = new();
@@ -86,6 +91,9 @@ internal sealed unsafe partial class SocialDirectory(
 
     public void Attach()
     {
+        if (disposed)
+            return;
+
         clientState.Login += OnLogin;
         clientState.Logout += OnLogout;
         Update(rereadSocial: true);
@@ -93,6 +101,10 @@ internal sealed unsafe partial class SocialDirectory(
 
     public void Dispose()
     {
+        if (disposed)
+            return;
+
+        disposed = true;
         clientState.Login -= OnLogin;
         clientState.Logout -= OnLogout;
         DisposeProxyHooks();
@@ -123,6 +135,9 @@ internal sealed unsafe partial class SocialDirectory(
     // Called by the framework update, and immediately before handling a chat message, submitting one, or opening context menu.
     public SocialSnapshot Update(bool rereadFriends = false, bool rereadSocial = false)
     {
+        if (disposed)
+            return Current;
+
         var session = UpdateSession();
         if (session is null)
             return Current;
@@ -133,6 +148,7 @@ internal sealed unsafe partial class SocialDirectory(
             if (Current.Friends is { } friends)
                 CacheFriends(session.ContentId, friends.Values, Current.FriendAddedAt);
 
+            forceApplyCachedFriends = true;
             LoadCachedLists(session);
         }
 
@@ -209,6 +225,9 @@ internal sealed unsafe partial class SocialDirectory(
     {
         if (loggedOut || !clientState.IsLoggedIn)
         {
+            if (!clientState.IsLoggedIn)
+                loggedOut = false;
+
             if (Current.Session is not null)
                 Reset(null);
 
@@ -242,6 +261,8 @@ internal sealed unsafe partial class SocialDirectory(
     {
         requestedFor = null;
         loadedFor = null;
+        confirmedEmptyFriendsFor = null;
+        forceApplyCachedFriends = false;
         lastFriendsRead = 0;
         lastSocialRead = 0;
         foreach (var channel in channels)
@@ -252,6 +273,9 @@ internal sealed unsafe partial class SocialDirectory(
         staticsQueryFor = session;
         staticsReloadRequested = false;
         staticsRevision = statics.Revision;
+        loadedStaticsRevision = -1;
+        staticsRetryAfter = 0;
+        while (confirmedStatics.TryDequeue(out _)) { }
         staticsQuery = session is not null ? statics.ReadStaticsAsync(session.ContentId) : null;
         Publish(TempSessions.Update(SocialSnapshot.Empty(session), Config.TempConversationRetentionDays));
     }
@@ -293,6 +317,7 @@ internal sealed unsafe partial class SocialDirectory(
         friendProxy = proxy;
         requestedFor = null;
         loadedFor = null;
+        confirmedEmptyFriendsFor = null;
         EnsureProxyHooks(proxy, "friend list");
     }
 
@@ -408,6 +433,7 @@ internal sealed unsafe partial class SocialDirectory(
             if (!inFriendRequestData)
                 requestedFor = null;
             loadedFor = null;
+            confirmedEmptyFriendsFor = null;
         }
         else if (FindChannelByProxy(self) is { } channel)
         {
@@ -429,11 +455,13 @@ internal sealed unsafe partial class SocialDirectory(
             if (!inFriendRequestData)
                 requestedFor = null;
             loadedFor = null;
+            confirmedEmptyFriendsFor = null;
         }
         else if (FindChannelByProxy(self) is { } channel)
         {
-            channel.RequestedFor = null;
             channel.ConfirmedEmptyFor = null;
+            if (!channel.InRequestData)
+                channel.RequestedFor = null;
         }
     }
 
@@ -442,10 +470,15 @@ internal sealed unsafe partial class SocialDirectory(
         if (self == friendProxy)
         {
             var session = UpdateSession();
+            if (session is null)
+                return hook.Original(self);
+
             var previousRequest = requestedFor;
             var previousLoad = loadedFor;
+            var previousConfirmedEmpty = confirmedEmptyFriendsFor;
             requestedFor = session;
             loadedFor = null;
+            confirmedEmptyFriendsFor = null;
             inFriendRequestData = true;
 
             bool sent;
@@ -462,6 +495,7 @@ internal sealed unsafe partial class SocialDirectory(
             {
                 requestedFor = previousRequest;
                 loadedFor = previousLoad;
+                confirmedEmptyFriendsFor = previousConfirmedEmpty;
             }
 
             return sent;
@@ -470,6 +504,9 @@ internal sealed unsafe partial class SocialDirectory(
         if (FindChannelByProxy(self) is { } channel)
         {
             var session = UpdateSession();
+            if (session is null)
+                return hook.Original(self);
+
             var previousRequest = channel.RequestedFor;
             var previousConfirmedEmpty = channel.ConfirmedEmptyFor;
             channel.RequestedFor = session;

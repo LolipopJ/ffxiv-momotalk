@@ -445,6 +445,16 @@ internal sealed partial class MomoTalkWindow
 
         state.InspectedFriend = friend;
         state.NarrowShowingDetail = true;
+        if (state.TagEditor.PopupFriendId != friend.ContentId)
+        {
+            state.TagEditor.PopupFriendId = null;
+            state.TagEditor.FocusInput = false;
+        }
+        if (state.ContextTagFriendId != friend.ContentId)
+        {
+            state.ContextTagFriendId = null;
+            state.ContextTagValue = null;
+        }
         integrations.RequestPlayerTrackNoteRefresh(friend);
     }
 
@@ -505,7 +515,7 @@ internal sealed partial class MomoTalkWindow
         var maxNoteWidth = MathF.Min(280f * scale, maxCardTextWidth);
         var notePad = new Vector2(12f, 6f) * scale;
         var wrapWidth = MathF.Max(40f * scale, maxNoteWidth - notePad.X * 2f);
-        if (!state.NotesSync.Loaded)
+        if (!state.NotesSync.Loaded || state.NotesSync.Failed)
         {
             var loadFailed = state.NotesSync.Failed;
             var loadingOrError = loadFailed ? Loc.Text("ReadNotesFailed") : Loc.Text("LoadingNotes");
@@ -544,6 +554,8 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        if (state.EditingNoteFor is { } editingKey && !state.NoteEdits.ContainsKey(editingKey))
+            state.EditingNoteFor = null;
         var note = state.Notes.GetValueOrDefault(key);
         var externalNote = friend is not null ? integrations.GetCachedPlayerTrackNote(friend.ContentId) : null;
         var isFallback = string.IsNullOrEmpty(note) && !string.IsNullOrEmpty(externalNote);
@@ -864,6 +876,9 @@ internal sealed partial class MomoTalkWindow
             foreach (var key in completedNoteKeys)
                 state.NoteEdits.Remove(key);
         }
+
+        if (state.EditingNoteFor is { } editingKey && !state.NoteEdits.ContainsKey(editingKey))
+            state.EditingNoteFor = null;
 
         if (anyWriteSucceeded && state.NotesSync.Failed)
             state.NotesSync.Invalidate();

@@ -15,7 +15,14 @@ internal sealed unsafe partial class SocialDirectory
         cachedFriendsQuery = null;
         cachedQueryFor = null;
 
-        if (!ReferenceEquals(owner, session) || ReferenceEquals(loadedFor, session) || Current.Friends is not null)
+        var applyReload = forceApplyCachedFriends;
+        forceApplyCachedFriends = false;
+
+        if (
+            !ReferenceEquals(owner, session)
+            || ReferenceEquals(loadedFor, session)
+            || (Current.Friends is not null && !applyReload)
+        )
             return;
 
         if (completed.IsCompletedSuccessfully)
@@ -102,10 +109,20 @@ internal sealed unsafe partial class SocialDirectory
                 friendAddedAt[friend.ContentId] = addedAt;
         }
 
-        if (!forcePersist && friends.Count == 0)
+        if (friends.Count == 0)
         {
-            loadedFor = null;
-            return;
+            if (forcePersist)
+                confirmedEmptyFriendsFor = owner;
+            else if (!ReferenceEquals(confirmedEmptyFriendsFor, owner))
+            {
+                loadedFor = null;
+                return;
+            }
+        }
+        else
+        {
+            confirmedEmptyFriendsFor = null;
+            forceApplyCachedFriends = false;
         }
 
         var changed = FriendsChanged(Current.Friends, previousAddedAt, friends, friendAddedAt);

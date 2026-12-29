@@ -10,6 +10,13 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 - Add main window edge and corner magnetic auto-hide with theme-colored handles, drag edge preview, and a toggle in General settings.
 
+### Fixed
+
+- Fix a crash when deleting the last message of an ended temporary chat, and preserve active custom-named temporary chats, party recovery, and friend or channel cache state across reloads and zone changes.
+- Fix chat sending, translation, and AI reply reliability across language switches, request timeouts, transient database errors, and plugin shutdown.
+- Fix third-party integration stability, including faster recovery after transient PlayerTrack failures and preventing player context menus from closing unexpectedly when Lifestream busy state changes.
+- Fix stuck window drag, resize, settings, color picker, tag, note, and modal states, and preserve typed drafts when sending AI reply suggestions.
+
 ## [v1.9.0.0] - 2026-12-27
 
 ### Added

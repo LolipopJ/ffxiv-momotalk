@@ -58,7 +58,7 @@ internal sealed class GameContextMenu(
         if (allowFriendChat && ResolveFriend(snapshot, args.Target) is { } friend)
             args.AddMenuItem(CreateMenuItem(Loc.Text("OpenMomoTalkChat"), _ => onOpenFriend(friend)));
 
-        if (!allowStaticGroup || snapshot.Party is not { } party || snapshot.Statics is null)
+        if (!allowStaticGroup || !snapshot.TryGetConfirmedParty(out var party) || snapshot.Statics is null)
             return;
 
         if (args.AddonName == "SocialList" && !IsTargetInParty(args.Target, party))

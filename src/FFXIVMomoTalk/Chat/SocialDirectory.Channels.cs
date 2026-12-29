@@ -50,7 +50,7 @@ internal sealed unsafe partial class SocialDirectory
             foreach (var channel in channels)
             {
                 var (hasCached, cachedMap) = GetCachedChannels(cached, channel.Kind);
-                channel.CachedInStore = hasCached;
+                channel.CacheSync = hasCached ? ChannelCacheSyncState.Synced : ChannelCacheSyncState.Missing;
 
                 var currentMap = GetSnapshotChannels(snapshot, channel.Kind);
                 var nextMap = channel.LoadedLive ? ChannelReconciliation.MergeNames(currentMap, cachedMap) : cachedMap;
@@ -63,10 +63,10 @@ internal sealed unsafe partial class SocialDirectory
 
                 if (
                     channel.LoadedLive
-                    && (!channel.CachedInStore || ChannelReconciliation.ChannelsChanged(cachedMap, nextMap))
+                    && (!channel.SuppressPersist || ChannelReconciliation.ChannelsChanged(cachedMap, nextMap))
                 )
                 {
-                    channel.CachedInStore = true;
+                    channel.CacheSync = ChannelCacheSyncState.Synced;
                     toPersist ??= [];
                     toPersist.Add((channel.Kind, nextMap.Values.ToArray(), CollectRealChannelNames(cachedMap)));
                 }
@@ -85,7 +85,7 @@ internal sealed unsafe partial class SocialDirectory
         {
             // Prevent repeated write attempts every 500 ms when the cache store failed to open (e.g. schema mismatch).
             foreach (var channel in channels)
-                channel.CachedInStore = true;
+                channel.CacheSync = ChannelCacheSyncState.ReadFailed;
             log.Error(exception, "Failed to read cached group channels.");
 
             var snapshot = Current;
@@ -150,7 +150,7 @@ internal sealed unsafe partial class SocialDirectory
                 live,
                 forceConfirm: confirmedChannel == channel.Kind,
                 emptyConfirmed: ReferenceEquals(channel.ConfirmedEmptyFor, owner),
-                channel.CachedInStore
+                channel.SuppressPersist
             );
 
             if (!reconciled.IsLive)
@@ -168,7 +168,7 @@ internal sealed unsafe partial class SocialDirectory
 
             if (cachedChannelsQuery is null && reconciled.ShouldPersist)
             {
-                channel.CachedInStore = true;
+                channel.CacheSync = ChannelCacheSyncState.Synced;
                 toPersist ??= [];
                 toPersist.Add(
                     (channel.Kind, reconciled.Channels.Values.ToArray(), CollectRealChannelNames(currentMap))
@@ -427,6 +427,14 @@ internal sealed unsafe partial class SocialDirectory
             && currentWorld.DataCenter.RowId == home.DataCenter.RowId;
     }
 
+    private enum ChannelCacheSyncState
+    {
+        Unknown,
+        Missing,
+        Synced,
+        ReadFailed,
+    }
+
     private sealed class ChannelState(
         ConversationKind kind,
         ChannelAvailability availability,
@@ -455,7 +463,9 @@ internal sealed unsafe partial class SocialDirectory
 
         public bool LoadedLive { get; set; }
 
-        public bool CachedInStore { get; set; }
+        public ChannelCacheSyncState CacheSync { get; set; }
+
+        public bool SuppressPersist => CacheSync is ChannelCacheSyncState.Synced or ChannelCacheSyncState.ReadFailed;
 
         public void Reset()
         {
@@ -463,7 +473,7 @@ internal sealed unsafe partial class SocialDirectory
             ConfirmedEmptyFor = null;
             InRequestData = false;
             LoadedLive = false;
-            CachedInStore = false;
+            CacheSync = ChannelCacheSyncState.Unknown;
         }
     }
 }

@@ -133,7 +133,7 @@ internal sealed class FloatingEntryWindow : Window
         }
 
         var wasDragging = dragging;
-        if (ImGui.IsItemDeactivated() && dragging)
+        if (dragging && (ImGui.IsItemDeactivated() || !ImGui.IsMouseDown(ImGuiMouseButton.Left)))
         {
             dragging = false;
             var viewport = ImGui.GetMainViewport();

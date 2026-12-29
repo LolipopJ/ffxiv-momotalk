@@ -229,7 +229,7 @@ internal sealed partial class MomoTalkWindow
                     )
                 )
                 {
-                    sessionState.ClearConversationSelection();
+                    ClearConversationSelection();
                 }
             }
 

@@ -335,6 +335,76 @@ try
             && !(await notes.ReadNotesAsync(1)).ContainsKey(activeEmptyKey)
             && !(await profiles.ReadAllAsync(1)).NameColors.ContainsKey(activeEmptyKey)
     );
+
+    // Deleting the sole message of an active custom-named temp chat preserves its metadata row.
+    var activeNamedCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    activeNamedCoord.Update(initialPartySnap, 30);
+    await activeNamedCoord.ReadyAsync();
+    var activeNamed = activeNamedCoord.Update(initialPartySnap, 30);
+    var activeNamedParty = activeNamed.TempParty!;
+    await activeNamedCoord.Rename(1, activeNamedParty, "ActiveCustom");
+    await messages.RecordAsync(new(session, activeNamedParty, known, 6000, false, "only msg"));
+    var activeNamedPage = await messages.ReadPageAsync(1, activeNamedParty.Key);
+    var activeDeleteRes = await messages.DeleteMessagesAsync(
+        1,
+        activeNamedParty.Key,
+        [activeNamedPage.Messages.Single().Id]
+    );
+    Check(activeDeleteRes.Deleted && !activeDeleteRes.ConversationPruned);
+    await messages.RecordAsync(new(session, activeNamedParty, known, 6001, false, "after delete"));
+    var stillPresent = (await messages.ReadConversationsAsync(1)).FirstOrDefault(r =>
+        r.Conversation.Key == activeNamedParty.Key
+    );
+    Check(
+        stillPresent is not null
+            && stillPresent.Conversation.IsCustomNamed
+            && stillPresent.Conversation.DisplayName == "ActiveCustom"
+    );
+
+    // TempReady must stay false while a saved pendingPartyResume is unresolved due to PartyUnresolved/Statics == null.
+    await activeNamedCoord.SuspendAll();
+    var pendingResumeCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    var unresolvedSnap = SocialSnapshot.Empty(session) with { PartyUnresolved = true, Statics = null };
+    var loadingSnap = pendingResumeCoord.Update(unresolvedSnap, 30);
+    Check(!loadingSnap.TempReady);
+    await pendingResumeCoord.ReadyAsync();
+    var stillAwaitingSnap = pendingResumeCoord.Update(unresolvedSnap, 30);
+    Check(!stillAwaitingSnap.TempReady);
+    var resolvedSnap = pendingResumeCoord.Update(initialPartySnap, 30);
+    Check(resolvedSnap.TempReady && resolvedSnap.TempParty?.Key == activeNamedParty.Key);
+    await pendingResumeCoord.EndAll();
+
+    // Switching owner with retentionDays == 0 must use the new retentionDays when EndAll archives old unnamed sessions.
+    var retentionCoord = new TempSessionCoordinator(
+        messages,
+        cache,
+        notes,
+        profiles,
+        c => $"{c.StartedAt}-{c.EndedAt}",
+        ex => throw new InvalidOperationException("Temp operation", ex)
+    );
+    retentionCoord.Update(initialPartySnap, 30);
+    await retentionCoord.ReadyAsync();
+    var retentionActive = retentionCoord.Update(initialPartySnap, 30);
+    var retentionKey = retentionActive.TempParty!.Key;
+    await messages.RecordAsync(new(session, retentionActive.TempParty!, known, 7000, false, "drop on switch"));
+    retentionCoord.Update(SocialSnapshot.Empty(null), 0);
+    await retentionCoord.EndAll();
+    Check(!(await cache.ReadHiddenConversationsAsync(1)).ContainsKey(retentionKey));
 }
 finally
 {

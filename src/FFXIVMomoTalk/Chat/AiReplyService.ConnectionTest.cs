@@ -66,6 +66,7 @@ internal sealed partial class AiReplyService
         CancellationTokenSource testCts
     )
     {
+        using var timeoutCts = new CancellationTokenSource(RequestTimeout);
         try
         {
             if (!TryBuildCompletionsUri(endpoint, out var endpointUri) || endpointUri is null)
@@ -86,7 +87,11 @@ internal sealed partial class AiReplyService
                 return;
             }
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, testCts.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                shutdown.Token,
+                testCts.Token,
+                timeoutCts.Token
+            );
             var startedAt = Stopwatch.GetTimestamp();
             var result = await SendOnceAsync(
                     endpointUri,
@@ -109,6 +114,10 @@ internal sealed partial class AiReplyService
         catch (OperationCanceledException) when (shutdown.IsCancellationRequested || testCts.IsCancellationRequested)
         {
             // Cancelled by config edit, modal close, or plugin shutdown.
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+        {
+            CommitConnectionTest(generationId, AiConnectionTestStatus.Error, new("AiConnectionTimedOut"));
         }
         catch (OperationCanceledException)
         {

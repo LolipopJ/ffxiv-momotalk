@@ -31,6 +31,7 @@ internal sealed partial class MomoTalkWindow
     }
 
     private double nextMenuRefresh;
+    private bool liveMenuLifestreamBusy;
 
     private void RefreshMenuAvailability()
     {
@@ -68,6 +69,7 @@ internal sealed partial class MomoTalkWindow
 
         var lifestreamBusy =
             (worldTravel != WorldTravelKind.None || showFriendHousing) && integrations.IsLifestreamBusy();
+        liveMenuLifestreamBusy = lifestreamBusy;
         return new PlayerMenuIntegrationState(
             player,
             allowTravel,
@@ -97,6 +99,7 @@ internal sealed partial class MomoTalkWindow
             && snapshot.FreeCompany?.Key == conversation.Key
             && integrations.HasFreeCompanyHouse();
         var lifestreamBusy = showFcHouse && integrations.IsLifestreamBusy();
+        liveMenuLifestreamBusy = lifestreamBusy;
         return new GroupMenuIntegrationState(
             conversation,
             showFFLogsParty ? snapshot.Party?.RosterKey : null,
@@ -173,6 +176,67 @@ internal sealed partial class MomoTalkWindow
         return width;
     }
 
+    private bool ValidatePlayerMenuState(
+        in PlayerMenuIntegrationState state,
+        out PlayerIdentity? liveFriend,
+        out bool lifestreamBusy
+    )
+    {
+        var player = state.Player;
+        liveFriend = ResolvePlayerFriend(directory.Current, player);
+        if ((liveFriend is not null && liveFriend != player) || (state.ShowFriendHousing && liveFriend is null))
+        {
+            lifestreamBusy = state.LifestreamBusy;
+            return false;
+        }
+
+        if (ImGui.GetTime() >= nextMenuRefresh)
+        {
+            var refreshed = CapturePlayerMenuIntegrations(player, liveFriend is not null, state.AllowTravel);
+            if ((refreshed with { LifestreamBusy = state.LifestreamBusy }) != state)
+            {
+                lifestreamBusy = refreshed.LifestreamBusy;
+                return false;
+            }
+
+            liveMenuLifestreamBusy = refreshed.LifestreamBusy;
+        }
+
+        lifestreamBusy = liveMenuLifestreamBusy;
+        return true;
+    }
+
+    private bool ValidateGroupMenuState(in GroupMenuIntegrationState state, out bool lifestreamBusy)
+    {
+        var snapshot = directory.Current;
+        if (
+            state.ShowFFLogsParty
+            && (
+                snapshot.Party?.RosterKey != state.PartyRosterKey
+                || !PluginIntegrationService.IsActivePartyConversation(snapshot, state.Conversation)
+            )
+        )
+        {
+            lifestreamBusy = state.LifestreamBusy;
+            return false;
+        }
+
+        if (ImGui.GetTime() >= nextMenuRefresh)
+        {
+            var refreshed = CaptureGroupMenuIntegrations(snapshot, state.Conversation);
+            if ((refreshed with { LifestreamBusy = state.LifestreamBusy }) != state)
+            {
+                lifestreamBusy = refreshed.LifestreamBusy;
+                return false;
+            }
+
+            liveMenuLifestreamBusy = refreshed.LifestreamBusy;
+        }
+
+        lifestreamBusy = liveMenuLifestreamBusy;
+        return true;
+    }
+
     private void DrawPlayerIntegrationMenuSections(
         in PlayerMenuIntegrationState state,
         bool hasPreviousSection,
@@ -180,20 +244,24 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        var player = state.Player;
-        var friend = ResolvePlayerFriend(directory.Current, player);
-        if (
-            (friend is not null && friend != player)
-            || (state.ShowFriendHousing && friend is null)
-            || (
-                ImGui.GetTime() >= nextMenuRefresh
-                && CapturePlayerMenuIntegrations(player, friend is not null, state.AllowTravel) != state
-            )
-        )
+        if (!ValidatePlayerMenuState(state, out _, out var lifestreamBusy))
         {
             ImGui.CloseCurrentPopup();
             return;
         }
+
+        DrawValidatedPlayerIntegrationMenuSections(state, hasPreviousSection, menuWidth, scale, lifestreamBusy);
+    }
+
+    private void DrawValidatedPlayerIntegrationMenuSections(
+        in PlayerMenuIntegrationState state,
+        bool hasPreviousSection,
+        float menuWidth,
+        float scale,
+        bool lifestreamBusy
+    )
+    {
+        var player = state.Player;
 
         if (state.HasInfoSection)
         {
@@ -251,7 +319,7 @@ internal sealed partial class MomoTalkWindow
         if (hasPreviousSection)
             ChatVisuals.ContextMenuSeparator(menuWidth, scale);
 
-        var busyTooltip = state.LifestreamBusy ? Loc.Text("LifestreamBusyTooltip") : null;
+        var busyTooltip = lifestreamBusy ? Loc.Text("LifestreamBusyTooltip") : null;
         if (state.WorldTravel == WorldTravelKind.SameDataCenter)
         {
             if (
@@ -260,7 +328,7 @@ internal sealed partial class MomoTalkWindow
                     Loc.Format("LifestreamTravelToWorld", state.TravelWorldName),
                     menuWidth,
                     scale,
-                    enabled: !state.LifestreamBusy,
+                    enabled: !lifestreamBusy,
                     disabledTooltip: busyTooltip,
                     icon: ContextMenuIcon.WorldTravel
                 )
@@ -281,7 +349,7 @@ internal sealed partial class MomoTalkWindow
                     Loc.Format("LifestreamTravelToWorldCrossDc", state.TravelWorldName),
                     menuWidth,
                     scale,
-                    enabled: !state.LifestreamBusy,
+                    enabled: !lifestreamBusy,
                     disabledTooltip: busyTooltip,
                     icon: ContextMenuIcon.WorldTravel
                 )
@@ -300,7 +368,7 @@ internal sealed partial class MomoTalkWindow
                     Loc.Text("LifestreamVisitFriendHouse"),
                     menuWidth,
                     scale,
-                    enabled: !state.LifestreamBusy,
+                    enabled: !lifestreamBusy,
                     disabledTooltip: busyTooltip,
                     icon: ContextMenuIcon.House
                 )
@@ -382,20 +450,7 @@ internal sealed partial class MomoTalkWindow
         float scale
     )
     {
-        var snapshot = directory.Current;
-        if (
-            (
-                state.ShowFFLogsParty
-                && (
-                    snapshot.Party?.RosterKey != state.PartyRosterKey
-                    || !PluginIntegrationService.IsActivePartyConversation(snapshot, state.Conversation)
-                )
-            )
-            || (
-                ImGui.GetTime() >= nextMenuRefresh
-                && CaptureGroupMenuIntegrations(snapshot, state.Conversation) != state
-            )
-        )
+        if (!ValidateGroupMenuState(state, out var lifestreamBusy))
         {
             ImGui.CloseCurrentPopup();
             return;
@@ -426,14 +481,14 @@ internal sealed partial class MomoTalkWindow
         if (hasPreviousSection)
             ChatVisuals.ContextMenuSeparator(menuWidth, scale);
 
-        var busyTooltip = state.LifestreamBusy ? Loc.Text("LifestreamBusyTooltip") : null;
+        var busyTooltip = lifestreamBusy ? Loc.Text("LifestreamBusyTooltip") : null;
         if (
             ChatVisuals.ContextMenuItem(
                 "##ctx-int-fc-house",
                 Loc.Text("LifestreamTeleportFcHouse"),
                 menuWidth,
                 scale,
-                enabled: !state.LifestreamBusy,
+                enabled: !lifestreamBusy,
                 disabledTooltip: busyTooltip,
                 icon: ContextMenuIcon.FreeCompany
             )
@@ -449,6 +504,12 @@ internal sealed partial class MomoTalkWindow
         if (!menu.IsOpen || state is not { } context)
             return;
 
+        if (!ValidatePlayerMenuState(context.Integrations, out var liveFriend, out var lifestreamBusy))
+        {
+            ImGui.CloseCurrentPopup();
+            return;
+        }
+
         var menuWidth = 156f * scale;
         if (context.ShowOpenChat)
             menuWidth = MeasureMenuLabelWidth(menuWidth, Loc.Text("OpenChat"), scale, hasIcon: true);
@@ -457,7 +518,7 @@ internal sealed partial class MomoTalkWindow
         menuWidth = MeasurePlayerIntegrationMenuWidth(context.Integrations, menuWidth, scale);
 
         var hasOwnSection = false;
-        if (context.ShowOpenChat && context.ResolvedFriend is { } chatFriend)
+        if (context.ShowOpenChat && liveFriend is { } chatFriend)
         {
             if (
                 ChatVisuals.ContextMenuItem(
@@ -477,7 +538,7 @@ internal sealed partial class MomoTalkWindow
             hasOwnSection = true;
         }
 
-        if (context.ShowViewProfile && context.ResolvedFriend is { } profileFriend)
+        if (context.ShowViewProfile && liveFriend is { } profileFriend)
         {
             if (
                 ChatVisuals.ContextMenuItem(
@@ -495,7 +556,13 @@ internal sealed partial class MomoTalkWindow
             hasOwnSection = true;
         }
 
-        DrawPlayerIntegrationMenuSections(context.Integrations, hasOwnSection, menuWidth, scale);
+        DrawValidatedPlayerIntegrationMenuSections(
+            context.Integrations,
+            hasOwnSection,
+            menuWidth,
+            scale,
+            lifestreamBusy
+        );
     }
 
     private void DrawGroupContextMenuPopup(string popupId, GroupContextMenuState? state, float scale)

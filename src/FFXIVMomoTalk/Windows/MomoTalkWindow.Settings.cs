@@ -33,6 +33,8 @@ internal sealed partial class MomoTalkWindow
     private int? pendingContextMaxMessages;
     private int? pendingContextMinMessages;
 
+    private bool IsSettingsVisible => settingsOpen || settingsAnim > 0.001f;
+
     public void OpenSettings()
     {
         if (HasPendingStaticModalTask)
@@ -78,6 +80,10 @@ internal sealed partial class MomoTalkWindow
 
     private void DrawSettingsOverlay(Vector2 winPos, Vector2 winSize, float scale)
     {
+        var eased = settingsAnim * settingsAnim * (3f - 2f * settingsAnim);
+        if (eased <= 0.001f)
+            return;
+
         var justOpened = settingsOpenedThisFrame;
         settingsOpenedThisFrame = false;
 
@@ -92,10 +98,6 @@ internal sealed partial class MomoTalkWindow
             CloseSettings();
             interactive = false;
         }
-
-        var eased = settingsAnim * settingsAnim * (3f - 2f * settingsAnim);
-        if (eased <= 0.001f)
-            return;
 
         var overlayFlags =
             ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;

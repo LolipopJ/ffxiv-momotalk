@@ -26,10 +26,18 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
     private readonly Channel<Action> requests = Channel.CreateUnbounded<Action>(
         new UnboundedChannelOptions { SingleReader = true }
     );
+
+    internal enum OwnerHealthKind
+    {
+        TransientFailure,
+        MigrationFailed,
+        Incompatible,
+    }
+
+    internal readonly record struct OwnerHealth(OwnerHealthKind Kind, string? Error = null);
+
     private readonly Task worker;
-    private readonly ConcurrentDictionary<ulong, string> failedMigrations = new();
-    private readonly ConcurrentDictionary<ulong, byte> failedOwners = new();
-    private readonly ConcurrentDictionary<ulong, string> incompatibleErrors = new();
+    private readonly ConcurrentDictionary<ulong, OwnerHealth> ownerHealth = new();
     private SqliteConnection? database;
     private ulong openedCharacter;
 
@@ -57,14 +65,16 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
 
     public string FileName => fileName;
 
-    public bool IsIncompatibleFor(ulong owner) => incompatibleErrors.ContainsKey(owner);
+    public bool IsIncompatibleFor(ulong owner) =>
+        ownerHealth.TryGetValue(owner, out var health) && health.Kind == OwnerHealthKind.Incompatible;
 
-    public bool HasMigrationFailure(ulong owner) => failedMigrations.ContainsKey(owner);
+    public bool HasMigrationFailure(ulong owner) =>
+        ownerHealth.TryGetValue(owner, out var health) && health.Kind == OwnerHealthKind.MigrationFailed;
 
-    public bool IsFailedFor(ulong owner) =>
-        failedOwners.ContainsKey(owner) || incompatibleErrors.ContainsKey(owner) || failedMigrations.ContainsKey(owner);
+    public bool IsFailedFor(ulong owner) => ownerHealth.ContainsKey(owner);
 
-    public bool CanRetryFor(ulong owner) => IsFailedFor(owner) && !IsIncompatibleFor(owner);
+    public bool CanRetryFor(ulong owner) =>
+        ownerHealth.TryGetValue(owner, out var health) && health.Kind != OwnerHealthKind.Incompatible;
 
     public Task RetryMigrationAsync(ulong owner) => EnqueueCore(owner, allowMigrationRetry: true, static connection =>
         {
@@ -92,12 +102,12 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 try
                 {
                     var result = operation(OpenDatabase(owner, allowMigrationRetry));
-                    failedOwners.TryRemove(owner, out _);
+                    ownerHealth.TryRemove(owner, out _);
                     completion.SetResult(result);
                 }
                 catch (Exception exception)
                 {
-                    failedOwners[owner] = 0;
+                    ownerHealth.TryAdd(owner, new(OwnerHealthKind.TransientFailure));
                     completion.SetException(exception);
                 }
             })
@@ -133,30 +143,34 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
         finally
         {
             database?.Dispose();
+            database = null;
+            openedCharacter = 0;
         }
     }
 
     private SqliteConnection OpenDatabase(ulong owner, bool allowMigrationRetry)
     {
-        if (!allowMigrationRetry && database is not null && openedCharacter == owner)
-            return database;
+        var hadHealth = ownerHealth.TryGetValue(owner, out var health);
+        if (hadHealth && health.Kind == OwnerHealthKind.Incompatible)
+            throw new InvalidDataException(health.Error);
 
-        if (incompatibleErrors.TryGetValue(owner, out var cachedError))
-            throw new InvalidDataException(cachedError);
-
-        if (allowMigrationRetry)
-        {
-            failedMigrations.TryRemove(owner, out _);
-        }
-        else if (failedMigrations.TryGetValue(owner, out var migrationError))
+        if (!allowMigrationRetry && hadHealth && health.Kind == OwnerHealthKind.MigrationFailed)
         {
             throw new InvalidOperationException(
-                $"{migrationError} Automatic migration retries are paused for this character until retried or the plugin is reloaded."
+                $"{health.Error} Automatic migration retries are paused for this character until retried or the plugin is reloaded."
             );
         }
 
+        if (
+            database is not null
+            && openedCharacter == owner
+            && (!hadHealth || health.Kind != OwnerHealthKind.MigrationFailed)
+        )
+            return database;
+
         database?.Dispose();
         database = null;
+        openedCharacter = 0;
         var characterDir = Path.Combine(charactersDirectory, $"{owner:X16}");
         Directory.CreateDirectory(characterDir);
         var path = Path.Combine(characterDir, fileName);
@@ -181,7 +195,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 {
                     var message =
                         $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.";
-                    incompatibleErrors[owner] = message;
+                    ownerHealth[owner] = new(OwnerHealthKind.Incompatible, message);
                     throw new InvalidDataException(message);
                 }
 
@@ -192,7 +206,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                     {
                         var message =
                             $"Unrecognized {storeName} database schema version {version} at '{path}' (expected {schemaVersion}). Existing file was preserved.";
-                        incompatibleErrors[owner] = message;
+                        ownerHealth[owner] = new(OwnerHealthKind.Incompatible, message);
                         throw new InvalidDataException(message);
                     }
 
@@ -205,7 +219,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                         }
                         catch (Exception exception)
                         {
-                            failedMigrations[owner] = exception.Message;
+                            ownerHealth[owner] = new(OwnerHealthKind.MigrationFailed, exception.Message);
                             throw;
                         }
                     }
@@ -226,7 +240,7 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                         var backupNote = backupPath is not null ? $" Backup path: '{backupPath}'." : string.Empty;
                         var message =
                             $"Failed to migrate {storeName} database at '{path}' from v{migration.FromVersion} to v{migration.ToVersion} during '{migration.Step}'. Existing file was preserved at v{version}.{backupNote}";
-                        failedMigrations[owner] = message;
+                        ownerHealth[owner] = new(OwnerHealthKind.MigrationFailed, message);
                         throw new InvalidOperationException(message, exception);
                     }
                 }
@@ -254,10 +268,17 @@ internal abstract class CharacterSqliteStore : IAsyncDisposable
                 wal.ExecuteNonQuery();
             }
 
-            incompatibleErrors.TryRemove(owner, out _);
             openedCharacter = owner;
             database = next;
             OnDatabaseOpened(owner);
+            if (
+                allowMigrationRetry
+                && ownerHealth.TryGetValue(owner, out var previous)
+                && previous.Kind == OwnerHealthKind.MigrationFailed
+            )
+            {
+                ownerHealth.TryRemove(owner, out _);
+            }
             return next;
         }
         catch

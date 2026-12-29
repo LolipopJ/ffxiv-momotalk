@@ -78,12 +78,9 @@ internal sealed partial class MomoTalkWindow
         settingsTab = (SettingsTab)state.SettingsTab;
         if (state.SettingsOpen)
         {
-            settingsOpen = true;
-            settingsOpenedThisFrame = true;
+            BeginOpenSettings();
             settingsAnim = 1f;
             SyncThemeAnimations(triggerPop: false);
-            showApiKey = false;
-            showDeepLApiKey = false;
         }
         else
         {

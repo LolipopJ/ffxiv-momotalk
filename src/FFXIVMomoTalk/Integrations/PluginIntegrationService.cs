@@ -165,8 +165,10 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
     private readonly Configuration config;
     private readonly IPluginLog log;
     private readonly PlayerTrackNoteSync noteSync;
+    private static readonly TimeSpan NameHistoryErrorBackoff = TimeSpan.FromSeconds(5);
     private Dictionary<(string Name, uint WorldId), IReadOnlyList<NameWorldHistoryEntry>>? nameHistoryIndex;
     private long nameHistoryLoadedAt;
+    private long nameHistoryRetryAfter;
     private ulong activeSessionContentId;
 
     private long lastAvailabilityCheck;
@@ -220,8 +222,6 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
             return;
         }
 
-        lastAvailabilityCheck = Stopwatch.GetTimestamp();
-
         var nextFFLogs = false;
         var nextLifestream = false;
         var nextPlayerTrack = false;
@@ -243,7 +243,10 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
         catch (Exception ex)
         {
             log.Debug("Failed to inspect installed plugins ({ErrorType}).", ex.GetType().Name);
+            return;
         }
+
+        lastAvailabilityCheck = Stopwatch.GetTimestamp();
 
         var wasPlayerTrackLoaded = playerTrackLoaded;
         ffLogsLoaded = nextFFLogs;
@@ -285,6 +288,7 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
     {
         nameHistoryIndex = null;
         nameHistoryLoadedAt = 0;
+        nameHistoryRetryAfter = 0;
     }
 
     public void ReloadPlayerTrackNotesCache() => noteSync.ReloadCache();
@@ -652,9 +656,18 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
         if (worldId == 0)
             return [];
 
+        var now = Stopwatch.GetTimestamp();
+        if (nameHistoryRetryAfter != 0 && now < nameHistoryRetryAfter)
+        {
+            return
+                nameHistoryIndex is not null
+                && nameHistoryIndex.TryGetValue((friend.Name.Trim().ToLowerInvariant(), worldId), out var cachedHistory)
+                ? cachedHistory
+                : [];
+        }
+
         if (nameHistoryIndex is null || Stopwatch.GetElapsedTime(nameHistoryLoadedAt) >= NameHistoryRefreshInterval)
         {
-            nameHistoryLoadedAt = Stopwatch.GetTimestamp();
             try
             {
                 var raw = pluginInterface
@@ -663,20 +676,24 @@ internal sealed class PluginIntegrationService : IPluginIntegrationService
                     )
                     .InvokeFunc();
                 nameHistoryIndex = BuildNameHistoryIndex(raw, ResolvePublicWorldName);
+                nameHistoryLoadedAt = now;
+                nameHistoryRetryAfter = 0;
             }
             catch (IpcNotReadyError)
             {
                 log.Debug("PlayerTrack.GetAllPlayerNameWorldHistories IPC is not ready.");
-                nameHistoryIndex = new Dictionary<(string Name, uint WorldId), IReadOnlyList<NameWorldHistoryEntry>>();
+                nameHistoryRetryAfter = now + (long)(NameHistoryErrorBackoff.TotalSeconds * Stopwatch.Frequency);
             }
             catch (Exception ex)
             {
                 log.Warning("PlayerTrack.GetAllPlayerNameWorldHistories failed ({ErrorType}).", ex.GetType().Name);
-                nameHistoryIndex = new Dictionary<(string Name, uint WorldId), IReadOnlyList<NameWorldHistoryEntry>>();
+                nameHistoryRetryAfter = now + (long)(NameHistoryErrorBackoff.TotalSeconds * Stopwatch.Frequency);
             }
         }
 
-        return nameHistoryIndex.TryGetValue((friend.Name.Trim().ToLowerInvariant(), worldId), out var history)
+        return
+            nameHistoryIndex is not null
+            && nameHistoryIndex.TryGetValue((friend.Name.Trim().ToLowerInvariant(), worldId), out var history)
             ? history
             : [];
     }

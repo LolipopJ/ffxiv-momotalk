@@ -34,7 +34,7 @@ internal sealed partial class MomoTalkWindow
         CloseSettings(immediate: true);
         CloseStaticModal();
         SyncSession(directory.Current.Session);
-        if (CurrentSession is null)
+        if (CurrentSession is null || HasPendingStaticModalTask)
             return;
 
         OpenConversation(group.ToDescriptor());
@@ -607,12 +607,24 @@ internal sealed partial class MomoTalkWindow
                         : social.TempSessions.DeferredChat?.Key == temp.Key ? social.TempSessions.DeferredChat
                         : sessionState.Summaries.FirstOrDefault(row => row.Conversation.Key == temp.Key)?.Conversation;
                     if (current is not null)
+                    {
                         ObserveStoreTask(
                             social.TempSessions.Rename(CurrentSession!.ContentId, current, rename.NameDraft),
                             "Failed to rename temporary chat."
                         );
+                        CloseStaticModal();
+                    }
+                    else
+                    {
+                        rename.ActionFailed = true;
+                        rename.FocusNameInput = true;
+                    }
                 }
-                CloseStaticModal();
+                else
+                {
+                    rename.ActionFailed = true;
+                    rename.FocusNameInput = true;
+                }
             }
             else
             {

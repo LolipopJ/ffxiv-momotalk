@@ -44,6 +44,13 @@ internal readonly record struct ColorSaveTarget(
         new(ColorPickerKind.GroupAvatar, GroupKey: groupKey, AvatarTab: avatarTab);
 }
 
+internal enum ColorPickerPhase
+{
+    Closed,
+    Opening,
+    Open,
+}
+
 internal sealed class ColorPickerState
 {
     private readonly List<(ColorSaveTarget Target, Task Task)> friendSaves = [];
@@ -52,7 +59,9 @@ internal sealed class ColorPickerState
 
     public ColorPickerTarget Target;
     public GroupAvatarTab AvatarTab = GroupAvatarTab.Background;
-    public bool IsOpen;
+    public ColorPickerPhase Phase;
+    public int OpenedFrame = -1;
+    public bool IsOpen => Phase == ColorPickerPhase.Open;
     public bool LivePreview;
     public bool Dirty;
     public Vector3 Rgb;
@@ -90,12 +99,15 @@ internal sealed class ColorPickerState
         uint? storedRgb,
         uint defaultRgb,
         Vector2 anchor,
-        GroupAvatarTab avatarTab = GroupAvatarTab.Background
+        GroupAvatarTab avatarTab = GroupAvatarTab.Background,
+        int openedFrame = -1
     )
     {
         Target = target;
         AvatarTab = avatarTab;
         PopupAnchor = anchor;
+        Phase = ColorPickerPhase.Opening;
+        OpenedFrame = openedFrame;
         LoadColor(storedRgb, defaultRgb);
     }
 
@@ -120,9 +132,11 @@ internal sealed class ColorPickerState
 
     public void Close()
     {
+        ClearFailure(CurrentSaveTarget);
         Target = default;
         AvatarTab = GroupAvatarTab.Background;
-        IsOpen = false;
+        Phase = ColorPickerPhase.Closed;
+        OpenedFrame = -1;
         LivePreview = false;
         Dirty = false;
         HexInvalid = false;
@@ -338,12 +352,14 @@ internal sealed class NoteEdit
         text != (savedNote ?? string.Empty) && (confirmed || text != fallback);
 }
 
+internal readonly record struct PendingDraftSubmission(long Revision, Task<bool> Submission, bool ClearDraftOnSuccess);
+
 internal sealed class Draft
 {
     public string Text = string.Empty;
     public List<DraftAutoTranslateToken> AutoTranslateTokens { get; } = [];
     public long Revision;
-    public (long Revision, Task<bool> Submission)? Pending;
+    public PendingDraftSubmission? Pending;
     public SendWarning? Warning;
 }
 
@@ -570,14 +586,15 @@ internal sealed class WindowSessionState(PlayerSession? session = null, long tra
         TimelineAnimations.Reset();
     }
 
-    public void ClearConversationSelection()
+    public void ClearConversationSelection(bool clearNarrowDetail = true)
     {
         Selected = null;
         Conversation = null;
         BubbleMeasurements.Clear();
         TimelineLayout = null;
         ContextMessage = null;
-        NarrowShowingDetail = false;
+        if (clearNarrowDetail)
+            NarrowShowingDetail = false;
         ClearComposerFocus();
         ResetTimelineScrollState();
     }

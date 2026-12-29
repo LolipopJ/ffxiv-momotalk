@@ -477,8 +477,7 @@ internal sealed record SocialSnapshot(
                 var active =
                     key.Kind == ConversationKind.TempParty
                         ? TempParty?.Key == key
-                            && Party is { HasConfirmedRoster: true }
-                            && !PartyUnresolved
+                            && TryGetConfirmedParty(out _)
                             && Statics != null
                             && FindMatchedStatic() == null
                         : TempAlliance?.Key == key && Alliance != null;
@@ -499,8 +498,7 @@ internal sealed record SocialSnapshot(
                 }
 
                 if (
-                    PartyUnresolved
-                    || Party is not { HasConfirmedRoster: true } party
+                    !TryGetConfirmedParty(out var party)
                     || !StringComparer.Ordinal.Equals(party.RosterKey, group.StableKey)
                 )
                 {
@@ -544,9 +542,20 @@ internal sealed record SocialSnapshot(
         }
     }
 
+    public bool TryGetConfirmedParty([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ActiveParty? party)
+    {
+        if (!PartyUnresolved && Party is { HasConfirmedRoster: true } confirmed)
+        {
+            party = confirmed;
+            return true;
+        }
+
+        party = null;
+        return false;
+    }
+
     public StaticGroup? FindMatchedStatic() =>
-        !PartyUnresolved
-        && Party is { HasConfirmedRoster: true } party
+        TryGetConfirmedParty(out var party)
         && Statics is not null
         && Statics.TryGetValue(party.RosterKey, out var group)
             ? group
@@ -558,7 +567,7 @@ internal sealed record SocialSnapshot(
     public StaticPartyMatchState EvaluateStaticParty(StaticGroup group)
     {
         var totalCount = group.Members.Count;
-        if (PartyUnresolved || Party is not { HasConfirmedRoster: true } party)
+        if (!TryGetConfirmedParty(out var party))
             return new StaticPartyMatchState(0, totalCount, 0, false);
 
         var presentCount = 0;

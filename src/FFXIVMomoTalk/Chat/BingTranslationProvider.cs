@@ -14,20 +14,24 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
     private static readonly TimeSpan FallbackSessionLifetime = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient httpClient;
+    private readonly CookieContainer? ownedCookies;
     private readonly SemaphoreSlim sessionGate = new(1, 1);
     private readonly Func<DateTimeOffset> utcNow;
     private volatile BingWebSession? cachedSession;
+    private volatile bool disposed;
 
     public BingTranslationProvider(HttpMessageHandler? handler = null, Func<DateTimeOffset>? utcNow = null)
     {
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        if (handler is null)
+            ownedCookies = new CookieContainer();
         httpClient = new HttpClient(
             handler
                 ?? new SocketsHttpHandler
                 {
                     AllowAutoRedirect = false,
                     UseCookies = true,
-                    CookieContainer = new CookieContainer(),
+                    CookieContainer = ownedCookies!,
                     PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
                 },
             disposeHandler: handler is null
@@ -47,6 +51,8 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         CancellationToken ct
     )
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
         var anchor = request.FindAnchorMessage();
         if (anchor is null)
             return new Dictionary<long, TranslationEntry>();
@@ -75,10 +81,19 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         return new Dictionary<long, TranslationEntry> { [anchor.Id] = entry };
     }
 
-    public async Task WarmUpAsync(CancellationToken ct) => _ = await GetValidSessionAsync(ct).ConfigureAwait(false);
+    public async Task WarmUpAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        _ = await GetValidSessionAsync(ct).ConfigureAwait(false);
+    }
 
     public void Dispose()
     {
+        if (disposed)
+            return;
+
+        disposed = true;
+        cachedSession = null;
         httpClient.Dispose();
         sessionGate.Dispose();
     }
@@ -106,9 +121,10 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         var iid = iidMatch.Success ? iidMatch.Groups[1].Value : DefaultIid;
         var key = abuseMatch.Groups[1].Value;
         var token = abuseMatch.Groups[2].Value;
+        var minLifetimeMs = (long)ExpirySafetyMargin.TotalMilliseconds + 30_000;
         var expiry =
             long.TryParse(abuseMatch.Groups[3].Value, out var lifetimeMs) && lifetimeMs > 0
-                ? now.AddMilliseconds(Math.Min(lifetimeMs, 3_600_000))
+                ? now.AddMilliseconds(Math.Clamp(lifetimeMs, minLifetimeMs, 3_600_000))
                 : now + FallbackSessionLifetime;
 
         return new BingWebSession(origin, ig, iid, key, token, expiry);
@@ -164,6 +180,7 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
 
     private async Task<BingWebSession> GetValidSessionAsync(CancellationToken ct)
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         var current = cachedSession;
         if (current is not null && utcNow() + ExpirySafetyMargin < current.ExpiryUtc)
             return current;
@@ -171,6 +188,7 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         await sessionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(disposed, this);
             current = cachedSession;
             if (current is not null && utcNow() + ExpirySafetyMargin < current.ExpiryUtc)
                 return current;
@@ -190,9 +208,11 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         CancellationToken ct
     )
     {
+        ObjectDisposedException.ThrowIf(disposed, this);
         await sessionGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(disposed, this);
             var current = cachedSession;
             if (
                 current is not null
@@ -204,7 +224,10 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
             }
 
             if (current is not null && string.Equals(current.Token, failedSession.Token, StringComparison.Ordinal))
+            {
                 cachedSession = null;
+                ExpireOwnedCookies();
+            }
 
             var refreshed = await FetchSessionAsync(ct).ConfigureAwait(false);
             cachedSession = refreshed;
@@ -214,6 +237,15 @@ internal sealed partial class BingTranslationProvider : ITranslationProvider, ID
         {
             sessionGate.Release();
         }
+    }
+
+    private void ExpireOwnedCookies()
+    {
+        if (ownedCookies is null)
+            return;
+
+        foreach (Cookie cookie in ownedCookies.GetAllCookies())
+            cookie.Expired = true;
     }
 
     private async Task<BingWebSession> FetchSessionAsync(CancellationToken ct)

@@ -381,7 +381,11 @@ internal sealed partial class MomoTalkWindow
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale));
         using var popup = ImRaii.Popup("##friend-add-tag-popup");
         if (!popup)
+        {
+            tagEditor.PopupFriendId = null;
+            tagEditor.FocusInput = false;
             return;
+        }
 
         if (
             ImGui.IsWindowHovered(
@@ -559,7 +563,11 @@ internal sealed partial class MomoTalkWindow
 
         using var menu = ChatVisuals.BeginContextMenu("##friend-tag-menu", scale);
         if (!menu.IsOpen)
+        {
+            state.ContextTagFriendId = null;
+            state.ContextTagValue = null;
             return;
+        }
 
         var isFiltered = HasActiveTagFilter(tag);
         var filterLabel = isFiltered ? Loc.Text("RemoveTagFilter") : Loc.Text("FilterByTag");

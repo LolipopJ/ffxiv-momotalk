@@ -668,6 +668,62 @@ try
         "Result returned after deactivation during IPC must be discarded."
     );
 
+    // Removing a friend clears resolvedInEpoch and dirtyNotes; IpcNotReadyError backs off without immediate retry.
+    SyncCall("Deactivate");
+    syncIpcCalls.Clear();
+    syncDbSaves.Clear();
+    unavailable = true;
+    syncIpcHandler = (_, _) => "pending-dirty";
+    SyncCall("Update", sess, MakeFriends(f1), true);
+    SyncCall("Update", sess, MakeFriends(), true); // remove f1 before dirty flush
+    unavailable = false;
+    SyncCall("Update", sess, MakeFriends(), true);
+    Check(syncDbSaves.Count == 0, "Removing a friend must drop pending dirty note writes.");
+    var resolvedField = syncType.GetField("resolvedInEpoch", Instance)!;
+    Check(
+        !((HashSet<ulong>)resolvedField.GetValue(syncObj)!).Contains(101UL),
+        "Removing a friend must clear resolvedInEpoch."
+    );
+
+    var ipcNotReadyType = parameters[0]
+        .ParameterType.Assembly.GetType("Dalamud.Plugin.Ipc.Exceptions.IpcNotReadyError", throwOnError: true)!;
+    var ipcNotReadyEx = (Exception)Activator.CreateInstance(ipcNotReadyType, ["not ready"])!;
+    SyncCall("Deactivate");
+    syncIpcCalls.Clear();
+    syncIpcHandler = (_, _) => throw ipcNotReadyEx;
+    SyncCall("Update", sess, MakeFriends(f1), true);
+    Check(syncIpcCalls.Count == 1, "Initial IpcNotReadyError attempt should run once.");
+    SyncCall("Update", sess, MakeFriends(f1), true);
+    Check(syncIpcCalls.Count == 1, "IpcNotReadyError must back off and not retry on the immediately following frame.");
+    var retryIdsField = syncType.GetField("ipcNotReadyRetryIds", Instance)!;
+    Check(
+        ((HashSet<ulong>)retryIdsField.GetValue(syncObj)!).Contains(101UL),
+        "IpcNotReadyError must schedule the friend for deferred retry."
+    );
+
+    // Dropping an in-flight faulted cache read via Deactivate must observe the fault safely.
+    var faultedReadTcs = new TaskCompletionSource<Dictionary<ulong, string>>();
+    syncDbReads.Clear();
+    var faultedSync = Activator.CreateInstance(
+        syncType,
+        (Func<string, uint, string?>)((_, _) => null),
+        syncResolveWorld,
+        (Func<ulong, Task<Dictionary<ulong, string>>>)(_ => faultedReadTcs.Task),
+        (Func<ulong, IReadOnlyList<KeyValuePair<ulong, string?>>, Task>)((_, _) => Task.CompletedTask),
+        (Func<ulong, bool>)(_ => false),
+        (Action<string>)(_ => { }),
+        (Action<string>)(_ => { }),
+        (Action<Exception, string>)((_, _) => { }),
+        2
+    )!;
+    syncType.GetMethod("Update")!.Invoke(faultedSync, [sess, null, true]);
+    syncType.GetMethod("Deactivate")!.Invoke(faultedSync, null);
+    faultedReadTcs.SetException(new IOException("dropped cache read"));
+    Check(
+        faultedReadTcs.Task.IsFaulted && !((bool)syncType.GetProperty("HasCacheReadFailed")!.GetValue(faultedSync)!),
+        "Dropping an in-flight faulted cache read must not leak into deactivated state."
+    );
+
     // Same friends dictionary reference short-circuits ReconcileFriends, and NotesRevision increments on change
     SyncCall("Deactivate");
     syncIpcCalls.Clear();
@@ -1035,6 +1091,48 @@ try
     Check(
         Call("GetCachedPlayerTrackNote", 20UL) is null,
         "ResetToDefaults must disable PlayerTrack and clear active view."
+    );
+
+    // InstalledPlugins throwing during RefreshPluginAvailability must not wipe loaded state or cache.
+    var throwOnInstalled = false;
+    var flakyApi = Mock(0, (method, args) =>
+    {
+        if (method.Name == "get_InstalledPlugins")
+            return throwOnInstalled ? throw new InvalidOperationException("plugin enumeration failed") : installed;
+        var channel = (string)args[0]!;
+        return IntegrationProxy.Create(method.ReturnType, (_, values) =>
+            channel == "PlayerTrack.GetPlayerNotes" ? "keep-me" : true
+        );
+    });
+    freshInt.EnablePlayerTrack = true;
+    freshInt.PlayerTrackFallbackNotes = true;
+    var flakyService = Activator.CreateInstance(
+        serviceType,
+        flakyApi,
+        commands,
+        playerState,
+        directory,
+        cacheStore,
+        (object)fresh,
+        log
+    )!;
+    loaded = true;
+    serviceType.GetMethod("RefreshPluginAvailability")!.Invoke(flakyService, [true]);
+    Check(
+        (bool)serviceType.GetProperty("IsPlayerTrackLoaded")!.GetValue(flakyService)!,
+        "Initial RefreshPluginAvailability must detect PlayerTrack."
+    );
+    serviceType.GetMethod("UpdatePlayerTrackNotes")!.Invoke(flakyService, [friendsSnap]);
+    Check(
+        (string?)serviceType.GetMethod("GetCachedPlayerTrackNote")!.Invoke(flakyService, [20UL]) == "keep-me",
+        "Flaky service must cache PlayerTrack note."
+    );
+    throwOnInstalled = true;
+    serviceType.GetMethod("RefreshPluginAvailability")!.Invoke(flakyService, [true]);
+    Check(
+        (bool)serviceType.GetProperty("IsPlayerTrackLoaded")!.GetValue(flakyService)!
+            && (string?)serviceType.GetMethod("GetCachedPlayerTrackNote")!.Invoke(flakyService, [20UL]) == "keep-me",
+        "Exception during InstalledPlugins scan must preserve IsPlayerTrackLoaded and cached notes."
     );
 }
 finally

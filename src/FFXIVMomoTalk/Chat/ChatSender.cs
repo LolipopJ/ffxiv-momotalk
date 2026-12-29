@@ -46,7 +46,11 @@ internal sealed class ChatSender(
 
     public void Dispose()
     {
+        if (disposed)
+            return;
+
         disposed = true;
+        submitting = null;
         capture.Captured -= OnCaptured;
         chat.LogMessage -= OnLogMessage;
         chat.ChatMessageUnhandled -= OnChatMessage;
@@ -332,7 +336,8 @@ internal sealed class ChatSender(
         var request =
             submitting is { } current && MatchesEcho(current)
                 ? current
-                : pending.FirstOrDefault(candidate => MatchesEcho(candidate) && candidate.Rejection is null);
+                : pending.FirstOrDefault(candidate => MatchesEcho(candidate) && candidate.Rejection is null)
+                    ?? pending.FirstOrDefault(MatchesEcho);
         if (request is null)
         {
             // Track Tells sent directly from the native in-game chat box so server rejections still attach.
@@ -357,9 +362,7 @@ internal sealed class ChatSender(
             return;
         }
 
-        request.EchoObserved = true;
-        request.Echo = archive;
-        request.EchoMessage = captured;
+        request.MarkEchoObserved(archive, captured);
         AttachRejection(request);
 
         bool MatchesEcho(PendingMessage candidate) =>
@@ -375,7 +378,7 @@ internal sealed class ChatSender(
         if (framework is not null && !framework.IsInFrameworkUpdateThread)
             return;
 
-        if (submitting is not { Rejection: null } current)
+        if (submitting is not { Invalidated: false, Rejection: null } current)
             return;
 
         if (message.LogKind is XivChatType.ErrorMessage or XivChatType.SystemError)
@@ -406,7 +409,7 @@ internal sealed class ChatSender(
         if (snapshot.Session is not { } session)
             return;
 
-        if (!hasRecipient && submitting is { Conversation.IsGroup: true } activeGroup)
+        if (!hasRecipient && submitting is { Invalidated: false, Conversation.IsGroup: true } activeGroup)
         {
             var groupReason = ReadGroupLogRejection(id);
             if (framework.IsInFrameworkUpdateThread)
@@ -457,7 +460,7 @@ internal sealed class ChatSender(
         if (peerKey is null && (hasRecipient || recipient is not null))
             return;
 
-        if (submitting is { } current && (peerKey is null || current.Conversation == peerKey))
+        if (submitting is { Invalidated: false } current && (peerKey is null || current.Conversation == peerKey))
         {
             Reject(current, reason);
             return;
@@ -469,7 +472,8 @@ internal sealed class ChatSender(
         var mayBeGroupRejection = peerKey is null && IsGroupRejectionLogMessage(logMessageId);
         var candidates = pending
             .Where(request =>
-                request.Rejection is null
+                !request.Invalidated
+                && request.Rejection is null
                 && IsActive(request, session)
                 && (request.Conversation.Kind == ConversationKind.Tell || mayBeGroupRejection)
                 && (peerKey is null || request.Conversation == peerKey)
@@ -512,7 +516,8 @@ internal sealed class ChatSender(
         foreach (var request in pending)
         {
             if (
-                request.Rejection is not null
+                request.Invalidated
+                || request.Rejection is not null
                 || !IsActive(request, session)
                 || request.Target.TellPeer is not { } candidate
                 || !SocialSnapshot.MatchesWorld(candidate, target)
@@ -632,9 +637,10 @@ internal sealed class ChatSender(
         if (request.Invalidated || request.Rejection is not null)
             return;
 
-        request.Rejection = new SendWarning(request.Session, request.Conversation, reason);
+        var rejection = new SendWarning(request.Session, request.Conversation, reason);
+        request.MarkRejected(rejection);
         if (request.Echo is null)
-            warnings.Enqueue(request.Rejection);
+            warnings.Enqueue(rejection);
         else
             AttachRejection(request);
     }
@@ -685,7 +691,7 @@ internal sealed class ChatSender(
 
         if (submitting is { } active && ReferenceEquals(active.Session, session) && active.Conversation == conversation)
         {
-            active.Invalidated = true;
+            active.MarkInvalidated();
         }
 
         for (var index = pending.Count - 1; index >= 0; index--)
@@ -693,7 +699,7 @@ internal sealed class ChatSender(
             var request = pending[index];
             if (ReferenceEquals(request.Session, session) && request.Conversation == conversation)
             {
-                request.Invalidated = true;
+                request.MarkInvalidated();
                 pending.RemoveAt(index);
             }
         }
@@ -706,6 +712,16 @@ internal sealed class ChatSender(
         ReferenceEquals(request.Session, session) && Stopwatch.GetElapsedTime(request.StartedAt) < ReconciliationWindow;
 
     private static string NormalizeBody(string text) => text.Trim().Normalize(NormalizationForm.FormC);
+
+    private enum PendingMessagePhase
+    {
+        Queued,
+        InFlight,
+        EchoObserved,
+        RejectedWithoutEcho,
+        EchoAndRejected,
+        Invalidated,
+    }
 
     private sealed class PendingMessage(PlayerSession session, SendTarget target, string body)
     {
@@ -732,5 +748,24 @@ internal sealed class ChatSender(
         public long StartedAt { get; set; }
 
         public long SentAt { get; set; }
+
+        public PendingMessagePhase Phase =>
+            Invalidated ? PendingMessagePhase.Invalidated
+            : EchoObserved && Rejection is not null ? PendingMessagePhase.EchoAndRejected
+            : EchoObserved ? PendingMessagePhase.EchoObserved
+            : Rejection is not null ? PendingMessagePhase.RejectedWithoutEcho
+            : StartedAt != 0 ? PendingMessagePhase.InFlight
+            : PendingMessagePhase.Queued;
+
+        public void MarkEchoObserved(Task<long>? echo, CapturedMessage message)
+        {
+            EchoObserved = true;
+            Echo = echo;
+            EchoMessage = message;
+        }
+
+        public void MarkRejected(SendWarning rejection) => Rejection = rejection;
+
+        public void MarkInvalidated() => Invalidated = true;
     }
 }

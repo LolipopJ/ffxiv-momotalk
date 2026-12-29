@@ -23,9 +23,9 @@ internal sealed partial class ChatCapture(
     private static readonly PlayerIdentity SystemSender = new(0, string.Empty, 0, string.Empty);
     private readonly Queue<UnresolvedTell> waitingTells = new();
     private readonly Queue<UnresolvedPartyMessage> waitingParty = new();
-    private PlayerSession? owner;
+    private volatile PlayerSession? owner;
     private ulong failedWriteOwner;
-    private bool disposed;
+    private volatile bool disposed;
 
     public event Action<CapturedMessage, Task<long>?>? Captured;
 
@@ -629,7 +629,7 @@ internal sealed partial class ChatCapture(
                 break;
 
             case ConversationKind.Static:
-                if (snapshot.Party is not { } party)
+                if (!snapshot.TryGetConfirmedParty(out var party))
                     return;
 
                 var partyMsg = new UnresolvedPartyMessage(
@@ -680,7 +680,7 @@ internal sealed partial class ChatCapture(
         var target =
             snapshot.Statics.TryGetValue(message.RosterKey, out var group) ? group.ToDescriptor()
             : message.Kind == MessageKind.Chat
-            && snapshot.Party is { } currentParty
+            && snapshot.TryGetConfirmedParty(out var currentParty)
             && StringComparer.Ordinal.Equals(currentParty.RosterKey, message.RosterKey)
                 ? snapshot.TempParty
             : null;
@@ -730,7 +730,8 @@ internal sealed partial class ChatCapture(
         }
         catch (Exception exception)
         {
-            Volatile.Write(ref failedWriteOwner, contentId);
+            if (owner is null || owner.ContentId == contentId)
+                Volatile.Write(ref failedWriteOwner, contentId);
             log.Error(exception, "Unable to save a captured message.");
         }
     }

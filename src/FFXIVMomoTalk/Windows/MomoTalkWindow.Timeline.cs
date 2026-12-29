@@ -445,7 +445,7 @@ internal sealed partial class MomoTalkWindow
         var interactionBlocked =
             playingIntro
             || collapseTransitionActive
-            || settingsOpen
+            || IsSettingsVisible
             || IsStaticModalOpen
             || (ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsAnyItemActive());
         if (
@@ -696,6 +696,11 @@ internal sealed partial class MomoTalkWindow
                 aiReply.Clear(conversationKey);
                 chatTranslation.ClearTranslationState(conversationKey);
                 state.Drafts.Remove(conversationKey);
+                if (state.Selected?.Key == conversationKey)
+                {
+                    ClearConversationSelection();
+                    ResetCompletionState();
+                }
             }
         }
 

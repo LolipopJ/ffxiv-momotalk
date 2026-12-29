@@ -203,10 +203,13 @@ internal sealed partial class MomoTalkWindow : Window
         OnEdgeDockWindowClosed();
         CloseSettings(immediate: true);
         settingsOpenedThisFrame = false;
-        if (sessionState.ActiveModal is { ActionFailed: false })
-            CloseStaticModal();
+        CloseStaticModal();
         CommitActiveNote();
         CloseColorPicker();
+        sessionState.TagEditor.PopupFriendId = null;
+        sessionState.TagEditor.FocusInput = false;
+        sessionState.ContextTagFriendId = null;
+        sessionState.ContextTagValue = null;
         ResetCompletionState();
         sessionState.ClearComposerFocus();
         clickEffects.Clear();
@@ -220,7 +223,7 @@ internal sealed partial class MomoTalkWindow : Window
         UpdateEdgeDockBeforeDraw();
         RespectCloseHotkey =
             !IsEdgeDockHiddenOrTransitioning
-            && !settingsOpen
+            && !IsSettingsVisible
             && !IsStaticModalOpen
             && sessionState.EditingNoteFor is null
             && !completionPopup.IsOpen
@@ -499,7 +502,7 @@ internal sealed partial class MomoTalkWindow : Window
         if (!collapseTransitionActive)
             UpdateAndDrawAemeathIdle(winPos, winSize, bodyPos.Y - winPos.Y, dt, scale);
 
-        if (!collapseTransitionActive && (settingsOpen || settingsAnim > 0.001f))
+        if (!collapseTransitionActive && IsSettingsVisible)
         {
             DrawSettingsOverlay(winPos, winSize, scale);
             DrawFloatingThemeEasterEggMenu();

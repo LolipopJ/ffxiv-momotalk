@@ -149,7 +149,8 @@ internal sealed partial class MomoTalkWindow
                 storedRgb,
                 defaultRgb,
                 new Vector2(avatarPos.X, avatarPos.Y + avatarSize + 6f * scale),
-                GroupAvatarTab.Background
+                GroupAvatarTab.Background,
+                ImGui.GetFrameCount()
             );
             ImGui.OpenPopup(ColorPickerPopupId);
         }
@@ -177,9 +178,13 @@ internal sealed partial class MomoTalkWindow
         using var popup = ImRaii.Popup(ColorPickerPopupId);
         if (!popup)
         {
-            if (picker.IsOpen)
+            if (picker.Phase == ColorPickerPhase.Open)
             {
                 CommitPendingColor();
+                picker.Close();
+            }
+            else if (picker.Phase == ColorPickerPhase.Opening && ImGui.GetFrameCount() > picker.OpenedFrame)
+            {
                 picker.Close();
             }
 
@@ -193,7 +198,7 @@ internal sealed partial class MomoTalkWindow
         )
             ChatVisuals.NoteClickEffectSurfaceHovered();
 
-        picker.IsOpen = true;
+        picker.Phase = ColorPickerPhase.Open;
         var draw = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();
         var innerW = MathF.Max(100f * scale, ImGui.GetContentRegionAvail().X);
@@ -228,14 +233,14 @@ internal sealed partial class MomoTalkWindow
             {
                 case GroupAvatarTab.Background:
                     picker.LoadColor(null, defaultBgRgb);
-                    SaveColor(target, null);
+                    SaveColor(ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.Background), null);
                     break;
                 case GroupAvatarTab.Icon:
                     SaveGroupAvatarIcon(groupKey, null);
                     break;
                 case GroupAvatarTab.IconColor:
                     picker.LoadColor(null, defaultIconRgb);
-                    SaveColor(target, null);
+                    SaveColor(ColorSaveTarget.GroupAvatar(groupKey, GroupAvatarTab.IconColor), null);
                     break;
             }
         }

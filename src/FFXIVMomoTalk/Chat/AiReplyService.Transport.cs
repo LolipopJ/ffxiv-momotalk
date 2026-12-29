@@ -49,46 +49,68 @@ internal sealed partial class AiReplyService
             throw new AiRequestException(new("AiInvalidApiKeyFormat"));
         }
 
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, token);
-        var effectiveToken = linked.Token;
-        var trimmedModel = model.Trim();
-        var result = await SendOnceAsync(
-                endpointUri,
-                authHeader,
-                trimmedModel,
-                systemPrompt,
-                userPrompt,
-                includeResponseFormat: true,
-                effectiveToken
-            )
-            .ConfigureAwait(false);
-
-        if (
-            !result.IsSuccess
-            && result.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity
-            && ShouldRetryWithoutResponseFormat(result.Body)
-        )
+        CancellationTokenSource linked;
+        long transportId;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (gate)
         {
-            log.Debug(
-                "LLM endpoint rejected response_format (HTTP {StatusCode}); retrying without it.",
-                (int)result.StatusCode
-            );
-            result = await SendOnceAsync(
+            if (disposed)
+                throw new OperationCanceledException(token);
+
+            linked = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, token);
+            transportId = ++nextGenerationId;
+            inFlight[transportId] = completion.Task;
+        }
+
+        try
+        {
+            var effectiveToken = linked.Token;
+            var trimmedModel = model.Trim();
+            var result = await SendOnceAsync(
                     endpointUri,
                     authHeader,
                     trimmedModel,
                     systemPrompt,
                     userPrompt,
-                    includeResponseFormat: false,
+                    includeResponseFormat: true,
                     effectiveToken
                 )
                 .ConfigureAwait(false);
+
+            if (
+                !result.IsSuccess
+                && result.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity
+                && ShouldRetryWithoutResponseFormat(result.Body)
+            )
+            {
+                log.Debug(
+                    "LLM endpoint rejected response_format (HTTP {StatusCode}); retrying without it.",
+                    (int)result.StatusCode
+                );
+                result = await SendOnceAsync(
+                        endpointUri,
+                        authHeader,
+                        trimmedModel,
+                        systemPrompt,
+                        userPrompt,
+                        includeResponseFormat: false,
+                        effectiveToken
+                    )
+                    .ConfigureAwait(false);
+            }
+
+            if (!result.IsSuccess)
+                throw CreateHttpError(result.StatusCode, result.Body, trimmedApiKey);
+
+            return ExtractAssistantContent(result.Body);
         }
-
-        if (!result.IsSuccess)
-            throw CreateHttpError(result.StatusCode, result.Body, trimmedApiKey);
-
-        return ExtractAssistantContent(result.Body);
+        finally
+        {
+            linked.Dispose();
+            lock (gate)
+                inFlight.Remove(transportId);
+            completion.TrySetResult();
+        }
     }
 
     private async Task<(bool IsSuccess, HttpStatusCode StatusCode, string Body)> SendOnceAsync(

@@ -65,13 +65,10 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
-            if (translationLanguage == language)
+            if (disposed)
                 return;
 
-            translationLanguage = language;
-            toCancel = TakeAllTranslationCtsLocked();
-            translationCache.Clear();
-            Interlocked.Increment(ref translationRevision);
+            toCancel = RolloverTranslationLanguageLocked(language);
         }
 
         CancelAllSafely(toCancel);
@@ -82,7 +79,7 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         List<CancellationTokenSource>? toCancel;
         lock (gate)
         {
-            if (ReferenceEquals(activeSession, session))
+            if (disposed || ReferenceEquals(activeSession, session))
                 return;
 
             toCancel = SyncSessionLocked(session);
@@ -199,13 +196,8 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
         if (providerKind == TranslationProviderKind.Ai && !config.IsAiTranslationEnabled)
             return false;
 
-        var window = provider.SupportsBatchTranslation
-            ? SelectTranslationWindow(visibleMessages, anchorMessageId)
-            : SelectSingleMessage(visibleMessages, anchorMessageId);
-        if (window.Length == 0)
-            return false;
-
         List<CancellationTokenSource>? toCancel = null;
+        var started = false;
         lock (gate)
         {
             if (disposed)
@@ -217,47 +209,76 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             if (!ReferenceEquals(activeSession, session))
                 toCancel = SyncSessionLocked(session);
 
-            if (
-                translationStates.TryGetValue(conversation.Key, out var existing)
-                && existing.Status == TranslationStatus.Loading
-            )
+            var targetLanguage = config.EffectiveTranslationLanguage;
+            if (RolloverTranslationLanguageLocked(targetLanguage) is { } languageCts)
+                (toCancel ??= []).AddRange(languageCts);
+
+            var blockedByLoading = false;
+            if (translationStates.TryGetValue(conversation.Key, out var existing))
             {
-                CancelAllSafely(toCancel);
-                return false;
+                if (existing.Status == TranslationStatus.Loading)
+                {
+                    blockedByLoading = true;
+                }
+                else if (existing.Cts is { } staleCts)
+                {
+                    (toCancel ??= []).Add(staleCts);
+                    existing.Cts = null;
+                }
             }
 
-            var targetLanguage = config.EffectiveTranslationLanguage;
-            var generationId = ++nextGenerationId;
-            var requestCts = new CancellationTokenSource();
-            translationStates[conversation.Key] = new ConversationTranslationState
+            if (!blockedByLoading)
             {
-                ProviderKind = providerKind,
-                Status = TranslationStatus.Loading,
-                AnchorMessageId = anchorMessageId,
-                ErrorMessage = null,
-                GenerationId = generationId,
-                Cts = requestCts,
-            };
+                var deepLApiKey = config.DeepLApiKey;
+                var supportsBatch =
+                    provider is DeepLTranslationProvider
+                        ? !string.IsNullOrWhiteSpace(deepLApiKey)
+                        : provider.SupportsBatchTranslation;
+                var window = supportsBatch
+                    ? SelectTranslationWindow(visibleMessages, anchorMessageId)
+                    : SelectSingleMessage(visibleMessages, anchorMessageId);
+                if (window.Length > 0)
+                {
+                    var generationId = ++nextGenerationId;
+                    var requestCts = new CancellationTokenSource();
+                    translationStates[conversation.Key] = new ConversationTranslationState
+                    {
+                        ProviderKind = providerKind,
+                        Status = TranslationStatus.Loading,
+                        AnchorMessageId = anchorMessageId,
+                        ErrorMessage = null,
+                        GenerationId = generationId,
+                        Cts = requestCts,
+                    };
 
-            var batchRequest = new TranslationBatchRequest(
-                conversation,
-                channelTag,
-                targetLanguage,
-                window,
-                anchorMessageId
-            )
-            {
-                LlmEndpoint = config.LlmEndpoint,
-                LlmApiKey = config.LlmApiKey,
-                LlmModel = config.LlmModel,
-                DeepLApiKey = config.DeepLApiKey,
-            };
-            var request = new ActiveTranslationRequest(session, provider, batchRequest, generationId, requestCts);
-            inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
+                    var batchRequest = new TranslationBatchRequest(
+                        conversation,
+                        channelTag,
+                        targetLanguage,
+                        window,
+                        anchorMessageId
+                    )
+                    {
+                        LlmEndpoint = config.LlmEndpoint,
+                        LlmApiKey = config.LlmApiKey,
+                        LlmModel = config.LlmModel,
+                        DeepLApiKey = deepLApiKey,
+                    };
+                    var request = new ActiveTranslationRequest(
+                        session,
+                        provider,
+                        batchRequest,
+                        generationId,
+                        requestCts
+                    );
+                    inFlight[generationId] = Task.Run(() => RunTranslateAsync(request));
+                    started = true;
+                }
+            }
         }
 
         CancelAllSafely(toCancel);
-        return true;
+        return started;
     }
 
     public async ValueTask DisposeAsync()
@@ -271,6 +292,8 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
 
             disposed = true;
             activeSession = null;
+            warmUpInFlight = false;
+            translationCache.Clear();
             running = inFlight.Values.ToArray();
             toCancel = TakeAllTranslationCtsLocked();
         }
@@ -337,6 +360,18 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
             anchor--;
 
         return anchor >= 0 && !messages[anchor].IsSystem ? anchor : -1;
+    }
+
+    private List<CancellationTokenSource>? RolloverTranslationLanguageLocked(string language)
+    {
+        if (translationLanguage == language)
+            return null;
+
+        translationLanguage = language;
+        var toCancel = TakeAllTranslationCtsLocked();
+        translationCache.Clear();
+        Interlocked.Increment(ref translationRevision);
+        return toCancel;
     }
 
     private List<CancellationTokenSource>? SyncSessionLocked(PlayerSession? session)
@@ -539,7 +574,11 @@ internal sealed class ChatTranslationService : IChatTranslationService, IAsyncDi
     {
         lock (gate)
         {
-            if (disposed || !ReferenceEquals(activeSession, request.Session))
+            if (
+                disposed
+                || !ReferenceEquals(activeSession, request.Session)
+                || !string.Equals(translationLanguage, request.Batch.TargetLanguage, StringComparison.Ordinal)
+            )
                 return;
 
             if (

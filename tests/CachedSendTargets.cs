@@ -128,6 +128,15 @@ if (
 {
     throw new InvalidOperationException("Unresolved or incomplete party must not match a saved static.");
 }
+if (
+    !staticSnapshot.TryGetConfirmedParty(out var confirmedOut)
+    || confirmedOut != confirmedParty
+    || (staticSnapshot with { PartyUnresolved = true }).TryGetConfirmedParty(out _)
+    || (staticSnapshot with { Party = incompleteParty }).TryGetConfirmedParty(out _)
+)
+{
+    throw new InvalidOperationException("TryGetConfirmedParty must require !PartyUnresolved and HasConfirmedRoster.");
+}
 
 Console.WriteLine("Cached send targets, updated slots, missing memberships, and empty-poll guards verified.");
 

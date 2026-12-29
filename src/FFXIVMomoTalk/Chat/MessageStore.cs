@@ -206,23 +206,35 @@ internal sealed partial class MessageStore(string charactersDirectory, Action<st
             return messageId;
         });
 
-    public Task<bool> RecordRejectionAsync(ulong owner, Task<long> echo, CapturedMessage original, string reason) =>
-        Enqueue(owner, connection =>
+    public async Task<bool> RecordRejectionAsync(ulong owner, Task<long> echo, CapturedMessage original, string reason)
+    {
+        if (!original.Outgoing || original.Kind != MessageKind.Chat)
+            return false;
+
+        long messageId;
+        try
         {
-            if (!echo.IsCompletedSuccessfully)
-                return false;
+            messageId = await echo.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
 
-            var messageId = echo.Result;
-            if (messageId <= 0 || !original.Outgoing || original.Kind != MessageKind.Chat)
-                return false;
+        if (messageId <= 0)
+            return false;
 
-            if (!InsertVerifiedRejection(connection, messageId, original, reason))
-                return false;
+        return await Enqueue(owner, connection =>
+            {
+                if (!InsertVerifiedRejection(connection, messageId, original, reason))
+                    return false;
 
-            Interlocked.Increment(ref rejectionRevision);
-            Interlocked.Increment(ref revision);
-            return true;
-        });
+                Interlocked.Increment(ref rejectionRevision);
+                Interlocked.Increment(ref revision);
+                return true;
+            })
+            .ConfigureAwait(false);
+    }
 
     private static bool InsertVerifiedRejection(
         SqliteConnection connection,
