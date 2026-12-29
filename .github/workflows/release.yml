@@ -45,13 +45,13 @@ jobs:
         run: bash .github/scripts/release.sh prepare-release
 
       - name: Setup .NET 10
-        if: steps.release.outputs.upload_latest == 'true'
+        if: steps.release.outputs.upload == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Download Dalamud assemblies
-        if: steps.release.outputs.upload_latest == 'true'
+        if: steps.release.outputs.upload == 'true'
         shell: bash
         run: bash .github/scripts/release.sh download-dalamud
 
@@ -62,7 +62,7 @@ jobs:
         run: python3 .github/scripts/release_tools.py bump-csproj "${CSPROJ_PATH}" "${VERSION}"
 
       - name: Restore and build Release
-        if: steps.release.outputs.upload_latest == 'true'
+        if: steps.release.outputs.upload == 'true'
         env:
           TAG: ${{ steps.version.outputs.tag }}
         shell: bash
@@ -72,8 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
-          UPLOAD_LATEST: ${{ steps.release.outputs.upload_latest }}
-          UPLOAD_UPDATE: ${{ steps.release.outputs.upload_update }}
+          UPLOAD_ASSET: ${{ steps.release.outputs.upload }}
           IS_DRAFT: ${{ steps.release.outputs.draft }}
         shell: bash
         run: bash .github/scripts/release.sh publish-release
@@ -83,6 +82,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
-          UPLOAD_LATEST: ${{ steps.release.outputs.upload_latest }}
+          UPLOAD_ASSET: ${{ steps.release.outputs.upload }}
         shell: bash
         run: bash .github/scripts/release.sh finalize-release

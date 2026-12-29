@@ -4,8 +4,8 @@
 
 # FFXIV MomoTalk
 
-[![Total Downloads](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/total?label=Total%20Downloads)](https://github.com/LolipopJ/ffxiv-momotalk/releases)
-[![Latest Release](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/latest/total?label=Latest%20Release)](https://github.com/LolipopJ/ffxiv-momotalk/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/latest.zip?displayAssetName=false&label=Total%20Downloads)](https://github.com/LolipopJ/ffxiv-momotalk/releases)
+[![Latest Release](https://img.shields.io/github/downloads/LolipopJ/ffxiv-momotalk/latest/latest.zip?displayAssetName=false&label=Latest%20Release)](https://github.com/LolipopJ/ffxiv-momotalk/releases/latest)
 
 > [!IMPORTANT]
 > Plugin only support **global** client now.

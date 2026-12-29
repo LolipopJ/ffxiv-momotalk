@@ -147,7 +147,7 @@ check_release_asset() {
 }
 
 prepare_release() {
-  local release release_id assets_json upload_latest upload_update
+  local release release_id assets_json upload
   if ! release="$(gh release view "${TAG}" --json databaseId,isDraft)"; then
     gh release create "${TAG}" --title "${TAG}" --draft --verify-tag --generate-notes
     release="$(gh release view "${TAG}" --json databaseId,isDraft)"
@@ -155,11 +155,9 @@ prepare_release() {
 
   release_id="$(jq -er '.databaseId' <<< "${release}")"
   assets_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" | jq -s 'add // []')"
-  upload_latest="$(check_release_asset "${assets_json}" "latest.zip")"
-  upload_update="$(check_release_asset "${assets_json}" "update.zip")"
+  upload="$(check_release_asset "${assets_json}" "latest.zip")"
 
-  echo "upload_latest=${upload_latest}" >> "${GITHUB_OUTPUT}"
-  echo "upload_update=${upload_update}" >> "${GITHUB_OUTPUT}"
+  echo "upload=${upload}" >> "${GITHUB_OUTPUT}"
   echo "draft=$(jq -r '.isDraft' <<< "${release}")" >> "${GITHUB_OUTPUT}"
 }
 
@@ -188,14 +186,8 @@ build_release() {
 }
 
 publish_release() {
-  local update_zip="${RUNNER_TEMP}/update.zip"
-  if [[ "${UPLOAD_LATEST}" == "true" ]]; then
+  if [[ "${UPLOAD_ASSET}" == "true" ]]; then
     gh release upload "${TAG}" "${ZIP_PATH}"
-    cp "${ZIP_PATH}" "${update_zip}"
-    gh release upload --clobber "${TAG}" "${update_zip}"
-  elif [[ "${UPLOAD_UPDATE}" == "true" ]]; then
-    gh release download "${TAG}" -p latest.zip -O "${update_zip}"
-    gh release upload "${TAG}" "${update_zip}"
   fi
 
   local current_notes updated_notes status
@@ -224,23 +216,18 @@ point_tag_to() {
 }
 
 finalize_release() {
-  local icon_url install_url update_url published_zip published_update_zip published_manifest catalog published_at last_update download_count main_commit release_date release_commit
+  local icon_url download_url published_zip published_manifest catalog published_at last_update download_count main_commit release_date release_commit
   icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
-  install_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/latest.zip"
-  update_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/update.zip"
+  download_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/latest.zip"
   published_zip="${RUNNER_TEMP}/published-latest.zip"
-  published_update_zip="${RUNNER_TEMP}/published-update.zip"
   published_manifest="${RUNNER_TEMP}/FFXIVMomoTalk.json"
   catalog="${RUNNER_TEMP}/pluginmaster.json"
 
-  download_count="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" | jq -s '[.[][] | select(.draft | not) | .assets[] | select(.name | endswith(".zip")) | .download_count] | add // 0')"
+  download_count="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" | jq -s '[.[][] | select(.draft | not) | .assets[] | select(.name == "latest.zip") | .download_count] | add // 0')"
 
   curl -fsSL --retry 5 --retry-all-errors --retry-max-time 90 --max-time 90 \
-    "${install_url}" -o "${published_zip}"
-  curl -fsSL --retry 5 --retry-all-errors --retry-max-time 90 --max-time 90 \
-    "${update_url}" -o "${published_update_zip}"
-  cmp "${published_zip}" "${published_update_zip}"
-  if [[ "${UPLOAD_LATEST}" == "true" ]]; then
+    "${download_url}" -o "${published_zip}"
+  if [[ "${UPLOAD_ASSET}" == "true" ]]; then
     cmp "${ZIP_PATH}" "${published_zip}"
   fi
   unzip -tq "${published_zip}"
@@ -255,16 +242,15 @@ finalize_release() {
   published_at="$(gh release view "${TAG}" --json publishedAt --jq '.publishedAt')"
   last_update="$(date -d "${published_at}" +%s)"
   jq --arg icon "${icon_url}" \
-     --arg dl_install "${install_url}" \
-     --arg dl_update "${update_url}" \
+     --arg dl "${download_url}" \
      --argjson downloads "${download_count}" \
      --argjson updated "${last_update}" \
      '[. + {
        IconUrl: $icon,
        DownloadCount: $downloads,
-       DownloadLinkInstall: $dl_install,
-       DownloadLinkUpdate: $dl_update,
-       DownloadLinkTesting: $dl_install,
+       DownloadLinkInstall: $dl,
+       DownloadLinkUpdate: $dl,
+       DownloadLinkTesting: $dl,
        LastUpdate: $updated
      }]' \
      "${published_manifest}" > "${catalog}"
