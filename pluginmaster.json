@@ -3,33 +3,48 @@
     "Author": "LolipopJ",
     "Name": "MomoTalk",
     "InternalName": "FFXIVMomoTalk",
-    "AssemblyVersion": "1.10.0.0",
-    "Description": "Bring Blue Archive's iconic MomoTalk into FINAL FANTASY XIV! Crafted for every Sensei in Eorzea, MomoTalk turns your in-game friend /tells, Free Company, Linkshells, Cross-world Linkshells, and Static party chats into a faithful Blue Archive messenger — complete with a draggable floating phone button, the signature bouncy opening splash, grouped chat bubbles, Lodestone avatars, editable friend and group notes, optional AI reply suggestions, and per-character local history. Open with /momotalk or tap the floating MomoTalk icon anytime.",
+    "AssemblyVersion": "1.10.1.0",
+    "Description": "Bring Blue Archive's iconic MomoTalk into FINAL FANTASY XIV!\n\nTurn your in-game friend /tells, Free Company, Linkshells, Cross-world Linkshells, and Static party chats into a Blue Archive messenger — with a draggable floating phone button, edge auto-hide, bouncy opening splash, grouped chat bubbles, Lodestone avatars, friend/group notes and tags, chat translation, optional AI reply suggestions, one-way Discord Webhook sync, and per-character local history.\n\nOpen anytime with /momotalk, /momo, or the floating entry button.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/LolipopJ/ffxiv-momotalk",
     "Tags": [
       "social",
       "chat",
       "tell",
+      "fc",
       "linkshell",
+      "cwls",
       "party",
+      "translation",
+      "discord",
       "ai",
+      "ui",
       "momotalk",
       "bluearchive"
+    ],
+    "CategoryTags": [
+      "UI",
+      "Chat",
+      "Social"
     ],
     "DalamudApiLevel": 15,
     "LoadRequiredState": 0,
     "LoadSync": false,
-    "CanUnloadAsync": false,
+    "CanUnloadAsync": true,
     "LoadPriority": 0,
+    "ImageUrls": [
+      "https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/preview.png",
+      "https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/ai-reply-preview.png"
+    ],
     "IconUrl": "https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/src/Data/icon.png",
-    "Punchline": "Blue Archive's MomoTalk in Eorzea — [Yuuka] Sen--se--i! I need you to work harder!",
+    "Punchline": "Blue Archive's MomoTalk in Eorzea — friend, FC, Linkshell, and Static chat.",
     "AcceptsFeedback": true,
-    "LastUpdate": 1798556067,
-    "Changelog": "Added: Add main window edge and corner magnetic auto-hide with theme-colored handles, configurable handle opacity (0-100%), drag edge preview, and General settings controls.\nAdded: Add one-way Discord Webhook real-time chat sync across all seven conversation types with per-character bindings, an Integrations settings toggle and audit list, and configuration and status entry points.\nAdded: Add Blue Archive-style top-left avatar corner badges on Friends, Groups, and Chats lists for pinned items and Discord sync status.\nChanged: Coordinate the floating entry button and /momotalk with edge auto-hide and collapsed bar mode (tucking docked windows back to the edge while preserving open modals, expanding collapsed windows, adding dynamic action tooltips, and adding Close MomoTalk to the floating entry context menu).\nFixed: Fix a crash when deleting the last message of an ended temporary chat, and preserve active custom-named temporary chats, party recovery, and friend or channel cache state across reloads and zone changes.\nFixed: Fix chat sending, translation, and AI reply reliability across language switches, request timeouts, transient database errors, and plugin shutdown.\nFixed: Fix third-party integration stability, including faster recovery after transient PlayerTrack failures and preventing player context menus from closing unexpectedly when Lifestream busy state changes.\nFixed: Fix stuck window drag, resize, settings, color picker, tag, note, and modal states, and preserve typed drafts when sending AI reply suggestions.\n\n新增: 为主窗口新增屏幕边缘与顶点磁吸自动隐藏，支持主题色极简把手/角标、0-100% 展开把手透明度滑块、拖动微光预览及常规设置项。\n新增: 新增面向全部 7 类会话的单向 Discord Webhook 实时同步，支持按角色隔离绑定、「集成」设置总开关与绑定概览清单，以及右键配置与顶栏状态入口。\n新增: 为「好友」「群组」「会话」列表头像外侧左上角新增蔚蓝档案风格的置顶与 Discord 同步状态角标。\n变更: 协同优化悬浮入口与 /momotalk 命令在边缘停靠与横栏折叠下的切换行为（停靠展开时收起至边缘并保留弹窗进度、折叠态优先展开），新增动态动作提示及悬浮入口右键「关闭 MomoTalk」选项。\n修复: 修复删除已结束临时会话最后一条消息时的崩溃问题，并在重载与切图期间保留活跃的自定义命名临时会话、小队恢复及好友和频道缓存状态。\n修复: 修复切换目标语言、请求超时、临时数据库异常及卸载插件时的私聊发送、聊天翻译与 AI 回复稳定性问题。\n修复: 修复三方集成稳定性问题，包括 PlayerTrack 临时失败后的更快重试，以及 Lifestream 忙碌状态变化时右键菜单意外关闭的问题。\n修复: 修复窗口拖动、缩放、设置面板、颜色选择器、标签、备注与弹窗状态卡死的问题，并在发送 AI 候选回复时保留输入框草稿。",
-    "DownloadCount": 117,
-    "DownloadLinkInstall": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.0.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.0.0/update.zip",
-    "DownloadLinkTesting": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.0.0/latest.zip"
+    "FeedbackMessage": "Global client only. Please report issues or suggestions on GitHub Issues (with Dalamud logs if possible).",
+    "Changelog": "Added: Add Open Config Folder and Backup & Reset recovery actions to the settings error banner when the configuration file cannot be read.\nChanged: Switch plugin settings persistence to non-blocking debounced saves backed by Dalamud reliable storage with automatic backup recovery.\nChanged: Add smooth hover transitions across buttons, menus, navigation, header and conversation icon buttons, pinned, matched, and anniversary list rows, settings controls, tag chips, and checkboxes.\nFixed: Keep the target row highlighted while a context menu is open in the Chats, Hidden Chats, Friends (including anniversary rows), and Groups lists, and use the friend anniversary highlight color for selected pinned rows.\n\n新增: 当配置文件无法读取时，在设置页错误横幅旁新增「打开配置目录」与「备份并重置」恢复操作。\n变更: 将插件主配置改为基于 Dalamud 可靠存储的非阻塞防抖保存，支持从内部备份自动恢复。\n变更: 为按钮、菜单、导航、顶栏与会话栏图标按钮、置顶/匹配/纪念日列表行、设置控件、标签与复选框补充平滑悬浮过渡动效。\n修复: 修复「会话」「已隐藏会话」「好友」（含纪念日行）与「群组」列表打开右键菜单时目标行缺少高亮的问题，并将置顶项选中与右键高亮色调整为好友纪念日高亮色。",
+    "DownloadCount": 121,
+    "DownloadLinkInstall": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.1.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.1.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/LolipopJ/ffxiv-momotalk/releases/download/v1.10.1.0/latest.zip",
+    "LastUpdate": 1798622636
   }
 ]

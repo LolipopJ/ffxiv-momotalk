@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v1.10.1.0] - 2026-12-30
+
 ### 新增
 
 - 当配置文件无法读取时，在设置页错误横幅旁新增「打开配置目录」与「备份并重置」恢复操作。
@@ -384,7 +386,8 @@
 - 将游戏原生发出的私聊拒发错误附着至对应消息气泡或会话横幅。
 - 在登出、标题画面与选角界面隐藏悬浮入口按钮。
 
-[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.10.0.0...main
+[unreleased]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.10.1.0...main
+[v1.10.1.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.10.0.0...v1.10.1.0
 [v1.10.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.9.0.0...v1.10.0.0
 [v1.9.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.8.0.0...v1.9.0.0
 [v1.8.0.0]: https://github.com/LolipopJ/ffxiv-momotalk/compare/v1.7.0.0...v1.8.0.0
