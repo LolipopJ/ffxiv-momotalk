@@ -40,7 +40,7 @@ internal sealed partial class MomoTalkWindow
         if (IsAliceTalkActive())
             return true;
 
-        return config.DebugNextEasterEgg == ThemeEasterEggs.AliceKey;
+        return debugPromoController?.Settings.NextEasterEgg == ThemeEasterEggs.AliceKey;
     }
 
     private DebugSettingsMetrics MeasureDebugSettings(
@@ -164,7 +164,8 @@ internal sealed partial class MomoTalkWindow
         );
         cursorY += m.LabelHeight;
 
-        var selectedKey = config.DebugNextEasterEgg;
+        var debugSettings = debugPromoController?.Settings;
+        var selectedKey = debugSettings?.NextEasterEgg;
         var eggs = ThemeEasterEggs.All;
         var cols = Math.Max(1, Math.Min(DebugEggGridColumns, eggs.Count));
         var rounding = 10f * m.UiScale;
@@ -187,13 +188,14 @@ internal sealed partial class MomoTalkWindow
             ImGui.SetCursorScreenPos(btnPos);
             var clicked =
                 interactive
+                && debugSettings is not null
                 && ImGui.InvisibleButton($"##debug-egg-btn-{egg.Key}", new Vector2(m.EggButtonSize, m.EggButtonSize));
-            var hovered = interactive && ImGui.IsItemHovered();
+            var hovered = interactive && debugSettings is not null && ImGui.IsItemHovered();
 
-            if (clicked)
+            if (clicked && debugSettings is not null)
             {
-                config.DebugNextEasterEgg = isSelected ? null : egg.Key;
-                saveConfig();
+                debugSettings.NextEasterEgg = isSelected ? null : egg.Key;
+                debugSettings.Save();
             }
 
             if (hovered)
@@ -356,17 +358,17 @@ internal sealed partial class MomoTalkWindow
                 draw,
                 "##debug-force-alice-true-ending-sw",
                 switchPos,
-                config.DebugForceAliceTrueEnding,
+                debugSettings?.ForceAliceTrueEnding == true,
                 ref debugForceAliceTrueEndingAnim,
                 m.UiScale,
                 alpha,
                 interactive: false,
                 hoveredOverride: toggleRowHovered
             );
-            if (toggleRowClicked)
+            if (toggleRowClicked && debugSettings is not null)
             {
-                config.DebugForceAliceTrueEnding = !config.DebugForceAliceTrueEnding;
-                saveConfig();
+                debugSettings.ForceAliceTrueEnding = !debugSettings.ForceAliceTrueEnding;
+                debugSettings.Save();
             }
 
             cursorY += m.InputHeight + m.FieldGap;
@@ -388,7 +390,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             if (config.ClearEasterEggHolidaySeenDates())
-                saveConfig();
+                SaveConfig();
 
             RefreshActiveEasterEggForDebugSimulation();
         }
@@ -421,7 +423,7 @@ internal sealed partial class MomoTalkWindow
             ActivateEasterEgg(null);
             ClearHoveredEggMenu();
             SyncThemeAnimations(triggerPop: false);
-            saveConfig();
+            SaveConfig();
         }
 
         return eggCardTop + m.EggCardHeight;

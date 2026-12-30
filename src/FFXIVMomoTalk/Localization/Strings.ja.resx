@@ -74,6 +74,11 @@
   <data name="ColorPresets" xml:space="preserve"><value>プリセット</value></data>
   <data name="CommandHelp" xml:space="preserve"><value>FFXIV モモトークのウィンドウを開閉します。サブコマンド: settings（設定を開く）、entry（フローティングボタン切替）。</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>既存の設定ファイルを読み込めなかったため、そのまま保持しました。</value></data>
+  <data name="BackupAndResetConfig" xml:space="preserve"><value>バックアップして初期化</value></data>
+  <data name="ConfigResetConfirmHint" xml:space="preserve"><value>初期設定に戻す前に、既存の設定ファイルのバックアップを保存します。</value></data>
+  <data name="ConfigResetFailed" xml:space="preserve"><value>設定ファイルのバックアップまたは初期化に失敗しました。既存ファイルは保持されています（/xllog を確認してください）。</value></data>
+  <data name="ConfirmResetConfig" xml:space="preserve"><value>初期化を確定</value></data>
+  <data name="OpenConfigFolder" xml:space="preserve"><value>設定フォルダを開く</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>AIに送信するメッセージの最大件数（1～500件）。</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>必要に応じて時間範囲より前のメッセージで補う最小件数（0～500件）。</value></data>
   <data name="ContextMinutesHint" xml:space="preserve"><value>直近N分のメッセージに絞ります（1～1440分）。</value></data>

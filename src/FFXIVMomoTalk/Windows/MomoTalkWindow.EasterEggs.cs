@@ -89,7 +89,10 @@ internal sealed partial class MomoTalkWindow
         double? secondsSinceLastOpen = lastOpenTimer.IsRunning ? lastOpenTimer.Elapsed.TotalSeconds : null;
         lastOpenTimer.Restart();
 #if DEBUG
-        if (ThemeEasterEggs.Find(config.DebugNextEasterEgg) is { } forcedEgg)
+        if (
+            debugPromoController?.Settings is { } debugSettings
+            && ThemeEasterEggs.Find(debugSettings.NextEasterEgg) is { } forcedEgg
+        )
         {
             if (
                 !forcedEgg.MatchesTheme(ChatVisuals.CurrentTheme.Id)
@@ -102,10 +105,11 @@ internal sealed partial class MomoTalkWindow
             }
 
             config.UnlockEasterEgg(forcedEgg.Key);
-            config.DebugNextEasterEgg = null;
+            debugSettings.NextEasterEgg = null;
+            debugSettings.Save();
             ActivateEasterEgg(forcedEgg, playReveal: true, previousTitle: Loc.Text("AppName"));
             SyncThemeAnimations(triggerPop: false);
-            saveConfig();
+            SaveConfig();
             return;
         }
 #endif
@@ -120,7 +124,7 @@ internal sealed partial class MomoTalkWindow
         {
             ActivateEasterEgg(rolled, playReveal: true, previousTitle: Loc.Text("AppName"));
             if (config.UnlockEasterEgg(rolled.Key))
-                saveConfig();
+                SaveConfig();
             return;
         }
 
@@ -146,7 +150,7 @@ internal sealed partial class MomoTalkWindow
         config.ActiveEasterEgg = egg.Key;
         ActivateEasterEgg(egg, playReveal: true);
         SyncThemeAnimations(triggerPop: true);
-        saveConfig();
+        SaveConfig();
     }
 
     private ThemeEasterEggInfo? GetActiveEasterEgg() => sessionEasterEgg;
@@ -769,7 +773,7 @@ internal sealed partial class MomoTalkWindow
                     ChatVisuals.SetTheme(baseTheme.Id);
                     ActivateEasterEgg(null);
                     SyncThemeAnimations(triggerPop: true);
-                    saveConfig();
+                    SaveConfig();
                     ClearHoveredEggMenu();
                     return;
                 }
@@ -820,7 +824,7 @@ internal sealed partial class MomoTalkWindow
                     config.MarkEasterEggSeen(egg.Key);
                     ActivateEasterEgg(egg, playReveal: true);
                     SyncThemeAnimations(triggerPop: true);
-                    saveConfig();
+                    SaveConfig();
                     ClearHoveredEggMenu();
                     return;
                 }

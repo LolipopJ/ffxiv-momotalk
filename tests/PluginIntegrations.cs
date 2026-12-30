@@ -1161,10 +1161,7 @@ Console.WriteLine(
 
 object Deserialize(string json)
 {
-    var jObjectType = AssemblyLoadContext
-        .Default.LoadFromAssemblyName(new AssemblyName("Newtonsoft.Json"))
-        .GetType("Newtonsoft.Json.Linq.JObject", throwOnError: true)!;
-    var parsed = jObjectType.GetMethod("Parse", [typeof(string)])!.Invoke(null, [json])!;
+    var parsed = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
     return deserializeCurrent.Invoke(null, [parsed])!;
 }
 

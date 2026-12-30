@@ -36,11 +36,11 @@
 - **THEN** 设置弹窗立即关闭，主窗口按当前主题色彩从头播放一次完整的 MomoTalk 招牌开屏动画
 
 ### Requirement: Debug 彩蛋主题与情境模拟控件
-仅在 Debug 构建中，Debug 设置页 SHALL 提供强制下次打开彩蛋的主题图标网格、模拟时段、模拟节日/角色专属日、清除当日已见记录、清除已解锁彩蛋，以及针对 `AliceTalk` 的强制 True Ending 开关。强制下次打开彩蛋 SHALL 持久化于配置并在下次打开主窗口时消费；模拟时段与模拟日期仅影响当前 Debug 窗口的彩蛋问候解析，模拟节日/专属日仍沿用当日已见记录与概率逻辑。`AliceTalk` 强制 True Ending 开关仅在 `AliceTalk` 当前激活或已选择其作为下次打开强制彩蛋时显示。
+仅在 Debug 构建中，Debug 设置页 SHALL 提供强制下次打开彩蛋的主题图标网格、模拟时段、模拟节日/角色专属日、清除当日已见记录、清除已解锁彩蛋，以及针对 `AliceTalk` 的强制 True Ending 开关。Debug 专属持久化选项（强制下次打开彩蛋 `NextEasterEgg` 与强制 True Ending `ForceAliceTrueEnding`）SHALL 独立保存于 `<PluginConfigDir>/debug.json` 而不混入主配置文件 `FFXIVMomoTalk.json`，避免 Debug 与 Release 混用时互相写入或丢弃字段。强制下次打开彩蛋在下次打开主窗口时消费；模拟时段与模拟日期仅影响当前 Debug 窗口的彩蛋问候解析，模拟节日/专属日仍沿用当日已见记录与概率逻辑。`AliceTalk` 强制 True Ending 开关仅在 `AliceTalk` 当前激活或已选择其作为下次打开强制彩蛋时显示。
 
 #### Scenario: 强制下次打开展示指定彩蛋
 - **WHEN** 开发者在 Debug 设置页点击某个彩蛋图标并随后关闭并重新打开 MomoTalk 主窗口
-- **THEN** 下次打开时若该彩蛋属于其他基础主题则先切换至对应基础主题，解锁该彩蛋（永久解锁主题不重复标记未读）并播放其揭示与问候；强制选择随后被清空并保存配置，再次点击已选图标可取消选择
+- **THEN** 强制选择持久化于 `debug.json`；下次打开时若该彩蛋属于其他基础主题则先切换至对应基础主题，解锁该彩蛋（永久解锁主题不重复标记未读）并播放其揭示与问候；强制选择随后从 `debug.json` 清空并保存，主配置仅在解锁或切换基础主题变更时保存，再次点击已选图标可取消选择
 
 #### Scenario: 模拟时段、节日与专属日刷新当前彩蛋问候
 - **WHEN** 开发者在 Debug 设置页为当前激活的普通彩蛋主题选择模拟时段（早/午/晚/深夜）或模拟节日/角色专属日（元旦、农历春节、情人节、愚人节、万圣节、圣诞节、月初/月末对账、夏莱周年纪念）
@@ -52,7 +52,7 @@
 
 #### Scenario: AliceTalk 强制 True Ending 仅生效一次
 - **WHEN** `AliceTalk` 处于激活状态或已被选为下次打开强制彩蛋，开发者开启强制 True Ending 开关后触发 SAN 归零黑屏结局
-- **THEN** 本次结局强制进入 True Ending，开关随后自动关闭并保存配置；未开启时按正常概率随机判定 True 或 Bad Ending
+- **THEN** 本次结局强制进入 True Ending，开关随后自动关闭并保存至 `debug.json`；未开启时按正常概率随机判定 True 或 Bad Ending
 
 ### Requirement: 快捷键截取透明圆角主窗口 PNG
 仅在 Debug 构建且 MomoTalk 主窗口打开时，按下 `Ctrl + Shift + F12` SHALL 触发一次主窗口截图，捕获当前窗口及其内部弹窗内容并按 `10px` 逻辑圆角半径对四角外侧做抗锯齿透明裁切，以带时间戳的 PNG 文件写入插件配置目录 `screenshots/`。截图触发 MUST 避开旧完成提示以防拍入新图，Debug 设置页 SHALL 提供「打开截图目录」按钮。

@@ -37,6 +37,9 @@ internal sealed partial class MomoTalkWindow
     private int? pendingContextMaxMessages;
     private int? pendingContextMinMessages;
     private bool edgeHandleOpacityDirty;
+    private bool deepLKeyWarmupPending;
+    private bool confirmConfigReset;
+    private string? configRecoveryError;
 
     private bool IsSettingsVisible => settingsOpen || settingsAnim > 0.001f;
 
@@ -64,6 +67,8 @@ internal sealed partial class MomoTalkWindow
         pendingContextMinutes = null;
         pendingContextMaxMessages = null;
         pendingContextMinMessages = null;
+        confirmConfigReset = false;
+        configRecoveryError = null;
         ResetCompletionState();
         sessionState.ClearComposerFocus();
     }
@@ -76,11 +81,9 @@ internal sealed partial class MomoTalkWindow
         pendingContextMinutes = null;
         pendingContextMaxMessages = null;
         pendingContextMinMessages = null;
-        if (edgeHandleOpacityDirty)
-        {
-            edgeHandleOpacityDirty = false;
-            saveConfig();
-        }
+        confirmConfigReset = false;
+        configRecoveryError = null;
+        FlushPendingSettingsEdits();
         ClearHoveredEggMenu();
         ResetAboutLogoClicks();
         aiReply.ResetConnectionTest();
@@ -455,17 +458,20 @@ internal sealed partial class MomoTalkWindow
 
                 if (configErrorLayout is { } errorLayout)
                 {
-                    ChatVisuals.DrawSystemBanner(
+                    cursorY = DrawConfigRecoveryBanner(
                         bodyDraw,
-                        new Vector2(cardLeftX, cursorY),
+                        cardLeftX,
+                        cursorY,
                         cardBoxW,
-                        configErrorText,
-                        isAlert: true,
+                        inputHeight,
+                        subLabelFontSize,
                         uiScale,
-                        errorLayout,
-                        eased
+                        eased,
+                        interactive,
+                        configErrorText,
+                        errorLayout
                     );
-                    cursorY += errorLayout.Height + cardGap;
+                    cursorY += cardGap;
                 }
 
                 if (shownTab == SettingsTab.General)
@@ -539,7 +545,7 @@ internal sealed partial class MomoTalkWindow
                     )
                     {
                         config.ShowFloatingEntry = !config.ShowFloatingEntry;
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight + rowGap;
                     if (
@@ -560,7 +566,7 @@ internal sealed partial class MomoTalkWindow
                     )
                     {
                         config.ShowIntroAnimation = !config.ShowIntroAnimation;
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight + rowGap;
                     if (
@@ -583,7 +589,7 @@ internal sealed partial class MomoTalkWindow
                         config.ShowClickEffects = !config.ShowClickEffects;
                         if (!config.ShowClickEffects)
                             clickEffects.Clear();
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight + rowGap;
                     if (
@@ -609,7 +615,7 @@ internal sealed partial class MomoTalkWindow
                             DisableEdgeAutoHideAndReveal();
                             edgeHandleOpacityDirty = false;
                         }
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight;
                     if (showEdgeHandleOpacity)
@@ -646,7 +652,7 @@ internal sealed partial class MomoTalkWindow
                         if (edgeHandleOpacityDirty && !sliderActive)
                         {
                             edgeHandleOpacityDirty = false;
-                            saveConfig();
+                            SaveConfig();
                         }
 
                         cursorY += edgeHandleBoxH;
@@ -670,7 +676,7 @@ internal sealed partial class MomoTalkWindow
                     )
                     {
                         config.ShowSelfAvatar = !config.ShowSelfAvatar;
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight + rowGap;
                     if (
@@ -691,7 +697,7 @@ internal sealed partial class MomoTalkWindow
                     )
                     {
                         config.ShowFriendAnniversaries = !config.ShowFriendAnniversaries;
-                        saveConfig();
+                        SaveConfig();
                     }
                     cursorY += rowHeight + rowGap;
                     DrawTempRetentionSetting(
@@ -788,14 +794,18 @@ internal sealed partial class MomoTalkWindow
                                 showDeepLApiKey ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.Password,
                                 uiScale,
                                 eased,
-                                interactive
+                                interactive,
+                                out var deepLKeyDeactivated
                             )
                         )
                         {
                             config.DeepLApiKey = deepLKeyValue;
-                            saveConfig();
-                            chatTranslation.WarmUpConfiguredTraditionalProvider();
+                            deepLKeyWarmupPending = true;
+                            SaveConfigDebounced();
                         }
+
+                        if (deepLKeyDeactivated)
+                            FlushPendingSettingsEdits();
 
                         var keyTogglePos = new Vector2(leftX + deepLKeyWidth + keyToggleGap, cursorY);
                         if (
@@ -870,13 +880,17 @@ internal sealed partial class MomoTalkWindow
                             ImGuiInputTextFlags.None,
                             uiScale,
                             eased,
-                            interactive
+                            interactive,
+                            out var endpointDeactivated
                         )
                     )
                     {
                         config.LlmEndpoint = endpointValue;
-                        SaveAiConfig();
+                        SaveAiConfig(debounced: true);
                     }
+
+                    if (endpointDeactivated)
+                        FlushConfig();
 
                     cursorY += inputHeight + fieldGap;
                     ChatVisuals.AddText(
@@ -904,13 +918,17 @@ internal sealed partial class MomoTalkWindow
                             showApiKey ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.Password,
                             uiScale,
                             eased,
-                            interactive
+                            interactive,
+                            out var apiKeyDeactivated
                         )
                     )
                     {
                         config.LlmApiKey = apiKeyValue;
-                        SaveAiConfig();
+                        SaveAiConfig(debounced: true);
                     }
+
+                    if (apiKeyDeactivated)
+                        FlushConfig();
 
                     var togglePos = new Vector2(leftX + apiKeyWidth + toggleGap, cursorY);
                     if (
@@ -953,13 +971,17 @@ internal sealed partial class MomoTalkWindow
                             ImGuiInputTextFlags.None,
                             uiScale,
                             eased,
-                            interactive
+                            interactive,
+                            out var modelDeactivated
                         )
                     )
                     {
                         config.LlmModel = modelValue;
-                        SaveAiConfig();
+                        SaveAiConfig(debounced: true);
                     }
+
+                    if (modelDeactivated)
+                        FlushConfig();
 
                     cursorY += inputHeight + 10f * uiScale;
                     var canTestConnection = interactive && aiReply.IsConfigured && !isTestingConnection;
@@ -1022,7 +1044,7 @@ internal sealed partial class MomoTalkWindow
                         config.EnableAiTranslation = !config.EnableAiTranslation;
                         if (!config.EnableAiTranslation)
                             chatTranslation.CancelProviderTranslations(TranslationProviderKind.Ai);
-                        saveConfig();
+                        SaveConfig();
                     }
 
                     // Card 2: Chat Context
@@ -1086,12 +1108,13 @@ internal sealed partial class MomoTalkWindow
                         out var minutesActive,
                         out var minutesDeactivated
                     );
-                    var saveContext = false;
+                    var saveContextImmediate = false;
+                    var saveContextDebounced = false;
                     if (minutesDeactivated)
                     {
                         pendingContextMinutes = null;
                         config.LlmContextWindowMinutes = minutesValue;
-                        saveContext = true;
+                        saveContextImmediate = true;
                     }
                     else if (minutesChanged)
                     {
@@ -1103,7 +1126,7 @@ internal sealed partial class MomoTalkWindow
                         )
                         {
                             config.LlmContextWindowMinutes = minutesValue;
-                            saveContext = true;
+                            saveContextDebounced = true;
                         }
                     }
                     else if (!minutesActive)
@@ -1138,7 +1161,7 @@ internal sealed partial class MomoTalkWindow
                             pendingContextMinMessages = null;
                         }
 
-                        saveContext = true;
+                        saveContextImmediate = true;
                     }
                     else if (maxChanged)
                     {
@@ -1156,7 +1179,7 @@ internal sealed partial class MomoTalkWindow
                                 pendingContextMinMessages = null;
                             }
 
-                            saveContext = true;
+                            saveContextDebounced = true;
                         }
                     }
                     else if (!maxActive)
@@ -1185,7 +1208,7 @@ internal sealed partial class MomoTalkWindow
                     {
                         pendingContextMinMessages = null;
                         config.LlmContextMinMessages = Math.Min(minMessagesValue, config.LlmContextMaxMessages);
-                        saveContext = true;
+                        saveContextImmediate = true;
                     }
                     else if (minChanged)
                     {
@@ -1196,7 +1219,7 @@ internal sealed partial class MomoTalkWindow
                         )
                         {
                             config.LlmContextMinMessages = minMessagesValue;
-                            saveContext = true;
+                            saveContextDebounced = true;
                         }
                     }
                     else if (!minActive)
@@ -1204,8 +1227,10 @@ internal sealed partial class MomoTalkWindow
                         pendingContextMinMessages = null;
                     }
 
-                    if (saveContext)
-                        saveConfig();
+                    if (saveContextImmediate)
+                        SaveConfig();
+                    else if (saveContextDebounced)
+                        SaveConfigDebounced();
 
                     // Card 3: System Prompt & Examples
                     var c3Top = c2Top + aiContextCardH + cardGap;
@@ -1389,7 +1414,7 @@ internal sealed partial class MomoTalkWindow
                 ChatVisuals.SetTheme(theme.Id);
                 ActivateEasterEgg(null);
                 themePopAnim[i] = 0f;
-                saveConfig();
+                SaveConfig();
             }
 
             if (hovered)
@@ -1647,7 +1672,10 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.UiLanguage != selected)
-            saveConfig();
+        {
+            configActions.OnUiLanguageChanged();
+            SaveConfig();
+        }
     }
 
     private void DrawTranslationLanguageSetting(
@@ -1696,7 +1724,10 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.LlmTranslationLanguage != selected)
-            saveConfig();
+        {
+            chatTranslation.SyncTranslationLanguage();
+            SaveConfig();
+        }
     }
 
     private void DrawTempRetentionSetting(
@@ -1749,7 +1780,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         if (config.TempConversationRetentionDays != selected)
-            saveConfig();
+            SaveConfig();
     }
 
     private static string FormatTempRetentionOption(int days) =>
@@ -1806,7 +1837,7 @@ internal sealed partial class MomoTalkWindow
 
         if (config.TraditionalTranslationEngine != selected)
         {
-            saveConfig();
+            SaveConfig();
             chatTranslation.WarmUpConfiguredTraditionalProvider();
         }
     }
@@ -2185,9 +2216,204 @@ internal sealed partial class MomoTalkWindow
         return changed;
     }
 
-    private void SaveAiConfig()
+    private void SaveConfig() => configActions.SaveImmediate();
+
+    private void SaveConfigDebounced() => configActions.SaveDebounced();
+
+    private void FlushConfig() => configActions.FlushPending();
+
+    private void FlushPendingSettingsEdits()
     {
-        saveConfig();
+        if (edgeHandleOpacityDirty)
+        {
+            edgeHandleOpacityDirty = false;
+            SaveConfig();
+        }
+        else
+        {
+            FlushConfig();
+        }
+
+        if (deepLKeyWarmupPending)
+        {
+            deepLKeyWarmupPending = false;
+            chatTranslation.WarmUpConfiguredTraditionalProvider();
+        }
+    }
+
+    private float DrawConfigRecoveryBanner(
+        ImDrawListPtr draw,
+        float leftX,
+        float cursorY,
+        float width,
+        float buttonHeight,
+        float noteFontSize,
+        float uiScale,
+        float alpha,
+        bool interactive,
+        string configErrorText,
+        ChatVisuals.BannerLayout errorLayout
+    )
+    {
+        ChatVisuals.DrawSystemBanner(
+            draw,
+            new Vector2(leftX, cursorY),
+            width,
+            configErrorText,
+            isAlert: true,
+            uiScale,
+            errorLayout,
+            alpha
+        );
+        cursorY += errorLayout.Height + 6f * uiScale;
+
+        var btnGap = 8f * uiScale;
+        var halfW = MathF.Max(60f * uiScale, (width - btnGap) * 0.5f);
+        if (!confirmConfigReset)
+        {
+            if (
+                ChatVisuals.DrawModalButton(
+                    draw,
+                    "##config-open-folder",
+                    Loc.Text("OpenConfigFolder"),
+                    new Vector2(leftX, cursorY),
+                    new Vector2(halfW, buttonHeight),
+                    primary: false,
+                    enabled: interactive && configActions.OpenConfigFolder is not null,
+                    uiScale,
+                    alpha
+                )
+            )
+            {
+                configActions.OpenConfigFolder!();
+            }
+
+            if (
+                ChatVisuals.DrawModalButton(
+                    draw,
+                    "##config-reset-start",
+                    Loc.Text("BackupAndResetConfig"),
+                    new Vector2(leftX + halfW + btnGap, cursorY),
+                    new Vector2(width - halfW - btnGap, buttonHeight),
+                    primary: false,
+                    enabled: interactive && configActions.TryResetProtectedConfig is not null,
+                    uiScale,
+                    alpha,
+                    danger: true
+                )
+            )
+            {
+                confirmConfigReset = true;
+                configRecoveryError = null;
+            }
+
+            cursorY += buttonHeight;
+        }
+        else
+        {
+            var hint = Loc.Text("ConfigResetConfirmHint");
+            cursorY += ChatVisuals.DrawOptionNote(
+                draw,
+                new Vector2(leftX, cursorY),
+                width,
+                hint,
+                noteFontSize,
+                uiScale,
+                alpha
+            );
+            cursorY += 6f * uiScale;
+
+            if (
+                ChatVisuals.DrawModalButton(
+                    draw,
+                    "##config-reset-cancel",
+                    Loc.Text("Cancel"),
+                    new Vector2(leftX, cursorY),
+                    new Vector2(halfW, buttonHeight),
+                    primary: false,
+                    enabled: interactive,
+                    uiScale,
+                    alpha
+                )
+            )
+            {
+                confirmConfigReset = false;
+                configRecoveryError = null;
+            }
+
+            if (
+                ChatVisuals.DrawModalButton(
+                    draw,
+                    "##config-reset-confirm",
+                    Loc.Text("ConfirmResetConfig"),
+                    new Vector2(leftX + halfW + btnGap, cursorY),
+                    new Vector2(width - halfW - btnGap, buttonHeight),
+                    primary: false,
+                    enabled: interactive && configActions.TryResetProtectedConfig is not null,
+                    uiScale,
+                    alpha,
+                    danger: true
+                )
+            )
+            {
+                var result = configActions.TryResetProtectedConfig!();
+                if (result.Succeeded)
+                    SyncSettingsAfterRecovery();
+                else
+                    configRecoveryError = result.ErrorMessage ?? Loc.Text("ConfigResetFailed");
+            }
+
+            cursorY += buttonHeight;
+        }
+
+        if (!string.IsNullOrEmpty(configRecoveryError))
+        {
+            cursorY += 6f * uiScale;
+            var recoveryLayout = ChatVisuals.MeasureSystemBanner(configRecoveryError, width, uiScale);
+            ChatVisuals.DrawSystemBanner(
+                draw,
+                new Vector2(leftX, cursorY),
+                width,
+                configRecoveryError,
+                isAlert: true,
+                uiScale,
+                recoveryLayout,
+                alpha
+            );
+            cursorY += recoveryLayout.Height;
+        }
+
+        return cursorY;
+    }
+
+    private void SyncSettingsAfterRecovery()
+    {
+        confirmConfigReset = false;
+        configRecoveryError = null;
+        edgeHandleOpacityDirty = false;
+        deepLKeyWarmupPending = false;
+        pendingContextMinutes = null;
+        pendingContextMaxMessages = null;
+        pendingContextMinMessages = null;
+        aiExampleEditorRevision++;
+        entrySwitchAnim = config.ShowFloatingEntry ? 1f : 0f;
+        introSwitchAnim = config.ShowIntroAnimation ? 1f : 0f;
+        clickEffectsSwitchAnim = config.ShowClickEffects ? 1f : 0f;
+        edgeAutoHideSwitchAnim = config.EnableEdgeAutoHide ? 1f : 0f;
+        selfAvatarSwitchAnim = config.ShowSelfAvatar ? 1f : 0f;
+        friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
+        enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
+        SyncIntegrationSwitchAnimations();
+        ActivateEasterEgg(null);
+        SyncThemeAnimations(triggerPop: false);
+    }
+
+    private void SaveAiConfig(bool debounced = false)
+    {
+        if (debounced)
+            SaveConfigDebounced();
+        else
+            SaveConfig();
         aiReply.ResetConnectionTest();
         if (!aiReply.IsConfigured)
         {

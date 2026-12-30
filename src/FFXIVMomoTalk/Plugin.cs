@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dalamud;
 using Dalamud.Game.Command;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -64,11 +65,16 @@ public sealed class Plugin : IAsyncDalamudPlugin
     [PluginService]
     internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
 
+    [PluginService]
+    internal static IReliableFileStorage ReliableFileStorage { get; private set; } = null!;
+
     private readonly WindowSystem windows = new("FFXIVMomoTalk");
     private readonly CommandInfo commandInfo;
     private IFontHandle? uiFont;
     private string clientLanguage = "en";
     private readonly Configuration config;
+    private readonly ConfigurationSaveQueue configSaver;
+    private readonly ConfigHostActions configActions;
     private readonly MessageStore messages;
     private readonly NotesStore notes;
     private readonly StaticStore statics;
@@ -93,13 +99,23 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #endif
     private bool attached;
     private int disposed;
-    private bool loggedPreserveSaveSkipped;
 
     public Plugin()
     {
         var root = PluginInterface.GetPluginConfigDirectory();
         var charactersRoot = Path.Combine(root, "characters");
-        config = Configuration.Load(PluginInterface, Log);
+        config = Configuration.Load(PluginInterface, ReliableFileStorage, Log, out var needsConfigRewrite);
+        configSaver = new ConfigurationSaveQueue(config, PluginInterface.ConfigFile.FullName, ReliableFileStorage, Log);
+        if (needsConfigRewrite)
+            configSaver.SaveImmediate();
+        configActions = new ConfigHostActions(
+            SaveConfig,
+            SaveConfigDebounced,
+            FlushConfig,
+            ApplyLanguage,
+            OpenConfigFolder,
+            TryResetProtectedConfig
+        );
         ChatVisuals.SetTheme(config.Theme);
         commandInfo = new CommandInfo(OnCommand);
         messages = new MessageStore(charactersRoot, info => Log.Information("{Message}", info));
@@ -167,7 +183,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             chatTranslation,
             integrations,
             config,
-            SaveConfig,
+            configActions,
             Textures,
             Log,
             discordSyncStore,
@@ -201,6 +217,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             mainWindow,
             config,
             SaveConfig,
+            ApplyLanguage,
             Textures,
             Framework,
             TextureReadback,
@@ -266,6 +283,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             await chatTranslation.DisposeAsync().ConfigureAwait(false);
             await aiReply.DisposeAsync().ConfigureAwait(false);
             await Task.WhenAll(
+                    configSaver.DisposeAsync().AsTask(),
                     messages.DisposeAsync().AsTask(),
                     notes.DisposeAsync().AsTask(),
                     statics.DisposeAsync().AsTask(),
@@ -308,6 +326,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #if DEBUG
         debugPromo.Detach();
 #endif
+        configSaver.PrepareDispose();
         uiFont?.Dispose();
         uiFont = null;
 
@@ -323,6 +342,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
 
     private void Update(IFramework framework)
     {
+        configSaver.Tick();
         completion.RefreshFromGame();
         var snapshot = directory.Update();
         discordSync.SyncSession(snapshot.Session);
@@ -467,21 +487,49 @@ public sealed class Plugin : IAsyncDalamudPlugin
 #endif
     }
 
-    private void SaveConfig()
-    {
-        ApplyLanguage();
-        if (config.PreserveExistingFile)
-        {
-            if (!loggedPreserveSaveSkipped)
-            {
-                loggedPreserveSaveSkipped = true;
-                Log.Warning(
-                    "Configuration file is in read-only preservation mode; changes are applied in memory only and will not overwrite the existing file."
-                );
-            }
-            return;
-        }
+    private void SaveConfig() => configSaver.SaveImmediate();
 
-        config.Save(PluginInterface);
+    private void SaveConfigDebounced() => configSaver.SaveDebounced();
+
+    private void FlushConfig() => configSaver.FlushPending();
+
+    private void OpenConfigFolder()
+    {
+        var folder = PluginInterface.ConfigFile.DirectoryName ?? PluginInterface.GetPluginConfigDirectory();
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(
+                "Could not open configuration folder '{Folder}' ({ErrorType}).",
+                folder,
+                exception.GetType().Name
+            );
+        }
+    }
+
+    private ConfigResetResult TryResetProtectedConfig()
+    {
+        var result = config.TryBackupAndReset(
+            PluginInterface.ConfigFile.FullName,
+            ReliableFileStorage,
+            Log,
+            out var writtenJson
+        );
+        if (!result.Succeeded)
+            return result;
+
+        configSaver.MarkSynced(writtenJson!);
+        ApplyLanguage();
+        ChatVisuals.SetTheme(config.Theme);
+        aiReply.ResetConnectionTest();
+        aiReply.ClearAll();
+        chatTranslation.CancelProviderTranslations(TranslationProviderKind.Ai);
+        discordSync.OnMasterToggleChanged(config.Integrations.EnableDiscordWebhookSync);
+        integrations.ClearPlayerTrackCache();
+        return result;
     }
 }

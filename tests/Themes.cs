@@ -258,11 +258,42 @@ Check(
     "Duplicate unlock must not mark a seen egg unseen again."
 );
 cfg.ActiveEasterEgg = "yuzusoft";
-cfg.DebugNextEasterEgg = "kei-np0269";
+Check(cfg.ActiveEasterEgg == "yuzusoft", "Easter egg config keys should normalize.");
 Check(
-    cfg.ActiveEasterEgg == "yuzusoft" && cfg.DebugNextEasterEgg == "kei-np0269",
-    "Easter egg config keys should normalize."
+    configType.GetProperty("DebugNextEasterEgg") is null && configType.GetProperty("DebugForceAliceTrueEnding") is null,
+    "Debug-only settings must not be stored on Configuration."
 );
+var debugDir = Directory.CreateTempSubdirectory("momotalk-debug-settings-");
+try
+{
+    var debugSettingsType = plugin.GetType("FFXIVMomoTalk.Debug.DebugSettings", throwOnError: true)!;
+    var loadDebug = debugSettingsType.GetMethod("Load", BindingFlags.Static | BindingFlags.Public)!;
+    var saveDebug = debugSettingsType.GetMethod("Save", BindingFlags.Instance | BindingFlags.Public)!;
+    var nextEggProp = debugSettingsType.GetProperty("NextEasterEgg", BindingFlags.Instance | BindingFlags.Public)!;
+    var forceAliceProp = debugSettingsType.GetProperty(
+        "ForceAliceTrueEnding",
+        BindingFlags.Instance | BindingFlags.Public
+    )!;
+    var logType = loadDebug.GetParameters()[1].ParameterType;
+    var debugLog = ThemesTests.ThemesLogProxy.Create(logType, (_, _) => null);
+    var debugCfg = loadDebug.Invoke(null, [debugDir.FullName, debugLog])!;
+    nextEggProp.SetValue(debugCfg, "KEI-NP0269");
+    forceAliceProp.SetValue(debugCfg, true);
+    Check(
+        (string?)nextEggProp.GetValue(debugCfg) == "kei-np0269" && (bool)forceAliceProp.GetValue(debugCfg)!,
+        "DebugSettings should normalize NextEasterEgg and retain ForceAliceTrueEnding."
+    );
+    saveDebug.Invoke(debugCfg, null);
+    var debugReloaded = loadDebug.Invoke(null, [debugDir.FullName, debugLog])!;
+    Check(
+        (string?)nextEggProp.GetValue(debugReloaded) == "kei-np0269" && (bool)forceAliceProp.GetValue(debugReloaded)!,
+        "DebugSettings should persist to debug.json independently of Configuration."
+    );
+}
+finally
+{
+    debugDir.Delete(recursive: true);
+}
 clearMethod.Invoke((object)cfg, null);
 Check(
     !(bool)isUnlockedMethod.Invoke((object)cfg, ["yuzusoft"])!
@@ -276,19 +307,19 @@ Check((bool)isUnseenMethod.Invoke((object)cfg, ["yuzusoft"])!, "Re-unlock after 
 clearMethod.Invoke((object)cfg, null);
 
 var deserializeCurrent = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
-var jObjectParse = deserializeCurrent
-    .GetParameters()[0]
-    .ParameterType.GetMethod("Parse", BindingFlags.Static | BindingFlags.Public, [typeof(string)])!;
-var legacyV2Json = jObjectParse.Invoke(null, ["""{"Version":2,"Theme":"momoi","UnlockedEasterEggs":["arona"]}"""])!;
+var legacyV2Json = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","UnlockedEasterEggs":["arona"]}""")!
+    .AsObject();
 dynamic cfgLegacy = deserializeCurrent.Invoke(null, [legacyV2Json])!;
 Check(
     cfgLegacy.UnseenEasterEggs.Count == 0 && !(bool)isUnseenMethod.Invoke((object)cfgLegacy, ["arona"])!,
     "Legacy v2 config without UnseenEasterEggs should default to no unseen eggs."
 );
-var mixedUnseenJson = jObjectParse.Invoke(
-    null,
-    ["""{"Version":2,"UnseenEasterEggs":["Doro","aemeath","my-dearest-one","plana"],"UnlockedEasterEggs":["doro"]}"""]
-)!;
+var mixedUnseenJson = System
+    .Text.Json.Nodes.JsonNode.Parse(
+        """{"Version":2,"UnseenEasterEggs":["Doro","aemeath","my-dearest-one","plana"],"UnlockedEasterEggs":["doro"]}"""
+    )!
+    .AsObject();
 dynamic cfgMixedUnseen = deserializeCurrent.Invoke(null, [mixedUnseenJson])!;
 Check(
     cfgMixedUnseen.UnseenEasterEggs.Count == 1
@@ -657,4 +688,22 @@ static void Check(bool condition, string message)
 {
     if (!condition)
         throw new InvalidOperationException(message);
+}
+
+namespace ThemesTests
+{
+    public class ThemesLogProxy : DispatchProxy
+    {
+        private Func<MethodInfo, object?[], object?> handle = null!;
+
+        public static object Create(Type interfaceType, Func<MethodInfo, object?[], object?> handle)
+        {
+            var proxy = (ThemesLogProxy)DispatchProxy.Create(interfaceType, typeof(ThemesLogProxy));
+            proxy.handle = handle;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            handle(targetMethod!, args ?? []);
+    }
 }

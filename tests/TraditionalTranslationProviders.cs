@@ -30,8 +30,6 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 
 var plugin = Assembly.LoadFrom(pluginPath);
 var dalamud = Assembly.LoadFrom(Path.Combine(dalamudPath, "Dalamud.dll"));
-var newtonsoft = Assembly.LoadFrom(Path.Combine(dalamudPath, "Newtonsoft.Json.dll"));
-
 var configType = plugin.GetType("FFXIVMomoTalk.Configuration", throwOnError: true)!;
 var locType = plugin.GetType("FFXIVMomoTalk.Loc", throwOnError: true)!;
 var identityType = plugin.GetType("FFXIVMomoTalk.Chat.PlayerIdentity", throwOnError: true)!;
@@ -84,10 +82,9 @@ Task InvokeWarmUpAsync(object provider, CancellationToken ct = default) =>
 
 // 1. Configuration v2 backward compatibility & normalization
 locType.GetMethod("SetLanguage", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, ["en", "zh-Hans"]);
-var jsonConvertType = newtonsoft.GetType("Newtonsoft.Json.JsonConvert", throwOnError: true)!;
-var deserializeMethod = jsonConvertType.GetMethod("DeserializeObject", [typeof(string), typeof(Type)])!;
+var deserializeCurrent = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
 var legacyJson = "{\"Version\":2,\"LlmTranslationLanguage\":\"ja\",\"LlmEndpoint\":\"https://api.example.com/v1\"}";
-dynamic legacyCfg = deserializeMethod.Invoke(null, [legacyJson, configType])!;
+dynamic legacyCfg = deserializeCurrent.Invoke(null, [System.Text.Json.Nodes.JsonNode.Parse(legacyJson)!.AsObject()])!;
 Check(legacyCfg.Version == 2, "Legacy v2 config version should stay 2.");
 Check(
     legacyCfg.TraditionalTranslationEngine == "google",

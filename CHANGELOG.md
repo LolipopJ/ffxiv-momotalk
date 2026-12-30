@@ -6,6 +6,14 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Add Open Config Folder and Backup & Reset recovery actions to the settings error banner when the configuration file cannot be read.
+
+### Changed
+
+- Switch plugin settings persistence to non-blocking debounced saves backed by Dalamud reliable storage with automatic backup recovery.
+
 ## [v1.10.0.0] - 2026-12-29
 
 ### Added

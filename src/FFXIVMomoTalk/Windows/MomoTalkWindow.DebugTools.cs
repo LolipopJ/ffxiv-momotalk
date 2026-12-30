@@ -11,7 +11,11 @@ internal sealed partial class MomoTalkWindow
     private DebugPromoController? debugPromoController;
     private bool screenshotCaptureNextFrame;
 
-    internal void AttachDebugPromoController(DebugPromoController controller) => debugPromoController = controller;
+    internal void AttachDebugPromoController(DebugPromoController controller)
+    {
+        debugPromoController = controller;
+        debugForceAliceTrueEndingAnim = controller.Settings.ForceAliceTrueEnding ? 1f : 0f;
+    }
 
     internal DebugWindowState CaptureDebugWindowState() =>
         new(

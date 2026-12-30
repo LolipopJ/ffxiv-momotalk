@@ -36,7 +36,7 @@ internal sealed partial class MomoTalkWindow : Window
     private readonly IChatTranslationService chatTranslation;
     private readonly IPluginIntegrationService integrations;
     private readonly Configuration config;
-    private readonly Action saveConfig;
+    private readonly ConfigHostActions configActions;
     private readonly IPluginLog log;
     private readonly ISharedImmediateTexture logoTexture;
     private readonly ISharedImmediateTexture coverTexture;
@@ -92,7 +92,7 @@ internal sealed partial class MomoTalkWindow : Window
         IChatTranslationService chatTranslation,
         IPluginIntegrationService integrations,
         Configuration config,
-        Action saveConfig,
+        ConfigHostActions configActions,
         ITextureProvider textures,
         IPluginLog log,
         DiscordSyncStore? discordSyncStore = null,
@@ -119,7 +119,7 @@ internal sealed partial class MomoTalkWindow : Window
         this.chatTranslation = chatTranslation;
         this.integrations = integrations;
         this.config = config;
-        this.saveConfig = saveConfig;
+        this.configActions = configActions;
         this.log = log;
         logoTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, LogoResourceName);
         coverTexture = textures.GetFromManifestResource(typeof(Plugin).Assembly, CoverResourceName);
@@ -135,9 +135,6 @@ internal sealed partial class MomoTalkWindow : Window
         friendAnniversariesSwitchAnim = config.ShowFriendAnniversaries ? 1f : 0f;
         enableAiTranslationSwitchAnim = config.EnableAiTranslation ? 1f : 0f;
         SyncIntegrationSwitchAnimations();
-#if DEBUG
-        debugForceAliceTrueEndingAnim = config.DebugForceAliceTrueEnding ? 1f : 0f;
-#endif
 
         Flags = BaseWindowFlags;
         Size = new Vector2(DefaultExpandedWidth, DefaultExpandedHeight);

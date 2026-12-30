@@ -1,8 +1,7 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace FFXIVMomoTalk.Integrations;
 
-[Serializable]
 public sealed class IntegrationConfig
 {
     public bool EnableNativeContextMenu { get; set; } = true;

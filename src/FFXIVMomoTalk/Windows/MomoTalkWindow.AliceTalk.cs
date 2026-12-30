@@ -98,11 +98,11 @@ internal sealed partial class MomoTalkWindow
             aliceCinematicElapsed = 0f;
 #if DEBUG
             AliceEndingKind ending;
-            if (config.DebugForceAliceTrueEnding)
+            if (debugPromoController?.Settings is { ForceAliceTrueEnding: true } debugSettings)
             {
                 ending = AliceEndingKind.True;
-                config.DebugForceAliceTrueEnding = false;
-                saveConfig();
+                debugSettings.ForceAliceTrueEnding = false;
+                debugSettings.Save();
             }
             else
             {

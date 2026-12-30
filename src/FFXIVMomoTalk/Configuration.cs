@@ -1,30 +1,21 @@
-using System.Globalization;
-using System.Numerics;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Dalamud.Configuration;
-using Dalamud.Plugin;
-using Dalamud.Plugin.Services;
 using FFXIVMomoTalk.Chat;
 using FFXIVMomoTalk.Integrations;
-using FFXIVMomoTalk.Migrations.Configuration;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace FFXIVMomoTalk;
 
-[Serializable]
 public sealed class AiReplyExample : IAiReplyExample
 {
     public string Context { get; set; } = string.Empty;
 
-    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> Replies { get; set; } = [string.Empty];
 
     IReadOnlyList<string> IAiReplyExample.Replies => Replies;
 }
 
-[Serializable]
-public sealed class Configuration : IPluginConfiguration
+public sealed partial class Configuration : IPluginConfiguration
 {
     public const int CurrentVersion = 2;
     public const int MaxCustomExamples = 10;
@@ -56,13 +47,6 @@ public sealed class Configuration : IPluginConfiguration
     private string llmApiKey = string.Empty;
     private string llmModel = string.Empty;
     private string theme = FFXIVMomoTalk.Windows.ChatVisuals.Themes[0].Key;
-    private string? activeEasterEgg;
-#if DEBUG
-    private string? debugNextEasterEgg;
-#endif
-    private List<string> unlockedEasterEggs = [];
-    private List<string> unseenEasterEggs = [];
-    private Dictionary<string, string> easterEggHolidaySeenDates = new(StringComparer.Ordinal);
     private string? llmTranslationLanguage;
     private string traditionalTranslationEngine = TraditionalEngineGoogle;
     private string deepLApiKey = string.Empty;
@@ -115,218 +99,6 @@ public sealed class Configuration : IPluginConfiguration
     {
         get => theme;
         set => theme = FFXIVMomoTalk.Windows.ChatVisuals.NormalizeThemeKey(value);
-    }
-
-    public string? ActiveEasterEgg
-    {
-        get => activeEasterEgg;
-        set => activeEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
-    }
-
-#if DEBUG
-    public string? DebugNextEasterEgg
-    {
-        get => debugNextEasterEgg;
-        set => debugNextEasterEgg = FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(value);
-    }
-
-    public bool DebugForceAliceTrueEnding { get; set; }
-#endif
-
-    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
-    public List<string> UnlockedEasterEggs
-    {
-        get => unlockedEasterEggs;
-        set
-        {
-            unlockedEasterEggs = [];
-            if (value is null)
-                return;
-
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var item in value)
-            {
-                if (
-                    FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(item) is { AlwaysUnlocked: false } egg
-                    && seen.Add(egg.Key)
-                )
-                    unlockedEasterEggs.Add(egg.Key);
-            }
-        }
-    }
-
-    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
-    public List<string> UnseenEasterEggs
-    {
-        get => unseenEasterEggs;
-        set
-        {
-            unseenEasterEggs = [];
-            if (value is null)
-                return;
-
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var item in value)
-            {
-                if (
-                    FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(item) is { AlwaysUnlocked: false } egg
-                    && seen.Add(egg.Key)
-                )
-                    unseenEasterEggs.Add(egg.Key);
-            }
-        }
-    }
-
-    internal bool IsEasterEggUnlocked(string key) =>
-        FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is { } egg
-        && (egg.AlwaysUnlocked || unlockedEasterEggs.Contains(egg.Key));
-
-    internal bool IsEasterEggUnseen(string key) =>
-        FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is { AlwaysUnlocked: false } egg
-        && unlockedEasterEggs.Contains(egg.Key)
-        && unseenEasterEggs.Contains(egg.Key);
-
-    internal bool MarkEasterEggSeen(string key) =>
-        FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is { } normalized
-        && unseenEasterEggs.Remove(normalized);
-
-    internal bool UnlockEasterEgg(string key)
-    {
-        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(key) is not { } egg)
-            return false;
-
-        var changed = false;
-        if (!egg.AlwaysUnlocked && !unlockedEasterEggs.Contains(egg.Key))
-        {
-            unlockedEasterEggs.Add(egg.Key);
-            if (!unseenEasterEggs.Contains(egg.Key))
-                unseenEasterEggs.Add(egg.Key);
-            changed = true;
-        }
-
-        foreach (var companionKey in egg.CompanionUnlockKeys)
-        {
-            if (
-                FFXIVMomoTalk.Windows.ThemeEasterEggs.Find(companionKey) is { AlwaysUnlocked: false } companion
-                && !unlockedEasterEggs.Contains(companion.Key)
-            )
-            {
-                unlockedEasterEggs.Add(companion.Key);
-                if (!unseenEasterEggs.Contains(companion.Key))
-                    unseenEasterEggs.Add(companion.Key);
-                changed = true;
-            }
-        }
-
-        return changed;
-    }
-
-    internal void ClearUnlockedEasterEggs()
-    {
-        unlockedEasterEggs.Clear();
-        unseenEasterEggs.Clear();
-        activeEasterEgg = null;
-    }
-
-    private void PruneUnseenEasterEggs() => unseenEasterEggs.RemoveAll(key => !unlockedEasterEggs.Contains(key));
-
-    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
-    public Dictionary<string, string> EasterEggHolidaySeenDates
-    {
-        get => easterEggHolidaySeenDates;
-        set
-        {
-            easterEggHolidaySeenDates = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (value is null)
-                return;
-
-            foreach (var (rawKey, rawDate) in value)
-            {
-                if (
-                    FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(rawKey) is { } key
-                    && DateOnly.TryParseExact(
-                        rawDate,
-                        "yyyy-MM-dd",
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None,
-                        out var date
-                    )
-                )
-                {
-                    easterEggHolidaySeenDates[key] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                }
-            }
-        }
-    }
-
-    internal bool HasSeenHolidayOrSpecialToday(string? key, DateOnly today)
-    {
-        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
-            return false;
-
-        if (!easterEggHolidaySeenDates.TryGetValue(normalized, out var recorded))
-            return false;
-
-        return string.Equals(
-            recorded,
-            today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            StringComparison.Ordinal
-        );
-    }
-
-    internal bool MarkHolidayOrSpecialSeenToday(string? key, DateOnly today)
-    {
-        var changed = PruneExpiredEasterEggHolidayDates(today);
-        if (FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is not { } normalized)
-            return changed;
-
-        var todayText = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (
-            easterEggHolidaySeenDates.TryGetValue(normalized, out var existing)
-            && string.Equals(existing, todayText, StringComparison.Ordinal)
-        )
-        {
-            return changed;
-        }
-
-        easterEggHolidaySeenDates[normalized] = todayText;
-        return true;
-    }
-
-    internal bool PruneExpiredEasterEggHolidayDates(DateOnly today)
-    {
-        if (easterEggHolidaySeenDates.Count == 0)
-            return false;
-
-        var todayText = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        List<string>? toRemove = null;
-        foreach (var (key, value) in easterEggHolidaySeenDates)
-        {
-            if (
-                FFXIVMomoTalk.Windows.ThemeEasterEggs.NormalizeKey(key) is null
-                || !string.Equals(value, todayText, StringComparison.Ordinal)
-            )
-            {
-                (toRemove ??= []).Add(key);
-            }
-        }
-
-        if (toRemove is null)
-            return false;
-
-        foreach (var key in toRemove)
-            easterEggHolidaySeenDates.Remove(key);
-
-        return true;
-    }
-
-    internal bool ClearEasterEggHolidaySeenDates()
-    {
-        if (easterEggHolidaySeenDates.Count == 0)
-            return false;
-
-        easterEggHolidaySeenDates.Clear();
-        return true;
     }
 
     public bool ShowFloatingEntry { get; set; } = true;
@@ -521,9 +293,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool PreserveExistingFile { get; private set; }
 
     [JsonIgnore]
-    public Vector2? EntryPosition
+    public System.Numerics.Vector2? EntryPosition
     {
-        get => EntryOffsetX is { } x && EntryOffsetY is { } y ? new Vector2(x, y) : null;
+        get => EntryOffsetX is { } x && EntryOffsetY is { } y ? new System.Numerics.Vector2(x, y) : null;
         set
         {
             EntryOffsetX = value?.X;
@@ -547,93 +319,48 @@ public sealed class Configuration : IPluginConfiguration
         LlmPromptPreset = AiReplyPresets.CustomId;
     }
 
+    internal void ResetToDefaults()
+    {
+        Version = CurrentVersion;
+        TempConversationRetentionDays = 30;
+        UiLanguage = null;
+        Theme = FFXIVMomoTalk.Windows.ChatVisuals.Themes[0].Key;
+        ClearUnlockedEasterEggs();
+        ClearEasterEggHolidaySeenDates();
+        ShowFloatingEntry = true;
+        ShowIntroAnimation = true;
+        ShowClickEffects = true;
+        EnableEdgeAutoHide = true;
+        EdgeDockHandleOpacity = DefaultEdgeDockHandleOpacity;
+        ShowSelfAvatar = false;
+        ShowFriendAnniversaries = true;
+        integrations.ResetToDefaults();
+        EntryOffsetX = null;
+        EntryOffsetY = null;
+        SenderFilterRegex = string.Empty;
+        MessageFilterRegex = string.Empty;
+        LlmEndpoint = string.Empty;
+        LlmApiKey = string.Empty;
+        LlmModel = string.Empty;
+        LlmTranslationLanguage = null;
+        TraditionalTranslationEngine = TraditionalEngineGoogle;
+        DeepLApiKey = string.Empty;
+        EnableAiTranslation = true;
+        LlmPromptPreset = AiReplyPresets.DefaultId;
+        LlmCustomPrompt = AiReplyPresets.DefaultPrompt;
+        LlmCustomExamples = [];
+        LlmContextWindowMinutes = DefaultContextWindowMinutes;
+        LlmContextMaxMessages = DefaultContextMaxMessages;
+        LlmContextMinMessages = DefaultContextMinMessages;
+        PreserveExistingFile = false;
+    }
+
     private bool HasValidExamples() =>
         LlmCustomExamples is { Count: <= MaxCustomExamples }
         && LlmCustomExamples.All(example =>
             example is { Context: not null, Replies.Count: >= 1 and <= MaxExampleReplies }
             && example.Replies.All(reply => reply is not null)
         );
-
-    internal static Configuration DeserializeCurrent(JObject json)
-    {
-        var serializer = new JsonSerializer { MetadataPropertyHandling = MetadataPropertyHandling.Ignore };
-        if (
-            json.ToObject<Configuration>(serializer) is not { Version: CurrentVersion } config
-            || !config.HasValidExamples()
-        )
-        {
-            throw new JsonSerializationException("Settings do not match the current configuration.");
-        }
-
-        config.LlmContextMinMessages = Math.Min(config.LlmContextMinMessages, config.LlmContextMaxMessages);
-        config.PruneUnseenEasterEggs();
-        config.PruneExpiredEasterEggHolidayDates(DateOnly.FromDateTime(DateTime.Now));
-        return config;
-    }
-
-    public static Configuration Load(IDalamudPluginInterface pluginInterface, IPluginLog log) =>
-        Load(pluginInterface, log, replaceFile: null);
-
-    internal static Configuration Load(
-        IDalamudPluginInterface pluginInterface,
-        IPluginLog log,
-        Action<string, string>? replaceFile
-    )
-    {
-        var file = pluginInterface.ConfigFile;
-        if (!file.Exists)
-            return new Configuration();
-
-        long? version = null;
-        var step = "read version";
-        try
-        {
-            using var reader = new JsonTextReader(new StringReader(File.ReadAllText(file.FullName)));
-            var json = new JsonSerializer
-            {
-                DateParseHandling = DateParseHandling.None,
-                CheckAdditionalContent = true,
-            }.Deserialize<JObject>(reader);
-            if (json?[nameof(Version)] is { Type: JTokenType.Integer } versionToken)
-                version = versionToken.Value<long>();
-
-            if (version == 1)
-                return V1ToV2.Migrate(file.FullName, json!, log, replaceFile)
-                    ?? new Configuration { PreserveExistingFile = true };
-
-            if (version == CurrentVersion)
-            {
-                step = "deserialize and validate settings";
-                return DeserializeCurrent(json!);
-            }
-
-            log.Error(
-                "Configuration version check failed (source {SourceVersion}, target v{TargetVersion}). The existing file was preserved.",
-                version?.ToString(CultureInfo.InvariantCulture) ?? "unknown",
-                CurrentVersion
-            );
-        }
-        catch (Exception exception)
-        {
-            log.Error(
-                "Configuration {Step} failed (source {SourceVersion}, target v{TargetVersion}, {ErrorType}). The existing file was preserved.",
-                step,
-                version?.ToString(CultureInfo.InvariantCulture) ?? "unknown",
-                CurrentVersion,
-                exception.GetType().Name
-            );
-        }
-
-        return new Configuration { PreserveExistingFile = true };
-    }
-
-    public void Save(IDalamudPluginInterface pluginInterface)
-    {
-        if (PreserveExistingFile)
-            return;
-
-        pluginInterface.SavePluginConfig(this);
-    }
 
     private sealed record CompiledRegexFilter(string Pattern, Regex? Regex, string? Error)
     {

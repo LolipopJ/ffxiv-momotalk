@@ -5,6 +5,7 @@
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Text.Json.Nodes;
 
 static void Assert(bool condition, string message)
 {
@@ -255,13 +256,11 @@ var showClickProp = configType.GetProperty("ShowClickEffects", BindingFlags.Inst
 Assert((bool)showClickProp.GetValue(defaultConfig)!, "ShowClickEffects must default to true.");
 
 var deserializeMethod = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
-var jObjectType = deserializeMethod.GetParameters()[0].ParameterType;
-var parseMethod = jObjectType.GetMethod("Parse", [typeof(string)])!;
-var legacyV2Json = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi"}"""])!;
+var legacyV2Json = JsonNode.Parse("""{"Version":2,"Theme":"momoi"}""")!.AsObject();
 var legacyConfig = deserializeMethod.Invoke(null, [legacyV2Json])!;
 Assert((bool)showClickProp.GetValue(legacyConfig)!, "Missing ShowClickEffects in v2 config must deserialize as true.");
 
-var disabledV2Json = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","ShowClickEffects":false}"""])!;
+var disabledV2Json = JsonNode.Parse("""{"Version":2,"Theme":"momoi","ShowClickEffects":false}""")!.AsObject();
 var disabledConfig = deserializeMethod.Invoke(null, [disabledV2Json])!;
 Assert(!(bool)showClickProp.GetValue(disabledConfig)!, "Explicit ShowClickEffects=false must deserialize as false.");
 

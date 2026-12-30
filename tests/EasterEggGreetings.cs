@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 var pluginPath = Path.GetFullPath("src/FFXIVMomoTalk/bin/Debug/FFXIVMomoTalk.dll");
 var dalamudPath = Environment.GetEnvironmentVariable("DALAMUD_HOME")
@@ -324,10 +325,7 @@ Check(
 
 // 9. Configuration v2 backward compatibility & seen-date pruning
 var deserializeCurrent = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
-var jObjectParse = deserializeCurrent
-    .GetParameters()[0]
-    .ParameterType.GetMethod("Parse", BindingFlags.Static | BindingFlags.Public, [typeof(string)])!;
-var legacyV2 = jObjectParse.Invoke(null, ["""{"Version":2,"Theme":"momoi","UnlockedEasterEggs":["arona"]}"""])!;
+var legacyV2 = JsonNode.Parse("""{"Version":2,"Theme":"momoi","UnlockedEasterEggs":["arona"]}""")!.AsObject();
 dynamic cfgLegacy = deserializeCurrent.Invoke(null, [legacyV2])!;
 Check(
     cfgLegacy.Version == 2 && cfgLegacy.EasterEggHolidaySeenDates.Count == 0,
@@ -351,7 +349,7 @@ var withDatesJson = JsonSerializer.Serialize(
         },
     }
 );
-var withDates = jObjectParse.Invoke(null, [withDatesJson])!;
+var withDates = JsonNode.Parse(withDatesJson)!.AsObject();
 dynamic cfgDates = deserializeCurrent.Invoke(null, [withDates])!;
 Check(
     cfgDates.EasterEggHolidaySeenDates.Count == 1 && cfgDates.EasterEggHolidaySeenDates["arona"] == todayStr,

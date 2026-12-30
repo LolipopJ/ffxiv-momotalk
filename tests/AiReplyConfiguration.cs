@@ -39,23 +39,120 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 
 var plugin = Assembly.LoadFrom(pluginPath);
 var configType = plugin.GetType("FFXIVMomoTalk.Configuration", throwOnError: true)!;
-var load = configType.GetMethod("Load", BindingFlags.Static | BindingFlags.Public)!;
-var loadWithReplace = configType.GetMethod("Load", BindingFlags.Static | BindingFlags.NonPublic)!;
+var saveQueueType = plugin.GetType("FFXIVMomoTalk.ConfigurationSaveQueue", throwOnError: true)!;
+var load = configType.GetMethod(
+    "Load",
+    BindingFlags.Static | BindingFlags.Public,
+    [
+        plugin.GetType("Dalamud.Plugin.IDalamudPluginInterface", throwOnError: false)
+            ?? configType
+                .GetMethods(BindingFlags.Static | BindingFlags.Public)
+                .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
+                .GetParameters()[0]
+                .ParameterType,
+        configType
+            .GetMethods(BindingFlags.Static | BindingFlags.Public)
+            .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
+            .GetParameters()[1]
+            .ParameterType,
+        configType
+            .GetMethods(BindingFlags.Static | BindingFlags.Public)
+            .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
+            .GetParameters()[2]
+            .ParameterType,
+    ]
+)!;
+var loadWithRewrite = configType
+    .GetMethods(BindingFlags.Static | BindingFlags.Public)
+    .Single(m => m.Name == "Load" && m.GetParameters().Length == 4);
 var loadParameters = load.GetParameters();
 var directory = Directory.CreateTempSubdirectory("momotalk-ai-config-");
 var configPath = Path.Combine(directory.FullName, "FFXIVMomoTalk.json");
 var backupPath = configPath + ".v1.bak";
 var errors = new List<string>();
+var storageBackups = new Dictionary<string, string>(StringComparer.Ordinal);
+var writeCount = 0;
+Action<string, string>? onWrite = null;
 var host = ConfigTestProxy.Create(loadParameters[0].ParameterType, (method, _) =>
     method.Name switch
     {
         "get_ConfigFile" => new FileInfo(configPath),
         "GetPluginConfig" => null,
-        "SavePluginConfig" => throw new InvalidOperationException("The protected configuration attempted to save."),
+        "SavePluginConfig" => throw new InvalidOperationException(
+            "Configuration should use IReliableFileStorage instead of SavePluginConfig."
+        ),
         _ => throw new NotSupportedException(method.Name),
     }
 );
-var log = ConfigTestProxy.Create(loadParameters[1].ParameterType, (method, arguments) =>
+var storage = ConfigTestProxy.Create(loadParameters[1].ParameterType, (method, arguments) =>
+{
+    switch (method.Name)
+    {
+        case "Exists":
+        {
+            var path = (string)arguments[0]!;
+            return File.Exists(path) || storageBackups.ContainsKey(path);
+        }
+        case "ReadAllTextAsync":
+        {
+            var path = (string)arguments[0]!;
+            var reader = (Action<string>)arguments[1]!;
+            Exception? firstError = null;
+            if (File.Exists(path))
+            {
+                try
+                {
+                    reader(File.ReadAllText(path));
+                    return Task.CompletedTask;
+                }
+                catch (Exception ex)
+                {
+                    firstError = ex;
+                }
+            }
+
+            if (storageBackups.TryGetValue(path, out var backup))
+            {
+                reader(backup);
+                return Task.CompletedTask;
+            }
+
+            return Task.FromException(firstError ?? new FileNotFoundException(path));
+        }
+        case "ReadAllBytesAsync":
+        {
+            var path = (string)arguments[0]!;
+            var forceBackup = arguments.Length > 1 && (bool)arguments[1]!;
+            if (!forceBackup && File.Exists(path))
+                return Task.FromResult(File.ReadAllBytes(path));
+            if (storageBackups.TryGetValue(path, out var backup))
+                return Task.FromResult(Encoding.UTF8.GetBytes(backup));
+            return Task.FromException<byte[]>(new FileNotFoundException(path));
+        }
+        case "WriteAllTextAsync":
+        {
+            var path = (string)arguments[0]!;
+            var contents = (string?)arguments[1] ?? string.Empty;
+            try
+            {
+                onWrite?.Invoke(path, contents);
+                Interlocked.Increment(ref writeCount);
+                if (Path.GetDirectoryName(path) is { Length: > 0 } dir)
+                    Directory.CreateDirectory(dir);
+                File.WriteAllText(path, contents);
+                storageBackups[path] = contents;
+                return Task.CompletedTask;
+            }
+            catch (Exception ex)
+            {
+                return Task.FromException(ex);
+            }
+        }
+        default:
+            throw new NotSupportedException(method.Name);
+    }
+});
+var log = ConfigTestProxy.Create(loadParameters[2].ParameterType, (method, arguments) =>
 {
     if (method.Name == "Error")
         errors.Add(
@@ -88,24 +185,22 @@ try
 
     var customV1 = V1Settings(customPrompt);
     File.WriteAllText(configPath, customV1);
-    string? stagedPath = null;
-    dynamic failed = LoadWithReplace(
-        (source, destination) =>
-        {
-            stagedPath = source;
-            Check(
-                File.Exists(source) && destination == configPath,
-                "Replacement should stage the migrated file before replacing the live configuration."
-            );
-            throw new IOException("Simulated replacement failure.");
-        }
-    );
+    storageBackups.Clear();
+    string? stagedContent = null;
+    onWrite = (destination, content) =>
+    {
+        stagedContent = content;
+        Check(destination == configPath, "Migration should write to the live configuration path.");
+        throw new IOException("Simulated replacement failure.");
+    };
+    dynamic failed = Load();
+    onWrite = null;
     Check(
         failed.PreserveExistingFile
             && File.ReadAllText(configPath) == customV1
-            && stagedPath is not null
-            && !File.Exists(stagedPath),
-        "A failed replacement should preserve the live file and remove its temporary file."
+            && stagedContent is { Length: > 0 }
+            && !stagedContent!.Contains("$type", StringComparison.Ordinal),
+        "A failed migration write should preserve the live file and produce clean JSON without $type."
     );
     Check(
         errors.Any(error =>
@@ -116,7 +211,18 @@ try
         ),
         "A failed replacement should log the data domain, versions, and failed step."
     );
-    failed.Save((dynamic)host);
+    await using (
+        var failedQueue = (IAsyncDisposable)
+            Activator.CreateInstance(
+                saveQueueType,
+                [(object)failed, configPath, storage, log, TimeSpan.FromMilliseconds(20)]
+            )!
+    )
+    {
+        saveQueueType.GetMethod("SaveImmediate")!.Invoke(failedQueue, null);
+        saveQueueType.GetMethod("SaveDebounced")!.Invoke(failedQueue, null);
+    }
+    Check(File.ReadAllText(configPath) == customV1, "Save queue should leave a protected configuration untouched.");
 
     dynamic migrated = Load();
     Check(
@@ -136,11 +242,18 @@ try
     var expected = JsonNode.Parse(customV1)!.AsObject();
     expected.Remove("Version");
     expected.Remove("LlmPrompt");
-    var actual = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+    expected.Remove("$type");
+    var actualText = File.ReadAllText(configPath);
+    Check(!actualText.Contains("$type", StringComparison.Ordinal), "Migrated v2 JSON must not emit $type metadata.");
+    Check(
+        actualText.Contains("今日は", StringComparison.Ordinal),
+        "JSON output should preserve readable Unicode text."
+    );
+    var actual = JsonNode.Parse(actualText)!.AsObject();
     Check(
         !actual.ContainsKey("LlmPrompt")
             && expected.All(setting => JsonNode.DeepEquals(setting.Value, actual[setting.Key])),
-        "Migration should remove the old prompt and preserve the remaining settings and type metadata."
+        "Migration should remove the old prompt and preserve the remaining settings."
     );
 
     dynamic reloaded = Load();
@@ -191,6 +304,7 @@ try
         }
     )
     {
+        storageBackups.Clear();
         File.WriteAllText(configPath, unsupported);
         var previousErrors = errors.Count;
         dynamic protectedConfig = Load();
@@ -198,9 +312,168 @@ try
             protectedConfig.PreserveExistingFile && errors.Count == previousErrors + 1,
             "An unknown, future, or unreadable configuration should be reported and protected."
         );
-        protectedConfig.Save((dynamic)host);
+        await using (
+            var protectedQueue = (IAsyncDisposable)
+                Activator.CreateInstance(
+                    saveQueueType,
+                    [(object)protectedConfig, configPath, storage, log, TimeSpan.FromMilliseconds(20)]
+                )!
+        )
+        {
+            saveQueueType.GetMethod("SaveImmediate")!.Invoke(protectedQueue, null);
+        }
         Check(File.ReadAllText(configPath) == unsupported, "Saving should leave a protected configuration untouched.");
     }
+
+    // IReliableFileStorage backup recovery & future-version non-rollback
+    var validBackupJson = """{"Version":2,"Theme":"yuuka","LlmEndpoint":"https://backup.invalid/v1"}""";
+    storageBackups[configPath] = validBackupJson;
+    File.WriteAllText(configPath, "{");
+    var (recovered, needsRewrite) = LoadWithRewriteFlag();
+    Check(
+        !((dynamic)recovered).PreserveExistingFile
+            && needsRewrite
+            && ((dynamic)recovered).Theme == "yuuka"
+            && ((dynamic)recovered).LlmEndpoint == "https://backup.invalid/v1",
+        "Corrupted disk file should recover from IReliableFileStorage backup and request rewrite."
+    );
+
+    const string futureV3 = """{"Version":3,"FutureField":true}""";
+    File.WriteAllText(configPath, futureV3);
+    var (futureConfig, futureRewrite) = LoadWithRewriteFlag();
+    Check(
+        ((dynamic)futureConfig).PreserveExistingFile && !futureRewrite && File.ReadAllText(configPath) == futureV3,
+        "A syntactically valid future version must stay protected and must not roll back to an older backup."
+    );
+
+    // Clean System.Text.Json serialization without $type
+    var serializedClean = (string)
+        configType
+            .GetMethod("SerializeToJson", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(recovered, null)!;
+    Check(
+        !serializedClean.Contains("$type", StringComparison.Ordinal)
+            && serializedClean.Contains("\"Theme\": \"yuuka\"", StringComparison.Ordinal),
+        "SerializeToJson should write indented JSON without $type metadata."
+    );
+
+    // ConfigurationSaveQueue coalescing, debounce, flush-on-dispose, and retry after failure
+    storageBackups.Clear();
+    File.Delete(configPath);
+    writeCount = 0;
+    onWrite = null;
+    dynamic queueConfig = Activator.CreateInstance(configType)!;
+    await using (
+        var queue = (IAsyncDisposable)
+            Activator.CreateInstance(
+                saveQueueType,
+                [(object)queueConfig, configPath, storage, log, TimeSpan.FromMilliseconds(40)]
+            )!
+    )
+    {
+        var saveDebounced = saveQueueType.GetMethod("SaveDebounced")!;
+        var tick = saveQueueType.GetMethod("Tick")!;
+        var saveImmediate = saveQueueType.GetMethod("SaveImmediate")!;
+
+        queueConfig.LlmModel = "draft-1";
+        saveDebounced.Invoke(queue, null);
+        queueConfig.LlmModel = "draft-2";
+        saveDebounced.Invoke(queue, null);
+        tick.Invoke(queue, null);
+        Check(writeCount == 0, "Debounced writes must not flush before the delay elapses.");
+
+        await Task.Delay(70);
+        tick.Invoke(queue, null);
+        await Task.Delay(80);
+        Check(
+            writeCount == 1
+                && JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "draft-2",
+            "Rapid debounced edits should coalesce into a single write with the latest value."
+        );
+
+        var failOnce = true;
+        onWrite = (_, _) =>
+        {
+            if (failOnce)
+            {
+                failOnce = false;
+                throw new IOException("Transient save error.");
+            }
+        };
+        queueConfig.LlmModel = "retry-me";
+        saveImmediate.Invoke(queue, null);
+        await Task.Delay(80);
+        Check(
+            JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "draft-2",
+            "Failed write should preserve previous file."
+        );
+        saveImmediate.Invoke(queue, null);
+        await Task.Delay(80);
+        onWrite = null;
+        Check(
+            JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "retry-me",
+            "Queue must allow retrying the same snapshot after a transient write failure."
+        );
+
+        queueConfig.LlmModel = "flushed-on-dispose";
+        saveDebounced.Invoke(queue, null);
+    }
+    Check(
+        JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "flushed-on-dispose",
+        "DisposeAsync must flush any pending debounced configuration edit."
+    );
+
+    // TryBackupAndReset failure preserves state; success backs up non-overwriting and resets to defaults
+    const string corruptText = "{broken";
+    File.WriteAllText(configPath, corruptText);
+    storageBackups.Clear();
+    dynamic resetTarget = Load();
+    resetTarget.Theme = "yuuka";
+    Check(resetTarget.PreserveExistingFile, "Corrupt config should start in preservation mode.");
+    var tryReset = configType.GetMethod("TryBackupAndReset", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    onWrite = (_, _) => throw new IOException("Simulated reset write failure.");
+    object?[] failResetArgs = [configPath, storage, log, null];
+    var failResetResult = tryReset.Invoke((object)resetTarget, failResetArgs)!;
+    onWrite = null;
+    Check(
+        !(bool)failResetResult.GetType().GetProperty("Succeeded")!.GetValue(failResetResult)!
+            && resetTarget.PreserveExistingFile
+            && resetTarget.Theme == "yuuka",
+        "Failed backup-and-reset must keep PreserveExistingFile=true and in-memory state unchanged."
+    );
+
+    object?[] okResetArgs = [configPath, storage, log, null];
+    var okResetResult = tryReset.Invoke((object)resetTarget, okResetArgs)!;
+    var resetBackupPath = (string?)okResetResult.GetType().GetProperty("BackupPath")!.GetValue(okResetResult);
+    Check(
+        (bool)okResetResult.GetType().GetProperty("Succeeded")!.GetValue(okResetResult)!
+            && !resetTarget.PreserveExistingFile
+            && resetTarget.Theme == "momoi"
+            && resetTarget.ShowFriendAnniversaries
+            && okResetArgs[3] is string
+            && resetBackupPath is not null
+            && File.Exists(resetBackupPath)
+            && File.ReadAllText(resetBackupPath!) == corruptText
+            && JsonNode.Parse(File.ReadAllText(configPath))!["Version"]!.GetValue<int>() == 2,
+        "Successful backup-and-reset should save the original file, write default v2 JSON, and clear PreserveExistingFile."
+    );
+
+    // Backup-only file missing on disk should also back up cleanly
+    File.Delete(configPath);
+    storageBackups[configPath] = futureV3;
+    dynamic backupOnlyTarget = Load();
+    Check(backupOnlyTarget.PreserveExistingFile, "Backup-only future v3 config should be protected.");
+    object?[] backupOnlyArgs = [configPath, storage, log, null];
+    var backupOnlyResult = tryReset.Invoke((object)backupOnlyTarget, backupOnlyArgs)!;
+    var backupOnlyPath = (string?)backupOnlyResult.GetType().GetProperty("BackupPath")!.GetValue(backupOnlyResult);
+    Check(
+        (bool)backupOnlyResult.GetType().GetProperty("Succeeded")!.GetValue(backupOnlyResult)!
+            && !string.IsNullOrEmpty(backupOnlyPath)
+            && backupOnlyPath != resetBackupPath
+            && File.ReadAllText(backupOnlyPath) == futureV3,
+        "Resetting a backup-only protected config should create a non-overwriting backup from IReliableFileStorage."
+    );
 
     foreach (
         var preset in new[]
@@ -524,8 +797,14 @@ finally
     directory.Delete();
 }
 
-object Load() => load.Invoke(null, [host, log])!;
-object LoadWithReplace(Action<string, string> replaceFile) => loadWithReplace.Invoke(null, [host, log, replaceFile])!;
+object Load() => load.Invoke(null, [host, storage, log])!;
+
+(object Config, bool NeedsRewrite) LoadWithRewriteFlag()
+{
+    object?[] arguments = [host, storage, log, false];
+    var result = loadWithRewrite.Invoke(null, arguments)!;
+    return (result, (bool)arguments[3]!);
+}
 
 static string Context(object example) => (string)example.GetType().GetProperty("Context")!.GetValue(example)!;
 

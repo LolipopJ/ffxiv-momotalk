@@ -8,7 +8,7 @@ FFXIV MomoTalk 是《最终幻想 XIV》国际服的好友私聊与群聊插件�
 
 | 改动范围 | 代码入口 | 相关文档 |
 | --- | --- | --- |
-| 插件加载、命令、配置 | `Plugin.cs`、`Configuration.cs` | [使用与构建](README.zh.md) |
+| 插件加载、命令、配置 | `Plugin.cs`、`Configuration*.cs`、`ConfigurationSaveQueue.cs` | [使用与构建](README.zh.md) |
 | 好友名单、私聊与回显 | `Chat/SocialDirectory.Friends.cs`、`Chat/ChatSender.cs`、`Chat/ChatCapture.cs` | [好友私聊](openspec/specs/friend-private-chat/spec.md) |
 | 频道、小队与固定队 | `Chat/SocialDirectory.*.cs`、`Chat/StaticStore.cs` | [群聊](openspec/specs/group-chat/spec.md) |
 | 窗口、会话与本地化 | `Windows/MomoTalkWindow*.cs`、`Loc.cs`、`Localization/Strings*.resx` | [界面](openspec/specs/momotalk-ui/spec.md) |
@@ -43,6 +43,7 @@ FFXIV MomoTalk 是《最终幻想 XIV》国际服的好友私聊与群聊插件�
 | `friend_profiles.sqlite3` | 好友标签与列表名颜色 |
 | `group_profiles.sqlite3` | 群组列表名颜色、头像背景色、图标与图标颜色 |
 | `statics.sqlite3` | 固定队配置与成员名单 |
+| `discord_sync.sqlite3` | Discord Webhook 同步绑定与状态 |
 | `cache.sqlite3` | 好友与频道缓存、隐藏和置顶状态、同步元数据 |
 
 ### 已发布版本

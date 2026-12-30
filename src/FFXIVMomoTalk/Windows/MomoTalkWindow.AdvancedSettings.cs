@@ -126,13 +126,17 @@ internal sealed partial class MomoTalkWindow
                 ImGuiInputTextFlags.None,
                 metrics.UiScale,
                 alpha,
-                interactive
+                interactive,
+                out var senderDeactivated
             )
         )
         {
             config.SenderFilterRegex = senderPattern;
-            saveConfig();
+            SaveConfigDebounced();
         }
+
+        if (senderDeactivated)
+            FlushConfig();
 
         cursorY += metrics.InputHeight;
         if (metrics.SenderBanner is { } senderBanner && !string.IsNullOrEmpty(metrics.SenderError))
@@ -175,13 +179,17 @@ internal sealed partial class MomoTalkWindow
                 ImGuiInputTextFlags.None,
                 metrics.UiScale,
                 alpha,
-                interactive
+                interactive,
+                out var messageDeactivated
             )
         )
         {
             config.MessageFilterRegex = messagePattern;
-            saveConfig();
+            SaveConfigDebounced();
         }
+
+        if (messageDeactivated)
+            FlushConfig();
 
         cursorY += metrics.InputHeight;
         if (metrics.MessageBanner is { } messageBanner && !string.IsNullOrEmpty(metrics.MessageError))

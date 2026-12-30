@@ -526,13 +526,13 @@ var edgeHideProp = configType.GetProperty("EnableEdgeAutoHide", BindingFlags.Ins
 Assert((bool)edgeHideProp.GetValue(defaultConfig)!, "EnableEdgeAutoHide must default to true.");
 
 var deserializeMethod = configType.GetMethod("DeserializeCurrent", BindingFlags.Static | BindingFlags.NonPublic)!;
-var jObjectType = deserializeMethod.GetParameters()[0].ParameterType;
-var parseMethod = jObjectType.GetMethod("Parse", [typeof(string)])!;
-var legacyV2Json = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi"}"""])!;
+var legacyV2Json = System.Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi"}""")!.AsObject();
 var legacyConfig = deserializeMethod.Invoke(null, [legacyV2Json])!;
 Assert((bool)edgeHideProp.GetValue(legacyConfig)!, "Missing EnableEdgeAutoHide in v2 config must deserialize as true.");
 
-var disabledV2Json = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","EnableEdgeAutoHide":false}"""])!;
+var disabledV2Json = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","EnableEdgeAutoHide":false}""")!
+    .AsObject();
 var disabledConfig = deserializeMethod.Invoke(null, [disabledV2Json])!;
 Assert(!(bool)edgeHideProp.GetValue(disabledConfig)!, "Explicit EnableEdgeAutoHide=false must deserialize as false.");
 
@@ -544,25 +544,33 @@ Assert(
     "Missing EdgeDockHandleOpacity in v2 config must deserialize as 100."
 );
 
-var zeroOpacityJson = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":0}"""])!;
+var zeroOpacityJson = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":0}""")!
+    .AsObject();
 Assert(
     (int)opacityProp.GetValue(deserializeMethod.Invoke(null, [zeroOpacityJson])!)! == 0,
     "EdgeDockHandleOpacity=0 must deserialize as 0."
 );
 
-var midOpacityJson = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":45}"""])!;
+var midOpacityJson = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":45}""")!
+    .AsObject();
 Assert(
     (int)opacityProp.GetValue(deserializeMethod.Invoke(null, [midOpacityJson])!)! == 45,
     "EdgeDockHandleOpacity=45 must deserialize as 45."
 );
 
-var lowOpacityJson = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":-15}"""])!;
+var lowOpacityJson = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":-15}""")!
+    .AsObject();
 Assert(
     (int)opacityProp.GetValue(deserializeMethod.Invoke(null, [lowOpacityJson])!)! == 0,
     "Negative EdgeDockHandleOpacity must clamp to 0."
 );
 
-var highOpacityJson = parseMethod.Invoke(null, ["""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":140}"""])!;
+var highOpacityJson = System
+    .Text.Json.Nodes.JsonNode.Parse("""{"Version":2,"Theme":"momoi","EdgeDockHandleOpacity":140}""")!
+    .AsObject();
 Assert(
     (int)opacityProp.GetValue(deserializeMethod.Invoke(null, [highOpacityJson])!)! == 100,
     "EdgeDockHandleOpacity above 100 must clamp to 100."

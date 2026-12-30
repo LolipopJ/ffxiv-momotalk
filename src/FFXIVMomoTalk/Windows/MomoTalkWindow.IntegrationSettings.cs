@@ -390,7 +390,7 @@ internal sealed partial class MomoTalkWindow
                 )
                 {
                     item.Toggle();
-                    saveConfig();
+                    SaveConfig();
                 }
 
                 rowY += rowH;
@@ -422,7 +422,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.EnableNativeContextMenu = !cfg.EnableNativeContextMenu;
-            saveConfig();
+            SaveConfig();
         }
 
         if (m.NativeChildrenHeight > 0f)
@@ -459,7 +459,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.EnableLodestone = !cfg.EnableLodestone;
-            saveConfig();
+            SaveConfig();
         }
 
         // Card 2: Third-party plugins
@@ -486,7 +486,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.EnableFFLogsViewer = !cfg.EnableFFLogsViewer;
-            saveConfig();
+            SaveConfig();
         }
 
         cursorY += m.ItemGap;
@@ -500,7 +500,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.EnableLifestream = !cfg.EnableLifestream;
-            saveConfig();
+            SaveConfig();
         }
 
         if (m.LifestreamChildrenHeight > 0f)
@@ -546,7 +546,7 @@ internal sealed partial class MomoTalkWindow
             cfg.EnablePlayerTrack = !cfg.EnablePlayerTrack;
             if (!cfg.EnablePlayerTrack)
                 integrations.ClearPlayerTrackCache();
-            saveConfig();
+            SaveConfig();
         }
 
         if (m.PlayerTrackChildrenHeight > 0f)
@@ -606,7 +606,7 @@ internal sealed partial class MomoTalkWindow
         )
         {
             cfg.EnableTomestone = !cfg.EnableTomestone;
-            saveConfig();
+            SaveConfig();
         }
 
         cursorY += m.ItemGap;
@@ -621,7 +621,7 @@ internal sealed partial class MomoTalkWindow
         {
             cfg.EnableDiscordWebhookSync = !cfg.EnableDiscordWebhookSync;
             discordSync.OnMasterToggleChanged(cfg.EnableDiscordWebhookSync);
-            saveConfig();
+            SaveConfig();
         }
 
         if (m.DiscordSyncAudit is { } audit)
@@ -659,7 +659,7 @@ internal sealed partial class MomoTalkWindow
             discordSync.OnMasterToggleChanged(cfg.EnableDiscordWebhookSync);
             integrations.ClearPlayerTrackCache();
             SyncIntegrationSwitchAnimations();
-            saveConfig();
+            SaveConfig();
         }
 
         cursorY += m.InputHeight;

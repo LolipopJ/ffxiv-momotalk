@@ -55,6 +55,7 @@ internal sealed partial class MomoTalkWindow
         var promptValue = isCustom ? config.LlmCustomPrompt : config.EffectiveLlmPrompt;
         ImGui.SetCursorScreenPos(promptPos + padding);
         bool promptChanged;
+        bool promptDeactivated;
         using (
             ImRaii
                 .PushColor(ImGuiCol.Text, ChatVisuals.Ink)
@@ -68,15 +69,23 @@ internal sealed partial class MomoTalkWindow
                 $"##ai-prompt-{presetId}",
                 ref promptValue,
                 promptSize - 2f * padding,
-                readOnly: !isCustom || !interactive
+                readOnly: !isCustom || !interactive,
+                submitOnEnter: false,
+                out _,
+                out _,
+                out _,
+                out promptDeactivated
             );
         }
 
         if (promptChanged && isCustom)
         {
             config.LlmCustomPrompt = promptValue;
-            saveConfig();
+            SaveConfigDebounced();
         }
+
+        if (promptDeactivated && isCustom)
+            FlushConfig();
 
         DrawSettingFieldBorder(draw, promptPos, promptSize, rounding, metrics.Scale, alpha, interactive && isCustom);
         var examplesPos = promptPos + new Vector2(0, metrics.PromptHeight + metrics.SectionGap);
@@ -86,12 +95,12 @@ internal sealed partial class MomoTalkWindow
         {
             config.CopyPresetToCustom(presetId);
             aiExampleEditorRevision++;
-            saveConfig();
+            SaveConfig();
         }
         else if (selectedPreset is not null && selectedPreset != presetId && interactive)
         {
             config.LlmPromptPreset = selectedPreset;
-            saveConfig();
+            SaveConfig();
         }
 
         return bottom;
@@ -215,6 +224,7 @@ internal sealed partial class MomoTalkWindow
         List<AiReplyExample>? edits = null;
         var removeAt = -1;
         var structureChanged = add;
+        var anyTextDeactivated = false;
         using var revisionId = ImRaii.PushId(aiExampleEditorRevision);
         for (var i = 0; i < customExamples.Count; i++)
         {
@@ -229,13 +239,15 @@ internal sealed partial class MomoTalkWindow
                 alpha,
                 interactive,
                 out var remove,
-                out var repliesChanged
+                out var repliesChanged,
+                out var textDeactivated
             );
             if (remove)
                 removeAt = i;
             if (edit is not null)
                 (edits ??= [.. customExamples])[i] = edit;
             structureChanged |= remove || repliesChanged;
+            anyTextDeactivated |= textDeactivated;
             pos.Y += metrics.EditorHeight(example.Replies.Count) + metrics.Gap;
         }
 
@@ -248,8 +260,14 @@ internal sealed partial class MomoTalkWindow
         if (edits is not null)
         {
             config.LlmCustomExamples = edits;
-            saveConfig();
+            if (structureChanged)
+                SaveConfig();
+            else
+                SaveConfigDebounced();
         }
+
+        if (anyTextDeactivated && !structureChanged)
+            FlushConfig();
 
         return pos.Y;
     }
@@ -263,7 +281,8 @@ internal sealed partial class MomoTalkWindow
         float alpha,
         bool interactive,
         out bool remove,
-        out bool repliesChanged
+        out bool repliesChanged,
+        out bool textDeactivated
     )
     {
         var count = example.Replies.Count;
@@ -305,8 +324,10 @@ internal sealed partial class MomoTalkWindow
             ImGuiInputTextFlags.None,
             metrics.Scale,
             alpha,
-            interactive
+            interactive,
+            out var contextDeactivated
         );
+        textDeactivated = contextDeactivated;
 
         pos.Y += height + metrics.FieldGap;
         ChatVisuals.AddText(draw, pos, metrics.FontSize, ink, Loc.Text("ExampleReplies"));
@@ -332,12 +353,15 @@ internal sealed partial class MomoTalkWindow
                     ImGuiInputTextFlags.None,
                     metrics.Scale,
                     alpha,
-                    interactive
+                    interactive,
+                    out var replyDeactivated
                 )
             )
             {
                 (edits ??= [.. example.Replies])[i] = reply;
             }
+
+            textDeactivated |= replyDeactivated;
 
             if (
                 count > 1

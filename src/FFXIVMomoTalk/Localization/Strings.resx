@@ -74,6 +74,11 @@
   <data name="ColorPresets" xml:space="preserve"><value>Presets</value></data>
   <data name="CommandHelp" xml:space="preserve"><value>Toggle the FFXIV MomoTalk window. Subcommands: settings (open settings), entry (toggle floating entry).</value></data>
   <data name="ConfigReadError" xml:space="preserve"><value>Existing config file could not be read and was preserved.</value></data>
+  <data name="BackupAndResetConfig" xml:space="preserve"><value>Backup &amp; Reset</value></data>
+  <data name="ConfigResetConfirmHint" xml:space="preserve"><value>A backup copy of the existing config file will be saved before resetting to defaults.</value></data>
+  <data name="ConfigResetFailed" xml:space="preserve"><value>Could not back up or reset the config file. Existing file was preserved; see /xllog.</value></data>
+  <data name="ConfirmResetConfig" xml:space="preserve"><value>Confirm Reset</value></data>
+  <data name="OpenConfigFolder" xml:space="preserve"><value>Open Config Folder</value></data>
   <data name="ContextMaximumHint" xml:space="preserve"><value>Maximum messages sent to AI (1–500).</value></data>
   <data name="ContextMinimumHint" xml:space="preserve"><value>Minimum messages sent, including earlier messages if needed (0–500).</value></data>
   <data name="ContextMinutesHint" xml:space="preserve"><value>Only send messages from the last N minutes (1–1440).</value></data>

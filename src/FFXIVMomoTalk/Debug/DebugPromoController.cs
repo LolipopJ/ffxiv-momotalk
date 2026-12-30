@@ -21,9 +21,11 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
     private readonly MomoTalkWindow realMainWindow;
     private readonly Configuration config;
     private readonly Action saveConfig;
+    private readonly Action onUiLanguageChanged;
     private readonly ITextureProvider textures;
     private readonly IFramework framework;
     private readonly IPluginLog log;
+    private readonly DebugSettings debugSettings;
     private readonly WindowScreenshotCapture screenshotCapture;
     private readonly ShowcaseAvatarProvider showcaseAvatars;
     private readonly Lock toastGate = new();
@@ -46,6 +48,7 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         MomoTalkWindow realMainWindow,
         Configuration config,
         Action saveConfig,
+        Action onUiLanguageChanged,
         ITextureProvider textures,
         IFramework framework,
         ITextureReadbackProvider readback,
@@ -56,9 +59,11 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
         this.realMainWindow = realMainWindow;
         this.config = config;
         this.saveConfig = saveConfig;
+        this.onUiLanguageChanged = onUiLanguageChanged;
         this.textures = textures;
         this.framework = framework;
         this.log = log;
+        debugSettings = DebugSettings.Load(configDirectory, log);
 
         screenshotCapture = new WindowScreenshotCapture(
             Path.Combine(configDirectory, "screenshots"),
@@ -75,6 +80,8 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
 
         _ = Task.Run(CleanupStaleSandboxes);
     }
+
+    public DebugSettings Settings => debugSettings;
 
     public bool IsShowcaseActive => activeHost is not null;
 
@@ -327,7 +334,8 @@ internal sealed partial class DebugPromoController : IAsyncDisposable
                 return;
 
             var current = ActiveMainWindow;
-            var target = next?.CreateWindow(config, saveConfig, textures, log, this) ?? realMainWindow;
+            var target = next?.CreateWindow(config, saveConfig, onUiLanguageChanged, textures, log, this)
+                ?? realMainWindow;
             var state = current.CaptureDebugWindowState();
             current.PrepareForShowcaseHandoff();
 

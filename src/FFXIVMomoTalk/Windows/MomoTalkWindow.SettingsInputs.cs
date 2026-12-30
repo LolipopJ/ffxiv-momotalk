@@ -18,6 +18,37 @@ internal sealed partial class MomoTalkWindow
         float uiScale,
         float alpha,
         bool interactive
+    ) =>
+        DrawSettingTextField(
+            draw,
+            id,
+            hint,
+            pos,
+            width,
+            height,
+            ref value,
+            maxLength,
+            flags,
+            uiScale,
+            alpha,
+            interactive,
+            out _
+        );
+
+    private static bool DrawSettingTextField(
+        ImDrawListPtr draw,
+        string id,
+        string hint,
+        Vector2 pos,
+        float width,
+        float height,
+        ref string value,
+        int maxLength,
+        ImGuiInputTextFlags flags,
+        float uiScale,
+        float alpha,
+        bool interactive,
+        out bool deactivatedAfterEdit
     )
     {
         var size = PrepareSettingField(draw, pos, width, height, uiScale, alpha, out var rounding);
@@ -26,6 +57,7 @@ internal sealed partial class MomoTalkWindow
         {
             var effectiveFlags = interactive ? flags : flags | ImGuiInputTextFlags.ReadOnly;
             changed = ImGui.InputTextWithHint(id, hint, ref value, maxLength, effectiveFlags);
+            deactivatedAfterEdit = interactive && ImGui.IsItemDeactivatedAfterEdit();
         }
 
         DrawSettingFieldBorder(draw, pos, size, rounding, uiScale, alpha, interactive);

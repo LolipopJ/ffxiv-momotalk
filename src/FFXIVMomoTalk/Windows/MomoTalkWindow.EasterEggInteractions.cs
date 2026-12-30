@@ -264,7 +264,7 @@ internal sealed partial class MomoTalkWindow
         var marked =
             resolution.TriggeredFirstHolidayOrSpecialToday && config.MarkHolidayOrSpecialSeenToday(egg.Key, today);
         if (pruned || marked)
-            saveConfig();
+            SaveConfig();
     }
 
     private void AdvanceEasterEggSpriteOnClick(ThemeEasterEggInfo egg)

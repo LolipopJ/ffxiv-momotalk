@@ -171,12 +171,19 @@ internal sealed class ShowcaseHost : IAsyncDisposable
     public MomoTalkWindow CreateWindow(
         Configuration config,
         Action saveConfig,
+        Action onUiLanguageChanged,
         ITextureProvider textures,
         IPluginLog log,
         DebugPromoController controller
     )
     {
         AiReply.HasDeepLApiKey = () => config.HasDeepLApiKey;
+        var configActions = new ConfigHostActions(
+            SaveImmediate: saveConfig,
+            SaveDebounced: saveConfig,
+            FlushPending: static () => { },
+            OnUiLanguageChanged: onUiLanguageChanged
+        );
         Window = new MomoTalkWindow(
             Directory,
             Messages,
@@ -192,7 +199,7 @@ internal sealed class ShowcaseHost : IAsyncDisposable
             AiReply,
             new NullPluginIntegrationService(config),
             config,
-            saveConfig,
+            configActions,
             textures,
             log,
             discordSyncStore: null,
