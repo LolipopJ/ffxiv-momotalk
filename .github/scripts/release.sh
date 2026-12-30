@@ -177,10 +177,8 @@ download_dalamud() {
 }
 
 build_release() {
-  local icon_url
-  icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
   dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
-  dotnet build "${CSPROJ_PATH}" --no-restore -c Release -p:ContinuousIntegrationBuild=true -p:IconUrl="${icon_url}"
+  dotnet build "${CSPROJ_PATH}" --no-restore -c Release
   python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}" --changelog-zh "${CHANGELOG_ZH_PATH}"
   unzip -tq "${ZIP_PATH}"
 }
@@ -216,8 +214,7 @@ point_tag_to() {
 }
 
 finalize_release() {
-  local icon_url download_url published_zip published_manifest catalog published_at last_update download_count main_commit release_date release_commit
-  icon_url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/src/Data/icon.png"
+  local download_url published_zip published_manifest catalog published_at last_update download_count main_commit release_date release_commit
   download_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/latest.zip"
   published_zip="${RUNNER_TEMP}/published-latest.zip"
   published_manifest="${RUNNER_TEMP}/FFXIVMomoTalk.json"
@@ -236,17 +233,17 @@ finalize_release() {
   jq -e --arg version "${VERSION}" '
     def assembly_version: split(".") | map(tonumber) | if length == 3 then . + [0] else . end;
     .InternalName == "FFXIVMomoTalk" and
-    (.AssemblyVersion | assembly_version) == ($version | assembly_version)
+    (.AssemblyVersion | assembly_version) == ($version | assembly_version) and
+    (.IconUrl | type == "string" and length > 0) and
+    (.ImageUrls | type == "array" and length > 0)
   ' "${published_manifest}" >/dev/null
 
   published_at="$(gh release view "${TAG}" --json publishedAt --jq '.publishedAt')"
   last_update="$(date -d "${published_at}" +%s)"
-  jq --arg icon "${icon_url}" \
-     --arg dl "${download_url}" \
+  jq --arg dl "${download_url}" \
      --argjson downloads "${download_count}" \
      --argjson updated "${last_update}" \
      '[. + {
-       IconUrl: $icon,
        DownloadCount: $downloads,
        DownloadLinkInstall: $dl,
        DownloadLinkUpdate: $dl,

@@ -6,7 +6,6 @@ import json
 import re
 import sys
 import tempfile
-import time
 import zipfile
 from pathlib import Path
 
@@ -133,7 +132,6 @@ def inject_manifest(
             if zh_text:
                 parts.append(zh_text)
     changelog_text = "\n\n".join(parts)
-    timestamp = int(time.time()) if last_update is None else last_update
 
     found_manifest = False
     with tempfile.NamedTemporaryFile(dir=zip_path.parent, suffix=".zip", delete=False) as tmp:
@@ -146,7 +144,8 @@ def inject_manifest(
                 if info.filename == manifest_name:
                     found_manifest = True
                     manifest = json.loads(data.decode("utf-8"))
-                    manifest["LastUpdate"] = timestamp
+                    if last_update is not None:
+                        manifest["LastUpdate"] = last_update
                     if changelog_text:
                         manifest["Changelog"] = changelog_text
                     data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -160,7 +159,8 @@ def inject_manifest(
     sibling_manifest = zip_path.parent / manifest_name
     if sibling_manifest.is_file():
         manifest = json.loads(sibling_manifest.read_text(encoding="utf-8"))
-        manifest["LastUpdate"] = timestamp
+        if last_update is not None:
+            manifest["LastUpdate"] = last_update
         if changelog_text:
             manifest["Changelog"] = changelog_text
         sibling_manifest.write_text(
@@ -331,7 +331,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_inject = subparsers.add_parser(
         "inject-manifest",
-        help="Inject plain-text Changelog summary and LastUpdate into the packaged plugin manifest.",
+        help="Inject plain-text Changelog summary (and LastUpdate when --last-update is given) into the packaged plugin manifest.",
     )
     p_inject.add_argument("zip_path", type=Path)
     p_inject.add_argument("changelog", type=Path)
