@@ -96,12 +96,11 @@ internal static partial class ChatVisuals
         }
 
         var draw = ImGui.GetWindowDrawList();
-        if (active || hovered || selected)
+        var hoverBlend = UpdateHoverBlend($"##combo-opt-{id}", hovered || active, MenuHoverTransitionDurationSeconds);
+        if (active || hoverBlend > 0.001f || selected)
         {
-            var bg =
-                active ? ModalButtonActive
-                : hovered ? MenuHoverBg
-                : ThemeSelectedRowBg();
+            var baseBg = selected ? ThemeSelectedRowBg() : WithAlpha(MenuHoverBg, 0f);
+            var bg = active ? ModalButtonActive : Vector4.Lerp(baseBg, MenuHoverBg, hoverBlend);
             var bgMin = new Vector2(MathF.Max(rowMin.X, draw.GetClipRectMin().X), rowMin.Y);
             var bgMax = new Vector2(MathF.Min(rowMax.X, draw.GetClipRectMax().X), rowMax.Y);
             draw.AddRectFilled(bgMin, bgMax, Color(bg), 5f * scale);
@@ -176,16 +175,15 @@ internal static partial class ChatVisuals
         var hovered = enabled && rawHovered;
 
         var draw = ImGui.GetWindowDrawList();
-        var rowBg = hovered ? (danger ? DangerHoverBg : MenuHoverBg) : White;
+        var hoverBlend = UpdateHoverBlend(id, hovered, MenuHoverTransitionDurationSeconds);
+        var hoverColor = danger ? DangerHoverBg : MenuHoverBg;
+        var rowBg = hoverBlend > 0.001f ? Vector4.Lerp(White, hoverColor, hoverBlend) : White;
         if (hovered)
-        {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        if (hoverBlend > 0.001f)
             draw.AddRectFilled(origin, origin + size, Color(rowBg), 6f * scale);
-        }
         else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
-        {
             SetTooltip(disabledTooltip);
-        }
 
         var textCol = Color(
             !enabled ? Muted
@@ -269,8 +267,9 @@ internal static partial class ChatVisuals
         else if (!enabled && rawHovered && !string.IsNullOrEmpty(disabledTooltip))
             SetTooltip(disabledTooltip);
 
-        var rowBg = isOpen || hovered ? MenuHoverBg : White;
-        if (isOpen || hovered)
+        var hoverBlend = UpdateHoverBlend(id, isOpen || hovered, MenuHoverTransitionDurationSeconds);
+        var rowBg = hoverBlend > 0.001f ? Vector4.Lerp(White, MenuHoverBg, hoverBlend) : White;
+        if (hoverBlend > 0.001f)
             parentDraw.AddRectFilled(origin, origin + new Vector2(rowWidth, height), Color(rowBg), 6f * scale);
 
         var fgCol = Color(enabled ? Ink : Muted);

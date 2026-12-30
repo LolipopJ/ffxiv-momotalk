@@ -11,7 +11,7 @@ internal static partial class ChatVisuals
         Vector2 pos,
         float boxSize,
         bool isChecked,
-        bool hovered,
+        float hoverBlend,
         bool disabled,
         float scale,
         float alpha = 1f
@@ -19,24 +19,11 @@ internal static partial class ChatVisuals
     {
         var rounding = 4f * scale;
         var accent = ThemeAccentOnLight();
+        var clampedHover = disabled ? 0f : Math.Clamp(hoverBlend, 0f, 1f);
         var bg = isChecked
-            ? (
-                disabled ? WithAlpha(HeaderPink, 0.42f)
-                : hovered ? HeaderPinkHover
-                : HeaderPink
-            )
-            : (
-                disabled ? ModalInsetBg
-                : hovered ? MenuHoverBg
-                : White
-            );
-        var border = isChecked
-            ? bg
-            : (
-                disabled ? ModalDivider
-                : hovered ? accent
-                : BadgeBorder
-            );
+            ? (disabled ? WithAlpha(HeaderPink, 0.42f) : Vector4.Lerp(HeaderPink, HeaderPinkHover, clampedHover))
+            : (disabled ? ModalInsetBg : Vector4.Lerp(White, MenuHoverBg, clampedHover));
+        var border = isChecked ? bg : (disabled ? ModalDivider : Vector4.Lerp(BadgeBorder, accent, clampedHover));
 
         draw.AddRectFilled(pos, pos + new Vector2(boxSize), Color(ScaleAlpha(bg, alpha)), rounding);
         draw.AddRect(
@@ -60,22 +47,23 @@ internal static partial class ChatVisuals
         }
     }
 
-    public static (Vector4 Bg, Vector4 Border, Vector4 Text) GetTagChipColors(bool selected, bool hovered)
+    public static (Vector4 Bg, Vector4 Border, Vector4 Text) GetTagChipColors(bool selected, float hoverBlend)
     {
+        var t = Math.Clamp(hoverBlend, 0f, 1f);
         if (selected)
         {
             var baseBg = ThemeChipBg();
             return (
-                Bg: hovered ? Vector4.Lerp(baseBg, ActivePalette.Accent, 0.10f) : baseBg,
-                Border: hovered ? HeaderPinkHover : ThemeAccentOnLight(),
+                Bg: Vector4.Lerp(baseBg, Vector4.Lerp(baseBg, ActivePalette.Accent, 0.10f), t),
+                Border: Vector4.Lerp(ThemeAccentOnLight(), HeaderPinkHover, t),
                 Text: Ink
             );
         }
 
         return (
-            Bg: hovered ? MenuHoverBg : White,
-            Border: hovered ? ModalButtonHoverBorder : BadgeBorder,
-            Text: hovered ? Ink : BadgeText
+            Bg: Vector4.Lerp(White, MenuHoverBg, t),
+            Border: Vector4.Lerp(BadgeBorder, ModalButtonHoverBorder, t),
+            Text: Vector4.Lerp(BadgeText, Ink, t)
         );
     }
 
@@ -223,15 +211,15 @@ internal static partial class ChatVisuals
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
+        var hoverBlend = UpdateHoverBlend(id, enabled && (hovered || active));
         var fill =
             !enabled ? ListBg
             : active ? ModalButtonActive
-            : hovered ? ModalButtonHover
-            : ModalButtonBg;
+            : Vector4.Lerp(ModalButtonBg, ModalButtonHover, hoverBlend);
         var border =
             !enabled ? ModalDivider
-            : hovered || active ? ModalButtonHoverBorder
-            : ModalButtonBorder;
+            : active ? ModalButtonHoverBorder
+            : Vector4.Lerp(ModalButtonBorder, ModalButtonHoverBorder, hoverBlend);
         var glyphCol = Color(ScaleAlpha(enabled ? Ink : Placeholder, alpha));
 
         var vtxStart = draw.VtxBuffer.Size;

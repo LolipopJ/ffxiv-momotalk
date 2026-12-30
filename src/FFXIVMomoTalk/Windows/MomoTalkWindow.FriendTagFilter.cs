@@ -263,23 +263,30 @@ internal sealed partial class MomoTalkWindow
 
             var rowOrigin = ImGui.GetCursorScreenPos();
             var rowSize = new Vector2(itemW, rowH);
-            var clicked = ImGui.InvisibleButton($"##filter-tag-{filterTagIndex++}", rowSize);
+            var filterTagId = $"##filter-tag-{filterTagIndex++}";
+            var clicked = ImGui.InvisibleButton(filterTagId, rowSize);
             var hovered = ImGui.IsItemHovered();
+            var hoverBlend = ChatVisuals.UpdateHoverBlend(
+                filterTagId,
+                hovered,
+                ChatVisuals.MenuHoverTransitionDurationSeconds
+            );
 
             if (hovered)
-            {
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            if (hoverBlend > 0.001f)
+            {
                 listDraw.AddRectFilled(
                     rowOrigin,
                     rowOrigin + rowSize,
-                    ChatVisuals.Color(ChatVisuals.MenuHoverBg),
+                    ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, hoverBlend)),
                     6f * scale
                 );
             }
 
             var boxSize = 16f * scale;
             var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-            ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isChecked, hovered, disabled: false, scale);
+            ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isChecked, hoverBlend, disabled: false, scale);
 
             var countText = count.ToString(CultureInfo.InvariantCulture);
             var countSize = ChatVisuals.CalcTextSize(countText, countFontSize);
@@ -335,19 +342,25 @@ internal sealed partial class MomoTalkWindow
 
             var chipPos = new Vector2(x, y);
             var chipSize = new Vector2(chip.Width, layout.ChipHeight);
+            var chipId = $"##active-filter-chip-{idx++}";
             ImGui.SetCursorScreenPos(chipPos);
-            var clicked = ImGui.InvisibleButton($"##active-filter-chip-{idx++}", chipSize);
+            var clicked = ImGui.InvisibleButton(chipId, chipSize);
             var hovered = ImGui.IsItemHovered();
+            var hoverBlend = ChatVisuals.UpdateHoverBlend(
+                chipId,
+                hovered,
+                ChatVisuals.MenuHoverTransitionDurationSeconds
+            );
             if (hovered)
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
             if (chip.IsClear)
             {
-                if (hovered)
+                if (hoverBlend > 0.001f)
                     draw.AddRectFilled(
                         chipPos,
                         chipPos + chipSize,
-                        ChatVisuals.Color(ChatVisuals.ListHover),
+                        ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.ListHover, hoverBlend)),
                         layout.ChipHeight * 0.5f
                     );
 
@@ -364,7 +377,7 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
-                var (chipBg, chipBorder, chipText) = ChatVisuals.GetTagChipColors(selected: true, hovered);
+                var (chipBg, chipBorder, chipText) = ChatVisuals.GetTagChipColors(selected: true, hoverBlend);
                 draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(chipBg), layout.ChipHeight * 0.5f);
                 draw.AddRect(
                     chipPos,

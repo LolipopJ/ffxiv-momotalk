@@ -486,8 +486,13 @@ internal sealed partial class MomoTalkWindow
                     );
                 }
 
+                var hoverBlend = ChatVisuals.UpdateHoverBlend(
+                    $"##static-friend-row-{friend.ContentId:X16}",
+                    hovered && !rowDisabled,
+                    ChatVisuals.MenuHoverTransitionDurationSeconds
+                );
                 var boxPos = new Vector2(rowOrigin.X + 6f * scale, rowOrigin.Y + (rowH - boxSize) * 0.5f);
-                ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isSelected, hovered, rowDisabled, scale);
+                ChatVisuals.DrawCheckbox(listDraw, boxPos, boxSize, isSelected, hoverBlend, rowDisabled, scale);
 
                 var avatarPos = new Vector2(boxPos.X + boxSize + 8f * scale, rowOrigin.Y + (rowH - avatarSize) * 0.5f);
                 ChatVisuals.Avatar(listDraw, avatars, friend, avatarPos, avatarSize);

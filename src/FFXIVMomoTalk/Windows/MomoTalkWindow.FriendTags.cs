@@ -233,8 +233,9 @@ internal sealed partial class MomoTalkWindow
                         break;
 
                     case FriendBadgeKind.Tag:
+                        var tagId = $"##friend-tag-{tagIndex}";
                         ImGui.SetCursorScreenPos(pos);
-                        ImGui.InvisibleButton($"##friend-tag-{tagIndex}", size);
+                        ImGui.InvisibleButton(tagId, size);
                         var tagHovered = ImGui.IsItemHovered();
                         var tagRightClicked = tagHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right);
                         var isFiltered = HasActiveTagFilter(item.FullValue);
@@ -243,10 +244,15 @@ internal sealed partial class MomoTalkWindow
                             && sessionState.ContextTagFriendId == friendContentId
                             && StringComparer.OrdinalIgnoreCase.Equals(sessionState.ContextTagValue, item.FullValue);
                         var tagHighlighted = tagHovered || menuOpenForTag;
+                        var tagHoverBlend = ChatVisuals.UpdateHoverBlend(
+                            tagId,
+                            tagHighlighted,
+                            ChatVisuals.MenuHoverTransitionDurationSeconds
+                        );
 
                         var (tagFill, tagBorder, tagTextColor) = ChatVisuals.GetTagChipColors(
                             isFiltered,
-                            tagHighlighted
+                            tagHoverBlend
                         );
                         var tagBorderThickness =
                             tagHighlighted || isFiltered ? MathF.Max(1.3f, 1.4f * scale) : MathF.Max(1f, 1.2f * scale);
@@ -509,16 +515,22 @@ internal sealed partial class MomoTalkWindow
 
                 var chipPos = new Vector2(chipX, cursorY);
                 var chipSize = new Vector2(chipW, chipH);
+                var quickTagId = $"##quick-tag-{quickTagIndex++}";
                 ImGui.SetCursorScreenPos(chipPos);
                 bool clicked;
                 using (ImRaii.Disabled(tagEditor.IsSaving))
-                    clicked = ImGui.InvisibleButton($"##quick-tag-{quickTagIndex++}", chipSize);
+                    clicked = ImGui.InvisibleButton(quickTagId, chipSize);
 
                 var hovered = !tagEditor.IsSaving && ImGui.IsItemHovered();
                 if (hovered)
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-                var (bg, border, textCol) = ChatVisuals.GetTagChipColors(assigned, hovered);
+                var hoverBlend = ChatVisuals.UpdateHoverBlend(
+                    quickTagId,
+                    hovered,
+                    ChatVisuals.MenuHoverTransitionDurationSeconds
+                );
+                var (bg, border, textCol) = ChatVisuals.GetTagChipColors(assigned, hoverBlend);
                 draw.AddRectFilled(chipPos, chipPos + chipSize, ChatVisuals.Color(bg), chipH * 0.5f);
                 draw.AddRect(
                     chipPos,

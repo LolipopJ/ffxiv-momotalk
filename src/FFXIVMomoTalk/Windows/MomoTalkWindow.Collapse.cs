@@ -213,9 +213,12 @@ internal sealed partial class MomoTalkWindow
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         var vtxStart = draw.VtxBuffer.Size;
-        if (hovered || active)
+        var hoverBlend = ChatVisuals.UpdateHoverBlend("##window-collapse", hovered || active);
+        if (active || hoverBlend > 0.001f)
         {
-            var bg = active ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
+            var bg = active
+                ? ChatVisuals.HeaderPinkActive
+                : ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPinkHover, hoverBlend);
             draw.AddRectFilled(pos, pos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
         }
 

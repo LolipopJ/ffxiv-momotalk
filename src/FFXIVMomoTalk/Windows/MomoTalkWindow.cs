@@ -605,9 +605,13 @@ internal sealed partial class MomoTalkWindow : Window
         if (settingsHovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         var settingsVtxStart = draw.VtxBuffer.Size;
-        if (settingsOpen || settingsHovered || settingsActive)
+        var settingsHoverBlend = ChatVisuals.UpdateHoverBlend("##window-settings", settingsHovered || settingsActive);
+        if (settingsOpen || settingsActive || settingsHoverBlend > 0.001f)
         {
-            var bg = settingsActive || settingsOpen ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
+            var bg =
+                settingsActive || settingsOpen
+                    ? ChatVisuals.HeaderPinkActive
+                    : ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPinkHover, settingsHoverBlend);
             draw.AddRectFilled(settingsPos, settingsPos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
         }
 
@@ -637,11 +641,14 @@ internal sealed partial class MomoTalkWindow : Window
         if (closeHovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         var closeVtxStart = draw.VtxBuffer.Size;
+        var closeHoverBlend = ChatVisuals.UpdateHoverBlend("##window-close", closeHovered || closeActive);
         if (!TryDrawCloseButtonOverride(draw, closePos, btnSize, closeHovered, closeActive, scale))
         {
-            if (closeHovered || closeActive)
+            if (closeActive || closeHoverBlend > 0.001f)
             {
-                var bg = closeActive ? ChatVisuals.HeaderPinkActive : ChatVisuals.HeaderPinkHover;
+                var bg = closeActive
+                    ? ChatVisuals.HeaderPinkActive
+                    : ChatVisuals.ScaleAlpha(ChatVisuals.HeaderPinkHover, closeHoverBlend);
                 draw.AddRectFilled(closePos, closePos + new Vector2(btnSize), ChatVisuals.Color(bg), 6f * scale);
             }
 

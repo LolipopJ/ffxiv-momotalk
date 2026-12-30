@@ -62,6 +62,7 @@ internal sealed partial class MomoTalkWindow
         {
             var rowHeight = ListRowHeight(scale);
             var (start, end) = ComputeVisibleRowRange(visibleHidden.Length, rowHeight);
+            var hiddenMenuOpen = ImGui.IsPopupOpen("##hidden-chat-row-menu");
             if (start > 0)
                 ImGui.Dummy(new Vector2(0f, start * rowHeight));
 
@@ -70,6 +71,7 @@ internal sealed partial class MomoTalkWindow
                 var cached = visibleHidden[i];
                 var conversationDesc = cached.ConversationDesc;
                 var isSelected = state.Selected?.Key == conversationDesc.Key;
+                var isContextTarget = hiddenMenuOpen && state.ContextHiddenConversation?.Key == conversationDesc.Key;
                 var expiry = TempSessionCoordinator.Expiry(
                     conversationDesc,
                     state.HiddenTimes.GetValueOrDefault(conversationDesc.Key),
@@ -92,7 +94,8 @@ internal sealed partial class MomoTalkWindow
                     out var rightClicked,
                     scale,
                     nameColor,
-                    expiryText
+                    expiryText,
+                    contextMenuOpen: isContextTarget
                 );
 
                 if (restoreClicked)
@@ -189,7 +192,8 @@ internal sealed partial class MomoTalkWindow
         out bool rightClicked,
         float scale,
         Vector4? nameColor,
-        string? expiryText = null
+        string? expiryText = null,
+        bool contextMenuOpen = false
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -231,7 +235,7 @@ internal sealed partial class MomoTalkWindow
         var draw = ImGui.GetWindowDrawList();
         var highlight = ChatVisuals.UpdateRowHighlight(
             $"##hidden-chat-{storageId}",
-            isSelected,
+            isSelected || contextMenuOpen,
             rowHovered || restoreHovered
         );
         if (highlight > 0.001f)

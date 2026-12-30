@@ -1943,6 +1943,7 @@ internal sealed partial class MomoTalkWindow
         }
 
         var vtxStart = draw.VtxBuffer.Size;
+        var hoverBlend = ChatVisuals.UpdateHoverBlend(id, interactive && !active && (hovered || pressed));
         var rounding = 7f * uiScale;
         if (active)
         {
@@ -1953,12 +1954,13 @@ internal sealed partial class MomoTalkWindow
                 rounding
             );
         }
-        else if (hovered || pressed)
+        else if (hoverBlend > 0.001f || pressed)
         {
+            var bgAlpha = pressed ? 0.72f : 0.52f * hoverBlend;
             draw.AddRectFilled(
                 pos,
                 pos + size,
-                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha * (pressed ? 0.72f : 0.52f))),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.White, alpha * bgAlpha)),
                 rounding
             );
         }
@@ -1972,8 +1974,9 @@ internal sealed partial class MomoTalkWindow
         );
         var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
         var textPos = pos + (size - textSize) * 0.5f;
+        var textTint = active || pressed ? 1f : hoverBlend;
         var textCol = ChatVisuals.Color(
-            ChatVisuals.ScaleAlpha(active || hovered || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
+            ChatVisuals.ScaleAlpha(Vector4.Lerp(ChatVisuals.Muted, ChatVisuals.Ink, textTint), alpha)
         );
         ChatVisuals.AddBoldText(draw, textPos, fontSize, textCol, visibleLabel, uiScale);
 
@@ -2017,11 +2020,12 @@ internal sealed partial class MomoTalkWindow
         }
 
         var vtxStart = draw.VtxBuffer.Size;
-        if (!active && (hovered || pressed))
+        var hoverBlend = ChatVisuals.UpdateHoverBlend(id, interactive && !active && (hovered || pressed));
+        if (!active && (hoverBlend > 0.001f || pressed))
         {
             var tabBg = pressed
                 ? ChatVisuals.ScaleAlpha(ChatVisuals.ModalButtonActive, alpha)
-                : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.80f);
+                : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.80f * hoverBlend);
             draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(tabBg));
         }
 
@@ -2033,8 +2037,9 @@ internal sealed partial class MomoTalkWindow
         );
         var textSize = ChatVisuals.CalcTextSize(visibleLabel, fontSize);
         var textPos = pos + (size - textSize) * 0.5f;
+        var textTint = active || pressed ? 1f : hoverBlend * 0.65f;
         var textCol = ChatVisuals.Color(
-            ChatVisuals.ScaleAlpha(active || pressed ? ChatVisuals.Ink : ChatVisuals.Muted, alpha)
+            ChatVisuals.ScaleAlpha(Vector4.Lerp(ChatVisuals.Muted, ChatVisuals.Ink, textTint), alpha)
         );
         if (active)
             ChatVisuals.AddBoldText(draw, textPos, fontSize, textCol, visibleLabel, uiScale);
@@ -2094,13 +2099,14 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
 
-        if (hovered)
+        var hoverBlend = ChatVisuals.UpdateHoverBlend(id, interactive && hovered);
+        if (hoverBlend > 0.001f)
         {
             var pad = 4f * uiScale;
             draw.AddRectFilled(
                 pos - new Vector2(pad, 0f),
                 pos + new Vector2(width + pad, height),
-                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f)),
+                ChatVisuals.Color(ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, alpha * 0.55f * hoverBlend)),
                 6f * uiScale
             );
         }

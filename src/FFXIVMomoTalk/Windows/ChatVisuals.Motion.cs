@@ -10,11 +10,21 @@ internal static partial class ChatVisuals
     private const int PressPruneIntervalFrames = 600;
     private const float RowHighlightDurationSeconds = 0.40f;
     private const int RowHighlightPruneIntervalFrames = 600;
+    private const float HoverTransitionDurationSeconds = 0.15f;
+    public const float MenuHoverTransitionDurationSeconds = 0.11f;
 
     private static readonly Dictionary<uint, PressEntry> PressStates = new();
     private static readonly Dictionary<uint, RowHighlightEntry> RowHighlightStates = new();
+    private static readonly Dictionary<uint, HoverEntry> HoverStates = new();
     private static int lastPressPruneFrame;
     private static int lastRowHighlightPruneFrame;
+    private static int lastHoverPruneFrame;
+
+    private struct HoverEntry
+    {
+        public float Blend;
+        public int LastFrame;
+    }
 
     private struct PressEntry
     {
@@ -106,6 +116,65 @@ internal static partial class ChatVisuals
 
         foreach (var key in expired)
             RowHighlightStates.Remove(key);
+    }
+
+    public static float UpdateHoverBlend(
+        string id,
+        bool hovered,
+        float durationSeconds = HoverTransitionDurationSeconds
+    )
+    {
+        var key = ImGui.GetID(id);
+        var frame = ImGui.GetFrameCount();
+        var target = hovered ? 1f : 0f;
+        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.0001f, 0.05f);
+        var step = dt / MathF.Max(0.01f, durationSeconds);
+
+        if (!HoverStates.TryGetValue(key, out var entry))
+        {
+            if (!hovered)
+            {
+                MaybePruneHoverStates(frame);
+                return 0f;
+            }
+
+            entry = new HoverEntry { Blend = 0f, LastFrame = frame };
+        }
+
+        if (entry.Blend < target)
+            entry.Blend = MathF.Min(target, entry.Blend + step);
+        else if (entry.Blend > target)
+            entry.Blend = MathF.Max(target, entry.Blend - step);
+
+        entry.LastFrame = frame;
+        if (!hovered && entry.Blend <= 0.0005f)
+            HoverStates.Remove(key);
+        else
+            HoverStates[key] = entry;
+
+        MaybePruneHoverStates(frame);
+        var blend = entry.Blend;
+        return blend * blend * (3f - 2f * blend);
+    }
+
+    private static void MaybePruneHoverStates(int frame)
+    {
+        if (HoverStates.Count == 0 || frame - lastHoverPruneFrame < RowHighlightPruneIntervalFrames)
+            return;
+
+        lastHoverPruneFrame = frame;
+        List<uint>? expired = null;
+        foreach (var (key, entry) in HoverStates)
+        {
+            if (frame - entry.LastFrame > RowHighlightPruneIntervalFrames)
+                (expired ??= []).Add(key);
+        }
+
+        if (expired is null)
+            return;
+
+        foreach (var key in expired)
+            HoverStates.Remove(key);
     }
 
     public static float UpdatePressScale(string id, bool enabled, bool active)

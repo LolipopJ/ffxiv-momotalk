@@ -82,11 +82,14 @@ internal sealed partial class MomoTalkWindow
             );
         }
 
+        var contactMenuOpen = ImGui.IsPopupOpen("##contact-row-menu");
         for (var i = 0; i < items.Length; i++)
         {
             var entry = items[i];
             var friend = entry.Friend;
             var isSelected = sessionState.InspectedFriend?.ContentId == friend.ContentId;
+            var isContextTarget =
+                contactMenuOpen && sessionState.ContextFriendIntegrations.Player?.ContentId == friend.ContentId;
             DrawFriendAnniversaryRow(
                 friend,
                 entry.Anniversary,
@@ -95,7 +98,8 @@ internal sealed partial class MomoTalkWindow
                 scale,
                 out var clicked,
                 out var doubleClicked,
-                out var rightClicked
+                out var rightClicked,
+                contextMenuOpen: isContextTarget
             );
 
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
@@ -110,7 +114,8 @@ internal sealed partial class MomoTalkWindow
         float scale,
         out bool clicked,
         out bool doubleClicked,
-        out bool rightClicked
+        out bool rightClicked,
+        bool contextMenuOpen = false
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -128,7 +133,12 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
-        var bg = isSelected || hovered ? ChatVisuals.AnniversaryRowHover : ChatVisuals.AnniversaryRowBg;
+        var highlight = ChatVisuals.UpdateRowHighlight(
+            $"##anniv-contact-{friend.ContentId:X16}",
+            isSelected || contextMenuOpen,
+            hovered
+        );
+        var bg = Vector4.Lerp(ChatVisuals.AnniversaryRowBg, ChatVisuals.AnniversaryRowHover, highlight);
         draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(bg));
 
         var borderThickness = isLast ? MathF.Max(1.5f, 1.8f * scale) : 1f;

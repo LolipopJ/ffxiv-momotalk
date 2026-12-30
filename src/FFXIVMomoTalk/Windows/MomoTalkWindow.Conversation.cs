@@ -472,11 +472,16 @@ internal sealed partial class MomoTalkWindow
             if (backHovered)
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             var backVtxStart = draw.VtxBuffer.Size;
-            if (backHovered || backActive)
+            var backHoverBlend = ChatVisuals.UpdateHoverBlend("##narrow-back", backHovered || backActive);
+            if (backActive || backHoverBlend > 0.001f)
                 draw.AddRectFilled(
                     btnPos,
                     btnPos + new Vector2(btnSize),
-                    ChatVisuals.Color(backActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg),
+                    ChatVisuals.Color(
+                        backActive
+                            ? ChatVisuals.ModalButtonActive
+                            : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, backHoverBlend)
+                    ),
                     6f * scale
                 );
 
@@ -534,12 +539,17 @@ internal sealed partial class MomoTalkWindow
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
             var syncVtxStart = draw.VtxBuffer.Size;
-            if (syncHovered || syncActive)
+            var syncHoverBlend = ChatVisuals.UpdateHoverBlend("##subheader-discord-sync", syncHovered || syncActive);
+            if (syncActive || syncHoverBlend > 0.001f)
             {
                 draw.AddRectFilled(
                     syncBtnPos,
                     syncBtnPos + new Vector2(syncBtnSize),
-                    ChatVisuals.Color(syncActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg),
+                    ChatVisuals.Color(
+                        syncActive
+                            ? ChatVisuals.ModalButtonActive
+                            : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, syncHoverBlend)
+                    ),
                     6f * scale
                 );
             }
@@ -791,9 +801,15 @@ internal sealed partial class MomoTalkWindow
             }
 
             var aiVtxStart = draw.VtxBuffer.Size;
-            if (canGenerate && (aiHovered || aiActive || aiMenuOpen))
+            var aiHoverBlend = ChatVisuals.UpdateHoverBlend(
+                "##ai-reply",
+                canGenerate && (aiHovered || aiActive || aiMenuOpen)
+            );
+            if (canGenerate && (aiActive || aiHoverBlend > 0.001f))
             {
-                var bg = aiActive ? ChatVisuals.ModalButtonActive : ChatVisuals.MenuHoverBg;
+                var bg = aiActive
+                    ? ChatVisuals.ModalButtonActive
+                    : ChatVisuals.ScaleAlpha(ChatVisuals.MenuHoverBg, aiHoverBlend);
                 draw.AddRectFilled(aiPos, aiPos + new Vector2(aiSize), ChatVisuals.Color(bg), 6f * scale);
             }
 
@@ -810,10 +826,9 @@ internal sealed partial class MomoTalkWindow
             }
             else
             {
-                var aiIconCol =
-                    !canGenerate ? ChatVisuals.SendIconIdle
-                    : aiHovered || aiActive || aiMenuOpen ? ChatVisuals.RailBg
-                    : ChatVisuals.OutgoingBubble;
+                var aiIconCol = !canGenerate
+                    ? ChatVisuals.SendIconIdle
+                    : Vector4.Lerp(ChatVisuals.OutgoingBubble, ChatVisuals.RailBg, aiActive ? 1f : aiHoverBlend);
                 ChatVisuals.DrawAiSparkleIcon(
                     draw,
                     aiPos + new Vector2(aiSize * 0.5f),
@@ -918,10 +933,14 @@ internal sealed partial class MomoTalkWindow
         }
         else
         {
+            var sendHoverBlend = ChatVisuals.UpdateHoverBlend(
+                "##send",
+                canSend && hasText && (sendHovered || sendActive)
+            );
             var iconCol =
-                !canSend || !hasText ? ChatVisuals.SendIconIdle
-                : sendHovered || sendActive ? ChatVisuals.RailBg
-                : ChatVisuals.OutgoingBubble;
+                !canSend || !hasText
+                    ? ChatVisuals.SendIconIdle
+                    : Vector4.Lerp(ChatVisuals.OutgoingBubble, ChatVisuals.RailBg, sendActive ? 1f : sendHoverBlend);
             ChatVisuals.DrawSendIcon(
                 draw,
                 sendPos + new Vector2(sendSize * 0.5f),

@@ -242,22 +242,19 @@ internal sealed partial class MomoTalkWindow
         var active = ImGui.IsItemActive();
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        var bg =
-            selectedTab ? ChatVisuals.RailActive
-            : hovered ? Vector4.Lerp(ChatVisuals.RailBg, ChatVisuals.RailActive, 0.55f)
-            : ChatVisuals.RailBg;
+        var hoverBlend = ChatVisuals.UpdateHoverBlend(id, hovered && !selectedTab);
+        var bg = selectedTab
+            ? ChatVisuals.RailActive
+            : Vector4.Lerp(ChatVisuals.RailBg, ChatVisuals.RailActive, 0.55f * hoverBlend);
 
-        if (selectedTab || hovered)
+        if (selectedTab || hoverBlend > 0.001f)
         {
             var rounding = roundCorners == ImDrawFlags.None ? 0f : 10f * scale;
             draw.AddRectFilled(pos, pos + size, ChatVisuals.Color(bg), rounding, roundCorners);
         }
 
         // Blend an opaque secondary color against bg instead of alpha transparency so overlapping icon primitives render uniformly.
-        var iconStrength =
-            selectedTab ? 1f
-            : hovered ? 0.85f
-            : 0.50f;
+        var iconStrength = selectedTab ? 1f : float.Lerp(0.50f, 0.85f, hoverBlend);
         var iconColor = ChatVisuals.Color(Vector4.Lerp(bg, ChatVisuals.White, iconStrength));
         var bgCol = ChatVisuals.Color(bg);
         var center = pos + size * 0.5f;

@@ -13,6 +13,11 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 ### Changed
 
 - Switch plugin settings persistence to non-blocking debounced saves backed by Dalamud reliable storage with automatic backup recovery.
+- Add smooth hover transitions across buttons, menus, navigation, header and conversation icon buttons, pinned, matched, and anniversary list rows, settings controls, tag chips, and checkboxes.
+
+### Fixed
+
+- Keep the target row highlighted while a context menu is open in the Chats, Hidden Chats, Friends (including anniversary rows), and Groups lists, and use the friend anniversary highlight color for selected pinned rows.
 
 ## [v1.10.0.0] - 2026-12-29
 

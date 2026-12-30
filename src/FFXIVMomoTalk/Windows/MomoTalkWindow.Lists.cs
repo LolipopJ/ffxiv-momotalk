@@ -374,6 +374,7 @@ internal sealed partial class MomoTalkWindow
         var rowHeight = ListRowHeight(scale);
         var regular = contactsCache.RegularFriends;
         var (start, end) = ComputeVisibleRowRange(regular.Length, rowHeight);
+        var contactMenuOpen = ImGui.IsPopupOpen("##contact-row-menu");
         if (start > 0)
             ImGui.Dummy(new Vector2(0f, start * rowHeight));
 
@@ -382,6 +383,8 @@ internal sealed partial class MomoTalkWindow
             var friend = regular[i];
             var friendKey = ConversationKey.Tell(friend.ContentId);
             var isSelected = state.InspectedFriend?.ContentId == friend.ContentId;
+            var isContextTarget =
+                contactMenuOpen && state.ContextFriendIntegrations.Player?.ContentId == friend.ContentId;
             var note = GetFriendDisplayNote(friend.ContentId);
             DrawListRow(
                 ConversationDescriptor.FromFriend(friend),
@@ -396,7 +399,8 @@ internal sealed partial class MomoTalkWindow
                 nameColor: GetFriendNameColor(friend.ContentId),
                 isPinned: IsItemPinned(PinScope.Friend, friendKey),
                 externalNoteTooltip: integrations.GetCachedPlayerTrackNote(friend.ContentId),
-                discordSyncStatus: GetDiscordSyncStatus(friendKey)
+                discordSyncStatus: GetDiscordSyncStatus(friendKey),
+                contextMenuOpen: isContextTarget
             );
             HandleFriendRowInteraction(friend, clicked, doubleClicked, rightClicked);
         }
@@ -537,6 +541,7 @@ internal sealed partial class MomoTalkWindow
         {
             var rowHeight = ListRowHeight(scale);
             var (start, end) = ComputeVisibleRowRange(visibleGroups.Length, rowHeight);
+            var groupMenuOpen = ImGui.IsPopupOpen("##group-row-menu");
             if (start > 0)
                 ImGui.Dummy(new Vector2(0f, start * rowHeight));
 
@@ -545,6 +550,8 @@ internal sealed partial class MomoTalkWindow
                 var cached = visibleGroups[i];
                 var item = cached.Item;
                 var isSelected = state.InspectedGroup?.Key == item.Conversation.Key;
+                var isContextTarget =
+                    groupMenuOpen && state.ContextGroupIntegrations.Conversation?.Key == item.Conversation.Key;
                 DrawListRow(
                     cached.Display,
                     cached.Subtitle,
@@ -560,7 +567,8 @@ internal sealed partial class MomoTalkWindow
                     leftAccent: item.IsMatched ? ChatVisuals.MatchSuccessText : null,
                     rowBgOverride: item.IsMatched ? ChatVisuals.MatchSuccessBg : null,
                     isPinned: IsItemPinned(PinScope.Group, item.Conversation.Key),
-                    discordSyncStatus: GetDiscordSyncStatus(item.Conversation.Key)
+                    discordSyncStatus: GetDiscordSyncStatus(item.Conversation.Key),
+                    contextMenuOpen: isContextTarget
                 );
 
                 if (rightClicked)
@@ -867,6 +875,7 @@ internal sealed partial class MomoTalkWindow
         {
             var rowHeight = ListRowHeight(scale);
             var (start, end) = ComputeVisibleRowRange(visibleChats.Length, rowHeight);
+            var chatMenuOpen = ImGui.IsPopupOpen("##chat-row-menu");
             if (start > 0)
                 ImGui.Dummy(new Vector2(0f, start * rowHeight));
 
@@ -875,6 +884,7 @@ internal sealed partial class MomoTalkWindow
                 var cached = visibleChats[i];
                 var conversationDesc = cached.ConversationDesc;
                 var isSelected = state.Selected?.Key == conversationDesc.Key;
+                var isContextTarget = chatMenuOpen && state.ContextConversation?.Key == conversationDesc.Key;
                 var nameColor = conversationDesc.Key.TryGetTellContentId(out var tellCid)
                     ? GetFriendNameColor(tellCid)
                     : GetGroupNameColor(conversationDesc.Key);
@@ -890,7 +900,8 @@ internal sealed partial class MomoTalkWindow
                     scale,
                     nameColor,
                     isPinned: IsItemPinned(PinScope.Chat, conversationDesc.Key),
-                    discordSyncStatus: GetDiscordSyncStatus(conversationDesc.Key)
+                    discordSyncStatus: GetDiscordSyncStatus(conversationDesc.Key),
+                    contextMenuOpen: isContextTarget
                 );
                 if (rightClicked)
                 {
@@ -1135,7 +1146,8 @@ internal sealed partial class MomoTalkWindow
         Vector4? rowBgOverride = null,
         bool isPinned = false,
         string? externalNoteTooltip = null,
-        DiscordSyncStatusSnapshot discordSyncStatus = default
+        DiscordSyncStatusSnapshot discordSyncStatus = default,
+        bool contextMenuOpen = false
     )
     {
         var origin = ImGui.GetCursorScreenPos();
@@ -1154,26 +1166,26 @@ internal sealed partial class MomoTalkWindow
             return;
 
         var draw = ImGui.GetWindowDrawList();
+        var isRowHighlighted = isSelected || contextMenuOpen;
+        var highlight = ChatVisuals.UpdateRowHighlight(id, isRowHighlighted, hovered);
         var usePinnedStyle = isPinned && rowBgOverride is null;
         Vector4 actualRowBg;
         if (usePinnedStyle)
         {
-            actualRowBg = isSelected
-                ? ChatVisuals.PinnedRowSelected
-                : (hovered ? ChatVisuals.PinnedRowHover : ChatVisuals.PinnedRowBg);
+            actualRowBg = isRowHighlighted
+                ? ChatVisuals.AnniversaryRowHover
+                : Vector4.Lerp(ChatVisuals.PinnedRowBg, ChatVisuals.PinnedRowHover, highlight);
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(actualRowBg));
         }
         else if (rowBgOverride is { } bgOverride)
         {
-            actualRowBg =
-                isSelected ? Vector4.Lerp(bgOverride, ChatVisuals.MatchSuccessText, 0.12f)
-                : hovered ? Vector4.Lerp(bgOverride, ChatVisuals.White, 0.22f)
-                : bgOverride;
+            actualRowBg = isRowHighlighted
+                ? Vector4.Lerp(bgOverride, ChatVisuals.MatchSuccessText, 0.12f)
+                : Vector4.Lerp(bgOverride, Vector4.Lerp(bgOverride, ChatVisuals.White, 0.22f), highlight);
             draw.AddRectFilled(origin, origin + size, ChatVisuals.Color(actualRowBg));
         }
         else
         {
-            var highlight = ChatVisuals.UpdateRowHighlight(id, isSelected, hovered);
             actualRowBg =
                 highlight > 0.001f
                     ? Vector4.Lerp(ChatVisuals.ListBg, ChatVisuals.ListHover, highlight)

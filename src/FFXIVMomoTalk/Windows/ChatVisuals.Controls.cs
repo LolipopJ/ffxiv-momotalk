@@ -34,6 +34,7 @@ internal static partial class ChatVisuals
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
 
+        var hoverBlend = UpdateHoverBlend(id, enabled && (hovered || active));
         Vector4 fill;
         Vector4 textCol;
         Vector4? borderCol = null;
@@ -42,12 +43,11 @@ internal static partial class ChatVisuals
             fill =
                 !enabled ? ListBg
                 : active ? Vector4.Lerp(DangerHoverBg, AlertText, 0.12f)
-                : hovered ? DangerHoverBg
-                : White;
+                : Vector4.Lerp(White, DangerHoverBg, hoverBlend);
             borderCol =
                 !enabled ? ModalDivider
-                : hovered || active ? AlertText
-                : WithAlpha(AlertText, 0.55f);
+                : active ? AlertText
+                : Vector4.Lerp(WithAlpha(AlertText, 0.55f), AlertText, hoverBlend);
             textCol = enabled ? AlertText : Muted;
         }
         else if (primary)
@@ -55,8 +55,7 @@ internal static partial class ChatVisuals
             fill =
                 !enabled ? SwitchOffBg
                 : active ? HeaderPinkActive
-                : hovered ? HeaderPinkHover
-                : HeaderPink;
+                : Vector4.Lerp(HeaderPink, HeaderPinkHover, hoverBlend);
             textCol = enabled ? White : Muted;
         }
         else
@@ -64,12 +63,11 @@ internal static partial class ChatVisuals
             fill =
                 !enabled ? ListBg
                 : active ? ModalButtonActive
-                : hovered ? ModalButtonHover
-                : ModalButtonBg;
+                : Vector4.Lerp(ModalButtonBg, ModalButtonHover, hoverBlend);
             borderCol =
                 !enabled ? ModalDivider
-                : hovered || active ? ModalButtonHoverBorder
-                : ModalButtonBorder;
+                : active ? ModalButtonHoverBorder
+                : Vector4.Lerp(ModalButtonBorder, ModalButtonHoverBorder, hoverBlend);
             textCol = enabled ? Ink : Muted;
         }
 
@@ -256,9 +254,10 @@ internal static partial class ChatVisuals
         var step = MathF.Min(1f, MathF.Max(0.001f, ImGui.GetIO().DeltaTime) * 12f);
         anim = anim < target ? MathF.Min(target, anim + step) : MathF.Max(target, anim - step);
 
+        var hoverBlend = UpdateHoverBlend(id, hovered && (interactive || hoveredOverride.HasValue));
         var trackColor = Vector4.Lerp(SwitchOffBg, HeaderPink, anim);
-        if (hovered)
-            trackColor = Vector4.Lerp(trackColor, value ? HeaderPinkHover : Divider, 0.25f);
+        if (hoverBlend > 0.001f)
+            trackColor = Vector4.Lerp(trackColor, value ? HeaderPinkHover : Divider, 0.25f * hoverBlend);
 
         draw.AddRectFilled(pos, pos + size, Color(ScaleAlpha(trackColor, alpha)), height * 0.5f);
         var trackBorder = Vector4.Lerp(BadgeBorder, ThemeAccentOnLight(), anim);
@@ -389,13 +388,14 @@ internal static partial class ChatVisuals
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
 
-        if (hovered)
+        var hoverBlend = UpdateHoverBlend(id, interactive && hovered);
+        if (hoverBlend > 0.001f)
         {
             var padX = 4f * scale;
             draw.AddRectFilled(
                 new Vector2(pos.X - padX, pos.Y),
                 new Vector2(pos.X + size.X + padX, pos.Y + size.Y),
-                Color(ScaleAlpha(MenuHoverBg, alpha * 0.55f)),
+                Color(ScaleAlpha(MenuHoverBg, alpha * 0.55f * hoverBlend)),
                 5f * scale
             );
         }
@@ -403,10 +403,10 @@ internal static partial class ChatVisuals
         var radius = 9f * scale;
         var labelGap = 6f * scale;
         var center = new Vector2(pos.X + radius, pos.Y + size.Y * 0.5f);
-        DrawBaRadioCircle(draw, center, radius, selectedAmount, scale, alpha, hovered);
+        DrawBaRadioCircle(draw, center, radius, selectedAmount, scale, alpha, hoverBlend);
 
         var textSize = CalcTextSize(label, fontSize);
-        var textBlend = MathF.Max(selectedAmount, hovered ? 0.55f : 0f);
+        var textBlend = MathF.Max(selectedAmount, 0.55f * hoverBlend);
         var textCol = Vector4.Lerp(Hex(0x788590), Ink, textBlend);
         AddText(
             draw,
@@ -425,15 +425,15 @@ internal static partial class ChatVisuals
         float selectedAmount,
         float scale,
         float alpha,
-        bool hovered
+        float hoverBlend
     )
     {
         // BA circular radio: white outer ring with subtle border and 130deg cyan gradient center.
         draw.AddCircleFilled(center, radius, Color(ScaleAlpha(White, alpha)), 24);
 
         var borderCol = Vector4.Lerp(Hex(0xADB9BF), Hex(0x8BA6B4), selectedAmount);
-        if (hovered)
-            borderCol = Vector4.Lerp(borderCol, Hex(0x699AAD), 0.45f);
+        if (hoverBlend > 0.001f)
+            borderCol = Vector4.Lerp(borderCol, Hex(0x699AAD), 0.45f * hoverBlend);
         draw.AddCircle(center, radius, Color(ScaleAlpha(borderCol, alpha)), 24, MathF.Max(1f, 1.15f * scale));
 
         if (selectedAmount > 0.01f)
@@ -442,8 +442,8 @@ internal static partial class ChatVisuals
             var dotRadius = MathF.Max(1.5f, (radius - ringGap) * selectedAmount);
             var gradTopLeft = Hex(0x96EFFF);
             var gradBottomRight = Hex(0x35B8EE);
-            if (hovered)
-                gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.12f);
+            if (hoverBlend > 0.001f)
+                gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.12f * hoverBlend);
 
             var vtxStart = draw.VtxBuffer.Size;
             draw.AddCircleFilled(center, dotRadius, Color(ScaleAlpha(White, alpha)), 24);
@@ -545,9 +545,9 @@ internal static partial class ChatVisuals
 
         var t = clampedMax > clampedMin ? (float)(value - clampedMin) / (clampedMax - clampedMin) : 0f;
         var thumbCenter = new Vector2(float.Lerp(trackStartX, trackEndX, t), centerY);
-        var emphasized = hovered || isActive || focused;
-        var haloRadius = thumbRadius + (emphasized ? 3.2f : 2.2f) * scale;
-        var haloAlpha = emphasized ? 0.85f : 0.67f;
+        var emphasisBlend = UpdateHoverBlend(id, interactive && (hovered || isActive || focused));
+        var haloRadius = thumbRadius + float.Lerp(2.2f, 3.2f, emphasisBlend) * scale;
+        var haloAlpha = float.Lerp(0.67f, 0.85f, emphasisBlend);
         draw.AddCircleFilled(thumbCenter, haloRadius, Color(ScaleAlpha(Hex(0xCBD6DC, haloAlpha), alpha)), 24);
 
         var gradTopLeft = Hex(0x9AF0FF);
@@ -557,9 +557,9 @@ internal static partial class ChatVisuals
             gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.14f);
             gradBottomRight = Vector4.Lerp(gradBottomRight, Hex(0x28A7DF), 0.18f);
         }
-        else if (hovered)
+        else if (emphasisBlend > 0.001f)
         {
-            gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.10f);
+            gradTopLeft = Vector4.Lerp(gradTopLeft, White, 0.10f * emphasisBlend);
         }
 
         var vtxStart = draw.VtxBuffer.Size;
@@ -573,7 +573,7 @@ internal static partial class ChatVisuals
             ScaleAlpha(gradBottomRight, alpha)
         );
 
-        var borderCol = emphasized ? Hex(0x4F87A0) : Hex(0x699AAD);
+        var borderCol = Vector4.Lerp(Hex(0x699AAD), Hex(0x4F87A0), emphasisBlend);
         draw.AddCircle(thumbCenter, thumbRadius, Color(ScaleAlpha(borderCol, alpha)), 24, MathF.Max(1f, 1.1f * scale));
         return changed;
     }
