@@ -6,6 +6,11 @@ This file records notable changes to FFXIV MomoTalk. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve the recovered v1 settings in `.v1.bak` when migrating from a corrupted main configuration file.
+- Resize Dalamud plugin installer preview images to fit the 730×380 display limit.
+
 ## [v1.10.1.0] - 2026-12-30
 
 ### Added

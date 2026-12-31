@@ -40,28 +40,9 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 var plugin = Assembly.LoadFrom(pluginPath);
 var configType = plugin.GetType("FFXIVMomoTalk.Configuration", throwOnError: true)!;
 var saveQueueType = plugin.GetType("FFXIVMomoTalk.ConfigurationSaveQueue", throwOnError: true)!;
-var load = configType.GetMethod(
-    "Load",
-    BindingFlags.Static | BindingFlags.Public,
-    [
-        plugin.GetType("Dalamud.Plugin.IDalamudPluginInterface", throwOnError: false)
-            ?? configType
-                .GetMethods(BindingFlags.Static | BindingFlags.Public)
-                .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
-                .GetParameters()[0]
-                .ParameterType,
-        configType
-            .GetMethods(BindingFlags.Static | BindingFlags.Public)
-            .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
-            .GetParameters()[1]
-            .ParameterType,
-        configType
-            .GetMethods(BindingFlags.Static | BindingFlags.Public)
-            .First(m => m.Name == "Load" && m.GetParameters().Length == 3)
-            .GetParameters()[2]
-            .ParameterType,
-    ]
-)!;
+var load = configType
+    .GetMethods(BindingFlags.Static | BindingFlags.Public)
+    .Single(m => m.Name == "Load" && m.GetParameters().Length == 3);
 var loadWithRewrite = configType
     .GetMethods(BindingFlags.Static | BindingFlags.Public)
     .Single(m => m.Name == "Load" && m.GetParameters().Length == 4);
@@ -73,6 +54,8 @@ var errors = new List<string>();
 var storageBackups = new Dictionary<string, string>(StringComparer.Ordinal);
 var writeCount = 0;
 Action<string, string>? onWrite = null;
+TaskCompletionSource<bool>? writeSignal = null;
+TaskCompletionSource<bool>? errorSignal = null;
 var host = ConfigTestProxy.Create(loadParameters[0].ParameterType, (method, _) =>
     method.Name switch
     {
@@ -141,6 +124,7 @@ var storage = ConfigTestProxy.Create(loadParameters[1].ParameterType, (method, a
                     Directory.CreateDirectory(dir);
                 File.WriteAllText(path, contents);
                 storageBackups[path] = contents;
+                writeSignal?.TrySetResult(true);
                 return Task.CompletedTask;
             }
             catch (Exception ex)
@@ -155,12 +139,15 @@ var storage = ConfigTestProxy.Create(loadParameters[1].ParameterType, (method, a
 var log = ConfigTestProxy.Create(loadParameters[2].ParameterType, (method, arguments) =>
 {
     if (method.Name == "Error")
+    {
         errors.Add(
             string.Join(
                 " ",
                 arguments.Select(argument => argument is object[] values ? string.Join(" ", values) : argument)
             )
         );
+        errorSignal?.TrySetResult(true);
+    }
     return null;
 });
 
@@ -346,6 +333,31 @@ try
         "A syntactically valid future version must stay protected and must not roll back to an older backup."
     );
 
+    // Corrupted main file with valid v1 reliable storage backup should back up rawV1, not the corrupt file
+    const string recoveredV1Prompt = "recovered v1 backup prompt";
+    var recoveredV1 = V1Settings(recoveredV1Prompt);
+    var existingV1Backups = directory
+        .EnumerateFiles("*.v1.bak*")
+        .ToDictionary(file => file.FullName, file => File.ReadAllText(file.FullName), StringComparer.Ordinal);
+    storageBackups[configPath] = recoveredV1;
+    File.WriteAllText(configPath, "{broken");
+    dynamic recoveredV1Config = Load();
+    var newV1Backups = directory
+        .EnumerateFiles("*.v1.bak*")
+        .Where(file => !existingV1Backups.ContainsKey(file.FullName))
+        .ToArray();
+    Check(
+        recoveredV1Config.Version == 2
+            && !recoveredV1Config.PreserveExistingFile
+            && recoveredV1Config.LlmPromptPreset == "custom"
+            && recoveredV1Config.LlmCustomPrompt == recoveredV1Prompt
+            && JsonNode.Parse(File.ReadAllText(configPath))!["Version"]!.GetValue<int>() == 2
+            && newV1Backups.Length == 1
+            && File.ReadAllText(newV1Backups[0].FullName) == recoveredV1
+            && existingV1Backups.All(entry => File.ReadAllText(entry.Key) == entry.Value),
+        "Migrating from a valid v1 reliable storage backup while the live file is corrupt should back up the recovered v1 text without overwriting earlier backups."
+    );
+
     // Clean System.Text.Json serialization without $type
     var serializedClean = (string)
         configType
@@ -383,8 +395,10 @@ try
         Check(writeCount == 0, "Debounced writes must not flush before the delay elapses.");
 
         await Task.Delay(70);
+        writeSignal = NewSignal();
         tick.Invoke(queue, null);
-        await Task.Delay(80);
+        await WaitSignal(writeSignal, "debounced configuration write");
+        writeSignal = null;
         Check(
             writeCount == 1
                 && JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "draft-2",
@@ -400,15 +414,19 @@ try
                 throw new IOException("Transient save error.");
             }
         };
+        errorSignal = NewSignal();
         queueConfig.LlmModel = "retry-me";
         saveImmediate.Invoke(queue, null);
-        await Task.Delay(80);
+        await WaitSignal(errorSignal, "transient configuration write error");
+        errorSignal = null;
         Check(
             JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "draft-2",
             "Failed write should preserve previous file."
         );
+        writeSignal = NewSignal();
         saveImmediate.Invoke(queue, null);
-        await Task.Delay(80);
+        await WaitSignal(writeSignal, "retried configuration write");
+        writeSignal = null;
         onWrite = null;
         Check(
             JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "retry-me",
@@ -418,6 +436,8 @@ try
         queueConfig.LlmModel = "flushed-on-dispose";
         saveDebounced.Invoke(queue, null);
     }
+    writeSignal = null;
+    errorSignal = null;
     Check(
         JsonNode.Parse(File.ReadAllText(configPath))!["LlmModel"]!.GetValue<string>() == "flushed-on-dispose",
         "DisposeAsync must flush any pending debounced configuration edit."
@@ -843,6 +863,20 @@ static string V1Settings(string prompt) =>
             "$type":"FFXIVMomoTalk.Configuration, FFXIVMomoTalk",
             """
         );
+
+static TaskCompletionSource<bool> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+static async Task WaitSignal(TaskCompletionSource<bool> signal, string description)
+{
+    try
+    {
+        await signal.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+    catch (TimeoutException ex)
+    {
+        throw new TimeoutException($"Timed out waiting for {description}.", ex);
+    }
+}
 
 static void Check(bool condition, string message)
 {

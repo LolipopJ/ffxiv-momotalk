@@ -37,10 +37,12 @@ internal static class V1ToV2
             if (Path.GetDirectoryName(backupPath) is { Length: > 0 } dir)
                 Directory.CreateDirectory(dir);
 
-            if (File.Exists(path))
-                File.Copy(path, backupPath, overwrite: false);
-            else
-                File.WriteAllText(backupPath, rawV1, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            using (var stream = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(rawV1);
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
 
             createdBackupPath = backupPath;
             log.Information(

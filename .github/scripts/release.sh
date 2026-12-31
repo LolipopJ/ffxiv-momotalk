@@ -177,6 +177,7 @@ download_dalamud() {
 }
 
 build_release() {
+  dotnet run --file tests/ManifestImages.cs
   dotnet restore ./FFXIVMomoTalk.slnx --locked-mode
   dotnet build "${CSPROJ_PATH}" --no-restore -c Release
   python3 "${TOOLS_PY}" inject-manifest "${ZIP_PATH}" "${CHANGELOG_PATH}" "${TAG}" --changelog-zh "${CHANGELOG_ZH_PATH}"

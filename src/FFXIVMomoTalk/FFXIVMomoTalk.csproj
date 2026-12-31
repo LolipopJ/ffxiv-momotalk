@@ -12,7 +12,7 @@
     <Description>Bring Blue Archive's iconic MomoTalk into FINAL FANTASY XIV!&#10;&#10;Turn your in-game friend /tells, Free Company, Linkshells, Cross-world Linkshells, and Static party chats into a Blue Archive messenger — with a draggable floating phone button, edge auto-hide, bouncy opening splash, grouped chat bubbles, Lodestone avatars, friend/group notes and tags, chat translation, optional AI reply suggestions, one-way Discord Webhook sync, and per-character local history.&#10;&#10;Open anytime with /momotalk, /momo, or the floating entry button.</Description>
     <RepoUrl>https://github.com/LolipopJ/ffxiv-momotalk</RepoUrl>
     <IconUrl>https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/src/Data/icon.png</IconUrl>
-    <ImageUrls>https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/preview.png;https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/ai-reply-preview.png</ImageUrls>
+    <ImageUrls>https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/installer-preview.png;https://raw.githubusercontent.com/LolipopJ/ffxiv-momotalk/main/docs/installer-ai-reply-preview.png</ImageUrls>
     <Tags>social;chat;tell;fc;linkshell;cwls;party;translation;discord;ai;ui;momotalk;bluearchive</Tags>
     <CategoryTags>UI;Chat;Social</CategoryTags>
     <CanUnloadAsync>true</CanUnloadAsync>

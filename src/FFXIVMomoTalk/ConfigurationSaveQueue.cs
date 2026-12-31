@@ -149,8 +149,8 @@ internal sealed class ConfigurationSaveQueue : IAsyncDisposable
             }
             catch (Exception exception)
             {
-                log.Error(exception, "Failed to save plugin configuration ({ErrorType}).", exception.GetType().Name);
                 Interlocked.CompareExchange(ref lastEnqueuedJson, null, json);
+                log.Error(exception, "Failed to save plugin configuration ({ErrorType}).", exception.GetType().Name);
             }
         }
     }
